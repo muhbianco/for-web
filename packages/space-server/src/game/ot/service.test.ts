@@ -16,6 +16,7 @@ import {
 import { silentLog } from "../../log.ts";
 import type { SessionPort, Viewer } from "../../space/runtime.ts";
 import { MemoryChestStore, newChest } from "./chest.ts";
+import { RUN_STALE_MS } from "./hero.ts";
 import { LOBBY, LobbyHub } from "./lobby.ts";
 import { MemoryRecordStore } from "./records.ts";
 import { MemoryRunStore } from "./runs.ts";
@@ -639,7 +640,7 @@ test("largada: espera quem está na ficha (rpg.lobby.prep) e sai 3 s depois que 
   ]);
 });
 
-test("Mercador na corrida: vende da mochila e compra poção e munição; item novo e as outras ações, depois", async () => {
+test("na corrida (28/11/2026): Mercador, baú, cofre e mochila valem; equipar e trocar de classe esperam", async () => {
   const t = setup();
   await t.send("rpg.class", { cls: "mago" });
   edit(t, "U1", (h) => ({ ...h, gold: 50_000 }));
@@ -679,14 +680,32 @@ test("Mercador na corrida: vende da mochila e compra poção e munição; item n
   });
   assert.deepEqual(t.s.errors(sell), []);
   assert.ok(!t.s.hero()!.hero.bag.some((x) => x.uid === bought.uid));
+  // Item novo vai para a mochila: vale na corrida desde 28/11/2026.
+  t.clock.advance(3000);
   const item = await t.send("rpg.shop.buy", {
     npc: "mercador-1",
     buy: { kind: "item", base: { slot: "colar" } },
   });
-  assert.deepEqual(t.s.errors(item), [
-    { code: "rpg_invalid", reason: "in_run_item" },
-  ]);
+  assert.deepEqual(t.s.errors(item), []);
+  const fresh = t.s.hero()!.hero.bag.at(-1)!;
+  // O cofre do Banqueiro também vale.
+  const keep = await t.send("rpg.vault.many", {
+    npc: "cofre-1",
+    action: "guardar",
+    uids: [fresh.uid],
+  });
+  assert.deepEqual(t.s.errors(keep), []);
+  assert.ok(t.s.hero()!.hero.vault!.items.some((x) => x.uid === fresh.uid));
+  // Equipar mexe no poder: espera.
+  t.clock.advance(3000);
+  const wear = await t.send("rpg.equip", { uid: ring.uid });
+  assert.deepEqual(t.s.errors(wear), [{ code: "rpg_invalid", reason: "in_run" }]);
+  const toggle = await t.send("rpg.autoequip", { on: false });
+  assert.deepEqual(t.s.errors(toggle), []);
+  const apply = await t.send("rpg.autoequip", { apply: true });
+  assert.deepEqual(t.s.errors(apply), [{ code: "rpg_invalid", reason: "in_run" }]);
   // O baú vale na corrida (28/11/2026), como vender: ouro e itens da mochila.
+  t.clock.advance(3000);
   const gold = t.s.hero()!.hero.gold;
   const coins = await t.send("rpg.chest.gold", { chest: "bau-1", gold: 100 });
   assert.deepEqual(t.s.errors(coins), []);
@@ -702,8 +721,8 @@ test("Mercador na corrida: vende da mochila e compra poção e munição; item n
   assert.deepEqual(t.s.errors(back), []);
   assert.ok(t.s.hero()!.hero.bag.some((x) => x.uid === ring.uid));
   assert.ok(t.s.hero()!.run, "segue na corrida");
-  const swap = await t.send("rpg.master.class", {
-    npc: "mestre-1",
+  t.clock.advance(3000);
+  const swap = await t.send("rpg.hero.switch", {
     cls: t.s.hero()!.hero.cls === "padre" ? "mago" : "padre",
   });
   assert.deepEqual(t.s.errors(swap), [
@@ -718,7 +737,7 @@ test("Mercador na corrida: vende da mochila e compra poção e munição; item n
   assert.equal(t.s.hero()!.run, null);
 });
 
-test("Ferreiro na corrida: desmonta da mochila (um e em lote); refinar e reforjar, depois (26/11/2026)", async () => {
+test("Ferreiro na corrida: desmonta, refina e reforja da mochila; a peça vestida espera (28/11/2026)", async () => {
   const t = setup();
   await t.send("rpg.class", { cls: "mago" });
   edit(t, "U1", (h) => ({ ...h, gold: 50_000 }));
@@ -748,10 +767,19 @@ test("Ferreiro na corrida: desmonta da mochila (um e em lote); refinar e reforja
   assert.deepEqual(t.s.errors(many), []);
   const bag = t.s.hero()!.hero.bag;
   assert.ok(!bag.some((x) => x.uid === a!.uid || x.uid === b!.uid), "desmontou os dois");
+  const weapon = t.s.hero()!.hero.equipment.arma!;
   for (const action of ["refinar", "reforjar"] as const) {
+    // Da mochila, o Ferreiro trabalha (a recusa, se houver, é de ouro ou minério, não da corrida).
     const r = await t.send("rpg.smith", { npc: "ferreiro-1", action, uid: c!.uid });
-    assert.deepEqual(t.s.errors(r), [{ code: "rpg_invalid", reason: "in_run" }], action);
+    assert.ok(
+      !t.s.errors(r).some((e) => String(e.reason).startsWith("in_run")),
+      action,
+    );
+    const w = await t.send("rpg.smith", { npc: "ferreiro-1", action, uid: weapon.uid });
+    assert.deepEqual(t.s.errors(w), [{ code: "rpg_invalid", reason: "in_run_worn" }], action);
   }
+  const perk = await t.send("rpg.smith.perk", { npc: "ferreiro-1", uid: weapon.uid });
+  assert.deepEqual(t.s.errors(perk), [{ code: "rpg_invalid", reason: "in_run_worn" }]);
   // A corrida fecha bem por cima do desmonte.
   const doc = [...t.runStore.docs.values()][0]!;
   t.clock.advance(doc.seconds * 1000 + 1000);
@@ -761,31 +789,87 @@ test("Ferreiro na corrida: desmonta da mochila (um e em lote); refinar e reforja
   assert.equal(t.s.hero()!.run, null);
 });
 
-test("Mestre: troca de classe ao lado do NPC; job e Proficiência zeram, o nível fica e o grupo mostra a classe nova", async () => {
+test("Classes (28/11/2026): troca de herói de qualquer lugar; nível da conta, job, proficiência e kit de cada classe; o grupo mostra a classe nova", async () => {
   const t = setup();
   const { s, send } = t;
   await send("rpg.class", { cls: "guerreiro" });
   edit(t, "U1", (h) => ({ ...h, level: 30, job: 12, proficiency: 200 }));
   await send("rpg.open");
   await send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });
-  const far = await send("rpg.master.class", {
-    npc: "mestre-longe",
-    cls: "mago",
-  });
-  assert.deepEqual(s.errors(far), [{ code: "not_allowed", reason: "too_far" }]);
-  const c = await send("rpg.master.class", { npc: "mestre-1", cls: "mago" });
+  const kit = s.hero()!.hero.equipment.arma!.uid;
+  const c = await send("rpg.hero.switch", { cls: "mago" });
   assert.deepEqual(s.errors(c), []);
-  const h = s.hero()!.hero;
-  assert.deepEqual(
-    [h.cls, h.level, h.job, h.proficiency],
-    ["mago", 30, 1, 1],
-  );
+  let h = s.hero()!.hero;
+  assert.deepEqual([h.cls, h.level, h.job, h.proficiency], ["mago", 30, 1, 1]);
+  assert.equal(h.roster!.guerreiro!.equipment.arma!.uid, kit);
   assert.equal(t.host.lobbyOf("U1")!.members[0]!.cls, "mago");
   assert.equal(t.store.docs.get("U1")!.hero.cls, "mago");
-  const same = await send("rpg.master.class", { npc: "mestre-1", cls: "mago" });
+  const back = await send("rpg.hero.switch", { cls: "guerreiro" });
+  assert.deepEqual(s.errors(back), []);
+  h = s.hero()!.hero;
+  assert.deepEqual(
+    [h.cls, h.level, h.job, h.proficiency, h.equipment.arma!.uid],
+    ["guerreiro", 30, 12, 200, kit],
+  );
+  assert.equal(h.roster!.mago!.job, 1);
+  assert.equal(t.host.lobbyOf("U1")!.members[0]!.cls, "guerreiro");
+  const same = await send("rpg.hero.switch", { cls: "guerreiro" });
   assert.deepEqual(s.errors(same), [
     { code: "rpg_invalid", reason: "mesma-classe" },
   ]);
+  // O treino no Dojô fecha na troca (credita a classe que treinava).
+  await send("rpg.dojo.start", { instance: "boneco-1" });
+  assert.ok(s.hero()!.dojo);
+  t.clock.advance(60 * 60_000);
+  const train = await send("rpg.hero.switch", { cls: "mago" });
+  assert.deepEqual(s.errors(train), []);
+  h = s.hero()!.hero;
+  assert.equal(s.hero()!.dojo, null);
+  assert.equal(h.cls, "mago");
+  assert.ok(h.roster!.guerreiro!.proficiencyXp > 0 || h.roster!.guerreiro!.proficiency > 200);
+});
+
+test("o fim da corrida credita a classe que correu, mesmo trocada depois da marca vencida (28/11/2026)", async () => {
+  const t = setup();
+  const run = await huntRun(t);
+  const before = t.s.hero()!.hero.jobXp;
+  const early = await t.send("rpg.hero.switch", { cls: "guerreiro" });
+  assert.deepEqual(t.s.errors(early), [{ code: "rpg_invalid", reason: "in_run" }]);
+  const doc = t.runStore.docs.get(run.id)!;
+  t.clock.advance(doc.seconds * 1000 + RUN_STALE_MS + 1000);
+  const late = await t.send("rpg.hero.switch", { cls: "guerreiro" });
+  assert.deepEqual(t.s.errors(late), []);
+  await t.svc.tickRuns();
+  await t.svc.idle("U1");
+  assert.equal(t.runStore.docs.get(run.id)!.status, "settled");
+  const h = t.s.hero()!.hero;
+  assert.equal(h.cls, "guerreiro");
+  assert.equal(h.jobXp, 0);
+  assert.equal(h.roster!.mago!.jobXp, before + doc.members[0]!.spoils.jobXp);
+  // A corrida guardou a cópia de luta, sem a mochila.
+  assert.deepEqual(doc.members[0]!.hero.bag, []);
+});
+
+test("Banqueiro (28/11/2026): o cofre da conta, ao lado do NPC; todas as classes veem o mesmo", async () => {
+  const t = setup();
+  const { s, send } = t;
+  await send("rpg.class", { cls: "guerreiro" });
+  await send("rpg.open");
+  const helm = s.hero()!.hero.equipment.elmo!;
+  await send("rpg.unequip", { slot: "elmo" });
+  const far = await send("rpg.vault.many", { npc: "cofre-longe", action: "guardar", uids: [helm.uid] });
+  assert.deepEqual(s.errors(far), [{ code: "not_allowed", reason: "too_far" }]);
+  const mule = await send("rpg.vault.many", { npc: "banqueiro-1", action: "guardar", uids: [helm.uid] });
+  assert.deepEqual(s.errors(mule), [{ code: "not_found" }]);
+  const put = await send("rpg.vault.many", { npc: "cofre-1", action: "guardar", uids: [helm.uid] });
+  assert.deepEqual(s.errors(put), []);
+  assert.ok(!s.hero()!.hero.bag.some((x) => x.uid === helm.uid));
+  await send("rpg.hero.switch", { cls: "padre" });
+  assert.ok(s.hero()!.hero.vault!.items.some((x) => x.uid === helm.uid));
+  const take = await send("rpg.vault.many", { npc: "cofre-1", action: "retirar", uids: [helm.uid] });
+  assert.deepEqual(s.errors(take), []);
+  assert.ok(s.hero()!.hero.bag.some((x) => x.uid === helm.uid));
+  assert.deepEqual(s.hero()!.hero.vault, { items: [] });
 });
 
 test("Mercador e Ferreiro em lote: um comando para a lista inteira, tudo ou nada", async () => {
@@ -1319,7 +1403,7 @@ test("baú: item que passa 5 dias some; o ouro fica; o histórico diz o que sumi
   assert.ok(!bia.hero()!.hero.bag.some((x) => x.uid === item.uid));
 });
 
-test("o cofre que saiu (28/11/2026): ao abrir o jogo, os itens e o ouro guardados vêm para a mochila e a mão, gravados uma vez", async () => {
+test("o cofre de antes (28/11/2026): ao abrir o jogo, o ouro guardado vai para a mão e os itens ficam no cofre da conta, gravado uma vez", async () => {
   const t = setup();
   await t.send("rpg.class", { cls: "guerreiro" });
   const elmo = t.store.docs.get("U1")!.hero.equipment.elmo!;
@@ -1335,8 +1419,9 @@ test("o cofre que saiu (28/11/2026): ao abrir o jogo, os itens e o ouro guardado
   await t2.send("rpg.open");
   const h = t2.s.hero()!.hero;
   assert.equal(h.gold, 100);
-  assert.ok(h.bag.some((x) => x.uid === elmo.uid));
+  assert.deepEqual(h.vault, { items: [elmo] });
+  assert.ok(!h.bag.some((x) => x.uid === elmo.uid));
   const stored = t.store.docs.get("U1")!;
-  assert.equal("vault" in stored.hero, false);
-  assert.ok(stored.hero.bag.some((x) => x.uid === elmo.uid));
+  assert.deepEqual(stored.hero.vault, { items: [elmo] });
+  assert.equal(stored.hero.gold, 100);
 });

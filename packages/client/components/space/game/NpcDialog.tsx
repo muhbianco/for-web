@@ -9,11 +9,13 @@ import { ClassPicker } from "./ClassPicker";
 import { MasterPanel } from "./MasterPanel";
 import { MerchantPanel } from "./MerchantPanel";
 import { SmithPanel } from "./SmithPanel";
+import { VaultPanel } from "./VaultPanel";
 import { type GameLink, GameDialog, Muted } from "./gameUi";
 
 /**
- * Os NPCs do Idle Hunt (§10): Mercador, Ferreiro, Mula (o antigo Banqueiro, só de transferência
- * desde 28/11/2026) e Mestre da evolução, cada um no seu painel. O servidor confere que o herói está perto (`not_near`) e fora da corrida.
+ * Os NPCs do Idle Hunt (§10): Mercador, Ferreiro, Mula (transferência para outra pessoa), Banqueiro (o
+ * cofre da conta, de volta em 28/11/2026) e Mestre da evolução, cada um no seu painel. O servidor confere
+ * que o herói está perto (`not_near`); na corrida, só o que mexe no poder do herói espera.
  */
 export default function NpcDialog(props: {
   link: GameLink;
@@ -34,6 +36,8 @@ export default function NpcDialog(props: {
         return t`Ferreiro`;
       case "banqueiro":
         return t`Mula`;
+      case "cofre":
+        return t`Banqueiro`;
       case "mestre":
         return t`Mestre da evolução`;
     }
@@ -48,13 +52,19 @@ export default function NpcDialog(props: {
       <Show when={state()} fallback={<ClassPicker link={props.link} />}>
         {(s) => (
           <>
-            <Show when={s().run}>
+            <Show
+              when={
+                s().run &&
+                props.request.npc !== "banqueiro" &&
+                props.request.npc !== "cofre"
+              }
+            >
               <Muted role="note">
                 {props.request.npc === "mercador"
-                  ? t`Seu herói está numa dungeon. Dá para vender da mochila (abre espaço para o loot) e comprar poção e munição: elas valem a partir da próxima corrida, porque esta já saiu calculada.`
+                  ? t`Seu herói está numa dungeon. Comprar e vender valem agora; poção e munição compradas entram a partir da próxima corrida, porque esta já saiu calculada.`
                   : props.request.npc === "ferreiro"
-                    ? t`Seu herói está numa dungeon. Dá para desmontar da mochila (abre espaço para o loot); refinar e reforjar, só quando a corrida acabar.`
-                    : t`Seu herói está numa dungeon: volte quando a corrida acabar.`}
+                    ? t`Seu herói está numa dungeon. Refinar, reforjar, rolar perk e desmontar o que está na mochila valem agora; a peça vestida espera a corrida acabar.`
+                    : t`Seu herói está numa dungeon: evoluir e redistribuir ficam para quando a corrida acabar.`}
               </Muted>
             </Show>
             <Show
@@ -62,6 +72,7 @@ export default function NpcDialog(props: {
                 !s().run &&
                 props.request.npc !== "mercador" &&
                 props.request.npc !== "banqueiro" &&
+                props.request.npc !== "cofre" &&
                 props.inGroup
               }
             >
@@ -90,6 +101,13 @@ export default function NpcDialog(props: {
                   npc={props.request.instance}
                   state={s()}
                   people={props.people}
+                />
+              </Match>
+              <Match when={props.request.npc === "cofre"}>
+                <VaultPanel
+                  link={props.link}
+                  npc={props.request.instance}
+                  state={s()}
                 />
               </Match>
               <Match when={props.request.npc === "mestre"}>

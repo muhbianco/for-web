@@ -15,6 +15,7 @@ import {
   dismantle,
   FAMILIES,
   isSupreme,
+  isWorn,
   itemPerks,
   itemTooltip,
   perkClass,
@@ -81,11 +82,10 @@ export function SmithPanel(props: {
   const { t } = useLingui();
   const cmd = useCommands(() => props.link);
   const h = () => props.state.hero;
-  // Na corrida só o desmonte vale (o servidor recusa refinar e reforjar): abre nele (26/11/2026).
+  // Na corrida (28/11/2026) só a peça vestida espera: mexer nela muda o poder do herói. A da mochila
+  // refina, reforja e rola perk na hora.
   const inRun = () => !!props.state.run;
-  const [tab, setTab] = createSignal<Tab>(
-    props.state.run ? "desmontar" : "refinar",
-  );
+  const [tab, setTab] = createSignal<Tab>("refinar");
   const [sel, setSel] = createSignal<string | null>(null);
   const [protect, setProtect] = createSignal(false);
   const [outcome, setOutcome] = createSignal<Outcome>(null);
@@ -161,6 +161,7 @@ export function SmithPanel(props: {
     const uid = sel();
     return uid ? (findItem(h(), uid)?.item ?? null) : null;
   });
+  const wornInRun = () => inRun() && !!item() && isWorn(h(), item()!.uid);
   const pick = (uid: string) => {
     setOutcome(null);
     // A Pedra é escolha de cada item: trocar de item desmarca (26/11/2026).
@@ -324,12 +325,12 @@ export function SmithPanel(props: {
         <Notice error={cmd.error()} ok={breaking() ? broke() : null} />
       </Show>
 
-      <Show when={inRun() && !breaking()}>
+      <Show when={wornInRun() && !breaking()}>
         <Muted role="note">
-          {t`Refinar, reforjar e rolar perk, só quando a corrida acabar. Desmontar da mochila vale agora.`}
+          {t`Esta peça está vestida: refinar, reforjar e rolar perk nela ficam para quando a corrida acabar. As da mochila valem agora.`}
         </Muted>
       </Show>
-      <Show when={inRun() && !breaking() ? undefined : item()}>
+      <Show when={wornInRun() && !breaking() ? undefined : item()}>
         {(it) => (
           <Show
             when={tab() === "refinar"}
@@ -734,6 +735,8 @@ function SupremeForge(props: {
     (group()?.items ?? []).filter((x) => eat().includes(x.uid));
   const ready = () =>
     !!group()?.items.some((x) => x.uid === base()) && eat().length === need - 1;
+  /** Na corrida, a base vestida espera (a arma muda o poder); a da mochila forja (28/11/2026). */
+  const baseWorn = () => props.inRun && !!base() && base() === wornUid();
   const loss = () => {
     const out = new Set<string>();
     for (const x of eaten())
@@ -832,12 +835,14 @@ function SupremeForge(props: {
             <Show when={loss().length > 0}>
               <Muted role="note">{t`Atenção: ${loss().join("; ")}.`}</Muted>
             </Show>
-            <Show when={props.inRun}>
-              <Muted role="note">{t`Forjar, só quando a corrida acabar.`}</Muted>
+            <Show when={baseWorn()}>
+              <Muted role="note">
+                {t`A base é a arma vestida: forjar fica para quando a corrida acabar (ou escolha uma base da mochila).`}
+              </Muted>
             </Show>
             <Confirm
               tone="danger"
-              disabled={props.busy || props.inRun || !ready()}
+              disabled={props.busy || baseWorn() || !ready()}
               label={t`Forjar a Arma Suprema`}
               confirm={t`As ${need - 1} armas somem para sempre. Toque de novo`}
               onConfirm={async () => {

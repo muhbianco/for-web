@@ -123,7 +123,8 @@ export function heroBars(h: HeroV5): HeroBars {
 }
 
 /** O que está pendente na ficha (o selo nas abas: "o que importa agora"). */
-export function pending(h: HeroV5) {
+/** Os pontos livres de atributo e de habilidade, sem olhar a mochila (a tela Classes, 7 de uma vez). */
+export function freePoints(h: HeroV5) {
   const attr =
     B.attributePoints(h.level) -
     Object.values(h.attrs).reduce((a, v) => a + B.statCostTo(v), 0);
@@ -134,6 +135,12 @@ export function pending(h: HeroV5) {
     skillPoints: Math.max(0, Math.min(free, room)),
     /** Pontos de job sem onde gastar no tier (esperando a evolução no Mestre). */
     skillPointsHeld: Math.max(0, free - room),
+  };
+}
+
+export function pending(h: HeroV5) {
+  return {
+    ...freePoints(h),
     canEvolve: evolveCheck(h).ok,
     upgrades: Object.values(bagMarks(h)).filter((m) => m.mark === "up").length,
   };

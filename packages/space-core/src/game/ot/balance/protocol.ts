@@ -134,11 +134,14 @@ export const RpgMasterCmd = cmd(
 );
 
 /**
- * Mestre: trocar de classe (26/11/2026). Job e Proficiência voltam ao 1; o nível fica (`changeClass`).
+ * Trocar de herói (28/11/2026, a tela Classes): um herói por classe na mesma conta; o nível é da conta,
+ * job, proficiência, atributos, habilidades e o kit vestido são de cada um (`switchClass`). A classe
+ * que a conta ainda não tem nasce aqui. Fica para depois da corrida, como equipar. Substitui a troca de
+ * classe no Mestre (`rpg.master.class`, 26/11/2026), que zerava o job.
  */
-export const RpgMasterClassCmd = cmd(
-  "rpg.master.class",
-  z.object({ npc, cls: z.enum(CLASS_IDS) }).strict(),
+export const RpgHeroSwitchCmd = cmd(
+  "rpg.hero.switch",
+  z.object({ cls: z.enum(CLASS_IDS) }).strict(),
 );
 
 // ------------------------------------------------------------ equipamento
@@ -274,10 +277,21 @@ export const RpgSmithSupremeCmd = cmd(
     .strict(),
 );
 /**
- * O cofre do Banqueiro (`rpg.bank`, `rpg.vault`, `rpg.vault.many`) saiu em 28/11/2026: a mochila não
- * tem limite e o Banqueiro virou a Mula, só de transferência.
- *
- * Transferência para outro jogador (taxa de 2% no ouro, 5 × ouro do lacaio por item; item do +7 pede
+ * Banqueiro: guardar itens da mochila no cofre da conta ou retirar (tudo ou nada). O cofre saiu e voltou
+ * no mesmo dia (28/11/2026), da conta e só de itens: o ouro é da conta (o `rpg.bank` de antes não volta).
+ */
+export const RpgVaultManyCmd = cmd(
+  "rpg.vault.many",
+  z
+    .object({
+      npc,
+      action: z.enum(["guardar", "retirar"]),
+      uids: z.array(ref).min(1).max(BATCH_MAX),
+    })
+    .strict(),
+);
+/**
+ * Mula. Transferência para outro jogador (taxa de 2% no ouro, 5 × ouro do lacaio por item; item do +7 pede
  * `confirmations: 2`). `to` é o id da pessoa.
  */
 export const RpgTransferCmd = cmd(
@@ -316,7 +330,14 @@ export const RpgLobbyStartCmd = cmd(
   z.object({ cancel: z.boolean().optional() }).strict().optional(),
 );
 /** O que segura a largada do grupo: a ficha do herói ou um NPC aberto (o Mercador não segura). */
-export const PREP_KINDS = ["heroi", "ferreiro", "banqueiro", "mestre"] as const;
+export const PREP_KINDS = [
+  "heroi",
+  "ferreiro",
+  "banqueiro",
+  "mestre",
+  // A tela Classes (28/11/2026): trocar de herói muda o grupo.
+  "classes",
+] as const;
 export type RpgPrepKind = (typeof PREP_KINDS)[number];
 /** A pessoa abriu (ou fechou, `what: null`) uma janela que segura a largada do grupo. */
 export const RpgLobbyPrepCmd = cmd(
@@ -403,7 +424,7 @@ export const RpgCommand = z.discriminatedUnion("t", [
   RpgRankCmd,
   RpgSkillAiCmd,
   RpgMasterCmd,
-  RpgMasterClassCmd,
+  RpgHeroSwitchCmd,
   RpgEquipCmd,
   RpgUnequipCmd,
   RpgAutoEquipCmd,
@@ -418,6 +439,7 @@ export const RpgCommand = z.discriminatedUnion("t", [
   RpgSmithPerkCmd,
   RpgSmithSupremeCmd,
   RpgTransferCmd,
+  RpgVaultManyCmd,
   RpgLobbyCreateCmd,
   RpgLobbyJoinCmd,
   RpgLobbyLeaveCmd,
@@ -477,8 +499,8 @@ export interface RpgHeroState {
   hero: HeroV5;
   /** Treino no Dojô: o boneco e desde quando (o app projeta o XP pelo relógio). */
   dojo: { instance: string; since: number } | null;
-  /** Na dungeon agora: até quando. */
-  run: { id: string; dungeon: string; ends_at: number } | null;
+  /** Na dungeon agora: até quando, e com que classe (28/11/2026; ausente na marca de antes). */
+  run: { id: string; dungeon: string; ends_at: number; cls?: ClassId } | null;
   /** Taxa de XP do servidor em vigor. */
   rates: { exp: number };
   /**

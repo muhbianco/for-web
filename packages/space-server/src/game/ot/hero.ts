@@ -12,6 +12,7 @@ import {
   createHero,
   goldTransferFee,
   itemTransferFee,
+  onClass,
   startDojo,
   stopDojo,
   upgradeAffixesToD64,
@@ -39,6 +40,12 @@ export interface RpgRunMark {
   id: string;
   dungeon: string;
   ends_at: number;
+  /**
+   * A classe que correu (28/11/2026: um herói por classe). O fim credita o job nela mesmo que outra
+   * esteja em uso (a troca fica para depois da corrida, mas a marca vencida deixa trocar). Ausente na
+   * marca de antes: a classe em uso.
+   */
+  cls?: ClassId;
 }
 /** Marca de corrida que passou muito do fim (o processo caiu e ninguém fechou) deixa de prender. */
 export const RUN_STALE_MS = 10 * 60_000;
@@ -113,8 +120,9 @@ export function newRpgHero(
  * Confere o documento lido do banco; o motivo vai para o log (nada é consertado em silêncio). A única
  * correção é a da regra de item que mudou (27/11/2026): a peça vestida que a classe não usa mais vai
  * para a mochila (`gearMoved`) e o afixo de épico e lendário vai para a faixa da raridade (D64,
- * `itemsRescaled`, também nos itens da fila de transferência). E o cofre que saiu em 28/11/2026 vem
- * para a mochila e para a mão (`vaultItems`, `vaultGold`). Quem lê grava e registra no log.
+ * `itemsRescaled`, também nos itens da fila de transferência). E o ouro do cofre de antes vai para a mão
+ * (`vaultGold`, `vaultFit`: o cofre voltou em 28/11/2026, da conta e só de itens). Quem lê grava e
+ * registra no log.
  */
 export function checkHeroDoc(
   raw: unknown,
@@ -124,8 +132,8 @@ export function checkHeroDoc(
       doc: RpgHeroDoc;
       gearMoved: number;
       itemsRescaled: number;
-      vaultItems: number;
       vaultGold: number;
+      vaultFit: boolean;
     }
   | { ok: false; reason: string } {
   const d = raw as Partial<RpgHeroDoc> | null;
@@ -165,8 +173,8 @@ export function checkHeroDoc(
     doc: { ...(d as RpgHeroDoc), hero: h.hero, outbox },
     gearMoved: h.gearMoved,
     itemsRescaled: rescaled,
-    vaultItems: h.vaultItems,
     vaultGold: h.vaultGold,
+    vaultFit: h.vaultFit,
   };
 }
 
@@ -283,18 +291,19 @@ export function settleRunHero(
     potionsUsed: spent.potionsUsed,
     ammoUsed: spent.ammoUsed,
   };
-  const r = applyRun(d.hero, s);
-  if (!r.ok) return { ok: false, reason: "apply" };
-  d.hero = r.hero;
-  d.run = null;
-  return {
-    ok: true,
-    settled: {
+  // A classe que correu recebe o job (um herói por classe, 28/11/2026); nível, ouro e itens são da conta.
+  let settled: SettledHero = { left: [], levelsGained: 0, jobsGained: 0 };
+  d.hero = onClass(d.hero, d.run.cls ?? d.hero.cls, (h) => {
+    const r = applyRun(h, s);
+    settled = {
       left: r.left,
       levelsGained: r.levelsGained,
       jobsGained: r.jobsGained,
-    },
-  };
+    };
+    return r.hero;
+  });
+  d.run = null;
+  return { ok: true, settled };
 }
 
 /**
@@ -328,9 +337,10 @@ export function settleRunFitting(
 export function transferOut(
   d: RpgHeroDoc,
   t: RpgTransfer,
-  now: number,
+  _now: number,
 ): RpgOutcome {
-  if (inRun(d, now)) return no("in_run");
+  // Vale na corrida desde 28/11/2026 (só o que mexe no poder do herói espera): sai da mochila, e a
+  // corrida usa o herói da largada.
   if (d.outbox.length >= OUTBOX_MAX) return no("outbox_full");
   const items: OwnedItem[] = [];
   const bag = [...d.hero.bag];
@@ -355,10 +365,7 @@ export function transferOut(
  */
 export function transferIn(d: RpgHeroDoc, t: RpgTransfer): RpgOutcome {
   if (d.inbox.includes(t.id)) return yes;
-  const owned = new Set([
-    ...Object.values(d.hero.equipment).map((x) => x?.uid),
-    ...d.hero.bag.map((x) => x.uid),
-  ]);
+  const owned = ownedUids(d.hero);
   const fresh = t.items.filter((x) => !owned.has(x.uid));
   d.hero = {
     ...d.hero,
@@ -419,6 +426,27 @@ export function transferSettled(
       bag: [...d.hero.bag, ...t.items],
     };
   return yes;
+}
+
+/** Todo id de item da conta: o vestido de cada classe, a mochila e o cofre. */
+export function ownedUids(h: HeroV5): Set<string> {
+  const out = new Set<string>();
+  for (const it of Object.values(h.equipment)) if (it) out.add(it.uid);
+  for (const s of Object.values(h.roster ?? {}))
+    for (const it of Object.values(s?.equipment ?? {})) if (it) out.add(it.uid);
+  for (const it of h.bag) out.add(it.uid);
+  for (const it of h.vault?.items ?? []) out.add(it.uid);
+  return out;
+}
+
+/**
+ * O herói que a corrida guarda (`rpg_runs5`): o que luta (classe em uso, kit, atributos, skills,
+ * poções). A mochila, o cofre e as outras classes ficam de fora: não lutam, e com a mochila sem limite e
+ * as classes da conta o documento da corrida crescia à toa (28/11/2026).
+ */
+export function runHeroCopy(h: HeroV5): HeroV5 {
+  const { roster: _r, vault: _v, ...rest } = h;
+  return { ...rest, bag: [] };
 }
 
 // ------------------------------------------------------------ o que o app recebe

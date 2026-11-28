@@ -439,14 +439,16 @@ export function errorText(code?: string, reason?: string): string {
       return t`Você já está treinando no Dojô.`;
     case "treinando":
       return t`Pare o treino no Dojô antes de trocar de classe.`;
+    case "classe-desconhecida":
+      return t`Essa classe não existe.`;
     case "mesma-classe":
       return t`Você já é dessa classe.`;
     case "lista-invalida":
       return t`Seleção inválida: marque os itens de novo.`;
     case "in_run":
-      return t`Seu herói está numa dungeon agora.`;
-    case "in_run_item":
-      return t`Durante a corrida o Mercador só vende poção e munição; equipamento, quando ela acabar.`;
+      return t`Seu herói está numa dungeon: isso muda o poder dele e fica para quando a corrida acabar.`;
+    case "in_run_worn":
+      return t`Essa peça está vestida: mexer nela fica para quando a corrida acabar. As da mochila valem agora.`;
     case "run_starting":
       return t`A corrida está largando agora; tente de novo num instante.`;
     case "no_start":

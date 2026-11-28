@@ -34,6 +34,7 @@ import { I18nProvider } from "../../components/i18n";
 import HeroSheet from "../../components/space/game/HeroSheet";
 import LobbyChip from "../../components/space/game/LobbyChip";
 import ChestDialog from "../../components/space/game/ChestDialog";
+import ClassesDialog from "../../components/space/game/ClassesDialog";
 import NpcDialog from "../../components/space/game/NpcDialog";
 import RunChip from "../../components/space/game/RunChip";
 import RunMeter from "../../components/space/game/RunMeter";
@@ -56,6 +57,7 @@ import {
   newUid,
   stateOf,
   stuffBag,
+  withClasses,
 } from "./scenarios";
 
 // Preguiçoso como no app. O markdown do app tem um ciclo de import que só fecha entrando pelo
@@ -75,7 +77,8 @@ type Screen =
   | "map"
   | "news"
   | "arsenal"
-  | "bau";
+  | "bau"
+  | "classes";
 
 /** O quadro de avisos sem o space-server: só o que o painel lê da vista. */
 const NEWS: NewsWire = {
@@ -345,10 +348,45 @@ const SCENARIOS: Scenario[] = [
   },
   {
     id: "banqueiro",
-    label: "Mula (antes Banqueiro)",
+    label: "Mula (transferência)",
     screen: "npc",
     npc: "banqueiro",
     build: () => world(stateOf(mage45())),
+  },
+  {
+    id: "cofre",
+    label: "Banqueiro (cofre da conta)",
+    screen: "npc",
+    npc: "cofre",
+    // O cofre voltou (28/11/2026): da conta, só itens, sem limite.
+    build: () => {
+      const h = stuffBag(mage45(), 20, 41);
+      return world(
+        stateOf({ ...h, bag: h.bag.slice(0, -20), vault: { items: h.bag.slice(-20) } }),
+      );
+    },
+  },
+  {
+    id: "classes",
+    label: "Classes (3 heróis na conta)",
+    screen: "classes",
+    // Um herói por classe (28/11/2026): o mago em uso, guerreiro e padre guardados.
+    build: () => world(stateOf(withClasses(mage45(), ["guerreiro", "padre"]))),
+  },
+  {
+    id: "classes-corrida",
+    label: "Classes na corrida",
+    screen: "classes",
+    build: () =>
+      world(
+        stateOf(withClasses(mage45(), ["guerreiro"]), {
+          run: {
+            id: "lab-run",
+            dungeon: "masmorra-40",
+            ends_at: Date.now() + 10 * 60_000,
+          },
+        }),
+      ),
   },
   {
     id: "mochila-300",
@@ -729,6 +767,15 @@ function Lab() {
                   rpg={ui().rpg}
                   people={PEOPLE}
                   onClose={() => setNpcReq(null)}
+                />
+              )}
+            </Match>
+            <Match when={screen() === "classes" && open() ? w().rpg.hero : null}>
+              {(state) => (
+                <ClassesDialog
+                  link={server}
+                  state={state()}
+                  onClose={() => setOpen(false)}
                 />
               )}
             </Match>

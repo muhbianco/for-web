@@ -6,6 +6,7 @@ import {
   balance as B,
   generateItem,
   materialOf,
+  switchClass,
 } from "@muchat/space-core/game/ot/balance";
 
 import {
@@ -18,6 +19,7 @@ import {
   newRpgHero,
   openDojo,
   rpgDocBytes,
+  runHeroCopy,
   settleRunFitting,
   settleRunHero,
   transferIn,
@@ -176,7 +178,7 @@ test("transferência: sai com a taxa, entra uma vez só, volta inteira se o dest
   assert.equal(c.hero.gold, 5000 - 20);
 });
 
-test("o cofre que saiu (28/11/2026): a leitura traz os itens para a mochila e o ouro para a mão e conta", () => {
+test("o cofre de antes (28/11/2026): o ouro dele vai para a mão; os itens ficam no cofre da conta", () => {
   const d = hero();
   const kept = ring();
   const old = JSON.parse(
@@ -191,12 +193,58 @@ test("o cofre que saiu (28/11/2026): a leitura traz os itens para a mochila e o 
   );
   const r = checkHeroDoc(old);
   assert.ok(r.ok);
-  assert.deepEqual([r.vaultItems, r.vaultGold], [1, 900]);
+  assert.deepEqual([r.vaultGold, r.vaultFit], [900, true]);
   assert.equal(r.doc.hero.gold, 1000);
-  assert.ok(r.doc.hero.bag.some((x) => x.uid === kept.uid));
-  assert.equal("vault" in r.doc.hero, false);
+  assert.deepEqual(r.doc.hero.vault, { items: [kept] });
+  assert.ok(!r.doc.hero.bag.some((x) => x.uid === kept.uid));
   const again = checkHeroDoc(JSON.parse(JSON.stringify(r.doc)));
-  assert.ok(again.ok && again.vaultItems === 0 && again.vaultGold === 0);
+  assert.ok(again.ok && again.vaultGold === 0 && !again.vaultFit);
+});
+
+test("o fim da corrida vai para a classe que correu, mesmo com outra em uso (28/11/2026)", () => {
+  const d = hero("mago");
+  const sw = switchClass(d.hero, "guerreiro", id);
+  assert.ok(sw.ok);
+  const back = switchClass(sw.hero, "mago", id);
+  assert.ok(back.ok);
+  d.hero = back.hero;
+  markRun(d, { id: "r1", dungeon: "cacada-1", ends_at: 5_000, cls: "mago" }, 2_000);
+  // A marca venceu e a pessoa trocou para o guerreiro antes do fechamento.
+  const later = switchClass(d.hero, "guerreiro", id);
+  assert.ok(later.ok);
+  d.hero = later.hero;
+  const r = settleRunHero(
+    d,
+    "r1",
+    {
+      xp: 500,
+      jobXp: 300,
+      gold: 40,
+      items: [ring()],
+      ores: {},
+      stones: 0,
+      potionsUsed: { hp: 0, mp: 0 },
+      ammoUsed: 0,
+    },
+    { potionsUsed: { hp: 0, mp: 0 }, ammoUsed: 0 },
+  );
+  assert.ok(r.ok);
+  assert.equal(d.hero.cls, "guerreiro");
+  assert.deepEqual([d.hero.job, d.hero.jobXp], [1, 0]);
+  assert.equal(d.hero.roster!.mago!.jobXp, 300);
+  // Nível, ouro e itens são da conta.
+  assert.equal(d.hero.xp, 500);
+  assert.equal(d.hero.gold, 40);
+  assert.equal(d.hero.bag.length, 1);
+  assert.equal(d.run, null);
+  assert.equal(checkHeroDoc(JSON.parse(JSON.stringify(d))).ok, true);
+  // A cópia da corrida não leva mochila, cofre nem as outras classes.
+  const copy = runHeroCopy({ ...d.hero, vault: { items: [ring()] } });
+  assert.deepEqual([copy.bag, "roster" in copy, "vault" in copy], [[], false, false]);
+  // O que chega pela Mula pula o id que a conta já tem em qualquer classe.
+  const worn = d.hero.roster!.mago!.equipment.arma!;
+  transferIn(d, { id: "t9", to: "U1", gold: 0, items: [worn], at: 1 });
+  assert.ok(!d.hero.bag.some((x) => x.uid === worn.uid));
 });
 
 test("fim da corrida com o documento cheio (28/11/2026): os itens ficam para trás, XP e ouro entram", () => {

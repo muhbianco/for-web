@@ -23,7 +23,6 @@ import {
   buyAmmo,
   buyCommonItem,
   buyPotions,
-  changeClass,
   createHero,
   discardItem,
   dismantleItem,
@@ -33,6 +32,7 @@ import {
   evolveTier,
   forgeSupreme,
   heroDerived,
+  isWorn,
   heroRunFighter,
   jobXpOf,
   planTransfer,
@@ -54,7 +54,9 @@ import {
   spendSkillPoint,
   startDojo,
   stopDojo,
+  switchClass,
   unequipItem,
+  vaultMoveMany,
   withCleared,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -272,30 +274,33 @@ export class LabServer implements TvLink {
     }
     if (!h) return this.refuse(re, "no_hero", "no_hero");
     const inRun = !!this.world.rpg.hero?.run;
-    const free = [
-      "rpg.run.leave",
-      "rpg.board",
-      "rpg.stats",
-      "rpg.rank",
-      "rpg.chest",
-      "rpg.lobby.leave",
-      "rpg.lobby.loop",
-      "rpg.run.watch",
+    // Na corrida o servidor só segura o que mexe no poder do herói (28/11/2026) e o que abriria
+    // outra corrida; o Ferreiro numa peça vestida também espera.
+    const power = [
+      "rpg.attrs",
+      "rpg.skill.spend",
+      "rpg.skill.slots",
+      "rpg.skill.ai",
+      "rpg.master",
+      "rpg.hero.switch",
+      "rpg.equip",
+      "rpg.unequip",
+      "rpg.dojo.start",
+      "rpg.lobby.create",
+      "rpg.lobby.join",
+      "rpg.lobby.dungeon",
+      "rpg.lobby.start",
     ];
-    // O que o servidor libera na corrida (26/11/2026): vender e comprar consumível no Mercador,
-    // desmontar no Ferreiro; e (27/11/2026) o ouro e o cofre do Banqueiro.
-    const duringRun =
-      t === "rpg.chest.gold" ||
-      t === "rpg.chest.put" ||
-      t === "rpg.chest.take" ||
-      t === "rpg.shop.sell" ||
-      t === "rpg.shop.sell.many" ||
-      (t === "rpg.shop.buy" &&
-        (d.buy as { kind?: string } | undefined)?.kind !== "item") ||
-      t === "rpg.smith.dismantle.many" ||
-      (t === "rpg.smith" && d.action === "desmontar");
-    if (inRun && !free.includes(t) && !duringRun)
+    if (inRun && (power.includes(t) || (t === "rpg.autoequip" && d.apply === true)))
       return this.refuse(re, "in_run", "in_run");
+    const worn = (uid: unknown) => isWorn(h, String(uid));
+    if (
+      inRun &&
+      ((t === "rpg.smith" && d.action !== "desmontar" && worn(d.uid)) ||
+        (t === "rpg.smith.perk" && worn(d.uid)) ||
+        (t === "rpg.smith.supreme" && worn(d.base)))
+    )
+      return this.refuse(re, "in_run_worn", "rpg_invalid");
     const rng = this.rng;
     switch (t) {
       case "rpg.dojo.start": {
@@ -333,8 +338,13 @@ export class LabServer implements TvLink {
               ? respecAttributes(h)
               : respecSkills(h),
         );
-      case "rpg.master.class":
-        return this.apply(re, changeClass(h, d.cls as ClassId));
+      case "rpg.hero.switch":
+        return this.apply(re, switchClass(h, d.cls as ClassId, newUid));
+      case "rpg.vault.many":
+        return this.apply(
+          re,
+          vaultMoveMany(h, d.action as "guardar" | "retirar", d.uids as string[]),
+        );
       case "rpg.equip":
         return this.apply(re, equipItem(h, String(d.uid)));
       case "rpg.unequip":

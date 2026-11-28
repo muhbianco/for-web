@@ -54,7 +54,8 @@ test("os comandos novos passam com os dados certos", () => {
     ["rpg.shop.sell", { npc: "m", uid: "i1", confirm: true }],
     ["rpg.shop.sell.many", { npc: "m", uids: ["i1", "i2"], confirm: true }],
     ["rpg.smith.dismantle.many", { npc: "f", uids: ["i1"] }],
-    ["rpg.master.class", { npc: "mestre-1", cls: "mago" }],
+    ["rpg.hero.switch", { cls: "mago" }],
+    ["rpg.vault.many", { npc: "cofre-1", action: "guardar", uids: ["a", "b"] }],
     ["rpg.smith", { npc: "f", action: "refinar", uid: "i1", protect: true }],
     ["rpg.chest", { chest: "bau-1" }],
     ["rpg.chest.put", { chest: "bau-1", uids: ["i1"], confirm: true }],
@@ -99,9 +100,11 @@ test("dados errados e comandos antigos são recusados; o que não é rpg. passa 
     ["rpg.stats", {}],
     // Os do modelo antigo (D2: sem renascimento; vocação e treino OT saíram).
     ["rpg.vocation", { vocation: 1 }],
-    // O cofre do Banqueiro saiu em 28/11/2026 (mochila sem limite).
+    // O ouro no cofre não voltou com o Banqueiro (28/11/2026: o ouro é da conta), e a troca de classe
+    // saiu do Mestre (virou rpg.hero.switch).
     ["rpg.bank", { npc: "b", gold: -500 }],
-    ["rpg.vault.many", { npc: "b", action: "retirar", uids: ["i1"] }],
+    ["rpg.vault.many", { npc: "b", action: "retirar", uids: [] }],
+    ["rpg.master.class", { npc: "mestre-1", cls: "mago" }],
     // O baú: ouro zero e mais de 40 itens num comando.
     ["rpg.chest.gold", { chest: "bau-1", gold: 0 }],
     [

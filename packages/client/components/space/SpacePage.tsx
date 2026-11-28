@@ -68,6 +68,8 @@ import { SmartTv } from "./SmartTv";
 const TrainingDialog = lazy(() => import("./game/TrainingDialog"));
 const TrainingChip = lazy(() => import("./game/TrainingChip"));
 const HeroSheet = lazy(() => import("./game/HeroSheet"));
+/** As classes da conta (28/11/2026: um herói por classe; o botão ao lado de Herói). */
+const ClassesDialog = lazy(() => import("./game/ClassesDialog"));
 const NpcDialog = lazy(() => import("./game/NpcDialog"));
 const ChestDialog = lazy(() => import("./game/ChestDialog"));
 const NewsPanel = lazy(() => import("./NewsPanel"));
@@ -193,6 +195,7 @@ function ServerSpace(props: { serverId: string }) {
   const [notice, setNotice] = createSignal("");
   // The hero sheet (game stage O7): equipment, backpack, coins.
   const [heroOpen, setHeroOpen] = createSignal(false);
+  const [classesOpen, setClassesOpen] = createSignal(false);
   const [meterOpen, setMeterOpen] = createSignal(false);
   /** O meu grupo, onde quer que esteja. */
   const myGroup = createMemo(() => {
@@ -223,7 +226,9 @@ function ServerSpace(props: { serverId: string }) {
     v.setPrep(
       heroOpen() && ui()?.rpg?.hero
         ? "heroi"
-        : npc && HOLDS.has(npc)
+        : classesOpen() && ui()?.rpg?.hero
+          ? "classes"
+          : npc && HOLDS.has(npc)
           ? (npc as "ferreiro" | "mestre")
           : null,
     );
@@ -626,6 +631,7 @@ function ServerSpace(props: { serverId: string }) {
     if (!u || !v) return false;
     if (u.tvMenu) v.closeTvMenu();
     else if (heroOpen()) setHeroOpen(false);
+    else if (classesOpen()) setClassesOpen(false);
     else if (u.npcRequest) v.closeNpcRequest();
     else if (u.newsRequest) v.closeNewsRequest();
     else if (u.arsenalRequest) v.closeArsenalRequest();
@@ -987,10 +993,27 @@ function ServerSpace(props: { serverId: string }) {
           type="button"
           data-quiet=""
           aria-pressed={heroOpen()}
-          onClick={() => setHeroOpen(!heroOpen())}
+          onClick={() => {
+            setClassesOpen(false);
+            setHeroOpen(!heroOpen());
+          }}
         >
           <Symbol size={16}>shield_person</Symbol>
           {ui()?.rpg?.hero ? t`Herói` : t`Criar herói`}
+        </PromptChip>
+      </Show>
+      <Show when={view() && ui()?.rpg?.hero}>
+        <PromptChip
+          type="button"
+          data-quiet=""
+          aria-pressed={classesOpen()}
+          onClick={() => {
+            setHeroOpen(false);
+            setClassesOpen(!classesOpen());
+          }}
+        >
+          <Symbol size={16}>switch_account</Symbol>
+          {t`Classes`}
         </PromptChip>
       </Show>
       <Show when={view() && ui()?.rpg?.hero?.dojo ? ui()!.rpg : null}>
@@ -1346,6 +1369,27 @@ function ServerSpace(props: { serverId: string }) {
                     myId={client().user?.id ?? null}
                     onClose={() => {
                       view()?.closeTvMenu();
+                      host?.focus();
+                    }}
+                  />
+                </Suspense>
+              )}
+            </Match>
+            <Match
+              when={
+                classesOpen() && view() && ui()?.rpg?.hero
+                  ? ui()!.rpg!.hero
+                  : null
+              }
+            >
+              {(state) => (
+                <Suspense>
+                  <ClassesDialog
+                    link={view()!}
+                    state={state()}
+                    inGroup={!!myGroup()}
+                    onClose={() => {
+                      setClassesOpen(false);
                       host?.focus();
                     }}
                   />

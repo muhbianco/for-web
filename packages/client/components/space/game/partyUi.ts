@@ -38,6 +38,8 @@ export function prepText(what: RpgPrepKind): string {
       return t`na Mula`;
     case "mestre":
       return t`no Mestre da evolução`;
+    case "classes":
+      return t`na tela de Classes`;
   }
 }
 
@@ -52,6 +54,8 @@ export function prepShort(what: RpgPrepKind): string {
       return t`Mula`;
     case "mestre":
       return t`Mestre`;
+    case "classes":
+      return t`Classes`;
   }
 }
 

@@ -1504,6 +1504,16 @@ export const ART: Record<string, ArtDef> = {
       rect(g, 7, t - 9, 3, 2, shade(coat, -0.4));
     },
   },
+  "npc-cofre": {
+    // O Banqueiro (de volta em 28/11/2026): o desenho de antes da Mula, casaco azul e a moeda no peito.
+    tall: 1,
+    draw(g) {
+      npcFigure(g, "#2f4f8f", "#e7c39a");
+      disc(g, 8, g.top + 4, 2, OUTLINE);
+      disc(g, 8, g.top + 4, 1, "#f4c542");
+      dot(g, 8, g.top + 4, "#fff2b0");
+    },
+  },
   "npc-ferreiro": {
     tall: 1,
     draw(g) {

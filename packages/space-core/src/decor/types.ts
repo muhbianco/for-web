@@ -40,7 +40,8 @@ export type Rotation = 0 | 1 | 2 | 3;
 export type InteractionKind = "link" | "note" | "picture" | "frame" | "teleport" | "tv" | "train" | "npc" | "news" | "arsenal" | "chest";
 
 /** Os NPCs do jogo idle (etapa O8). */
-export type NpcKind = "mercador" | "banqueiro" | "mestre" | "ferreiro";
+/** `banqueiro` é a Mula (o id ficou do NPC de antes); o Banqueiro de hoje, com o cofre da conta, é `cofre` (28/11/2026). */
+export type NpcKind = "mercador" | "banqueiro" | "cofre" | "mestre" | "ferreiro";
 
 export interface InteractionConfig {
   /** Shown as the prompt and dialog title. */

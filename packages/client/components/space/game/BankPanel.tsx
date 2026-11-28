@@ -327,7 +327,7 @@ function TransferBox(props: {
           <Confirm
             tone="primary"
             steps={risky() ? 2 : 1}
-            disabled={props.busy || !!props.state.run || !to() || !plan().ok}
+            disabled={props.busy || !to() || !plan().ok}
             label={t`Transferir`}
             confirm={t`Mandar para ${who()}? Não dá para desfazer`}
             confirm2={t`Tem item +7: confirme mais uma vez`}
@@ -350,14 +350,8 @@ function TransferBox(props: {
                 })
             }
           />
-          <Show
-            when={props.state.run}
-            fallback={
-              <Muted>{t`Fica tudo no registro de transferências.`}</Muted>
-            }
-          >
-            <Muted role="note">{t`Transferir fica para quando a corrida acabar.`}</Muted>
-          </Show>
+          {/* Vale na corrida desde 28/11/2026: sai da mochila. */}
+          <Muted>{t`Fica tudo no registro de transferências.`}</Muted>
         </Panel>
       </Show>
     </>

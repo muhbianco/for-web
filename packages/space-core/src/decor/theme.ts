@@ -283,6 +283,12 @@ export const arsenalMark = (zoneKey: string) => `${zoneKey}:arsenal`;
  */
 export const chestMark = (zoneKey: string) => `${zoneKey}:chest`;
 
+/**
+ * Marca em `furnished`: o Banqueiro (de volta em 28/11/2026, com o cofre da conta) já foi para o lado da
+ * Mula desta zona, ou a zona já tinha um. Tirado depois da marca, não volta.
+ */
+export const bankerMark = (zoneKey: string) => `${zoneKey}:cofre`;
+
 /** Em volta da Mula, nesta ordem: embaixo, em cima, à esquerda, à direita, as diagonais e a 2 casas. */
 const BESIDE: [number, number][] = [
   [0, 1],
@@ -388,7 +394,38 @@ export function furnish(ix: MapIndex, state: DecorState, opts: ThemeOptions = {}
       next = { ...next, furnished: [...furnished] };
     }
   }
+  // O Banqueiro de volta (28/11/2026, o dono: "volte o banqueiro pra sala"): uma vez para o lado de cada
+  // Mula, depois do baú, na primeira vaga em volta dela.
+  for (const mule of items.filter((i) => i.item === "npc-banqueiro")) {
+    const key = mule.zone;
+    if (!furnished.has(key) || furnished.has(bankerMark(key))) continue;
+    if (ensureBeside(mule, "npc-cofre", "cofre")) {
+      furnished.add(bankerMark(key));
+      next = { ...next, furnished: [...furnished] };
+    }
+  }
   return next;
+
+  /** O item `item` ao lado de `anchor` (ou a zona já tem um). */
+  function ensureBeside(anchor: DecorInstance, item: string, tag: string): boolean {
+    const key = anchor.zone;
+    if (items.some((i) => i.zone === key && i.item === item)) return true;
+    for (const [dx, dy] of BESIDE) {
+      const inst: DecorInstance = {
+        id: `t-${hash(key).toString(36)}-${tag}`,
+        item,
+        zone: key,
+        x: anchor.x + dx,
+        y: anchor.y + dy,
+        rot: 0,
+      };
+      if (validatePlacement(ctx(), inst) !== null) continue;
+      items.push(inst);
+      next = { ...next, items: [...items] };
+      return true;
+    }
+    return false;
+  }
 
   /** O baú ao lado da Mula `mule` (ou a zona já tem um). */
   function ensureChestBeside(mule: DecorInstance): boolean {

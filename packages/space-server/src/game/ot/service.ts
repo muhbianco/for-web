@@ -35,7 +35,6 @@ import {
   discardItem,
   bossMissing,
   bossRegions,
-  changeClass,
   createVictoryXp,
   dismantleItem,
   dismantleItems,
@@ -56,6 +55,7 @@ import {
   reforgeItem,
   rerollPerk,
   forgeSupreme,
+  isWorn,
   jobXpOf,
   respecAttributes,
   respecSkills,
@@ -68,7 +68,9 @@ import {
   setSkillSlots,
   simulateRun,
   spendSkillPoint,
+  switchClass,
   unequipItem,
+  vaultMoveMany,
   balance as gameBalance,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -108,6 +110,7 @@ import {
   openDojo,
   rpgDocBytes,
   rpgHeroState,
+  runHeroCopy,
   settleRunFitting,
   settleRunHero,
   transferIn,
@@ -130,6 +133,10 @@ import {
   recordOf,
 } from "./records.ts";
 import type { RpgStore } from "./store.ts";
+
+/** `act`: na corrida, só o que mexe no poder do herói espera (28/11/2026). */
+const POWER = true;
+const FREE = false;
 
 /** Taxas do operador (engine nova): só a de XP (`SPACE_GAME_RATES="exp=2"`). */
 export interface RpgRates {
@@ -600,18 +607,19 @@ export class RpgService {
         d: { code, ...(reason ? { reason } : {}) },
       });
     /**
-     * Uma ação do herói, gravada e respondida com o estado: fora da corrida, ou também durante
-     * ela (`duringRun`: o Mercador, 26/11/2026). Nunca no meio de uma largada.
+     * Uma ação do herói, gravada e respondida com o estado. Na corrida, só o que mexe no poder do
+     * herói espera (`POWER`, 28/11/2026); antes era o contrário (tudo esperava, menos o Mercador).
+     * Nunca no meio de uma largada.
      */
     const act = async (
       fn: (d: RpgHeroDoc) => RpgOutcome,
       log?: string,
-      duringRun = false,
+      power = FREE,
     ) => {
       if (this.starting.has(userId))
         return fail("rpg_invalid", "run_starting");
       const out = await this.mutate(userId, null, (d) =>
-        !duringRun && inRun(d, this.now())
+        power && inRun(d, this.now())
           ? { ok: false, reason: "in_run" }
           : fn(d),
       );
@@ -622,6 +630,9 @@ export class RpgService {
         this.log.info(log, { server: host.serverId, user: userId, cmd: cmd.t });
       return this.push(session, out.doc, cmd.id, host);
     };
+    /** Na corrida, a peça vestida não passa pelo Ferreiro (mexe no poder); a da mochila passa. */
+    const wornInRun = (d: RpgHeroDoc, uid: string) =>
+      inRun(d, this.now()) && isWorn(d.hero, uid);
     const near = (instance: string, kind: NpcKind) => {
       const spot = host.npcSpot(session.viewer, instance, kind);
       if (!spot.ok) {
@@ -714,17 +725,25 @@ export class RpgService {
         this.remember(userId, cmd.id);
         return this.push(session, out.doc, cmd.id, host);
       }
+      // Na corrida (28/11/2026, o dono: "não quero mais bloqueio pra nada enquanto uma corrida
+      // acontece, exceção para as coisas que mexem no poder do herói"): atributos, habilidades,
+      // equipar e tirar, o Mestre, a troca de classe e o Ferreiro numa peça vestida esperam (`POWER`).
+      // O resto (mochila, cofre, Mercador, Mula, poções) vale: a corrida saiu com o herói da largada.
       case "rpg.attrs":
-        return act((d) => apply(d, raiseAttributes(d.hero, cmd.d.add)));
+        return act((d) => apply(d, raiseAttributes(d.hero, cmd.d.add)), undefined, POWER);
       case "rpg.skill.spend":
-        return act((d) =>
-          apply(d, spendSkillPoint(d.hero, cmd.d.skill, cmd.d.target)),
+        return act(
+          (d) => apply(d, spendSkillPoint(d.hero, cmd.d.skill, cmd.d.target)),
+          undefined,
+          POWER,
         );
       case "rpg.skill.slots":
-        return act((d) => apply(d, setSkillSlots(d.hero, cmd.d.slots)));
+        return act((d) => apply(d, setSkillSlots(d.hero, cmd.d.slots)), undefined, POWER);
       case "rpg.skill.ai":
-        return act((d) =>
-          apply(d, setSkillAi(d.hero, cmd.d.skill, cmd.d.conditions)),
+        return act(
+          (d) => apply(d, setSkillAi(d.hero, cmd.d.skill, cmd.d.conditions)),
+          undefined,
+          POWER,
         );
       case "rpg.master": {
         if (!near(cmd.d.npc, "mestre")) return;
@@ -739,38 +758,57 @@ export class RpgService {
                   : respecSkills(d.hero),
             ),
           "rpg master",
+          POWER,
         );
       }
-      case "rpg.master.class": {
-        if (!near(cmd.d.npc, "mestre")) return;
+      case "rpg.hero.switch": {
+        // Um herói por classe (28/11/2026): a tela Classes troca de qualquer lugar do Espaço. O treino
+        // no Dojô fecha antes (credita a classe que treinava, com os colegas), como na largada.
         const from = (await this.load(userId))?.hero.cls;
+        const peers = host.trainingPeers(userId);
+        let created = false;
+        let closed = false;
         await act(
-          (d) => apply(d, changeClass(d.hero, cmd.d.cls)),
-          "rpg class changed",
+          (d) => {
+            closed = closeDojo(d, now, peers);
+            const r = switchClass(d.hero, cmd.d.cls, randomUUID);
+            if (r.ok) created = r.created;
+            return apply(d, r);
+          },
+          undefined,
+          POWER,
         );
+        if (closed) host.setTraining(userId, null);
         const doc = await this.load(userId);
         if (doc && doc.hero.cls === cmd.d.cls && from !== cmd.d.cls) {
-          this.log.info("rpg class change", {
+          this.log.info("rpg hero switch", {
             server: host.serverId,
             user: userId,
             from,
             to: cmd.d.cls,
-            level: doc.hero.level,
+            created,
+            // `level` é o campo do log (info/warn): o nível do herói vai em outro nome.
+            hero_level: doc.hero.level,
           });
           host.lobbyHero(userId, doc.hero.cls, doc.hero.level);
         }
         return;
       }
       case "rpg.equip":
-        return act((d) => apply(d, equipItem(d.hero, cmd.d.uid)));
+        return act((d) => apply(d, equipItem(d.hero, cmd.d.uid)), undefined, POWER);
       case "rpg.unequip":
-        return act((d) => apply(d, unequipItem(d.hero, cmd.d.slot)));
+        return act((d) => apply(d, unequipItem(d.hero, cmd.d.slot)), undefined, POWER);
       case "rpg.autoequip":
-        return act((d) => {
-          if (cmd.d.on !== undefined)
-            d.hero = { ...d.hero, autoEquip: cmd.d.on };
-          return cmd.d.apply ? apply(d, autoEquipBag(d.hero)) : { ok: true };
-        });
+        // Ligar e desligar o "escolher o melhor" vale na corrida; aplicar troca o que está vestido.
+        return act(
+          (d) => {
+            if (cmd.d.on !== undefined)
+              d.hero = { ...d.hero, autoEquip: cmd.d.on };
+            return cmd.d.apply ? apply(d, autoEquipBag(d.hero)) : { ok: true };
+          },
+          undefined,
+          cmd.d.apply ? POWER : FREE,
+        );
       case "rpg.discard":
         return act((d) => apply(d, discardItem(d.hero, cmd.d.uid)));
       case "rpg.supplies":
@@ -784,95 +822,87 @@ export class RpgService {
         if (!near(cmd.d.npc, "mercador")) return;
         const b = cmd.d.buy;
         const roll = drawn();
-        // Na corrida o Mercador vende só consumível (poção e munição: valem a partir da próxima,
-        // porque a corrida já saiu calculada); item novo, só depois (26/11/2026).
-        if (b.kind === "item")
-          return act(
-            (d) =>
-              inRun(d, this.now())
-                ? { ok: false, reason: "in_run_item" }
-                : apply(d, buyCommonItem(d.hero, b.base, randomUUID, roll())),
-            undefined,
-            true,
-          );
-        return act(
-          (d) =>
-            apply(
-              d,
-              b.kind === "pocao"
+        // Item novo vai para a mochila e vale na corrida desde 28/11/2026 (antes, só consumível).
+        return act((d) =>
+          apply(
+            d,
+            b.kind === "item"
+              ? buyCommonItem(d.hero, b.base, randomUUID, roll())
+              : b.kind === "pocao"
                 ? buyPotions(d.hero, b.type, b.size, b.count)
                 : buyAmmo(d.hero, b.grade, b.packs),
-            ),
-          undefined,
-          true,
+          ),
         );
       }
       case "rpg.shop.sell": {
         if (!near(cmd.d.npc, "mercador")) return;
-        // Vender da mochila vale na corrida: abre espaço para o loot que vem no fim. O que está
-        // equipado não sai (a corrida usa a cópia do herói da largada).
-        return act(
-          (d) => apply(d, sellItem(d.hero, cmd.d.uid, cmd.d.confirm ?? false)),
-          undefined,
-          true,
+        // Da mochila: o que está vestido não se vende.
+        return act((d) =>
+          apply(d, sellItem(d.hero, cmd.d.uid, cmd.d.confirm ?? false)),
         );
       }
       case "rpg.shop.sell.many": {
         if (!near(cmd.d.npc, "mercador")) return;
-        return act(
-          (d) => apply(d, sellItems(d.hero, cmd.d.uids, cmd.d.confirm ?? false)),
-          undefined,
-          true,
+        return act((d) =>
+          apply(d, sellItems(d.hero, cmd.d.uids, cmd.d.confirm ?? false)),
         );
       }
       case "rpg.smith.dismantle.many": {
         if (!near(cmd.d.npc, "ferreiro")) return;
-        return act(
-          (d) => apply(d, dismantleItems(d.hero, cmd.d.uids)),
-          "rpg smith",
-          true,
-        );
+        return act((d) => apply(d, dismantleItems(d.hero, cmd.d.uids)), "rpg smith");
       }
       case "rpg.smith": {
         if (!near(cmd.d.npc, "ferreiro")) return;
         const roll = drawn();
-        // Desmontar vale na corrida, como vender no Mercador: o que está vestido não desmonta e a
-        // corrida usa a cópia do herói da largada. Refinar e reforjar, só depois (26/11/2026).
+        // Refinar e reforjar a peça vestida mexem no poder e esperam a corrida; da mochila, valem
+        // (28/11/2026). Desmontar é só da mochila.
         return act(
           (d) =>
-            apply(
-              d,
-              cmd.d.action === "refinar"
-                ? refineItem(d.hero, cmd.d.uid, roll(), cmd.d.protect ?? false)
-                : cmd.d.action === "reforjar"
-                  ? reforgeItem(d.hero, cmd.d.uid, roll())
-                  : dismantleItem(d.hero, cmd.d.uid),
-            ),
+            cmd.d.action !== "desmontar" && wornInRun(d, cmd.d.uid)
+              ? { ok: false, reason: "in_run_worn" }
+              : apply(
+                  d,
+                  cmd.d.action === "refinar"
+                    ? refineItem(d.hero, cmd.d.uid, roll(), cmd.d.protect ?? false)
+                    : cmd.d.action === "reforjar"
+                      ? reforgeItem(d.hero, cmd.d.uid, roll())
+                      : dismantleItem(d.hero, cmd.d.uid),
+                ),
           "rpg smith",
-          cmd.d.action === "desmontar",
         );
       }
       case "rpg.smith.perk": {
         if (!near(cmd.d.npc, "ferreiro")) return;
         const roll = drawn();
-        // O perk muda a skill do herói: como refinar e reforjar, só fora da corrida.
+        // O perk muda a skill: na peça vestida, só depois da corrida; na da mochila, já.
         return act(
           (d) =>
-            apply(d, rerollPerk(d.hero, cmd.d.uid, cmd.d.slot ?? 0, roll())),
+            wornInRun(d, cmd.d.uid)
+              ? { ok: false, reason: "in_run_worn" }
+              : apply(d, rerollPerk(d.hero, cmd.d.uid, cmd.d.slot ?? 0, roll())),
           "rpg smith",
         );
       }
       case "rpg.smith.supreme": {
         if (!near(cmd.d.npc, "ferreiro")) return;
         const roll = drawn();
-        // A Suprema muda a arma (e as skills, pelo 2º perk): como refinar, só fora da corrida.
+        // A Suprema muda a arma: com a base vestida, só depois da corrida (as outras saem da mochila).
         return act(
           (d) =>
-            apply(d, forgeSupreme(d.hero, cmd.d.base, cmd.d.uids, roll())),
+            wornInRun(d, cmd.d.base)
+              ? { ok: false, reason: "in_run_worn" }
+              : apply(d, forgeSupreme(d.hero, cmd.d.base, cmd.d.uids, roll())),
           "rpg smith",
         );
       }
-      // O cofre do Banqueiro saiu em 28/11/2026 (mochila sem limite); ficou a transferência, com a Mula.
+      // O Banqueiro (de volta em 28/11/2026): o cofre da conta, só de itens. Vale na corrida.
+      case "rpg.vault.many": {
+        if (!near(cmd.d.npc, "cofre")) return;
+        return act((d) =>
+          apply(d, vaultMoveMany(d.hero, cmd.d.action, cmd.d.uids)),
+        );
+      }
+      // A Mula: a transferência para outra pessoa. Vale na corrida desde 28/11/2026.
       case "rpg.bank.transfer": {
         if (!near(cmd.d.npc, "banqueiro")) return;
         // Para quem está neste Espaço agora e já tem herói.
@@ -1329,7 +1359,8 @@ export class RpgService {
       if (inRun(d, now))
         return { ok: false, code: "rpg_invalid", reason: "in_run" };
     }
-    const heroes = docs.map((d) => d!.hero);
+    // A cópia que luta (e que a corrida guarda): sem mochila, cofre e as outras classes.
+    const heroes = docs.map((d) => runHeroCopy(d!.hero));
     const fighters = heroes.map((h) => heroRunFighter(h));
     const seed = randomInt(0, 0xffff_ffff);
     const result = simulateRun(dungeon, fighters, {
@@ -1393,12 +1424,12 @@ export class RpgService {
     host.lobbyRunning(res.lobby.id, doc._id);
     const mark = { id: doc._id, dungeon: dungeon.id, ends_at: doc.ends_at };
     await Promise.all(
-      members.map(async (m) => {
+      members.map(async (m, i) => {
         const job = async () => {
           // O treino que a corrida fecha leva o bônus dos colegas (antes fechava com 0).
           const peers = host.trainingPeers(m.user_id);
           const out = await this.mutate(m.user_id, null, (d) =>
-            markRun(d, mark, this.now(), peers),
+            markRun(d, { ...mark, cls: heroes[i]!.cls }, this.now(), peers),
           );
           if (out && "doc" in out) {
             host.setTraining(m.user_id, null);
@@ -2208,8 +2239,7 @@ export class RpgService {
     if (
       checked.gearMoved > 0 ||
       checked.itemsRescaled > 0 ||
-      checked.vaultItems > 0 ||
-      checked.vaultGold > 0
+      checked.vaultFit
     )
       doc = await this.saveGearFit(doc, checked);
     doc = await this.fitSkills(doc);
@@ -2290,7 +2320,6 @@ export class RpgService {
     fit: {
       gearMoved: number;
       itemsRescaled: number;
-      vaultItems: number;
       vaultGold: number;
     },
   ): Promise<RpgHeroDoc> {
@@ -2300,7 +2329,6 @@ export class RpgService {
       user: doc._id,
       moved: fit.gearMoved,
       rescaled: fit.itemsRescaled,
-      vault_items: fit.vaultItems,
       vault_gold: fit.vaultGold,
       saved,
     });

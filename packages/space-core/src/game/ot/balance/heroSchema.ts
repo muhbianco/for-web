@@ -18,8 +18,10 @@ import {
   type OwnedItem,
   balanceHero,
   fitItemRules,
+  fitVault,
   fitWornGear,
-  mergeVault,
+  heroAs,
+  rosterClasses,
 } from "./hero.ts";
 import { MATERIALS } from "./items/generate.ts";
 import { LEGENDARIES } from "./items/legendary.ts";
@@ -96,11 +98,8 @@ const stats = z.object({
 });
 const materials = z.partialRecord(z.enum(MATERIALS), count);
 
-export const heroV5Schema = z.object({
-  v: z.literal(HERO_VERSION),
-  cls: z.enum(CLASS_IDS),
-  level: z.number().int().min(1).max(500),
-  xp: count,
+/** O que é de cada classe (28/11/2026): o da classe em uso fica no herói; o das outras, em `roster`. */
+const classState = {
   job: z.number().int().min(1).max(150),
   jobXp: count,
   proficiency: z.number().int().min(1).max(5000),
@@ -122,6 +121,15 @@ export const heroV5Schema = z.object({
     resets: z.number().int().min(0),
   }),
   equipment: z.record(z.string(), item),
+};
+
+export const heroV5Schema = z.object({
+  v: z.literal(HERO_VERSION),
+  cls: z.enum(CLASS_IDS),
+  level: z.number().int().min(1).max(500),
+  xp: count,
+  ...classState,
+  roster: z.partialRecord(z.enum(CLASS_IDS), z.object(classState)).optional(),
   // Sem teto desde 28/11/2026 (mochila sem limite): o limite físico é o do documento no servidor.
   bag: z.array(item),
   gold: count,
@@ -137,12 +145,13 @@ export const heroV5Schema = z.object({
   ores: materials,
   essence: count,
   stones: count,
-  // Legado (o cofre saiu em 28/11/2026): só o herói gravado antes traz; a leitura junta na mochila.
+  // O cofre da conta (de volta em 28/11/2026, só itens). `gold` e `expansions` são do cofre de antes:
+  // a leitura leva o ouro para a mão (`fitVault`).
   vault: z
     .object({
-      gold: count,
       items: z.array(item),
-      expansions: z.number().int().min(0).max(100),
+      gold: count.optional(),
+      expansions: z.number().int().min(0).max(100).optional(),
     })
     .optional(),
   supplies: z.object({
@@ -162,13 +171,18 @@ export type HeroCheck =
       gearMoved: number;
       /** Itens levados para a faixa de afixo de agora por `fitGear` (D64). */
       itemsRescaled: number;
-      /** O que veio do cofre que saiu (28/11/2026): itens e ouro. */
-      vaultItems: number;
+      /** O ouro do cofre de antes que foi para a mão (`fitVault`, 28/11/2026). */
       vaultGold: number;
+      /** O cofre de antes mudou de forma (ouro ou ampliação saíram): o servidor grava. */
+      vaultFit: boolean;
     }
   | { ok: false; reason: string };
 
-/** Confere forma e coerência (pontos, slots, cofre, ids únicos, o que está vestido cabe). */
+/**
+ * Confere forma e coerência de cada classe da conta (pontos de atributo pelo nível, de skill pelo job,
+ * o que está vestido cabe), as classes guardadas sem a classe em uso e os ids únicos em tudo o que a
+ * conta tem (o vestido de cada classe, a mochila e o cofre).
+ */
 export function checkHero(
   doc: unknown,
   B: Balance = gameBalance,
@@ -184,29 +198,48 @@ export function checkHero(
   const p = heroV5Schema.safeParse(doc);
   if (!p.success)
     return { ok: false, reason: `forma: ${p.error.issues[0]?.path.join(".")}` };
-  // O cofre que saiu (28/11/2026) vem para a mochila antes das outras correções de leitura.
-  const merged = opts.fitGear
-    ? mergeVault(p.data as unknown as HeroV5)
-    : { hero: p.data as unknown as HeroV5, items: 0, gold: 0 };
+  const read = p.data as unknown as HeroV5;
+  if (read.roster?.[read.cls])
+    return { ok: false, reason: "classe em uso também guardada" };
+  // O cofre de antes (ouro na mão) e as regras de item de agora, antes de conferir.
+  const vault = opts.fitGear ? fitVault(read) : { hero: read, gold: 0 };
   const rules = opts.fitGear
-    ? fitItemRules(merged.hero, B)
-    : { hero: merged.hero, rescaled: 0 };
+    ? fitItemRules(vault.hero, B)
+    : { hero: vault.hero, rescaled: 0 };
   const fit = opts.fitGear
     ? fitWornGear(rules.hero, B)
     : { hero: rules.hero, moved: [] };
   const h = fit.hero;
-  if (!validAllocation(h.level, h.attrs, B))
-    return { ok: false, reason: "atributos acima dos pontos do nível" };
-  if (skillPointsSpent(h.skills) > skillPoints(h.job, B))
-    return { ok: false, reason: "skills acima dos pontos do job" };
   const uids = [
-    ...Object.values(h.equipment).map((x) => x!.uid),
     ...h.bag.map((x) => x.uid),
+    ...(h.vault?.items ?? []).map((x) => x.uid),
   ];
+  for (const cls of [h.cls, ...rosterClasses(h)]) {
+    const c = heroAs(h, cls)!;
+    const bad = classProblem(c, B);
+    if (bad) return { ok: false, reason: cls === h.cls ? bad : `${cls}: ${bad}` };
+    uids.push(...Object.values(c.equipment).map((x) => x!.uid));
+  }
   if (new Set(uids).size !== uids.length)
     return { ok: false, reason: "item repetido" };
+  return {
+    ok: true,
+    hero: h,
+    gearMoved: fit.moved.length,
+    itemsRescaled: rules.rescaled,
+    vaultGold: vault.gold,
+    vaultFit: vault.hero !== read,
+  };
+}
+
+/** O que está errado na classe em uso de `h` (pontos e o que veste), ou `null`. */
+function classProblem(h: HeroV5, B: Balance): string | null {
+  if (!validAllocation(h.level, h.attrs, B))
+    return "atributos acima dos pontos do nível";
+  if (skillPointsSpent(h.skills) > skillPoints(h.job, B))
+    return "skills acima dos pontos do job";
   for (const [slot, it] of Object.entries(h.equipment)) {
-    if (!it || it.slot !== slot) return { ok: false, reason: `slot ${slot}` };
+    if (!it || it.slot !== slot) return `slot ${slot}`;
     const others = { ...h.equipment } as Record<string, unknown>;
     delete others[slot];
     const err = cannotEquip(
@@ -215,15 +248,7 @@ export function checkHero(
       B,
     );
     // O requisito de nível vale para vestir, não para continuar vestido.
-    if (err && err !== "nivel-baixo")
-      return { ok: false, reason: `${slot}: ${err}` };
+    if (err && err !== "nivel-baixo") return `${slot}: ${err}`;
   }
-  return {
-    ok: true,
-    hero: h,
-    gearMoved: fit.moved.length,
-    itemsRescaled: rules.rescaled,
-    vaultItems: merged.items,
-    vaultGold: merged.gold,
-  };
+  return null;
 }

@@ -19,6 +19,7 @@ import {
   raiseAttributes,
   skillOf,
   spendSkillPoint,
+  switchClass,
 } from "@muchat/space-core/game/ot/balance";
 
 import { pending, suggestRaise } from "../../components/space/game/heroModel";
@@ -306,4 +307,18 @@ export function boardRuns(): RpgBoardRun[] {
       ],
     },
   ];
+}
+
+/**
+ * A conta com outras classes guardadas (28/11/2026, um herói por classe): cria cada uma (job 1, kit
+ * inicial) e volta para a classe de `h`.
+ */
+export function withClasses(h: HeroV5, classes: ClassId[]): HeroV5 {
+  let cur = h;
+  for (const c of classes) {
+    const r = switchClass(cur, c, newUid);
+    if (r.ok) cur = r.hero;
+  }
+  const back = switchClass(cur, h.cls, newUid);
+  return back.ok ? back.hero : cur;
 }

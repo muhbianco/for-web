@@ -16,7 +16,6 @@ import {
   buyAmmo,
   buyCommonItem,
   buyPotions,
-  changeClass,
   createHero,
   discardItem,
   dismantleItem,
@@ -24,8 +23,10 @@ import {
   equipItem,
   evolveTier,
   fitItemRules,
-  mergeVault,
+  fitVault,
   fitWornGear,
+  heroAs,
+  onClass,
   heroRunFighter,
   raiseAttributes,
   refineItem,
@@ -36,7 +37,9 @@ import {
   setBelt,
   startDojo,
   stopDojo,
+  switchClass,
   unequipItem,
+  vaultMoveMany,
 } from "./hero.ts";
 import { generateItem, materialOf } from "./items/generate.ts";
 import { stoneMatters } from "./items/smith.ts";
@@ -223,7 +226,7 @@ test("Ferreiro: refino cobra ouro e minério, a Pedra só se gasta no +8 a +10; 
   assert.equal(ok(discardItem({ ...h }, sword.uid)).hero.bag.length, 0);
 });
 
-test("o cofre saiu (28/11/2026): a leitura traz os itens para a mochila e o ouro para a mão, uma vez", () => {
+test("o cofre do Banqueiro voltou (28/11/2026): da conta e só de itens; o ouro do cofre de antes vai para a mão, uma vez", () => {
   const ring = own({ slot: "anel" });
   const kept = own({ slot: "anel" }, 50, "raro");
   const old = {
@@ -232,28 +235,49 @@ test("o cofre saiu (28/11/2026): a leitura traz os itens para a mochila e o ouro
     bag: [ring],
     vault: { gold: 500, items: [kept], expansions: 2 },
   } as HeroV5;
-  const m = mergeVault(old);
-  assert.deepEqual([m.items, m.gold], [1, 500]);
-  assert.equal(m.hero.gold, 1500);
-  assert.deepEqual(
-    m.hero.bag.map((x) => x.uid),
-    [ring.uid, kept.uid],
-  );
-  assert.equal("vault" in m.hero, false);
-  // Uma vez só: sem cofre, nada muda.
-  assert.deepEqual(mergeVault(m.hero), { hero: m.hero, items: 0, gold: 0 });
-  // A leitura do servidor faz o mesmo e conta.
+  const f = fitVault(old);
+  assert.equal(f.gold, 500);
+  assert.equal(f.hero.gold, 1500);
+  assert.deepEqual(f.hero.vault, { items: [kept] });
+  // Uma vez só: na forma de agora, nada muda.
+  assert.deepEqual(fitVault(f.hero), { hero: f.hero, gold: 0 });
+  // A leitura do servidor faz o mesmo e avisa para gravar; os itens ficam no cofre.
   const read = checkHero(JSON.parse(JSON.stringify(old)), B, { fitGear: true });
-  assert.ok(read.ok && read.vaultItems === 1 && read.vaultGold === 500);
-  assert.ok(read.ok && read.hero.bag.length === 2 && !("vault" in read.hero));
-  // A mochila não tem limite: 300 itens passam no esquema.
+  assert.ok(read.ok && read.vaultGold === 500 && read.vaultFit);
+  assert.ok(read.ok && read.hero.bag.length === 1 && read.hero.vault?.items.length === 1);
+  // Guardar e retirar: tudo ou nada.
+  const g = ok(vaultMoveMany(f.hero, "guardar", [ring.uid]));
+  assert.deepEqual(g.hero.bag, []);
+  assert.deepEqual(
+    g.hero.vault!.items.map((x) => x.uid),
+    [kept.uid, ring.uid],
+  );
+  assert.deepEqual(vaultMoveMany(g.hero, "guardar", [ring.uid]), {
+    ok: false,
+    error: "item-nao-encontrado",
+  });
+  assert.deepEqual(vaultMoveMany(g.hero, "retirar", [kept.uid, kept.uid]), {
+    ok: false,
+    error: "lista-invalida",
+  });
+  const t = ok(vaultMoveMany(g.hero, "retirar", [kept.uid, ring.uid]));
+  assert.equal(t.hero.bag.length, 2);
+  assert.deepEqual(t.hero.vault, { items: [] });
+  assert.deepEqual(vaultMoveMany(createHero("mago", id), "retirar", ["x"]), {
+    ok: false,
+    error: "item-nao-encontrado",
+  });
+  // Sem limite: 300 itens na mochila e 300 no cofre passam no esquema.
   const big: HeroV5 = {
-    ...m.hero,
+    ...t.hero,
     bag: Array.from({ length: 300 }, () => own({ slot: "anel" }, 50, "raro")),
+    vault: {
+      items: Array.from({ length: 300 }, () => own({ slot: "anel" }, 50, "raro")),
+    },
   };
   assert.equal(checkHero(big).ok, true);
-  // O mesmo item na mochila e no cofre antigo: recusa (nada é consertado em silêncio).
-  const dup = { ...old, vault: { gold: 0, items: [ring], expansions: 0 } };
+  // O mesmo item na mochila e no cofre: recusa (nada é consertado em silêncio).
+  const dup = { ...old, vault: { items: [ring] } };
   assert.match(
     (checkHero(JSON.parse(JSON.stringify(dup)), B, { fitGear: true }) as { reason: string }).reason,
     /item repetido/,
@@ -361,8 +385,8 @@ test("o herói salvo passa na conferência; documento torto volta com o motivo (
         hero: back,
         gearMoved: 0,
         itemsRescaled: 0,
-        vaultItems: 0,
         vaultGold: 0,
+        vaultFit: false,
       },
       cls,
     );
@@ -470,7 +494,8 @@ test("D64: o herói de antes da faixa por raridade tem os afixos de épico e len
   assert.ok(read.ok && read.itemsRescaled === 3 && read.hero.itemRules === 1);
 });
 
-test("Mestre: trocar de classe zera job e Proficiência; nível, XP, ouro e itens ficam; o que não veste vai para a mochila", () => {
+test("um herói por classe (28/11/2026): nível, ouro, mochila e cofre são da conta; job, proficiência, atributos, skills e o kit vestido são de cada classe", () => {
+  const ring = own({ slot: "anel" }, 1, "raro");
   const g: HeroV5 = {
     ...createHero("guerreiro", id),
     level: 40,
@@ -482,44 +507,136 @@ test("Mestre: trocar de classe zera job e Proficiência; nível, XP, ouro e iten
     gold: 777,
     attrs: { FOR: 60, AGI: 1, VIT: 40, INT: 1, DES: 20, SOR: 1 },
     attrResets: 1,
+    bag: [ring],
+    autoEquip: false,
   };
-  const before = Object.values(g.equipment).filter(Boolean) as OwnedItem[];
-  const r = ok(changeClass(g, "mago"));
-  const h = r.hero;
-  assert.equal(h.cls, "mago");
-  assert.deepEqual([h.level, h.xp, h.gold], [40, 12_345, 777]);
+  const uidsOf = (e: HeroV5["equipment"]) =>
+    Object.values(e)
+      .map((x) => x!.uid)
+      .sort();
+  const kit = uidsOf(g.equipment);
+  const r = ok(switchClass(g, "mago", id));
+  assert.equal(r.created, true);
+  const m = r.hero;
+  assert.equal(m.cls, "mago");
+  assert.deepEqual([m.level, m.xp, m.gold], [40, 12_345, 777]);
   assert.deepEqual(
-    [h.job, h.jobXp, h.proficiency, h.proficiencyXp],
-    [1, 0, 1, 0],
+    [m.job, m.jobXp, m.proficiency, m.proficiencyXp, m.attrResets],
+    [1, 0, 1, 0, 0],
   );
-  // Os pontos de atributo voltam livres sem gastar a redistribuição.
-  assert.deepEqual(h.attrs, resetAllocation(B));
-  assert.equal(h.attrResets, 1);
-  ok(raiseAttributes(h, { INT: 10 }));
-  assert.deepEqual(h.skills, freshHeroSkills("mago"));
-  // Nada se perde: o que a classe nova não veste está na mochila.
-  const worn = Object.values(h.equipment).filter(Boolean) as OwnedItem[];
-  for (const it of worn) assert.equal(cannotEquip(balanceHero(h), it, B), null);
-  const mine = new Set([...worn, ...h.bag].map((x) => x.uid));
-  for (const it of before) assert.ok(mine.has(it.uid), it.slot);
-  assert.equal(mine.size, before.length);
-  assert.ok(r.unequipped > 0);
-  assert.equal(r.unequipped, before.length - worn.length);
+  // Os atributos da classe nova nascem livres, com o orçamento do nível da conta.
+  assert.deepEqual(m.attrs, resetAllocation(B));
+  ok(raiseAttributes(m, { INT: 10 }));
+  assert.deepEqual(m.skills, freshHeroSkills("mago"));
+  // A classe nova veste o kit do herói novo; o do guerreiro fica guardado nele, sem passar pela mochila.
+  for (const it of Object.values(m.equipment))
+    assert.equal(cannotEquip(balanceHero(m), it!, B), null);
+  assert.deepEqual(
+    m.bag.map((x) => x.uid),
+    [ring.uid],
+  );
+  assert.deepEqual(uidsOf(m.roster!.guerreiro!.equipment), kit);
+  assert.equal(checkHero(JSON.parse(JSON.stringify(m))).ok, true);
 
-  assert.deepEqual(changeClass(h, "mago"), {
+  // O nível sobe para a conta; o job, para a classe que correu.
+  const ran = ok(
+    applyRun(m, {
+      xp: 1_000_000,
+      jobXp: 1_000_000,
+      gold: 0,
+      items: [],
+      ores: {},
+      stones: 0,
+      potionsUsed: { hp: 0, mp: 0 },
+      ammoUsed: 0,
+    }),
+  ).hero;
+  assert.ok(ran.level > 40 && ran.job > 1);
+  const back = ok(switchClass(ran, "guerreiro", id));
+  assert.equal(back.created, false);
+  assert.deepEqual(
+    [
+      back.hero.level,
+      back.hero.job,
+      back.hero.proficiency,
+      back.hero.attrs.FOR,
+      back.hero.attrResets,
+    ],
+    [ran.level, 25, 300, 60, 1],
+  );
+  assert.deepEqual(uidsOf(back.hero.equipment), kit);
+  assert.equal(back.hero.roster!.mago!.job, ran.job);
+  assert.equal(back.hero.roster!.guerreiro, undefined);
+  assert.equal(checkHero(JSON.parse(JSON.stringify(back.hero))).ok, true);
+  // De volta ao mago: o mesmo de antes, sem kit novo.
+  const again = ok(switchClass(back.hero, "mago", id));
+  assert.equal(again.created, false);
+  assert.deepEqual(again.hero.equipment, ran.equipment);
+
+  // `onClass`: o fim de uma corrida que saiu com outra classe vai para ela, e a classe em uso fica.
+  const credited = onClass(back.hero, "mago", (x) => ({
+    ...x,
+    jobXp: x.jobXp + 1,
+  }));
+  assert.equal(credited.cls, "guerreiro");
+  assert.equal(credited.job, 25);
+  assert.equal(credited.roster!.mago!.jobXp, ran.jobXp + 1);
+  assert.equal(heroAs(credited, "druida"), null);
+  assert.equal(heroAs(credited, "mago")!.cls, "mago");
+
+  assert.deepEqual(switchClass(m, "mago", id), {
     ok: false,
     error: "mesma-classe",
   });
-  assert.deepEqual(changeClass(ok(startDojo(h, 0)).hero, "guerreiro"), {
+  assert.deepEqual(switchClass(ok(startDojo(m, 0)).hero, "druida", id), {
     ok: false,
     error: "treinando",
   });
-  // A mochila não tem limite (28/11/2026): trocar de classe com 300 itens nela vai.
-  const full: HeroV5 = {
-    ...g,
-    bag: Array.from({ length: 300 }, () => own({ slot: "anel" })),
+  // O caçador novo ganha flechas quando a conta não tem nenhuma.
+  assert.equal(
+    ok(switchClass({ ...m, ammo: {} }, "cacador", id)).hero.ammo.comum,
+    100,
+  );
+  // Com o "escolher o melhor" ligado, a classe nova passa pela escolha da mochila; nada se perde.
+  const better = own({ slot: "anel" }, 40, "epico");
+  const auto = ok(
+    switchClass({ ...g, autoEquip: true, bag: [better] }, "druida", id),
+  ).hero;
+  const all = [
+    ...Object.values(auto.equipment).map((x) => x!.uid),
+    ...auto.bag.map((x) => x.uid),
+  ];
+  assert.ok(all.includes(better.uid));
+  assert.equal(new Set(all).size, all.length);
+  assert.equal(checkHero(JSON.parse(JSON.stringify(auto))).ok, true);
+
+  // A conferência da leitura olha cada classe guardada.
+  const twice = {
+    ...m,
+    bag: [...m.bag, m.roster!.guerreiro!.equipment.arma!],
   };
-  assert.equal(changeClass(full, "mago").ok, true);
+  assert.match(
+    (checkHero(JSON.parse(JSON.stringify(twice))) as { reason: string }).reason,
+    /item repetido/,
+  );
+  const both = { ...m, roster: { ...m.roster, mago: m.roster!.guerreiro } };
+  assert.match(
+    (checkHero(JSON.parse(JSON.stringify(both))) as { reason: string }).reason,
+    /classe em uso/,
+  );
+  const over = {
+    ...m,
+    roster: {
+      guerreiro: {
+        ...m.roster!.guerreiro!,
+        attrs: { ...m.roster!.guerreiro!.attrs, FOR: 9999 },
+      },
+    },
+  };
+  assert.match(
+    (checkHero(JSON.parse(JSON.stringify(over))) as { reason: string }).reason,
+    /^guerreiro: atributos/,
+  );
 });
 
 test("venda e desmanche em lote: a soma dos itens, numa gravação só, tudo ou nada", () => {

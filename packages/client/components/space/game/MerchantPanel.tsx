@@ -105,16 +105,8 @@ export function MerchantPanel(props: {
         </For>
       </Show>
       <Show when={tab() === "itens"}>
-        <Show when={props.state.run}>
-          <Muted role="note">
-            {t`Durante a corrida o Mercador só vende poção e munição. Equipamento, quando ela acabar.`}
-          </Muted>
-        </Show>
-        <Commons
-          state={props.state}
-          busy={cmd.busy() || !!props.state.run}
-          onBuy={buy}
-        />
+        {/* Na corrida também (28/11/2026): o item novo vai para a mochila. */}
+        <Commons state={props.state} busy={cmd.busy()} onBuy={buy} />
       </Show>
       <Show when={tab() === "vender"}>
         <Sell

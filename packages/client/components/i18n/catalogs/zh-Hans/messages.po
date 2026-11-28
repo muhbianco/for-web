@@ -233,14 +233,15 @@ msgid "{0} corridas rolando"
 msgstr ""
 
 #. placeholder {0}: bag().length
+#. placeholder {0}: bagList().length
 #. placeholder {0}: list().length
-#. placeholder {0}: props.value
 #. placeholder {1}: h().bag.length
 #. placeholder {1}: items().length
 #. placeholder {1}: props.max
 #: components/space/game/ChestDialog.tsx
 #: components/space/game/GearPanel.tsx
 #: components/space/game/SkillsPanel.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "{0} de {1}"
 msgstr ""
 
@@ -259,6 +260,11 @@ msgstr ""
 #. placeholder {0}: n()
 #: components/space/game/SmithPanel.tsx
 msgid "{0} de {need}: pronto"
+msgstr ""
+
+#. placeholder {0}: todo()!.skillPoints
+#: components/space/game/ClassesDialog.tsx
+msgid "{0} de habilidade"
 msgstr ""
 
 #. placeholder {0}: pct(s().chance)
@@ -394,6 +400,11 @@ msgstr ""
 #~ msgstr ""
 
 #. placeholder {0}: uids.length
+#: components/space/game/VaultPanel.tsx
+msgid "{0} itens na mochila."
+msgstr ""
+
+#. placeholder {0}: uids.length
 #: components/space/game/ChestDialog.tsx
 msgid "{0} itens na sua mochila."
 msgstr ""
@@ -406,6 +417,11 @@ msgstr ""
 #. placeholder {0}: uids.length
 #: components/space/game/ChestDialog.tsx
 msgid "{0} itens no baú. Qualquer pessoa do servidor pode pegar."
+msgstr ""
+
+#. placeholder {0}: uids.length
+#: components/space/game/VaultPanel.tsx
+msgid "{0} itens no cofre."
 msgstr ""
 
 #. placeholder {0}: props.row.count
@@ -466,6 +482,12 @@ msgstr ""
 msgid "{0} no cinto"
 msgstr ""
 
+#. placeholder {0}: worn().length
+#. placeholder {1}: ilvl()
+#: components/space/game/ClassesDialog.tsx
+msgid "{0} peças · nível de item médio {1}"
+msgstr ""
+
 #. placeholder {0}: r().stones
 #: components/space/game/RunPanel.tsx
 msgid "{0} Pedra de Proteção"
@@ -479,6 +501,11 @@ msgstr ""
 #. placeholder {0}: (message.systemMessage as MessagePinnedSystemMessage).by?.username
 #: components/client/NotificationsWorker.tsx
 msgid "{0} pinned a message"
+msgstr ""
+
+#. placeholder {0}: todo()!.attrPoints
+#: components/space/game/ClassesDialog.tsx
+msgid "{0} pontos de atributo"
 msgstr ""
 
 #. placeholder {0}: budget().free - budget().room
@@ -745,6 +772,10 @@ msgstr ""
 
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "{ms} ms/s (maior trecho {run} ms)"
+msgstr ""
+
+#: components/space/game/VaultPanel.tsx
+msgid "{n} itens"
 msgstr ""
 
 #. placeholder {0}: b.text
@@ -1109,6 +1140,7 @@ msgstr ""
 #: components/space/game/ChestDialog.tsx
 #: components/space/game/DungeonDetail.tsx
 #: components/space/game/GearPanel.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "1 item"
 msgstr ""
 
@@ -1133,12 +1165,20 @@ msgstr ""
 #~ msgid "1 item guardado no cofre."
 #~ msgstr ""
 
+#: components/space/game/VaultPanel.tsx
+msgid "1 item na mochila."
+msgstr ""
+
 #: components/space/game/ChestDialog.tsx
 msgid "1 item na sua mochila."
 msgstr ""
 
 #: components/space/game/ChestDialog.tsx
 msgid "1 item no baú. Qualquer pessoa do servidor pode pegar."
+msgstr ""
+
+#: components/space/game/VaultPanel.tsx
+msgid "1 item no cofre."
 msgstr ""
 
 #: components/space/game/DungeonDetail.tsx
@@ -1185,6 +1225,10 @@ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "A aljava só vai com arco ou besta."
+msgstr ""
+
+#: components/space/game/SmithPanel.tsx
+msgid "A base é a arma vestida: forjar fica para quando a corrida acabar (ou escolha uma base da mochila)."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -1265,6 +1309,7 @@ msgstr ""
 #: components/space/game/BankPanel.tsx
 #: components/space/game/ChestDialog.tsx
 #: components/space/game/MerchantPanel.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "A mochila está vazia."
 msgstr ""
 
@@ -1493,10 +1538,19 @@ msgstr ""
 msgid "Agora {0} treinando junto: +{1}%."
 msgstr ""
 
+#: components/space/game/MasterPanel.tsx
+msgid "Agora cada classe é um herói da sua conta, com job, proficiência, atributos, habilidades e equipamento próprios; o nível é o mesmo para todos. A troca fica no botão Classes, ao lado de Herói, e não zera nada."
+msgstr ""
+
 #. placeholder {0}: CLASSES[cls].titles[1]
 #. placeholder {1}: CLASSES[cls].titles[0]
 #: components/space/game/MasterPanel.tsx
-msgid "Agora você é {0} (começa como {1}). Distribua os atributos na ficha e confira o equipamento."
+#~ msgid "Agora você é {0} (começa como {1}). Distribua os atributos na ficha e confira o equipamento."
+#~ msgstr ""
+
+#. placeholder {0}: titleOf(cls, owned(cls))
+#: components/space/game/ClassesDialog.tsx
+msgid "Agora você joga de {0}. A ficha mostra o kit desta classe."
 msgstr ""
 
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
@@ -1757,9 +1811,9 @@ msgstr ""
 msgid "Arma Suprema"
 msgstr ""
 
+#: components/space/game/ClassesDialog.tsx
 #: components/space/game/ClassPicker.tsx
 #: components/space/game/gameText.ts
-#: components/space/game/MasterPanel.tsx
 msgid "Armadura"
 msgstr ""
 
@@ -1777,8 +1831,8 @@ msgid "Armaduras"
 msgstr ""
 
 #: components/space/game/ArsenalView.tsx
+#: components/space/game/ClassesDialog.tsx
 #: components/space/game/ClassPicker.tsx
-#: components/space/game/MasterPanel.tsx
 msgid "Armas"
 msgstr ""
 
@@ -1888,6 +1942,7 @@ msgid "Atravesse a porta para entrar numa sala; saia por ela quando quiser."
 msgstr ""
 
 #: components/space/game/AttributesPanel.tsx
+#: components/space/game/ClassesDialog.tsx
 #: components/space/game/HeroSheet.tsx
 #: components/space/game/MasterPanel.tsx
 msgid "Atributos"
@@ -2012,11 +2067,9 @@ msgstr ""
 msgid "Banner"
 msgstr ""
 
-#: components/space/game/BankPanel.tsx
 #: components/space/game/NpcDialog.tsx
-#: components/space/game/partyUi.ts
-#~ msgid "Banqueiro"
-#~ msgstr ""
+msgid "Banqueiro"
+msgstr ""
 
 #: components/app/interface/settings/ServerSettings.tsx
 msgid "Bans"
@@ -2138,6 +2191,7 @@ msgid "Buscar item…"
 msgstr ""
 
 #: components/space/game/GearPanel.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "Buscar na mochila"
 msgstr ""
 
@@ -2153,13 +2207,13 @@ msgstr ""
 msgid "Buscar no baú (nome, lugar, perk…)"
 msgstr ""
 
-#: components/space/game/BankPanel.tsx
-#~ msgid "Buscar no cofre"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Buscar no cofre"
+msgstr ""
 
-#: components/space/game/BankPanel.tsx
-#~ msgid "Buscar no cofre (nome, lugar, perk…)"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Buscar no cofre (nome, lugar, perk…)"
+msgstr ""
 
 #: components/ui/components/features/profiles/ProfileStatus.tsx
 #: src/interface/channels/text/MemberSidebar.tsx
@@ -2222,6 +2276,10 @@ msgstr ""
 
 #: components/space/Onboarding.tsx
 msgid "Cada canal de voz agora é uma sala. Entre na sala para conversar e saia para parar de ouvir."
+msgstr ""
+
+#: components/space/game/ClassesDialog.tsx
+msgid "Cada classe é um herói seu: job, proficiência, atributos, habilidades e o equipamento vestido são dela. O nível, o ouro, a mochila, o cofre e as poções são da conta. Trocar não desveste nada."
 msgstr ""
 
 #. placeholder {0}: overweightText()
@@ -2588,7 +2646,13 @@ msgid "Classe"
 msgstr ""
 
 #: components/space/game/MasterPanel.tsx
-msgid "Classe nova"
+#~ msgid "Classe nova"
+#~ msgstr ""
+
+#: components/space/game/ClassesDialog.tsx
+#: components/space/game/partyUi.ts
+#: components/space/SpacePage.tsx
+msgid "Classes"
 msgstr ""
 
 #: src/interface/navigation/servers/UserMenu.tsx
@@ -2622,6 +2686,10 @@ msgstr ""
 #: components/space/game/BankPanel.tsx
 #~ msgid "Clique duplo num item move na hora; Shift + clique escolhe um trecho."
 #~ msgstr ""
+
+#: components/space/game/VaultPanel.tsx
+msgid "Clique duplo num item move na hora."
+msgstr ""
 
 #: components/space/DecorPanel.tsx
 msgid "Clique no mapa para colocar. Esc cancela."
@@ -2684,9 +2752,9 @@ msgstr ""
 msgid "Codec"
 msgstr ""
 
-#: components/space/game/BankPanel.tsx
-#~ msgid "Cofre"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Cofre"
+msgstr ""
 
 #: components/space/game/BankPanel.tsx
 #~ msgid "Cofre de itens"
@@ -3238,6 +3306,11 @@ msgstr ""
 
 #: components/app/interface/settings/user/Sessions.tsx
 msgid "Created <0/>"
+msgstr ""
+
+#. placeholder {0}: c().titles[0]
+#: components/space/game/ClassesDialog.tsx
+msgid "Criar {0} e jogar"
 msgstr ""
 
 #: components/space/SpacePage.tsx
@@ -3886,12 +3959,12 @@ msgid "Duração"
 msgstr ""
 
 #: components/space/game/gameText.ts
-msgid "Durante a corrida o Mercador só vende poção e munição; equipamento, quando ela acabar."
-msgstr ""
+#~ msgid "Durante a corrida o Mercador só vende poção e munição; equipamento, quando ela acabar."
+#~ msgstr ""
 
 #: components/space/game/MerchantPanel.tsx
-msgid "Durante a corrida o Mercador só vende poção e munição. Equipamento, quando ela acabar."
-msgstr ""
+#~ msgid "Durante a corrida o Mercador só vende poção e munição. Equipamento, quando ela acabar."
+#~ msgstr ""
 
 #: components/modal/modals/TimeoutMember.tsx
 msgid "Duration"
@@ -4053,6 +4126,10 @@ msgstr ""
 msgid "Em todos, a cada {0} s"
 msgstr ""
 
+#: components/space/game/ClassesDialog.tsx
+msgid "Em uso"
+msgstr ""
+
 #: components/app/interface/settings/user/Account.tsx
 #: components/auth/src/flows/Form.tsx
 #: components/modal/modals/EditEmail.tsx
@@ -4139,6 +4216,10 @@ msgstr ""
 
 #: components/space/game/NpcDialog.tsx
 msgid "Enquanto esta janela estiver aberta, a próxima corrida do seu grupo espera por você."
+msgstr ""
+
+#: components/space/game/ClassesDialog.tsx
+msgid "Enquanto esta tela estiver aberta, a próxima corrida do seu grupo espera por você."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -4249,6 +4330,10 @@ msgstr ""
 msgid "Equipamento de {0}, nível {1}, para a sua classe:"
 msgstr ""
 
+#: components/space/game/ClassesDialog.tsx
+msgid "Equipamento vestido"
+msgstr ""
+
 #: components/space/game/AttributesPanel.tsx
 #: components/space/game/MasterPanel.tsx
 msgid "Erro"
@@ -4274,9 +4359,9 @@ msgstr ""
 msgid "Escolha itens no baú ou na mochila para mover."
 msgstr ""
 
-#: components/space/game/BankPanel.tsx
-#~ msgid "Escolha itens no cofre ou na mochila para mover."
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Escolha itens no cofre ou na mochila para mover."
+msgstr ""
 
 #: components/space/AudioCheck.tsx
 msgid "Escolha o microfone e o alto-falante. Ao entrar numa sala, você fala e ouve quem está nela."
@@ -4303,8 +4388,8 @@ msgid "Escolha um ambiente"
 msgstr ""
 
 #: components/space/game/MasterPanel.tsx
-msgid "Escolha…"
-msgstr ""
+#~ msgid "Escolha…"
+#~ msgstr ""
 
 #: components/space/game/BankPanel.tsx
 #~ msgid "Escolhe os itens do cofre melhores que o vestido (pela nota do seu papel), até onde a mochila cabe."
@@ -4315,6 +4400,7 @@ msgid "Escolher o melhor sozinho"
 msgstr ""
 
 #: components/space/game/ChestDialog.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "Escolher o que não dá para vestir"
 msgstr ""
 
@@ -4326,9 +4412,9 @@ msgstr ""
 msgid "Escolher o vídeo, dar play, pausar e avançar na TV desta sala"
 msgstr ""
 
-#: components/space/game/BankPanel.tsx
-#~ msgid "Escolher os que aparecem"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Escolher os que aparecem"
+msgstr ""
 
 #: components/space/Onboarding.tsx
 msgid "Escolher personagem"
@@ -4401,7 +4487,15 @@ msgid "esquiva mais"
 msgstr ""
 
 #: components/space/game/gameText.ts
+msgid "Essa classe não existe."
+msgstr ""
+
+#: components/space/game/gameText.ts
 msgid "Essa corrida já acabou."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Essa peça está vestida: mexer nela fica para quando a corrida acabar. As da mochila valem agora."
 msgstr ""
 
 #: components/ui/components/features/voice/VoiceMemberDrag.tsx
@@ -4451,8 +4545,16 @@ msgstr ""
 msgid "Esta dungeon pede pelo menos {0} heróis."
 msgstr ""
 
+#: components/space/game/ClassesDialog.tsx
+msgid "Esta é a classe em uso."
+msgstr ""
+
 #: components/space/game/gameText.ts
 msgid "Esta mecânica libera num tier acima."
+msgstr ""
+
+#: components/space/game/SmithPanel.tsx
+msgid "Esta peça está vestida: refinar, reforjar e rolar perk nela ficam para quando a corrida acabar. As da mochila valem agora."
 msgstr ""
 
 #: components/space/SmartTv.tsx
@@ -4743,8 +4845,8 @@ msgid "Forjar a Arma Suprema"
 msgstr ""
 
 #: components/space/game/SmithPanel.tsx
-msgid "Forjar, só quando a corrida acabar."
-msgstr ""
+#~ msgid "Forjar, só quando a corrida acabar."
+#~ msgstr ""
 
 #. placeholder {0}: perks().length
 #: components/space/game/SkillTip.tsx
@@ -4942,23 +5044,27 @@ msgstr ""
 msgid "Guardado na mochila."
 msgstr ""
 
-#: components/space/game/BankPanel.tsx
-#~ msgid "Guardar"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Guardar"
+msgstr ""
 
 #. placeholder {0}: bagSel().length
-#: components/space/game/BankPanel.tsx
-#~ msgid "Guardar {0}"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Guardar {0}"
+msgstr ""
 
 #. placeholder {0}: bagSel().length
-#: components/space/game/BankPanel.tsx
-#~ msgid "Guardar {0} no cofre"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Guardar {0} no cofre"
+msgstr ""
 
-#: components/space/game/BankPanel.tsx
-#~ msgid "Guardar no cofre"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Guardar no cofre"
+msgstr ""
+
+#: components/space/game/VaultPanel.tsx
+msgid "Guarde aqui o que quer tirar da mochila sem vender nem perder."
+msgstr ""
 
 #: components/app/interface/settings/UserSettings.tsx
 msgid "Guidelines"
@@ -5221,6 +5327,7 @@ msgstr ""
 
 #: components/space/game/ChestDialog.tsx
 #: components/space/game/MerchantPanel.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "Itens da mochila"
 msgstr ""
 
@@ -5228,9 +5335,9 @@ msgstr ""
 msgid "Itens no baú"
 msgstr ""
 
-#: components/space/game/BankPanel.tsx
-#~ msgid "Itens no cofre"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Itens no cofre"
+msgstr ""
 
 #: components/space/game/BankPanel.tsx
 msgid "Itens para mandar"
@@ -5257,12 +5364,20 @@ msgid "Job"
 msgstr ""
 
 #. placeholder {0}: bars()!.job
+#. placeholder {0}: m().job
 #. placeholder {0}: m.job
-#. placeholder {0}: myHero()?.job ?? focusMember().job ?? "?"
+#: components/space/game/ClassesDialog.tsx
 #: components/space/game/HeroSheet.tsx
 #: components/space/game/RunHud.tsx
 #: components/space/game/RunPanel.tsx
 msgid "Job {0}"
+msgstr ""
+
+#. placeholder {0}: m().job
+#. placeholder {1}: m().skills.tier
+#. placeholder {2}: num(m().proficiency)
+#: components/space/game/ClassesDialog.tsx
+msgid "Job {0} · T{1} · Proficiência {2}"
 msgstr ""
 
 #. placeholder {0}: ev().milestone!.need
@@ -5274,8 +5389,8 @@ msgstr ""
 #. placeholder {0}: h().job
 #. placeholder {1}: num(h().proficiency)
 #: components/space/game/MasterPanel.tsx
-msgid "Job {0} → 1 · Proficiência {1} → 1"
-msgstr ""
+#~ msgid "Job {0} → 1 · Proficiência {1} → 1"
+#~ msgstr ""
 
 #. placeholder {0}: b().job
 #. placeholder {1}: Math.floor(b().jobXp.frac * 100)
@@ -5284,7 +5399,12 @@ msgid "Job {0}: {1}% para o próximo"
 msgstr ""
 
 #: components/space/game/MasterPanel.tsx
-msgid "Job e Proficiência voltam ao 1. Toque de novo"
+#~ msgid "Job e Proficiência voltam ao 1. Toque de novo"
+#~ msgstr ""
+
+#. placeholder {0}: titleOf(props.cls, props.mine)
+#: components/space/game/ClassesDialog.tsx
+msgid "Jogar de {0}"
 msgstr ""
 
 #: components/space/game/PartyDock.tsx
@@ -5534,6 +5654,7 @@ msgstr ""
 #: components/space/game/ChestDialog.tsx
 #: components/space/game/MerchantPanel.tsx
 #: components/space/game/SmithPanel.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "Limpar"
 msgstr ""
 
@@ -5672,6 +5793,7 @@ msgid "mais crítico"
 msgstr ""
 
 #: components/space/game/ChestDialog.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "Mais novos"
 msgstr ""
 
@@ -6067,6 +6189,7 @@ msgstr ""
 #: components/space/game/ChestDialog.tsx
 #: components/space/game/GearPanel.tsx
 #: components/space/game/SmithPanel.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "Mochila"
 msgstr ""
 
@@ -6144,7 +6267,9 @@ msgid "Mostrar lista de salas"
 msgstr ""
 
 #. placeholder {0}: bag().length - visible().length
+#. placeholder {0}: total - shown
 #: components/space/game/GearPanel.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "Mostrar mais ({0})"
 msgstr ""
 
@@ -6174,6 +6299,7 @@ msgid "Mover a janela (setas do teclado; Home volta ao lugar)"
 msgstr ""
 
 #: components/space/game/ChestDialog.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "Mover itens"
 msgstr ""
 
@@ -6293,6 +6419,10 @@ msgstr ""
 msgid "Na sala, fora da chamada"
 msgstr ""
 
+#: components/space/game/partyUi.ts
+msgid "na tela de Classes"
+msgstr ""
+
 #: components/space/game/GearPanel.tsx
 msgid "Nada a trocar: já está com o melhor da mochila."
 msgstr ""
@@ -6301,12 +6431,20 @@ msgstr ""
 msgid "Nada encontrado."
 msgstr ""
 
+#: components/space/game/VaultPanel.tsx
+msgid "Nada na mochila com essa busca."
+msgstr ""
+
 #: components/space/game/SmithPanel.tsx
 msgid "Nada na mochila serve aqui."
 msgstr ""
 
 #: components/space/game/ChestDialog.tsx
 msgid "Nada no baú com essa busca."
+msgstr ""
+
+#: components/space/game/VaultPanel.tsx
+msgid "Nada no cofre com essa busca."
 msgstr ""
 
 #: components/space/game/BankPanel.tsx
@@ -6327,6 +6465,10 @@ msgstr ""
 
 #: components/space/game/SmithPanel.tsx
 msgid "Nada vestido serve aqui."
+msgstr ""
+
+#: components/space/game/ClassesDialog.tsx
+msgid "Nada vestido."
 msgstr ""
 
 #: components/modal/modals/CreateCategory.tsx
@@ -6359,8 +6501,8 @@ msgid "Não dá para chegar nessa sala daqui."
 msgstr ""
 
 #: components/space/game/MasterPanel.tsx
-msgid "Não dá para desfazer: toque mais uma vez"
-msgstr ""
+#~ msgid "Não dá para desfazer: toque mais uma vez"
+#~ msgstr ""
 
 #: components/space/game/BankPanel.tsx
 #: components/space/game/GearPanel.tsx
@@ -6413,6 +6555,11 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Não pega no chefe."
+msgstr ""
+
+#. placeholder {0}: props.hero.level
+#: components/space/game/ClassesDialog.tsx
+msgid "Nasce no nível {0} da conta, no job 1 e na proficiência 1, com os pontos de atributo livres para distribuir e o kit inicial vestido. Com o \"escolher o melhor\" ligado, veste o que servir melhor da mochila."
 msgstr ""
 
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
@@ -6544,9 +6691,16 @@ msgid "Nível {0} · job {1}"
 msgstr ""
 
 #. placeholder {0}: h().level
-#: components/space/game/MasterPanel.tsx
-msgid "Nível {0}, ouro e itens ficam"
+#. placeholder {1}: count()
+#. placeholder {2}: CLASS_IDS.length
+#: components/space/game/ClassesDialog.tsx
+msgid "Nível {0} da conta · {1} de {2} classes"
 msgstr ""
+
+#. placeholder {0}: h().level
+#: components/space/game/MasterPanel.tsx
+#~ msgid "Nível {0}, ouro e itens ficam"
+#~ msgstr ""
 
 #. placeholder {0}: b().level
 #. placeholder {1}: Math.floor(b().xp.frac * 100)
@@ -6564,6 +6718,7 @@ msgstr ""
 
 #: components/space/game/ArsenalView.tsx
 #: components/space/game/ChestDialog.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "Nível do item"
 msgstr ""
 
@@ -6708,6 +6863,10 @@ msgstr "通知"
 msgid "nova"
 msgstr ""
 
+#: components/space/game/ClassesDialog.tsx
+msgid "Nova"
+msgstr ""
+
 #: components/space/NewsPanel.tsx
 msgid "Novidades do Muchat e do jogo"
 msgstr ""
@@ -6816,9 +6975,13 @@ msgstr ""
 msgid "O chefe prepara"
 msgstr ""
 
-#: components/space/game/BankPanel.tsx
-#~ msgid "O cofre está vazio."
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "O cofre é da sua conta: todos os seus heróis veem o mesmo. O que fica nele não aparece na mochila, no Mercador nem no Ferreiro."
+msgstr ""
+
+#: components/space/game/VaultPanel.tsx
+msgid "O cofre está vazio."
+msgstr ""
 
 #. placeholder {0}: gold(h().vault.gold)
 #: components/space/game/BankPanel.tsx
@@ -6939,8 +7102,8 @@ msgid "O pagamento abre numa janela do navegador. Quando confirmar, volte aqui �
 msgstr ""
 
 #: components/space/game/MasterPanel.tsx
-msgid "O preço é o job e a Proficiência: os dois voltam ao 1, e as habilidades da classe nova começam no tier 1. Ficam o nível, a experiência, o ouro, os itens, as poções, a munição e o minério. Os atributos voltam para você distribuir de novo, sem gastar a redistribuição."
-msgstr ""
+#~ msgid "O preço é o job e a Proficiência: os dois voltam ao 1, e as habilidades da classe nova começam no tier 1. Ficam o nível, a experiência, o ouro, os itens, as poções, a munição e o minério. Os atributos voltam para você distribuir de novo, sem gastar a redistribuição."
+#~ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "O punhal só vai com arma corpo a corpo de uma mão (adaga ou espada)."
@@ -7109,6 +7272,7 @@ msgid "Open settings"
 msgstr "打开设置"
 
 #: components/space/game/GearPanel.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "Ordem"
 msgstr ""
 
@@ -7119,6 +7283,10 @@ msgstr ""
 #: components/space/game/BankPanel.tsx
 #~ msgid "Ordem do cofre"
 #~ msgstr ""
+
+#: components/space/game/VaultPanel.tsx
+msgid "Ordem dos itens"
+msgstr ""
 
 #: components/space/game/ArsenalView.tsx
 msgid "Os chefes de Masmorra e de Região têm três jeitos de lutar. Cada Chefe de Região tem o seu; nas Masmorras, ele muda a cada 10 níveis. Os números valem para um herói do nível do chefe com a defesa de referência: com menos defesa, ou abaixo do nível do chefe, o dano é maior. Cada dungeon ainda tem o seu ajuste de força, que vale para estes danos como vale para os golpes. A purificação tira os três danos por segundo."
@@ -7262,6 +7430,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Para de desviar enquanto você estiver abaixo de {min} da vida."
+msgstr ""
+
+#: components/space/game/ClassesDialog.tsx
+msgid "para gastar"
 msgstr ""
 
 #: components/space/game/BankPanel.tsx
@@ -7606,6 +7778,12 @@ msgstr ""
 msgid "Pontos livres"
 msgstr ""
 
+#. placeholder {0}: todo()!.attrPoints
+#. placeholder {1}: todo()!.skillPoints
+#: components/space/game/ClassesDialog.tsx
+#~ msgid "Pontos para gastar: {0} de atributo, {1} de habilidade"
+#~ msgstr ""
+
 #: components/space/game/ChestDialog.tsx
 msgid "Pôr"
 msgstr ""
@@ -7732,8 +7910,9 @@ msgid "Proficiência (o treino no Dojô)"
 msgstr ""
 
 #. placeholder {0}: num(d()!.proficiencyEffective)
+#. placeholder {0}: num(m().proficiency)
 #. placeholder {0}: num(prof()!)
-#. placeholder {0}: num(v().stored)
+#: components/space/game/ClassesDialog.tsx
 #: components/space/game/HeroSheet.tsx
 #: components/space/game/RunHud.tsx
 #: components/space/game/TrainingChip.tsx
@@ -7779,6 +7958,12 @@ msgstr ""
 
 #: components/space/Onboarding.tsx
 msgid "Pronto"
+msgstr ""
+
+#. placeholder {0}: CLASSES[cls].titles[0]
+#. placeholder {1}: h().level
+#: components/space/game/ClassesDialog.tsx
+msgid "Pronto: {0} criado. Distribua os atributos na ficha (os pontos do nível {1} estão livres)."
 msgstr ""
 
 #: components/i18n/errors.tsx
@@ -7965,6 +8150,7 @@ msgid "raridade"
 msgstr ""
 
 #: components/space/game/ChestDialog.tsx
+#: components/space/game/VaultPanel.tsx
 msgid "Raridade"
 msgstr ""
 
@@ -8187,8 +8373,8 @@ msgid "Refinar ({0})"
 msgstr ""
 
 #: components/space/game/SmithPanel.tsx
-msgid "Refinar, reforjar e rolar perk, só quando a corrida acabar. Desmontar da mochila vale agora."
-msgstr ""
+#~ msgid "Refinar, reforjar e rolar perk, só quando a corrida acabar. Desmontar da mochila vale agora."
+#~ msgstr ""
 
 #: components/space/game/ArsenalView.tsx
 msgid "Refino"
@@ -8396,9 +8582,9 @@ msgstr ""
 msgid "Resumo da Mula"
 msgstr ""
 
-#: components/space/game/BankPanel.tsx
-#~ msgid "Resumo do Banqueiro"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Resumo do Banqueiro"
+msgstr ""
 
 #: components/space/game/ChestDialog.tsx
 msgid "Resumo do baú"
@@ -8408,23 +8594,23 @@ msgstr ""
 msgid "retirada"
 msgstr ""
 
-#: components/space/game/BankPanel.tsx
-#~ msgid "Retirar"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Retirar"
+msgstr ""
 
 #. placeholder {0}: vaultSel().length
-#: components/space/game/BankPanel.tsx
-#~ msgid "Retirar {0}"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Retirar {0}"
+msgstr ""
 
 #. placeholder {0}: vaultSel().length
-#: components/space/game/BankPanel.tsx
-#~ msgid "Retirar {0} para a mochila"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Retirar {0} para a mochila"
+msgstr ""
 
-#: components/space/game/BankPanel.tsx
-#~ msgid "Retirar para a mochila"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "Retirar para a mochila"
+msgstr ""
 
 #: components/app/menus/DraftMessageContextMenu.tsx
 msgid "Retry sending"
@@ -8761,9 +8947,9 @@ msgstr ""
 msgid "Sem intervalo"
 msgstr ""
 
-#: components/space/game/BankPanel.tsx
-#~ msgid "sem limite"
-#~ msgstr ""
+#: components/space/game/VaultPanel.tsx
+msgid "sem limite"
+msgstr ""
 
 #: components/space/game/GearPanel.tsx
 msgid "Sem minérios."
@@ -8972,30 +9158,53 @@ msgstr ""
 msgid "Seu grupo: {0}"
 msgstr ""
 
-#: components/space/game/gameText.ts
 #: components/space/game/TrainingDialog.tsx
 msgid "Seu herói está numa dungeon agora."
 msgstr ""
 
 #: components/space/game/HeroSheet.tsx
-msgid "Seu herói está numa dungeon: dá para olhar tudo, mas as trocas ficam para quando a corrida acabar."
+#~ msgid "Seu herói está numa dungeon: dá para olhar tudo, mas as trocas ficam para quando a corrida acabar."
+#~ msgstr ""
+
+#: components/space/game/NpcDialog.tsx
+msgid "Seu herói está numa dungeon: evoluir e redistribuir ficam para quando a corrida acabar."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Seu herói está numa dungeon: isso muda o poder dele e fica para quando a corrida acabar."
+msgstr ""
+
+#: components/space/game/ClassesDialog.tsx
+msgid "Seu herói está numa dungeon: trocar de classe fica para quando a corrida acabar."
+msgstr ""
+
+#: components/space/game/HeroSheet.tsx
+msgid "Seu herói está numa dungeon: vestir, tirar, atributos e habilidades ficam para quando a corrida acabar. A mochila, o cinto e os NPCs funcionam."
 msgstr ""
 
 #: components/space/game/NpcDialog.tsx
-msgid "Seu herói está numa dungeon: volte quando a corrida acabar."
+#~ msgid "Seu herói está numa dungeon: volte quando a corrida acabar."
+#~ msgstr ""
+
+#: components/space/game/NpcDialog.tsx
+msgid "Seu herói está numa dungeon. Comprar e vender valem agora; poção e munição compradas entram a partir da próxima corrida, porque esta já saiu calculada."
 msgstr ""
 
 #: components/space/game/NpcDialog.tsx
-msgid "Seu herói está numa dungeon. Dá para desmontar da mochila (abre espaço para o loot); refinar e reforjar, só quando a corrida acabar."
-msgstr ""
+#~ msgid "Seu herói está numa dungeon. Dá para desmontar da mochila (abre espaço para o loot); refinar e reforjar, só quando a corrida acabar."
+#~ msgstr ""
 
 #: components/space/game/NpcDialog.tsx
-msgid "Seu herói está numa dungeon. Dá para vender da mochila (abre espaço para o loot) e comprar poção e munição: elas valem a partir da próxima corrida, porque esta já saiu calculada."
-msgstr ""
+#~ msgid "Seu herói está numa dungeon. Dá para vender da mochila (abre espaço para o loot) e comprar poção e munição: elas valem a partir da próxima corrida, porque esta já saiu calculada."
+#~ msgstr ""
 
 #: components/space/game/NpcDialog.tsx
 #~ msgid "Seu herói está numa dungeon. O cofre e o ouro funcionam normalmente; transferir, só quando a corrida acabar."
 #~ msgstr ""
+
+#: components/space/game/NpcDialog.tsx
+msgid "Seu herói está numa dungeon. Refinar, reforjar, rolar perk e desmontar o que está na mochila valem agora; a peça vestida espera a corrida acabar."
+msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "Seu herói já guarda itens demais: venda ou desmonte algo da mochila antes."
@@ -9838,6 +10047,10 @@ msgstr ""
 msgid "Toque de novo para começar"
 msgstr ""
 
+#: components/space/game/ClassesDialog.tsx
+msgid "Toque de novo para criar"
+msgstr ""
+
 #: components/space/game/ItemCard.tsx
 msgid "Toque e segure um item para ver os detalhes."
 msgstr ""
@@ -9846,8 +10059,8 @@ msgstr ""
 msgid "Toque numa dungeon para ver o que cai e as chances."
 msgstr ""
 
+#: components/space/game/ClassesDialog.tsx
 #: components/space/game/ClassPicker.tsx
-#: components/space/game/MasterPanel.tsx
 msgid "Traço"
 msgstr ""
 
@@ -9865,8 +10078,8 @@ msgid "Transferir"
 msgstr ""
 
 #: components/space/game/BankPanel.tsx
-msgid "Transferir fica para quando a corrida acabar."
-msgstr ""
+#~ msgid "Transferir fica para quando a corrida acabar."
+#~ msgstr ""
 
 #: components/space/chat/ChatDock.tsx
 msgid "Transparência do chat"
@@ -9909,6 +10122,10 @@ msgstr ""
 msgid "Trocar de classe"
 msgstr ""
 
+#: components/space/game/ClassesDialog.tsx
+msgid "Trocar de classe para o treino no Dojô; o tempo treinado entra na classe de agora."
+msgstr ""
+
 #: components/space/game/SmithPanel.tsx
 msgid "Trocar este perk? Toque de novo"
 msgstr ""
@@ -9923,8 +10140,8 @@ msgstr ""
 
 #. placeholder {0}: c().titles[1]
 #: components/space/game/MasterPanel.tsx
-msgid "Trocar para {0}"
-msgstr ""
+#~ msgid "Trocar para {0}"
+#~ msgstr ""
 
 #: components/space/SmartTv.tsx
 msgid "Trocar vídeo"
@@ -10182,8 +10399,8 @@ msgstr ""
 
 #. placeholder {0}: moved()
 #: components/space/game/MasterPanel.tsx
-msgid "Vão para a mochila (a classe nova não veste): {0} do que você usa agora."
-msgstr ""
+#~ msgid "Vão para a mochila (a classe nova não veste): {0} do que você usa agora."
+#~ msgstr ""
 
 #: components/space/SpacePage.tsx
 msgid "vazia"
@@ -10329,6 +10546,7 @@ msgstr ""
 
 #. placeholder {0}: num(d()!.hp)
 #. placeholder {1}: num(d()!.mp)
+#: components/space/game/ClassesDialog.tsx
 #: components/space/game/HeroSheet.tsx
 msgid "Vida {0} · Mana {1}"
 msgstr ""

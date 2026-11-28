@@ -47,7 +47,7 @@ function kitText(h: ReturnType<typeof createHero>): string {
 /**
  * O jogador novo (D34, wipe geral; §15.7): o aviso de que o jogo recomeçou e as 7 classes agrupadas
  * pelo papel no grupo (a decisão que importa: tanque, suporte ou dano). Escolher mostra o detalhe;
- * começar pede um 2º toque. Trocar depois é no Mestre, ao preço do job e da Proficiência.
+ * começar pede um 2º toque. As outras classes ficam na tela Classes (um herói por classe, 28/11/2026).
  */
 export function ClassPicker(props: { link: GameLink; onDone?: () => void }) {
   const { t } = useLingui();

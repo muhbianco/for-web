@@ -85,12 +85,28 @@ type PotionStock = Record<PotionSize, number>;
 const noPotions = (): PotionStock => ({ pequena: 0, media: 0, grande: 0 });
 
 /**
- * A mochila não tem limite (28/11/2026, o dono: "pode deixar a mochila do herói infinita"): o cofre do
- * Banqueiro saiu e o que estava nele veio para ela (`mergeVault`). O teto de verdade é o do documento
- * do herói no servidor (RPG_DOC_MAX_BYTES). `BATCH_MAX` é quantos itens um comando leva de uma vez (o
- * quadro do protocolo tem 4 KB): o app manda listas maiores em pedaços.
+ * A mochila não tem limite (28/11/2026, o dono: "pode deixar a mochila do herói infinita"). O teto de
+ * verdade é o do documento do herói no servidor (RPG_DOC_MAX_BYTES). `BATCH_MAX` é quantos itens um
+ * comando leva de uma vez (o quadro do protocolo tem 4 KB): o app manda listas maiores em pedaços.
  */
 export const BATCH_MAX = 40;
+
+/**
+ * Um herói por classe na mesma conta (28/11/2026, o dono: "a mesma conta joga com quantos bonecos
+ * quiser; o nível é global, job e proficiência acompanham cada herói; cada herói carrega o seu kit
+ * equipado"). É o que muda de uma classe para outra. A classe em uso fica nos campos do `HeroV5`; as
+ * outras esperam em `roster`. Nível, XP, ouro, mochila, cofre, poções, munição e materiais são da conta.
+ */
+export interface HeroClassState {
+  job: number;
+  jobXp: number;
+  proficiency: number;
+  proficiencyXp: number;
+  attrs: Stats;
+  attrResets: number;
+  skills: HeroSkills;
+  equipment: OwnedEquipment;
+}
 
 export interface HeroV5 {
   v: typeof HERO_VERSION;
@@ -118,8 +134,14 @@ export interface HeroV5 {
   ores: Partial<Record<Material, number>>;
   essence: number;
   stones: number;
-  /** Legado: o cofre do Banqueiro de antes de 28/11/2026. Só existe no que vem do banco; `mergeVault` o esvazia na mochila. */
-  vault?: { gold: number; items: OwnedItem[]; expansions: number };
+  /**
+   * O cofre do Banqueiro, da conta (voltou em 28/11/2026: "agora vai ser necessário um lugar privado
+   * para guardar itens"): só itens, sem limite. `gold` e `expansions` são do cofre de antes; a leitura
+   * leva o ouro para a mão (`fitVault`), porque o ouro é da conta.
+   */
+  vault?: { items: OwnedItem[]; gold?: number; expansions?: number };
+  /** As classes fora de uso (um herói por classe, 28/11/2026). Sem o campo, só existe a classe em uso. */
+  roster?: Partial<Record<ClassId, HeroClassState>>;
   /** Quando beber: vida e mana abaixo destas frações. */
   supplies: { hp: number; mp: number };
   autoEquip: boolean;
@@ -183,17 +205,6 @@ export function createHero(
   newId: () => string,
   B: Balance = gameBalance,
 ): HeroV5 {
-  const c = CLASSES[cls];
-  const ref = createReference(B).referenceBalanceHero(cls, 1).equipment;
-  const equipment: Record<string, OwnedItem> = {};
-  for (const [slot, it] of Object.entries(ref))
-    if (it)
-      equipment[slot] = {
-        ...(it as ItemInstance),
-        affixes: (it as ItemInstance).affixes.map((a) => ({ ...a })),
-        uid: newId(),
-      };
-  const ranged = FAMILIES[c.referenceWeapon].kind === "ranged";
   return {
     v: HERO_VERSION,
     cls,
@@ -206,7 +217,7 @@ export function createHero(
     attrs: { FOR: 1, AGI: 1, VIT: 1, INT: 1, DES: 1, SOR: 1 },
     attrResets: 0,
     skills: freshHeroSkills(cls),
-    equipment: equipment as OwnedEquipment,
+    equipment: starterKit(cls, newId, B),
     bag: [],
     gold: 0,
     potions: {
@@ -214,7 +225,7 @@ export function createHero(
       mp: { ...noPotions(), pequena: 100 },
     },
     belt: { hp: "pequena", mp: "pequena" },
-    ammo: ranged ? { comum: 100 } : {},
+    ammo: isRangedClass(cls) ? { comum: 100 } : {},
     ores: {},
     essence: 0,
     stones: 0,
@@ -223,6 +234,125 @@ export function createHero(
     dojo: null,
     itemRules: ITEM_RULES,
   };
+}
+
+const isRangedClass = (cls: ClassId) =>
+  FAMILIES[CLASSES[cls].referenceWeapon].kind === "ranged";
+
+/** O kit do herói novo (D37): o equipamento do perfil de referência do L1, cada peça com um id novo. */
+function starterKit(
+  cls: ClassId,
+  newId: () => string,
+  B: Balance,
+): OwnedEquipment {
+  const ref = createReference(B).referenceBalanceHero(cls, 1).equipment;
+  const equipment: Record<string, OwnedItem> = {};
+  for (const [slot, it] of Object.entries(ref))
+    if (it)
+      equipment[slot] = {
+        ...(it as ItemInstance),
+        affixes: (it as ItemInstance).affixes.map((a) => ({ ...a })),
+        uid: newId(),
+      };
+  return equipment as OwnedEquipment;
+}
+
+// ------------------------------------------------------------ um herói por classe
+
+const classStateOf = (h: HeroV5): HeroClassState => ({
+  job: h.job,
+  jobXp: h.jobXp,
+  proficiency: h.proficiency,
+  proficiencyXp: h.proficiencyXp,
+  attrs: h.attrs,
+  attrResets: h.attrResets,
+  skills: h.skills,
+  equipment: h.equipment,
+});
+
+/** A classe `cls` entra em uso com o estado `state`; a de agora vai para o `roster` como está. */
+function swapIn(h: HeroV5, cls: ClassId, state: HeroClassState): HeroV5 {
+  const roster = { ...(h.roster ?? {}) };
+  delete roster[cls];
+  roster[h.cls] = classStateOf(h);
+  return { ...h, ...state, cls, roster };
+}
+
+/** As classes guardadas (fora de uso), na ordem do jogo. */
+export function rosterClasses(h: HeroV5): ClassId[] {
+  return (Object.keys(CLASSES) as ClassId[]).filter(
+    (c) => c !== h.cls && !!h.roster?.[c],
+  );
+}
+
+/**
+ * O herói como se a classe `cls` estivesse em uso (a tela Classes mostra cada um; a leitura confere
+ * cada um). `null` se a conta não tem essa classe.
+ */
+export function heroAs(h: HeroV5, cls: ClassId): HeroV5 | null {
+  if (cls === h.cls) return h;
+  const s = h.roster?.[cls];
+  return s ? swapIn(h, cls, s) : null;
+}
+
+/**
+ * Roda `fn` com a classe `cls` em uso e volta para a classe de agora: o fim de uma corrida que saiu com
+ * outra classe (o XP de job vai para quem correu), as correções de leitura em cada classe. Sem a classe
+ * guardada, `fn` roda na classe em uso.
+ */
+export function onClass(
+  h: HeroV5,
+  cls: ClassId,
+  fn: (h: HeroV5) => HeroV5,
+): HeroV5 {
+  const s = cls === h.cls ? null : h.roster?.[cls];
+  if (!s) return fn(h);
+  const back = h.cls;
+  const after = fn(swapIn(h, cls, s));
+  return swapIn(after, back, after.roster![back]!);
+}
+
+/**
+ * Trocar de herói (28/11/2026, a tela Classes): a classe `cls` entra em uso com o job, a proficiência, os
+ * atributos, as habilidades e o kit vestido dela; a de agora fica guardada como está (sem desvestir
+ * nada). Nível, XP, ouro, mochila, cofre e consumíveis são da conta e não mudam.
+ *
+ * Classe que a conta ainda não tem nasce no job 1 e na proficiência 1, com os atributos livres (o
+ * orçamento é o do nível da conta), as skills do T1 e o kit do herói novo (D37); o caçador novo sem
+ * flecha ganha 100 comuns. Com o "escolher o melhor" ligado, a classe nova veste o que servir melhor da
+ * mochila. No treino do Dojô, recusa (o servidor fecha o treino antes de pedir).
+ */
+export function switchClass(
+  h: HeroV5,
+  cls: ClassId,
+  newId: () => string,
+  B: Balance = gameBalance,
+) {
+  if (!CLASSES[cls]) return fail("classe-desconhecida" as const);
+  if (cls === h.cls) return fail("mesma-classe" as const);
+  if (h.dojo) return fail("treinando" as const);
+  const saved = h.roster?.[cls];
+  if (saved) return done(swapIn(h, cls, saved), { created: false });
+  let next = swapIn(h, cls, {
+    job: 1,
+    jobXp: 0,
+    proficiency: 1,
+    proficiencyXp: 0,
+    attrs: resetAllocation(B),
+    attrResets: 0,
+    skills: freshHeroSkills(cls),
+    equipment: starterKit(cls, newId, B),
+  });
+  const arrows = (["comum", "afiada", "runica"] as const).some(
+    (g) => (next.ammo[g] ?? 0) > 0,
+  );
+  if (isRangedClass(cls) && !arrows)
+    next = { ...next, ammo: { ...next.ammo, comum: 100 } };
+  if (next.autoEquip) {
+    const auto = autoEquipBag(next, B);
+    if (auto.ok) next = auto.hero;
+  }
+  return done(next, { created: true });
 }
 
 /**
@@ -241,15 +371,25 @@ export function fitItemRules(
     if (next !== it) rescaled++;
     return next;
   };
-  const equipment = Object.fromEntries(
-    Object.entries(h.equipment).map(([k, it]) => [k, it ? up(it) : it]),
-  ) as OwnedEquipment;
+  const worn = (e: OwnedEquipment) =>
+    Object.fromEntries(
+      Object.entries(e).map(([k, it]) => [k, it ? up(it) : it]),
+    ) as OwnedEquipment;
+  const roster = h.roster
+    ? Object.fromEntries(
+        Object.entries(h.roster).map(([c, s]) => [
+          c,
+          s ? { ...s, equipment: worn(s.equipment) } : s,
+        ]),
+      )
+    : undefined;
   return {
     hero: {
       ...h,
-      equipment,
+      equipment: worn(h.equipment),
       bag: h.bag.map(up),
       ...(h.vault ? { vault: { ...h.vault, items: h.vault.items.map(up) } } : {}),
+      ...(roster ? { roster } : {}),
       itemRules: ITEM_RULES,
     },
     rescaled,
@@ -312,24 +452,46 @@ export function fitHeroSkills(
   h: HeroV5,
   B: Balance = gameBalance,
 ): { hero: HeroV5; changed: boolean } {
-  const r = fitSkillsToJob(h.cls, h.job, h.skills, B);
-  return r.changed
-    ? { hero: { ...h, skills: r.skills }, changed: true }
-    : { hero: h, changed: false };
+  let changed = false;
+  const one = (x: HeroV5): HeroV5 => {
+    const r = fitSkillsToJob(x.cls, x.job, x.skills, B);
+    if (!r.changed) return x;
+    changed = true;
+    return { ...x, skills: r.skills };
+  };
+  // Cada classe guardada também (28/11/2026): a regra vale para o job de cada uma.
+  let cur = one(h);
+  for (const cls of rosterClasses(cur)) cur = onClass(cur, cls, one);
+  return changed ? { hero: cur, changed: true } : { hero: h, changed: false };
 }
 
 /**
  * O que o herói veste dentro das regras de item de agora (27/11/2026). Quando a regra muda (o mago
  * deixou de usar adaga; a aljava pede arma de longe; o foco, arma mágica de uma mão…), o herói gravado
  * com a peça que não cabe mais seria recusado inteiro na leitura e o jogador ficaria sem jogar. O
- * servidor chama ao ler o herói do banco e grava se mudou: a peça vai para a mochila e, sem lugar, para
- * o cofre (sem limite, D58). Confere na ordem de vestir (a arma antes da mão secundária: com arma de 2
- * mãos, sai o escudo, não a arma). O requisito de nível não conta: vale para vestir, não para
- * continuar vestido.
+ * servidor chama ao ler o herói do banco e grava se mudou: a peça vai para a mochila (da conta, sem
+ * limite). Vale para cada classe guardada também (28/11/2026). Confere na ordem de vestir (a arma
+ * antes da mão secundária: com arma de 2 mãos, sai o escudo, não a arma). O requisito de nível não
+ * conta: vale para vestir, não para continuar vestido.
  */
 export function fitWornGear(
   h: HeroV5,
   B: Balance = gameBalance,
+): { hero: HeroV5; moved: OwnedItem[] } {
+  const moved: OwnedItem[] = [];
+  const one = (x: HeroV5): HeroV5 => {
+    const r = fitWornGearActive(x, B);
+    moved.push(...r.moved);
+    return r.hero;
+  };
+  let cur = one(h);
+  for (const cls of rosterClasses(cur)) cur = onClass(cur, cls, one);
+  return moved.length === 0 ? { hero: h, moved } : { hero: cur, moved };
+}
+
+function fitWornGearActive(
+  h: HeroV5,
+  B: Balance,
 ): { hero: HeroV5; moved: OwnedItem[] } {
   const worn: Record<string, OwnedItem> = {};
   const moved: OwnedItem[] = [];
@@ -368,7 +530,7 @@ export function respecSkills(h: HeroV5, B: Balance = gameBalance) {
   );
 }
 
-/** A ordem de vestir na troca de classe: a arma antes da mão secundária (o escudo confere com ela). */
+/** A ordem de vestir: a arma antes da mão secundária (o escudo confere com ela). */
 const WEAR_ORDER: GearSlot[] = [
   "arma",
   "secundaria",
@@ -377,50 +539,8 @@ const WEAR_ORDER: GearSlot[] = [
   "anel",
 ];
 
-/**
- * Mestre: trocar de classe (26/11/2026, pedido do dono). O preço é o job e a Proficiência, que voltam
- * ao 1; as skills da classe nova começam no T1 (os pontos saem do job). Nível, XP, ouro, itens,
- * poções, munição e minério ficam. Os atributos voltam a 1 com os pontos livres, sem gastar a
- * redistribuição (a build de uma classe não serve na outra, e o preço é só o que o dono definiu). O
- * que a classe nova não veste vai para a mochila; com o "escolher o melhor" ligado, ela veste o que
- * servir da mochila.
- */
-export function changeClass(
-  h: HeroV5,
-  cls: ClassId,
-  B: Balance = gameBalance,
-) {
-  if (!CLASSES[cls]) return fail("classe-desconhecida" as const);
-  if (cls === h.cls) return fail("mesma-classe" as const);
-  if (h.dojo) return fail("treinando" as const);
-  const base: HeroV5 = {
-    ...h,
-    cls,
-    job: 1,
-    jobXp: 0,
-    proficiency: 1,
-    proficiencyXp: 0,
-    attrs: resetAllocation(B),
-    skills: freshHeroSkills(cls),
-    equipment: {} as OwnedEquipment,
-  };
-  const worn: Record<string, OwnedItem> = {};
-  const bag = [...h.bag];
-  let off = 0;
-  for (const slot of WEAR_ORDER) {
-    const it = (h.equipment as Record<string, OwnedItem | undefined>)[slot];
-    if (!it) continue;
-    const probe = { ...base, equipment: worn as OwnedEquipment };
-    if (cannotEquip(balanceHero(probe), it, B)) {
-      bag.push(it);
-      off++;
-    } else worn[slot] = it;
-  }
-  const next: HeroV5 = { ...base, equipment: worn as OwnedEquipment, bag };
-  if (!next.autoEquip || off === 0) return done(next, { unequipped: off });
-  const auto = autoEquipBag(next, B);
-  return done(auto.ok ? auto.hero : next, { unequipped: off });
-}
+// A troca de classe no Mestre (26/11/2026: job e Proficiência voltavam ao 1) saiu em 28/11/2026: cada
+// classe é um herói da conta, e a troca é `switchClass`, pela tela Classes.
 
 // ------------------------------------------------------------ equipamento e mochila
 
@@ -548,23 +668,48 @@ export function buyAmmo(
 }
 
 /**
- * O cofre do Banqueiro saiu (28/11/2026: mochila sem limite; o Banqueiro virou a Mula, só de
- * transferência): os itens guardados vêm para a mochila e o ouro guardado para a mão. Uma vez por
- * herói, na leitura do servidor, que grava quando havia algo guardado.
+ * O cofre de antes na forma de agora (28/11/2026): o ouro guardado vai para a mão (o ouro é da conta;
+ * o cofre guarda só itens) e a ampliação, que não existe mais, sai. Os itens ficam no cofre. Uma vez
+ * por herói, na leitura do servidor, que grava quando mudou.
  */
-export function mergeVault(h: HeroV5): {
-  hero: HeroV5;
-  items: number;
-  gold: number;
-} {
+export function fitVault(h: HeroV5): { hero: HeroV5; gold: number } {
   const v = h.vault;
-  if (!v) return { hero: h, items: 0, gold: 0 };
-  const { vault: _old, ...rest } = h;
+  if (!v || (v.gold === undefined && v.expansions === undefined))
+    return { hero: h, gold: 0 };
+  const gold = v.gold ?? 0;
   return {
-    hero: { ...rest, bag: [...h.bag, ...v.items], gold: h.gold + v.gold },
-    items: v.items.length,
-    gold: v.gold,
+    hero: { ...h, gold: h.gold + gold, vault: { items: v.items } },
+    gold,
   };
+}
+
+const vaultItems = (h: HeroV5): OwnedItem[] => h.vault?.items ?? [];
+
+/**
+ * Banqueiro: guardar itens da mochila no cofre ou retirar (tudo ou nada, numa gravação só). O cofre é da
+ * conta e não tem limite; o teto é o do documento no servidor.
+ */
+export function vaultMoveMany(
+  h: HeroV5,
+  action: "guardar" | "retirar",
+  uids: readonly string[],
+) {
+  const want = new Set(uids);
+  if (uids.length === 0 || want.size !== uids.length)
+    return fail("lista-invalida" as const);
+  const from = action === "guardar" ? h.bag : vaultItems(h);
+  const moving = from.filter((x) => want.has(x.uid));
+  if (moving.length !== want.size) return fail("item-nao-encontrado" as const);
+  const rest = from.filter((x) => !want.has(x.uid));
+  return action === "guardar"
+    ? done(
+        { ...h, bag: rest, vault: { items: [...vaultItems(h), ...moving] } },
+        { moved: moving.length },
+      )
+    : done(
+        { ...h, bag: [...h.bag, ...moving], vault: { items: rest } },
+        { moved: moving.length },
+      );
 }
 
 /** Equipamento Comum do tier do herói (qualquer base: o Mercador vende para todo mundo). */
@@ -644,6 +789,13 @@ const replaceItem = (h: HeroV5, uid: string, item: OwnedItem): HeroV5 => {
     bag: h.bag.map((x) => (x.uid === uid ? item : x)),
   };
 };
+
+/**
+ * O item está vestido na classe em uso? Na corrida, o que mexe no poder do herói fica para depois
+ * (28/11/2026): refinar, reforjar e rolar perk de peça vestida, não; da mochila, sim.
+ */
+export const isWorn = (h: HeroV5, uid: string): boolean =>
+  Object.values(h.equipment).some((x) => x?.uid === uid);
 
 const findItem = (h: HeroV5, uid: string): OwnedItem | null =>
   h.bag.find((x) => x.uid === uid) ??
@@ -796,10 +948,10 @@ export function dismantleItems(h: HeroV5, uids: string[]) {
   return r.ok ? done(r.hero) : r;
 }
 
-// ------------------------------------------------------------ Mula (antes Banqueiro)
+// ------------------------------------------------------------ Mula e Banqueiro
 //
-// O cofre de ouro e de itens saiu em 28/11/2026 (mochila sem limite; `mergeVault` traz o que estava
-// guardado). Do Banqueiro ficou só a transferência para outra pessoa, agora com a Mula (npcs/bank.ts).
+// A Mula leva ouro e itens para outra pessoa (npcs/bank.ts, no servidor). O Banqueiro guarda itens no
+// cofre da conta (`vaultMoveMany`, acima), que voltou em 28/11/2026 com os heróis por classe.
 
 // ------------------------------------------------------------ Dojô
 

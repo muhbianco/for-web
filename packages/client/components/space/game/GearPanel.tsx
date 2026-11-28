@@ -92,6 +92,7 @@ const MARK_RANK: Record<BagMark, number> = {
 export function GearPanel(props: {
   link: GameLink;
   state: RpgHeroState;
+  /** Na corrida (28/11/2026): vestir, tirar e aplicar as trocas esperam; o resto vale. */
   locked: boolean;
 }) {
   const { t } = useLingui();
@@ -186,7 +187,7 @@ export function GearPanel(props: {
             </Doll>
           </Section>
           <Slot style={{ order: 6 }}>
-            <Belt link={props.link} state={props.state} locked={props.locked} />
+            <Belt link={props.link} state={props.state} />
           </Slot>
           <Slot style={{ order: 7 }}>
             <Wallet state={props.state} />
@@ -332,7 +333,7 @@ export function GearPanel(props: {
                       <Confirm
                         tone="danger"
                         steps={p().item.refine >= 7 ? 2 : 1}
-                        disabled={props.locked || cmd.busy()}
+                        disabled={cmd.busy()}
                         label={t`Descartar`}
                         confirm={t`Descartar para sempre?`}
                         confirm2={t`É +${p().item.refine}: toque mais uma vez`}
@@ -363,7 +364,7 @@ export function GearPanel(props: {
                 <input
                   type="checkbox"
                   checked={h().autoEquip}
-                  disabled={props.locked || cmd.busy()}
+                  disabled={cmd.busy()}
                   onChange={(e) =>
                     act(
                       "rpg.autoequip",
@@ -376,11 +377,7 @@ export function GearPanel(props: {
                 />
                 <span>{t`Ligado depois de cada corrida`}</span>
               </Toggle>
-              <Btn
-                type="button"
-                disabled={props.locked}
-                onClick={() => setPlan(!plan())}
-              >
+              <Btn type="button" onClick={() => setPlan(!plan())}>
                 {plan() ? t`Fechar a prévia` : t`Ver o que trocaria agora`}
               </Btn>
             </Row>
@@ -468,7 +465,7 @@ export function GearPanel(props: {
 }
 
 /** O cinto (D35): o tamanho de vida e o de mana que vão na corrida, e quando beber. */
-function Belt(props: { link: GameLink; state: RpgHeroState; locked: boolean }) {
+function Belt(props: { link: GameLink; state: RpgHeroState }) {
   const { t } = useLingui();
   const cmd = useCommands(() => props.link);
   const h = () => props.state.hero;
@@ -507,7 +504,7 @@ function Belt(props: { link: GameLink; state: RpgHeroState; locked: boolean }) {
                       type="button"
                       role="radio"
                       aria-checked={o.equipped}
-                      disabled={props.locked || cmd.busy()}
+                      disabled={cmd.busy()}
                       onClick={() =>
                         !o.equipped &&
                         void cmd.run("rpg.belt", {
@@ -545,7 +542,6 @@ function Belt(props: { link: GameLink; state: RpgHeroState; locked: boolean }) {
                   max={0.9}
                   step={0.05}
                   value={k.kind === "hp" ? hp() : mp()}
-                  disabled={props.locked}
                   aria-label={t`Beber ${k.label()} abaixo de`}
                   onInput={(e) =>
                     (k.kind === "hp" ? setHp : setMp)(

@@ -96,7 +96,7 @@ export default function HeroSheet(props: {
         </Header>
         <Show when={inRun()}>
           <Lock role="note">
-            {t`Seu herói está numa dungeon: dá para olhar tudo, mas as trocas ficam para quando a corrida acabar.`}
+            {t`Seu herói está numa dungeon: vestir, tirar, atributos e habilidades ficam para quando a corrida acabar. A mochila, o cinto e os NPCs funcionam.`}
             <Show when={props.inGroup}>
               {" "}
               {t`Com a ficha aberta, a próxima corrida do grupo espera você fechar.`}

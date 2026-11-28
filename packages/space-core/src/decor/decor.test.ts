@@ -16,7 +16,7 @@ import {
   validateConfig,
   validatePlacement,
 } from "./placement.ts";
-import { arsenalMark, chestMark, defaultDecor, furnish, NOTICE_BOARD_MARK } from "./theme.ts";
+import { arsenalMark, bankerMark, chestMark, defaultDecor, furnish, NOTICE_BOARD_MARK } from "./theme.ts";
 import { type DecorInstance, emptyDecor } from "./types.ts";
 import { roomZoneKey, wingZoneKey, zonesOf } from "./zones.ts";
 
@@ -426,4 +426,44 @@ test("baú compartilhado (28/11/2026): vai uma vez para o lado da Mula da sala d
     kept.items.filter((i) => i.item === "chest-shared").map((i) => i.id),
     ["meu-bau"],
   );
+});
+
+test("Banqueiro de volta (28/11/2026): vai uma vez para o lado da Mula, depois do baú; não volta se tirarem", () => {
+  const map = generateLayout({
+    templateVersion: 2,
+    wings: [
+      {
+        index: 0,
+        title: "Geral",
+        slots: [{ roomId: fakeUlid(2), label: "Idle Hunt", size: "M" }],
+      },
+    ],
+  });
+  const ix = indexMap(map);
+  const game = roomZoneKey(fakeUlid(2));
+  const fresh = defaultDecor(ix, { serverName: "Novo" });
+  const mule = fresh.items.find((i) => i.item === "npc-banqueiro")!;
+  const chest = fresh.items.find((i) => i.item === "chest-shared")!;
+  const bankers = fresh.items.filter((i) => i.item === "npc-cofre");
+  assert.equal(bankers.length, 1);
+  const banker = bankers[0]!;
+  assert.equal(banker.zone, game);
+  assert.ok(Math.abs(banker.x - mule.x) <= 2 && Math.abs(banker.y - mule.y) <= 2, "ao lado da Mula");
+  assert.notDeepEqual([banker.x, banker.y], [chest.x, chest.y]);
+  assert.ok(fresh.furnished.includes(bankerMark(game)));
+  assert.equal(itemOf(CATALOG, "npc-cofre")?.npc, "cofre");
+  // O servidor de antes (o Alopa): Mula e baú já no lugar; o Banqueiro entra uma vez.
+  const old = {
+    ...fresh,
+    items: fresh.items.filter((i) => i.item !== "npc-cofre"),
+    furnished: fresh.furnished.filter((k) => !k.endsWith(":cofre")),
+  };
+  const migrated = furnish(ix, old);
+  assert.deepEqual(
+    migrated.items.filter((i) => i.item === "npc-cofre").map((i) => [i.x, i.y]),
+    [[banker.x, banker.y]],
+  );
+  assert.equal(furnish(ix, migrated).items.length, migrated.items.length);
+  const removed = { ...migrated, items: migrated.items.filter((i) => i.item !== "npc-cofre") };
+  assert.equal(furnish(ix, removed).items.filter((i) => i.item === "npc-cofre").length, 0);
 });
