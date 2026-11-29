@@ -7,7 +7,33 @@ export type ConnStatus =
   | "replaced" // another tab or device took over (4001)
   | "unauthenticated" // session invalid (4401)
   | "not_member" // not a member of this server (4403)
+  | "mode_changed" // o dono trocou o tipo do servidor (4410): o app abre o que ele é agora
   | "closed";
+
+type ModeListener = (serverId: string, mode: "space" | "classic") => void;
+const modeListeners = new Set<ModeListener>();
+
+/**
+ * O tipo de um servidor mudou agora (29/11/2026: Espaço ⇄ convencional). Chega por qualquer conexão
+ * com o servidor do Espaço (o mapa, a barra lateral, o vigia de um servidor convencional); o app
+ * decide o que fazer (sair do mapa, ir para a sala, refazer a chamada). Devolve o cancelamento.
+ */
+export function onSpaceMode(fn: ModeListener): () => void {
+  modeListeners.add(fn);
+  return () => modeListeners.delete(fn);
+}
+
+function emitMode(event: Record<string, unknown>) {
+  const d = event.d as { server_id?: unknown; mode?: unknown } | undefined;
+  if (typeof d?.server_id !== "string" || (d.mode !== "space" && d.mode !== "classic")) return;
+  for (const fn of [...modeListeners]) {
+    try {
+      fn(d.server_id, d.mode);
+    } catch (err) {
+      console.error("[space] mode listener failed", err);
+    }
+  }
+}
 
 export interface ConnectionOptions {
   /** Origin of the chat, e.g. https://chat.muhbianco.com.br (or the dev page origin). */
@@ -29,6 +55,7 @@ const FINAL: Record<number, ConnStatus> = {
   [Close.Unauthenticated]: "unauthenticated",
   [Close.NotMember]: "not_member",
   [Close.Replaced]: "replaced",
+  [Close.ModeChanged]: "mode_changed",
 };
 
 /**
@@ -126,6 +153,7 @@ export class SpaceConnection {
         const serverMs = (event.d as { server_ms?: unknown } | undefined)?.server_ms;
         if (sent !== undefined && typeof serverMs === "number") this.opts.onClock?.(sent, Date.now(), serverMs);
       }
+      if (event.t === "space.mode") emitMode(event);
       const ready = this.opts.mode === "observe" ? event.t === "hello.ok" : event.t === "space.snapshot";
       if (ready) {
         this.backoffMs = 1_000;

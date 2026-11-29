@@ -2,6 +2,8 @@ import type { PresenceEvent, PresencePerson } from "@muchat/space-core";
 
 import { type ConnStatus, SpaceConnection } from "./connection.ts";
 
+export { onSpaceMode } from "./connection.ts";
+
 export type Presence = PresenceEvent["d"];
 
 export const EMPTY_PRESENCE: Presence = { rooms: [], outside: [] };
@@ -53,6 +55,7 @@ export class PresenceLink {
         if (
           status === "unauthenticated" ||
           status === "not_member" ||
+          status === "mode_changed" ||
           status === "closed"
         ) {
           this.presence = EMPTY_PRESENCE;

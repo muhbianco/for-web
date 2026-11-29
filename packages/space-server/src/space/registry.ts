@@ -160,6 +160,20 @@ export class Registry implements RuntimeRegistry {
     return p;
   }
 
+  /**
+   * O servidor virou convencional (29/11/2026): o espaço dele fecha agora (runtime.shutdown) e sai
+   * do registro. Quem pedir o espaço depois recebe null (`enabled` já diz que não). Devolve quantas
+   * pessoas estavam no mapa.
+   */
+  async switchOff(serverId: string, event: Record<string, unknown>): Promise<number> {
+    const pending = this.runtimes.get(serverId);
+    this.runtimes.delete(serverId);
+    const rt = this.live.get(serverId) ?? (pending ? await pending.catch(() => null) : null);
+    this.live.delete(serverId);
+    if (!rt) return 0;
+    return rt.shutdown(event);
+  }
+
   /** The runtime of a server already up (the game service sends dungeon runs through it). */
   liveRuntime(serverId: string): SpaceRuntime | null {
     return this.live.get(serverId) ?? null;

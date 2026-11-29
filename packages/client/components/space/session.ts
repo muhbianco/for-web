@@ -14,6 +14,7 @@ import type { useVoice } from "@revolt/rtc";
 import { participantUserId } from "@revolt/rtc/identity";
 import { audibleSpeakers } from "@revolt/rtc/speakingShown";
 
+import { registerSpaceSessions } from "./config";
 import { type SpaceTtsDeps, attachSpaceTts } from "./spaceTts";
 
 type Voice = ReturnType<typeof useVoice>;
@@ -225,6 +226,29 @@ export function leaveSpacePage(serverId: string) {
   if (holds(entry.view.ui)) entry.view.detach();
   else closeSpace(serverId, entry);
 }
+
+/**
+ * A sala do mapa onde a pessoa está com áudio neste servidor (conectando ou conectada), ou null.
+ * O servidor virou convencional (29/11/2026): é o canal de voz onde a chamada continua.
+ */
+export function spaceRoomWithAudio(serverId: string): string | null {
+  const media = sessions.get(serverId)?.view.ui.media;
+  if (!media) return null;
+  if (media.kind === "connected" || media.kind === "connecting")
+    return media.roomId;
+  return null;
+}
+
+/** Fecha o espaço guardado deste servidor (ele deixou de ser Espaço); a chamada dele acaba junto. */
+export function closeSpaceSession(serverId: string) {
+  const entry = sessions.get(serverId);
+  if (entry) closeSpace(serverId, entry);
+}
+
+registerSpaceSessions({
+  roomWithAudio: spaceRoomWithAudio,
+  close: closeSpaceSession,
+});
 
 function closeSpace(serverId: string, entry: Entry) {
   if (sessions.get(serverId) !== entry) return;

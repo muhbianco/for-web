@@ -1,7 +1,17 @@
 import { randomUUID } from "node:crypto";
 import http from "node:http";
 
-import { Close, defaultPalette, MAX_FRAME_BYTES, parseCommand, ProfilePatch, TICK_HZ } from "@muchat/space-core";
+import {
+  Close,
+  defaultPalette,
+  MAX_FRAME_BYTES,
+  parseCommand,
+  ProfilePatch,
+  type SpaceMode,
+  SpaceModeBody,
+  type SpaceModeEvent,
+  TICK_HZ,
+} from "@muchat/space-core";
 import { parseRpgCommand } from "@muchat/space-core/game/ot/balance";
 import { type WebSocket, WebSocketServer } from "ws";
 
@@ -11,6 +21,7 @@ import type { NewsSource } from "../news/outline.ts";
 import type { StoatAuth, StoatMembers } from "../stoat/api.ts";
 import type { StoatCache } from "../stoat/cache.ts";
 import type { StoatUser } from "../stoat/types.ts";
+import type { ModeChangeResult } from "../space/modes.ts";
 import type { ProfileStore } from "../space/profiles.ts";
 import type { SessionPort, SpaceRuntime, Viewer } from "../space/runtime.ts";
 import type { TvCommand } from "../space/tv.ts";
@@ -49,6 +60,24 @@ export interface GatewayDeps {
   rpg?: RpgService;
   /** Quadro de avisos (SPACE_NEWS_URL); sem ele `GET /v1/news` responde um quadro vazio. */
   news?: NewsSource;
+  /**
+   * O tipo de cada servidor (29/11/2026): Espaço ou convencional, escolhido pelo dono. Sem ele (testes
+   * antigos), o tipo é o do operador (`runtimes.enabledServers`) e ninguém troca.
+   */
+  modes?: ModePort;
+  /**
+   * Os servidores da pessoa, numa consulta só (o banco do Stoat, só leitura). Sem ele, o /v1/config
+   * pergunta servidor por servidor (até 200), como antes. null: não deu agora.
+   */
+  serversOf?: (userId: string) => Promise<string[] | null>;
+}
+
+/** O que o gateway precisa do tipo dos servidores (space/modes.ts). */
+export interface ModePort {
+  mode(serverId: string): SpaceMode;
+  everySpace(): boolean;
+  defaultMode(): SpaceMode;
+  change(user: StoatUser, serverId: string, mode: SpaceMode): Promise<ModeChangeResult>;
 }
 
 class Session implements SessionPort {
@@ -57,6 +86,11 @@ class Session implements SessionPort {
   runtime: SpaceRuntime | null = null;
   /** `observe`: watch-only (sidebar presence), no avatar. */
   mode: "play" | "observe" = "play";
+  /**
+   * Servidor convencional que esta conexão só vigia (29/11/2026): sem espaço, ela existe para o
+   * `space.mode` chegar na hora em que o dono o transforma em Espaço.
+   */
+  watching: string | null = null;
   token = "";
   lastAuthOk = Date.now();
   /** Close code we sent, if we closed it. */
@@ -96,6 +130,8 @@ export class Gateway {
   private readonly wss: WebSocketServer;
   private readonly deps: GatewayDeps;
   private readonly sessions = new Set<Session>();
+  /** Conexões que vigiam um servidor convencional, por servidor. */
+  private readonly watchers = new Map<string, Set<Session>>();
   private tickTimer: ReturnType<typeof setInterval> | undefined;
   private revalidateTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -153,6 +189,14 @@ export class Gateway {
       if (verdict === "abuse") return s.close(Close.RateLimited, "rate limited");
       if (verdict === "drop") return s.send({ v: 1, t: "error", d: { code: "rate_limited" } });
       const text = String(raw);
+      if (s.watching) {
+        // Vigia de servidor convencional: só o ping; o resto não se aplica sem espaço.
+        const cmd = parseCommand(text);
+        if (cmd.ok && cmd.cmd.t === "ping")
+          return s.send({ v: 1, t: "pong", re: cmd.cmd.id, d: { server_ms: Date.now() } });
+        const re = cmd.ok && "id" in cmd.cmd ? cmd.cmd.id : undefined;
+        return s.send({ v: 1, t: "error", re, d: { code: "not_allowed" } });
+      }
       // Idle game (docs/espaco/jogo/ot): its commands live outside the map's protocol. The
       // cheap substring test keeps the map's frames on their usual path; a frame that only
       // mentions "rpg." in a text falls back below.
@@ -233,6 +277,12 @@ export class Gateway {
     ws.on("close", () => {
       clearTimeout(helloTimer);
       this.sessions.delete(s);
+      if (s.watching) {
+        const set = this.watchers.get(s.watching);
+        set?.delete(s);
+        if (set && set.size === 0) this.watchers.delete(s.watching);
+        return;
+      }
       if (!s.runtime) return;
       if (s.mode === "observe") return s.runtime.unobserve(s);
       // Session ended or membership gone: no reconnect grace, media ends now.
@@ -256,8 +306,29 @@ export class Gateway {
       this.deps.log.error("runtime init failed", { server: serverId, err: String(err) });
       return null;
     });
-    if (!runtime) return s.close(Close.NotMember, "unknown server");
+    if (!runtime) {
+      // Servidor convencional (29/11/2026): quem só olha (a barra lateral, a chamada de voz) fica
+      // vigiando, para saber na hora se o dono o transformar em Espaço. Ninguém entra no mapa.
+      const modes = this.deps.modes;
+      if (mode === "observe" && modes && this.deps.cache.servers.has(serverId) && modes.mode(serverId) === "classic") {
+        if (s.ws.readyState !== s.ws.OPEN) return;
+        s.viewer = { user: auth.user, member };
+        s.token = token;
+        s.lastAuthOk = Date.now();
+        s.mode = "observe";
+        s.watching = serverId;
+        let set = this.watchers.get(serverId);
+        if (!set) this.watchers.set(serverId, (set = new Set()));
+        set.add(s);
+        // Só o hello.ok: o `space.mode` é aviso de troca (o app reage a ele) e sai só quando o dono troca.
+        s.send({ v: 1, t: "hello.ok", re: id, d: { user_id: auth.user._id, protocol: 1, mode: "observe" } });
+        return;
+      }
+      return s.close(Close.NotMember, "unknown server");
+    }
     if (s.ws.readyState !== s.ws.OPEN) return; // left while we were checking
+    // Virou convencional enquanto a entrada era conferida: o espaço já fechou.
+    if (this.deps.modes && this.deps.modes.mode(serverId) === "classic") return s.close(Close.ModeChanged, "space off");
     s.viewer = { user: auth.user, member };
     s.token = token;
     s.lastAuthOk = Date.now();
@@ -294,6 +365,40 @@ export class Gateway {
     this.deps.log.info("space join", { server: serverId, user: auth.user._id, session: s.id });
   }
 
+  /**
+   * O tipo de um servidor mudou (29/11/2026): quem só vigiava o servidor convencional recebe o
+   * `space.mode` e a conexão fecha (o app abre a do Espaço). O mapa e a barra lateral de um servidor
+   * que virou convencional já foram avisados pelo próprio espaço (runtime.shutdown).
+   */
+  private notifyMode(serverId: string, mode: SpaceMode) {
+    const set = this.watchers.get(serverId);
+    if (!set) return;
+    this.watchers.delete(serverId);
+    const event: SpaceModeEvent = { v: 1, t: "space.mode", d: { server_id: serverId, mode } };
+    for (const s of set) {
+      s.send(event);
+      s.close(Close.ModeChanged, "mode changed");
+    }
+  }
+
+  /** Os servidores da pessoa que o espaço conhece (no máximo 1000), para o /v1/config. */
+  private async serversOfUser(user: StoatUser): Promise<string[]> {
+    const known = this.deps.cache.servers;
+    const listed = this.deps.serversOf ? await this.deps.serversOf(user._id).catch(() => null) : null;
+    if (listed) return listed.filter((id) => known.has(id)).slice(0, 1000);
+    // Sem a consulta pronta (testes) ou com ela fora: membro a membro, em lotes, até 200.
+    const ids = [...known.keys()].slice(0, 200);
+    const mine: string[] = [];
+    for (let i = 0; i < ids.length; i += 8) {
+      const batch = ids.slice(i, i + 8);
+      const res = await Promise.all(batch.map((id) => this.memberOrNull(id, user)));
+      res.forEach((m, k) => {
+        if (m && m !== "unavailable") mine.push(batch[k]!);
+      });
+    }
+    return mine;
+  }
+
   /** Owners and privileged users are members by definition. */
   private async memberOrNull(serverId: string, user: StoatUser) {
     const res = await this.deps.members.member(serverId, user._id);
@@ -309,7 +414,7 @@ export class Gateway {
   private async revalidate() {
     const now = Date.now();
     for (const s of this.sessions) {
-      if (!s.runtime) continue;
+      if (!s.runtime && !s.watching) continue;
       const res = await this.deps.auth.me(s.token);
       if (res.kind === "ok") s.lastAuthOk = now;
       else if (res.kind === "invalid") s.close(Close.Unauthenticated, "session ended");
@@ -344,16 +449,44 @@ export class Gateway {
         // the servers this person is a member of.
         // `servers` stays for clients older than `all` (a deploy does not
         // reload open apps); member lookups are cached (60 s) and bounded.
-        const ids = this.deps.runtimes.enabledServers().slice(0, 200);
-        const mine: string[] = [];
-        for (let i = 0; i < ids.length; i += 8) {
-          const batch = ids.slice(i, i + 8);
-          const res = await Promise.all(batch.map((id) => this.memberOrNull(id, user)));
-          res.forEach((m, k) => {
-            if (m && m !== "unavailable") mine.push(batch[k]!);
-          });
+        // Desde 29/11/2026 cada servidor tem tipo: `servers` são os da pessoa
+        // que são Espaço, `classic` os convencionais, e `default` o tipo de um
+        // servidor que o app ainda não conhece (recém-criado). `all` só vale
+        // enquanto ninguém escolheu convencional (os apps antigos o usam).
+        const mine = await this.serversOfUser(user);
+        const modes = this.deps.modes;
+        const enabled = modes ? null : new Set(this.deps.runtimes.enabledServers());
+        const spaceOn = (id: string) => (modes ? modes.mode(id) === "space" : enabled!.has(id));
+        const all = modes ? modes.everySpace() : Boolean(this.deps.runtimes.allEnabled?.());
+        return json(200, {
+          protocol: 1,
+          all,
+          servers: mine.filter(spaceOn),
+          classic: mine.filter((id) => !spaceOn(id)),
+          default: modes ? modes.defaultMode() : all ? "space" : "classic",
+        });
+      }
+      const modeRoute = /^\/v1\/spaces\/([0-9A-HJKMNP-TV-Z]{26})\/mode$/.exec(url.pathname);
+      if (modeRoute) {
+        // O dono troca o tipo do servidor (29/11/2026). Quem não é dono: 403; sem a peça dos tipos: 404.
+        if (req.method !== "PUT") return json(405, { error: "method_not_allowed" });
+        const modes = this.deps.modes;
+        if (!modes) return json(404, { error: "not_found" });
+        const raw = await readBody(req, 256);
+        if (raw === null) return json(413, { error: "too_large" }, { connection: "close" });
+        let body: unknown;
+        try {
+          body = JSON.parse(raw);
+        } catch {
+          return json(400, { error: "invalid_json" });
         }
-        return json(200, { protocol: 1, all: Boolean(this.deps.runtimes.allEnabled?.()), servers: mine });
+        const parsed = SpaceModeBody.safeParse(body);
+        if (!parsed.success) return json(400, { error: "invalid_message" });
+        const serverId = modeRoute[1]!;
+        const r = await modes.change(user, serverId, parsed.data.mode);
+        if (!r.ok) return json(r.status, { error: r.error });
+        if (r.changed) this.notifyMode(serverId, r.mode);
+        return json(200, { mode: r.mode, changed: r.changed });
       }
       if (url.pathname === "/v1/me/profile") {
         if (req.method === "GET") return json(200, await this.deps.profiles.get(user._id));

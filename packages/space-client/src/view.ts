@@ -255,7 +255,9 @@ export class SpaceView {
         if (
           status === "replaced" ||
           status === "unauthenticated" ||
-          status === "not_member"
+          status === "not_member" ||
+          // O servidor virou convencional (29/11/2026): o app refaz a chamada no canal de voz.
+          status === "mode_changed"
         )
           this.media?.detach();
         this.patch({ status });
@@ -1526,6 +1528,16 @@ export class SpaceView {
   }
 
   /** Walk to a room's first inside tile; false when its door will not open for us. */
+  /**
+   * A sala existe neste mapa? null enquanto o mapa ainda carrega (29/11/2026: o `?sala=` da barra
+   * lateral chegava antes do mapa e a caminhada se perdia; quem pede espera o mapa).
+   */
+  roomKnown(roomId: string): boolean | null {
+    const ix = this.world.ix;
+    if (!ix) return null;
+    return ix.roomsById.has(roomId);
+  }
+
   walkToRoom(roomId: string): boolean {
     const room = this.world.ix?.roomsById.get(roomId);
     if (!room) return false;

@@ -742,7 +742,10 @@ class Voice {
       if (!auth) {
         const selected = await Promise.any(
           this.config.features.livekit.nodes.map(async (node) => {
-            return fetch(node.public_url.replace("wss", "https")).then(() => {
+            // ws:// também (o laboratório local anuncia o LiveKit sem TLS): fetch não abre ws:.
+            return fetch(
+              node.public_url.replace(/^ws(s?):\/\//, "http$1://"),
+            ).then(() => {
               return node.name;
             });
           }),

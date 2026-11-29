@@ -9,6 +9,7 @@ import {
   CATALOG,
   cellIndex,
   channelPermissions,
+  Close,
   type CompiledMap,
   type CompiledMapWire,
   type DecorInstance,
@@ -2004,6 +2005,31 @@ export class SpaceRuntime implements MediaHost, TvHost {
     for (const a of this.avatars.values()) a.session?.close(code, reason);
     for (const s of this.observers) s.close(code, reason);
     this.observers.clear();
+  }
+
+  /**
+   * O servidor deixou de ser Espaço (29/11/2026): cada pessoa sai como numa saída de verdade (o
+   * treino do Dojô fecha com o ganho, o grupo de DG se desfaz, a mídia da sala acaba), todas as
+   * conexões recebem o `space.mode` e fecham com ModeChanged, e o espaço some. As corridas em
+   * andamento seguem no serviço do jogo e pagam no fim. Devolve quantas pessoas estavam no mapa.
+   */
+  shutdown(event: Record<string, unknown>): number {
+    let onMap = 0;
+    for (const a of [...this.avatars.values()]) {
+      if (a.evicted) continue;
+      onMap++;
+      const session = a.session;
+      this.evict(a.userId);
+      session?.send(event);
+      session?.close(Close.ModeChanged, "space off");
+    }
+    for (const s of this.observers) {
+      s.send(event);
+      s.close(Close.ModeChanged, "space off");
+    }
+    this.observers.clear();
+    this.dispose();
+    return onMap;
   }
 
   /** The space is gone (server deleted, bot removed): every media grant here ends. */

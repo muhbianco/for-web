@@ -20,6 +20,7 @@ import { type NewsSource, OutlineNews } from "./news/outline.ts";
 import type { ParticipantLite } from "./media/ports.ts";
 import { Sweeper } from "./media/sweeper.ts";
 import { MediaHub } from "./space/roomMedia.ts";
+import { ModeService, MongoModeStore, ServerModes } from "./space/modes.ts";
 import { SpatialSwitch } from "./space/spatialSwitch.ts";
 import { Registry } from "./space/registry.ts";
 import { MongoProfileStore } from "./space/profiles.ts";
@@ -115,7 +116,14 @@ async function main() {
   // or "*" in the lab. Phase 2 has no Redis key yet.
   const enabledIds = env("SPACE_ENABLED_SERVERS", "").split(",").map((s) => s.trim()).filter(Boolean);
   const everyServer = enabledIds.includes("*");
-  const enabled = everyServer ? () => true : (id: string) => enabledIds.includes(id);
+  const operator = everyServer ? () => true : (id: string) => enabledIds.includes(id);
+  // O tipo de cada servidor (29/11/2026): dentro do que o operador liga, o dono escolhe Espaço ou
+  // convencional. Sem escolha gravada é Espaço (como todos eram). Lido antes de tudo: sem ele, a
+  // chave da voz trataria servidor convencional como Espaço e cortaria a chamada.
+  const modes = new ServerModes({ store: new MongoModeStore(mongo), operator, everyServer });
+  const chosen = await modes.load();
+  log.info("server modes loaded", { chosen });
+  const enabled = (id: string) => modes.spaceOn(id);
   // Refúgio (ADR 0009): off everywhere unless listed. Read straight from the
   // environment: env() throws when a variable is missing, and this process
   // grants the rooms' voice.
@@ -205,6 +213,7 @@ async function main() {
   // reads to refuse classic voice. Kept equal to SPACE_ENABLED_SERVERS after
   // every structure change (new servers too) and every minute.
   let switchTimer: ReturnType<typeof setInterval> | undefined;
+  let voiceSync: () => Promise<void> = () => Promise.resolve();
   if (media) {
     const r = media.redis;
     const spatial = new SpatialSwitch({
@@ -226,7 +235,11 @@ async function main() {
       cache,
       enabled,
       log,
+      // Quem está numa chamada convencional de um servidor que virou Espaço tem esse tempo para o
+      // app levá-lo à sala do mapa; depois a chamada que sobrar fecha (29/11/2026).
+      graceMs: 15_000,
     });
+    voiceSync = () => spatial.sync();
     cache.on((change) => {
       if (change.kind !== "member") void spatial.sync();
     });
@@ -244,6 +257,14 @@ async function main() {
       log.error("news disabled: bad SPACE_NEWS_URL", { err: String(err) });
     }
   }
+  const modeService = new ModeService({
+    modes,
+    cache,
+    sync: () => voiceSync(),
+    switchOff: (serverId, event) => registry.switchOff(serverId, event),
+    log,
+  });
+  const stoatDb = mongo.db(env("STOAT_DB", "revolt"));
   const gateway = new Gateway({
     auth: api,
     members,
@@ -252,6 +273,20 @@ async function main() {
     profiles: new MongoProfileStore(mongo),
     rpg,
     news,
+    modes: {
+      mode: (id) => modes.mode(id),
+      everySpace: () => modes.everySpace(),
+      defaultMode: () => modes.defaultMode(),
+      change: (user, id, mode) => modeService.change(user, id, mode),
+    },
+    // Os servidores da pessoa numa consulta só (o /v1/config de cada app).
+    serversOf: async (userId) => {
+      const docs = await stoatDb
+        .collection<{ _id: { server: string; user: string } }>("server_members")
+        .find({ "_id.user": userId }, { projection: { _id: 1 }, limit: 1_000, maxTimeMS: 3_000 })
+        .toArray();
+      return docs.map((d) => d._id.server);
+    },
     allowedOrigins: env("SPACE_ALLOWED_ORIGINS", "https://chat.muhbianco.com.br").split(",").map((s) => s.trim()),
     log,
     ready: (): Record<string, boolean> =>

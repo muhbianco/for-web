@@ -413,7 +413,33 @@ export const Close = {
   RateLimited: 4429,
   Protocol: 4400,
   ShuttingDown: 4503,
+  /**
+   * O dono trocou o tipo do servidor (Espaço ⇄ convencional, 29/11/2026): o `space.mode` vem antes
+   * do fechamento. O app relê a configuração e abre o que o servidor é agora (não reconecta igual).
+   */
+  ModeChanged: 4410,
 } as const;
+
+/**
+ * O tipo do servidor (29/11/2026, pedido do dono: "na hora de criar o servidor, o usuário escolhe
+ * qual tipo quer: Espaço com avatares ou ambiente convencional, apenas voz e texto"). `space`: o
+ * mapa, e o canal de voz é sala dele. `classic`: o Stoat de sempre, voz e texto.
+ */
+export const SpaceMode = z.enum(["space", "classic"]);
+export type SpaceMode = z.infer<typeof SpaceMode>;
+
+/** O corpo do `PUT /v1/spaces/{id}/mode` (só o dono do servidor). */
+export const SpaceModeBody = z.object({ mode: SpaceMode }).strict();
+
+/**
+ * Server → client: o tipo do servidor mudou agora. Vai para todas as conexões daquele servidor (o
+ * mapa, a barra lateral e quem só vigia um servidor convencional), logo antes do `ModeChanged`.
+ */
+export type SpaceModeEvent = {
+  v: 1;
+  t: "space.mode";
+  d: { server_id: string; mode: SpaceMode };
+};
 
 /** A room as one viewer may see it: private rooms hide name and occupancy. */
 export interface RoomView {

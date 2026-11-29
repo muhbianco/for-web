@@ -85,3 +85,64 @@ test("before the first structure load nothing is written", async () => {
   await sw.sync();
   assert.equal(store.data.size, 0);
 });
+
+test("com espera (29/11/2026): a chave vale na hora, a chamada convencional só fecha depois; voltou a ser convencional, fica", async () => {
+  const cache = new StoatCache();
+  cache.replaceStructure([server(A, [VA, TA])], [channel(VA, A, true), channel(TA, A, false)]);
+  const store = new MapStore();
+  const lk = new FakeLiveKit();
+  lk.join(VA, "01JUSER0000000000000000000");
+  let on = true;
+  const pending: Array<{ fn: () => void; ms: number }> = [];
+  const sw = new SpatialSwitch({
+    store,
+    lk,
+    cache,
+    enabled: () => on,
+    log: silentLog,
+    graceMs: 15_000,
+    later: (fn, ms) => pending.push({ fn, ms }),
+  });
+  await sw.sync();
+  assert.ok(store.data.has(`muchat:space:enabled:${A}`), "a voz convencional nova já é recusada");
+  assert.ok(!lk.calls.includes(`delete:${VA}`), "quem está na chamada tem a espera para ir ao mapa");
+  assert.deepEqual(pending.map((p) => p.ms), [15_000]);
+  pending[0]!.fn();
+  await new Promise((r) => setImmediate(r));
+  assert.ok(lk.calls.includes(`delete:${VA}`), "depois da espera a chamada que sobrou fecha");
+
+  // De novo, mas o dono desfaz antes da espera acabar: a chamada fica.
+  lk.calls.length = 0;
+  on = false;
+  await sw.sync();
+  on = true;
+  await sw.sync();
+  on = false;
+  await sw.sync();
+  pending.at(-1)!.fn();
+  await new Promise((r) => setImmediate(r));
+  assert.ok(!lk.calls.includes(`delete:${VA}`));
+  assert.equal(store.data.size, 0);
+});
+
+test("ida e volta em menos de 15 s (29/11/2026): o fechamento da virada anterior não derruba quem ainda vai para a sala", async () => {
+  const cache = new StoatCache();
+  cache.replaceStructure([server(A, [VA, TA])], [channel(VA, A, true), channel(TA, A, false)]);
+  const store = new MapStore();
+  const lk = new FakeLiveKit();
+  lk.join(VA, "01JUSER0000000000000000000");
+  let on = true;
+  const timers: Array<() => void> = [];
+  const sw = new SpatialSwitch({ store, lk, cache, enabled: () => on, log: silentLog, graceMs: 15_000, later: (fn) => timers.push(fn) });
+  await sw.sync(); // virou Espaço: fechamento 1 marcado
+  on = false;
+  await sw.sync(); // voltou a convencional
+  on = true;
+  await sw.sync(); // virou Espaço de novo: fechamento 2 marcado (a gente está indo para a sala)
+  timers[0]!(); // o da primeira virada vence agora
+  await new Promise((r) => setImmediate(r));
+  assert.ok(!lk.calls.includes(`delete:${VA}`), "o fechamento antigo não vale mais");
+  timers[1]!(); // o da virada de agora, depois da espera dela
+  await new Promise((r) => setImmediate(r));
+  assert.ok(lk.calls.includes(`delete:${VA}`));
+});

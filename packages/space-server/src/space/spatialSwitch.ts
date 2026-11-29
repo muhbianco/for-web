@@ -32,6 +32,20 @@ export class SpatialSwitch {
   private readonly log: Log;
   private running: Promise<void> | null = null;
   private again = false;
+  /**
+   * Quanto esperar antes de fechar as chamadas convencionais de um servidor que virou Espaço
+   * (29/11/2026): o app de quem está na chamada recebe o `space.mode` e leva a pessoa para a sala
+   * do mapa sozinho; quem sobrar depois disso cai. 0 fecha na hora (testes).
+   */
+  private readonly graceMs: number;
+  private readonly later: (fn: () => void, ms: number) => void;
+  /**
+   * O fechamento que vale para cada servidor (só o da virada mais nova). Achado no laboratório
+   * (29/11/2026): o dono ia e voltava em menos de 15 s e o fechamento da virada anterior derrubava
+   * quem ainda andava para a sala na virada de agora.
+   */
+  private readonly closing = new Map<string, number>();
+  private closeSeq = 0;
 
   constructor(deps: {
     store: SwitchStore;
@@ -39,12 +53,21 @@ export class SpatialSwitch {
     cache: StoatCache;
     enabled: (serverId: string) => boolean;
     log: Log;
+    graceMs?: number;
+    later?: (fn: () => void, ms: number) => void;
   }) {
     this.store = deps.store;
     this.lk = deps.lk;
     this.cache = deps.cache;
     this.enabled = deps.enabled;
     this.log = deps.log;
+    this.graceMs = deps.graceMs ?? 0;
+    this.later =
+      deps.later ??
+      ((fn, ms) => {
+        const t = setTimeout(fn, ms);
+        t.unref?.();
+      });
   }
 
   /** One pass; a request during a pass runs once more after it. Never throws. */
@@ -78,9 +101,18 @@ export class SpatialSwitch {
       const want = this.enabled(id);
       if (want && !have.has(id)) {
         await this.store.set(spatialEnabledKey(id), "1");
-        this.log.info("server switched to the space: classic voice off", { server: id });
-        await this.closeClassicRooms(id);
+        this.log.info("server switched to the space: classic voice off", { server: id, grace_ms: this.graceMs });
+        if (this.graceMs > 0) {
+          const seq = ++this.closeSeq;
+          this.closing.set(id, seq);
+          this.later(() => {
+            if (this.closing.get(id) !== seq) return; // outra virada depois desta: vale a dela
+            this.closing.delete(id);
+            void this.closeClassicRooms(id);
+          }, this.graceMs);
+        } else await this.closeClassicRooms(id);
       } else if (!want && have.has(id)) {
+        this.closing.delete(id);
         await this.store.del(spatialEnabledKey(id));
         this.log.info("server back to classic voice", { server: id });
       }
@@ -89,6 +121,8 @@ export class SpatialSwitch {
 
   /** Classic rooms are named by the voice channel id (delta's join_call). */
   private async closeClassicRooms(serverId: string) {
+    // Voltou a ser convencional durante a espera: as chamadas ficam.
+    if (!this.enabled(serverId)) return;
     const voiceIds = new Set(this.cache.channelsOf(serverId).filter((c) => c.voice).map((c) => c._id));
     if (voiceIds.size === 0) return;
     let rooms: Array<{ name: string; numParticipants: number }>;

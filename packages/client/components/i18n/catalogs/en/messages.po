@@ -1330,6 +1330,10 @@ msgstr "A Proficiência efetiva é limitada pelo nível (10 × nível + 250); o 
 msgid "A reprodução neste computador está engasgando"
 msgstr "A reprodução neste computador está engasgando"
 
+#: components/space/ServerTypePicker.tsx
+msgid "A sala já vem com tudo do jogo: Mercador, Ferreiro, Mula, Banqueiro, Mestre e bonecos de treino."
+msgstr "A sala já vem com tudo do jogo: Mercador, Ferreiro, Mula, Banqueiro, Mestre e bonecos de treino."
+
 #: components/space/game/ArsenalView.tsx
 msgid "A segunda lâmina: só com adaga ou espada. Não refina."
 msgstr "A segunda lâmina: só com adaga ou espada. Não refina."
@@ -1541,6 +1545,10 @@ msgstr "Agora {0} treinando junto: +{1}%."
 #: components/space/game/MasterPanel.tsx
 msgid "Agora cada classe é um herói da sua conta, com job, proficiência, atributos, habilidades e equipamento próprios; o nível é o mesmo para todos. A troca fica no botão Classes, ao lado de Herói, e não zera nada."
 msgstr "Agora cada classe é um herói da sua conta, com job, proficiência, atributos, habilidades e equipamento próprios; o nível é o mesmo para todos. A troca fica no botão Classes, ao lado de Herói, e não zera nada."
+
+#: components/space/ServerTypePicker.tsx
+msgid "Agora não"
+msgstr "Agora não"
 
 #. placeholder {0}: CLASSES[cls].titles[1]
 #. placeholder {1}: CLASSES[cls].titles[0]
@@ -3080,6 +3088,10 @@ msgstr "Controlado por {0}"
 msgid "Controlar a Smart TV"
 msgstr "Controlar a Smart TV"
 
+#: components/space/ServerTypePicker.tsx
+msgid "Convencional"
+msgstr "Convencional"
+
 #. placeholder {0}: props.placeOf(m().channelId)
 #: components/space/chat/BubbleLayer.tsx
 msgid "Conversa em {0}"
@@ -3312,6 +3324,10 @@ msgstr "Created <0/>"
 #: components/space/game/ClassesDialog.tsx
 msgid "Criar {0} e jogar"
 msgstr "Criar {0} e jogar"
+
+#: components/space/ServerTypeSettings.tsx
+msgid "Criar a sala do Idle Hunt"
+msgstr "Criar a sala do Idle Hunt"
 
 #: components/space/SpacePage.tsx
 msgid "Criar herói"
@@ -4464,6 +4480,10 @@ msgstr "Escudo, focus, aljava e punhal."
 msgid "Espaço"
 msgstr "Espaço"
 
+#: components/space/ServerTypePicker.tsx
+msgid "Espaço com avatares"
+msgstr "Espaço com avatares"
+
 #. placeholder {0}: s.waiting.map((w) => w.name).join(", ")
 #: components/space/game/PartyDock.tsx
 msgid "esperando {0}"
@@ -4584,6 +4604,28 @@ msgstr "Este objeto abre um site em outra aba:"
 #: components/space/InteractionDialog.tsx
 msgid "Este objeto ainda não foi configurado."
 msgstr "Este objeto ainda não foi configurado."
+
+#: components/space/SpacePage.tsx
+msgid "Este servidor deixou de ser Espaço"
+msgstr "Este servidor deixou de ser Espaço"
+
+#: components/space/ModeBridge.tsx
+msgid "Este servidor ficou convencional: só voz e texto, sem o mapa."
+msgstr "Este servidor ficou convencional: só voz e texto, sem o mapa."
+
+#. placeholder {0}: channel?.name ?? ""
+#: components/space/ModeBridge.tsx
+msgid "Este servidor ficou convencional: sua conversa continua no canal de voz {0}."
+msgstr "Este servidor ficou convencional: sua conversa continua no canal de voz {0}."
+
+#: components/space/ModeBridge.tsx
+msgid "Este servidor virou Espaço: os canais de voz agora são salas do mapa."
+msgstr "Este servidor virou Espaço: os canais de voz agora são salas do mapa."
+
+#. placeholder {0}: call.name ?? ""
+#: components/space/ModeBridge.tsx
+msgid "Este servidor virou Espaço: sua conversa continua na sala {0} do mapa."
+msgstr "Este servidor virou Espaço: sua conversa continua na sala {0} do mapa."
 
 #: components/space/SmartTv.tsx
 msgid "Este vídeo não pode ser assistido aqui: o dono não permite fora do YouTube, ou ele não existe mais."
@@ -6521,6 +6563,10 @@ msgstr "Não deu para carregar o histórico agora."
 msgid "Não deu para carregar os avisos agora. Tente de novo em instantes."
 msgstr "Não deu para carregar os avisos agora. Tente de novo em instantes."
 
+#: components/space/ServerTypeSettings.tsx
+msgid "Não deu para gravar agora. Tente de novo em instantes."
+msgstr "Não deu para gravar agora. Tente de novo em instantes."
+
 #: components/ui/components/features/voice/VoiceMemberDrag.tsx
 msgid "Não deu para mover"
 msgstr "Não deu para mover"
@@ -6528,6 +6574,10 @@ msgstr "Não deu para mover"
 #: components/space/AudioCheck.tsx
 msgid "Não deu para testar o microfone agora."
 msgstr "Não deu para testar o microfone agora."
+
+#: components/space/ServerTypeSettings.tsx
+msgid "Não deu para trocar agora. Tente de novo em instantes."
+msgstr "Não deu para trocar agora. Tente de novo em instantes."
 
 #: components/space/chat/ChatDock.tsx
 msgid "Não foi enviada"
@@ -6988,6 +7038,14 @@ msgstr "O cofre está vazio."
 #~ msgid "O cofre tem só {0}."
 #~ msgstr "O cofre tem só {0}."
 
+#: components/space/ServerTypeSettings.tsx
+msgid "O Espaço ainda não conhece este servidor. Tente de novo em instantes."
+msgstr "O Espaço ainda não conhece este servidor. Tente de novo em instantes."
+
+#: components/space/ServerTypeSettings.tsx
+msgid "O Espaço não está liberado para este servidor."
+msgstr "O Espaço não está liberado para este servidor."
+
 #: components/ui/components/features/voice/VoiceMemberDrag.tsx
 msgid "O Espaço não respondeu. Tente de novo."
 msgstr "O Espaço não respondeu. Tente de novo."
@@ -7134,9 +7192,21 @@ msgstr "O que faz"
 msgid "O que os atributos dão"
 msgstr "O que os atributos dão"
 
+#: components/modal/modals/CreateServer.tsx
+msgid "O servidor foi criado como Espaço: não deu para deixá-lo convencional agora. Troque em Configurações → Visão geral."
+msgstr "O servidor foi criado como Espaço: não deu para deixá-lo convencional agora. Troque em Configurações → Visão geral."
+
+#: components/modal/modals/CreateServer.tsx
+msgid "O servidor foi criado, mas a sala do Idle Hunt não. Crie um canal de voz chamado Idle Hunt."
+msgstr "O servidor foi criado, mas a sala do Idle Hunt não. Crie um canal de voz chamado Idle Hunt."
+
 #: components/space/game/TvMenu.tsx
 msgid "O seu grupo já está aqui"
 msgstr "O seu grupo já está aqui"
+
+#: components/space/ServerTypeSettings.tsx
+msgid "O tipo mudou, mas a sala do Idle Hunt não foi criada. Crie um canal de voz chamado Idle Hunt."
+msgstr "O tipo mudou, mas a sala do Idle Hunt não foi criada. Crie um canal de voz chamado Idle Hunt."
 
 #: components/space/game/ArsenalView.tsx
 msgid "O valor de cada afixo sai sorteado dentro da faixa. Os de atributo, Precisão, Fuga e Crítico crescem com o nível do item; a raridade sobe a faixa (Épico +10%, Lendário +20%). Afixos por item: Incomum 1, Raro 2, Épico 3, Lendário 3, e +1 em colar e anel."
@@ -7287,6 +7357,10 @@ msgstr "Ordem do baú"
 #: components/space/game/VaultPanel.tsx
 msgid "Ordem dos itens"
 msgstr "Ordem dos itens"
+
+#: components/space/ServerTypeSettings.tsx
+msgid "Os canais de voz viram salas do mapa. Quem estiver numa chamada vai para a sala do mesmo canal."
+msgstr "Os canais de voz viram salas do mapa. Quem estiver numa chamada vai para a sala do mesmo canal."
 
 #: components/space/game/ArsenalView.tsx
 msgid "Os chefes de Masmorra e de Região têm três jeitos de lutar. Cada Chefe de Região tem o seu; nas Masmorras, ele muda a cada 10 níveis. Os números valem para um herói do nível do chefe com a defesa de referência: com menos defesa, ou abaixo do nível do chefe, o dano é maior. Cada dungeon ainda tem o seu ajuste de força, que vale para estes danos como vale para os golpes. A purificação tira os três danos por segundo."
@@ -7966,6 +8040,14 @@ msgstr "Pronto"
 msgid "Pronto: {0} criado. Distribua os atributos na ficha (os pontos do nível {1} estão livres)."
 msgstr "Pronto: {0} criado. Distribua os atributos na ficha (os pontos do nível {1} estão livres)."
 
+#: components/space/ServerTypeSettings.tsx
+msgid "Pronto: o servidor agora é convencional, só voz e texto."
+msgstr "Pronto: o servidor agora é convencional, só voz e texto."
+
+#: components/space/ServerTypeSettings.tsx
+msgid "Pronto: o servidor agora é Espaço com avatares."
+msgstr "Pronto: o servidor agora é Espaço com avatares."
+
 #: components/i18n/errors.tsx
 msgid "Provided email or password is wrong."
 msgstr "Provided email or password is wrong."
@@ -8096,6 +8178,10 @@ msgstr "Quem está em {0}"
 msgid "Quem está no grupo"
 msgstr "Quem está no grupo"
 
+#: components/space/ServerTypeSettings.tsx
+msgid "Quem estiver no mapa sai dele na hora. Quem estiver numa sala com voz continua a conversa no canal de voz da mesma sala. O mapa e a decoração ficam guardados para quando voltar a ser Espaço."
+msgstr "Quem estiver no mapa sai dele na hora. Quem estiver numa sala com voz continua a conversa no canal de voz da mesma sala. O mapa e a decoração ficam guardados para quando voltar a ser Espaço."
+
 #: components/space/game/TvMenu.tsx
 #~ msgid "Quem foi mais longe nas dungeons deste espaço"
 #~ msgstr "Quem foi mais longe nas dungeons deste espaço"
@@ -8123,6 +8209,10 @@ msgstr "Quem usa magia perde mana por alguns segundos."
 #: components/space/game/ArsenalView.tsx
 msgid "Quem usa o quê"
 msgstr "Quem usa o quê"
+
+#: components/space/ServerTypePicker.tsx
+msgid "Quer uma sala pronta para o Idle Hunt?"
+msgstr "Quer uma sala pronta para o Idle Hunt?"
 
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "Quiet ({rounded} dBFS)"
@@ -8762,6 +8852,10 @@ msgstr "Sala {0} de 4"
 msgid "Sala do chefe"
 msgstr "Sala do chefe"
 
+#: components/space/ServerTypePicker.tsx
+msgid "Sala do Idle Hunt"
+msgstr "Sala do Idle Hunt"
+
 #: components/space/SmartTv.tsx
 msgid "Sala vazia: a TV pausou"
 msgstr "Sala vazia: a TV pausou"
@@ -8847,8 +8941,12 @@ msgid "Screen Share Volume"
 msgstr "Screen Share Volume"
 
 #: components/space/game/SmithPanel.tsx
-msgid "se falhar, o item não cai; só é gasta nesse caso."
-msgstr "se falhar, o item não cai; só é gasta nesse caso."
+#~ msgid "se falhar, o item não cai; só é gasta nesse caso."
+#~ msgstr "se falhar, o item não cai; só é gasta nesse caso."
+
+#: components/space/game/SmithPanel.tsx
+msgid "Se falhar, o item não cai. Só é gasta nesse caso."
+msgstr "Se falhar, o item não cai. Só é gasta nesse caso."
 
 #. placeholder {0}: r() - 1
 #: components/space/game/SmithPanel.tsx
@@ -9281,6 +9379,10 @@ msgstr "Silêncio publicado"
 msgid "Silent"
 msgstr "Silent"
 
+#: components/space/ServerTypePicker.tsx
+msgid "Sim, criar a sala"
+msgstr "Sim, criar a sala"
+
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "sinal"
 msgstr "sinal"
@@ -9349,6 +9451,14 @@ msgstr "Só item Lendário tem perk."
 msgid "Só no chefe"
 msgstr "Só no chefe"
 
+#: components/space/ServerTypePicker.tsx
+msgid "Só no Espaço com avatares: o servidor convencional não tem mapa nem salas do jogo."
+msgstr "Só no Espaço com avatares: o servidor convencional não tem mapa nem salas do jogo."
+
+#: components/space/ServerTypeSettings.tsx
+msgid "Só o dono do servidor troca o tipo."
+msgstr "Só o dono do servidor troca o tipo."
+
 #: components/space/game/MerchantPanel.tsx
 msgid "Só o que a classe usa"
 msgstr "Só o que a classe usa"
@@ -9364,6 +9474,15 @@ msgstr "Só quem lidera o grupo troca a dungeon"
 #: components/space/game/gameText.ts
 msgid "Só quem montou o grupo pode fazer isso."
 msgstr "Só quem montou o grupo pode fazer isso."
+
+#. placeholder {0}: stoneFrom()
+#: components/space/game/SmithPanel.tsx
+msgid "Só serve a partir do +{0}: antes disso, falhar não derruba o item."
+msgstr "Só serve a partir do +{0}: antes disso, falhar não derruba o item."
+
+#: components/space/ServerTypePicker.tsx
+msgid "Só voz e texto, como um servidor comum. Os canais de voz são chamadas."
+msgstr "Só voz e texto, como um servidor comum. Os canais de voz são chamadas."
 
 #. placeholder {0}: gold(h().gold - total())
 #: components/space/game/MerchantPanel.tsx
@@ -9932,6 +10051,11 @@ msgstr "Timeout Members"
 msgid "Tipo de dungeon"
 msgstr "Tipo de dungeon"
 
+#: components/space/ServerTypePicker.tsx
+#: components/space/ServerTypeSettings.tsx
+msgid "Tipo do servidor"
+msgstr "Tipo do servidor"
+
 #: components/space/game/DungeonPicker.tsx
 msgid "Tipos de dungeon"
 msgstr "Tipos de dungeon"
@@ -10081,6 +10205,14 @@ msgstr "Transferir"
 #~ msgid "Transferir fica para quando a corrida acabar."
 #~ msgstr "Transferir fica para quando a corrida acabar."
 
+#: components/space/ServerTypeSettings.tsx
+msgid "Transformar em convencional"
+msgstr "Transformar em convencional"
+
+#: components/space/ServerTypeSettings.tsx
+msgid "Transformar em Espaço"
+msgstr "Transformar em Espaço"
+
 #: components/space/chat/ChatDock.tsx
 msgid "Transparência do chat"
 msgstr "Transparência do chat"
@@ -10180,6 +10312,10 @@ msgstr "Type /tts followed by a message in a voice channel's chat and everyone c
 #: components/space/game/TvMenu.tsx
 msgid "Última: {0} · {1} corridas"
 msgstr "Última: {0} · {1} corridas"
+
+#: components/space/ServerTypePicker.tsx
+msgid "Um mapa onde cada canal de voz é uma sala: você anda com o seu boneco e conversa com quem está na mesma sala."
+msgstr "Um mapa onde cada canal de voz é uma sala: você anda com o seu boneco e conversa com quem está na mesma sala."
 
 #. placeholder {0}: overweightText()
 #: components/space/game/ArsenalView.tsx

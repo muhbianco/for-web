@@ -410,6 +410,7 @@ function ServerSpace(props: { serverId: string }) {
       replaced: t`Aberto em outra aba`,
       unauthenticated: t`Sessão expirada`,
       not_member: t`Você não é membro deste servidor`,
+      mode_changed: t`Este servidor deixou de ser Espaço`,
       closed: t`Desconectado`,
     })[s];
 
@@ -892,7 +893,11 @@ function ServerSpace(props: { serverId: string }) {
       walkedTo = null;
       return;
     }
-    if (sala === walkedTo || !view() || !ui()?.location) return;
+    const v = view();
+    if (sala === walkedTo || !v || !ui()?.location) return;
+    // O mapa ainda carrega (o espaço acabou de abrir, ex.: o servidor virou Espaço agora): espera a
+    // próxima atualização em vez de desistir da sala.
+    if (v.roomKnown(sala) === null) return;
     walkedTo = sala;
     goToRoom(sala);
   });

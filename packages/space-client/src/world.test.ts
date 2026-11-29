@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { generateLayout, MAX_SPEED, MOVE_SEND_HZ, applyMove, initialMoveState, indexMap, tileCenter, type CompiledMapWire } from "@muchat/space-core";
+import { generateLayout, MAX_SPEED, MOVE_SEND_HZ, applyMove, cellIndex, initialMoveState, indexMap, setSolid, tileCenter, type CompiledMapWire } from "@muchat/space-core";
 
 import { announceRoomChange, buildList, locationText, wingHeading } from "./list.ts";
 import { type MoveCommand, Mover } from "./mover.ts";
@@ -176,4 +176,26 @@ test("Dojô: a tela conta quem treina em boneco da mesma zona, como o servidor (
   assert.equal(dojoPeers("b1", others, items), 2);
   assert.equal(dojoPeers("b3", others, items), 1);
   assert.equal(dojoPeers(null, others, items), 0);
+});
+
+test("caminhada de clique: o móvel que chega depois do caminho planejado é contornado (29/11/2026)", () => {
+  // O mapa que acabou de abrir (o servidor virou Espaço) planejava antes da decoração chegar: o
+  // caminho atravessava o Mercador e a pessoa parava ao lado dele, no hall, sem entrar na sala.
+  const w = world();
+  const mover = new Mover(w, () => {});
+  const a = ix.roomsById.get(ROOM_A)!;
+  const goal = tileCenter(a.inside);
+  assert.equal(mover.walkTo(goal.x, goal.y), true);
+  const path = (mover as unknown as { path: { tx: number; ty: number }[] }).path;
+  const block = path[2]!;
+  const wix = w.ix!;
+  const mask = new Uint8Array(wix.solid.length);
+  mask[cellIndex(wix.map, block.tx, block.ty)] = 1;
+  setSolid(wix, mask);
+  let now = 0;
+  for (let f = 0; f < 60 * 30 && mover.walkingPath; f++) {
+    now += 1000 / 60;
+    mover.step(1000 / 60, now);
+  }
+  assert.equal(w.me!.room, ROOM_A, "chegou por outro caminho");
 });

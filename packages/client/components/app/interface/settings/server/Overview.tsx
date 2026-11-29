@@ -6,6 +6,7 @@ import type { API } from "stoat.js";
 
 import { useClient } from "@revolt/client";
 import { useInstance } from "@revolt/instance";
+import { ServerTypeSettings } from "@revolt/space/ServerTypeSettings";
 import {
   CircularProgress,
   Column,
@@ -327,6 +328,8 @@ export default function ServerOverview(props: ServerSettingsProps) {
           </Row>
         </Column>
       </form>
+      {/* Fora do formulário: o tipo vai para o serviço do Espaço, não para o Stoat (29/11/2026). */}
+      <ServerTypeSettings server={props.server} />
     </Column>
   );
 }

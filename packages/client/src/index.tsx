@@ -29,6 +29,7 @@ import { InstanceContext } from "@revolt/instance";
 import { KeybindContext } from "@revolt/keybinds";
 import { ModalContext, ModalRenderer, useModals } from "@revolt/modal";
 import { VoiceContext } from "@revolt/rtc";
+import { SpaceModeBridge } from "@revolt/space/ModeBridge";
 import { StateContext, SyncWorker, useState } from "@revolt/state";
 import {
   FloatingManager,
@@ -137,6 +138,7 @@ function MountContext(props: { children?: JSX.Element }) {
               <VoiceContext>
                 <QueryClientProvider client={client}>
                   {props.children}
+                  <SpaceModeBridge />
                   <ModalRenderer />
                   <FloatingManager />
                   <AndroidNag />

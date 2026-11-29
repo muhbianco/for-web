@@ -790,3 +790,22 @@ test("o grupo que estava entre duas corridas do loop volta e pede a próxima soz
   }
   assert.deepEqual(due, [[ANA, lobby.id, true]]);
 });
+
+test("servidor virou convencional (29/11/2026): quem treinava fecha o treino, todos recebem o space.mode e o espaço some", async () => {
+  const { rt } = await space();
+  const left: string[] = [];
+  rt.onTrainingLeft = (userId) => left.push(userId);
+  const ana = enter(rt, ANA, "Ana");
+  const closes: number[] = [];
+  (ana as unknown as { close: (code: number) => void }).close = (code) => closes.push(code);
+  await placeDummy(rt, ana, "dummy-1");
+  rt.setTraining(ANA, "dummy-1");
+  assert.ok(rt.isTrainingAt(ANA, "dummy-1"));
+  const event = { v: 1, t: "space.mode", d: { server_id: SRV, mode: "classic" } };
+  assert.equal(rt.shutdown(event), 1);
+  assert.deepEqual(left, [ANA], "o treino fecha pelo caminho normal (o ganho entra)");
+  assert.deepEqual(ana.last("space.mode"), event);
+  assert.deepEqual(closes, [4410]);
+  assert.equal(rt.isTrainingAt(ANA, "dummy-1"), false);
+  assert.equal(rt.hasAvatar(ANA), false);
+});

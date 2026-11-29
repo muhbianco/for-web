@@ -13,6 +13,9 @@ import {
 
 import type { World } from "./world.ts";
 
+/** Quantas vezes a caminhada de clique planeja de novo depois de travar. */
+const MAX_REPLANS = 3;
+
 export interface MoveCommand {
   v: 1;
   t: "avatar.move";
@@ -30,6 +33,14 @@ export class Mover {
   private readonly send: (cmd: MoveCommand) => void;
   private keys = { up: false, down: false, left: false, right: false };
   private path: TilePos[] = [];
+  /**
+   * Para onde vai a caminhada de clique (29/11/2026). Travou no caminho: planeja de novo até
+   * MAX_REPLANS vezes, com os móveis de agora. O caminho calculado antes de a decoração chegar
+   * atravessava um NPC (o mapa que acabou de abrir, ex.: o servidor virou Espaço) e a caminhada
+   * morria parada ao lado dele.
+   */
+  private goal: { x: number; y: number } | null = null;
+  private replans = 0;
   private lastSentAt = -Infinity;
   private lastSent: { x: number; y: number; moving: boolean } | null = null;
   /** Speed slightly under the server's limit so jitter never trips it. */
@@ -42,7 +53,12 @@ export class Mover {
 
   setKey(key: keyof Mover["keys"], down: boolean) {
     this.keys[key] = down;
-    if (down) this.path = [];
+    if (down) this.stopWalk();
+  }
+
+  private stopWalk() {
+    this.path = [];
+    this.goal = null;
   }
 
   clearKeys() {
@@ -51,6 +67,13 @@ export class Mover {
 
   /** Click/tap to walk; false when the target is not reachable (locked door, wall). */
   walkTo(worldX: number, worldY: number): boolean {
+    if (!this.plan(worldX, worldY)) return false;
+    this.goal = { x: worldX, y: worldY };
+    this.replans = 0;
+    return true;
+  }
+
+  private plan(worldX: number, worldY: number): boolean {
     const { me, ix } = this.world;
     if (!me || !ix) return false;
     const path = findPath(
@@ -64,8 +87,16 @@ export class Mover {
     return true;
   }
 
-  cancelPath() {
+  /** Travou: outro caminho até o mesmo lugar (com os móveis de agora), poucas vezes. */
+  private replan() {
+    const goal = this.goal;
     this.path = [];
+    if (!goal || this.replans >= MAX_REPLANS || !this.plan(goal.x, goal.y)) this.goal = null;
+    else this.replans++;
+  }
+
+  cancelPath() {
+    this.stopWalk();
   }
 
   get walkingPath(): boolean {
@@ -104,7 +135,7 @@ export class Mover {
       const nx = (vx / Math.max(1, len)) * this.speed * dt;
       const ny = (vy / Math.max(1, len)) * this.speed * dt;
       const next = slide(ix, { x: me.x, y: me.y }, nx, ny, this.world.doorRule);
-      if (next.x === me.x && next.y === me.y) this.path = []; // stuck: stop following
+      if (next.x === me.x && next.y === me.y && this.path.length > 0) this.replan(); // stuck: another way
       me.x = next.x;
       me.y = next.y;
       me.dir = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? "right" : "left") : vy > 0 ? "down" : "up";
@@ -133,7 +164,7 @@ export class Mover {
 
   /** After a correction or snapshot: forget what we sent, keep the seq. */
   resync() {
-    this.path = [];
+    this.stopWalk();
     const me = this.world.me;
     this.lastSent = me ? { x: Math.round(me.x), y: Math.round(me.y), moving: false } : null;
   }

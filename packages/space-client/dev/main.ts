@@ -12,6 +12,7 @@ const STATUS: Record<ConnStatus, string> = {
   replaced: "Aberto em outra aba",
   unauthenticated: "Sessão expirada",
   not_member: "Você não é membro deste servidor",
+  mode_changed: "Este servidor deixou de ser Espaço",
   closed: "Desconectado",
 };
 
