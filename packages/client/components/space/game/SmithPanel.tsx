@@ -317,14 +317,6 @@ export function SmithPanel(props: {
         <Muted>{t`Refina arma, armadura e escudo. Colar, anel, focus, aljava e punhal não refinam.`}</Muted>
       </Show>
 
-      {/* keyed: cada tentativa é um resultado novo (o Result lê o desfecho uma vez). */}
-      <Show when={outcome()} keyed>
-        {(o) => <Result outcome={o} item={item()} />}
-      </Show>
-      <Show when={tab() !== "suprema"}>
-        <Notice error={cmd.error()} ok={breaking() ? broke() : null} />
-      </Show>
-
       <Show when={wornInRun() && !breaking()}>
         <Muted role="note">
           {t`Esta peça está vestida: refinar, reforjar e rolar perk nela ficam para quando a corrida acabar. As da mochila valem agora.`}
@@ -412,6 +404,18 @@ export function SmithPanel(props: {
           }}
         />
       </Show>
+
+      {/*
+       * O resultado e o erro vêm DEPOIS do botão (28/11/2026, o dono: "o botão desce um pouco; isso é
+       * extremamente dolorido"): o que aparece embaixo não mexe no botão, e quem clica em série com o
+       * cursor parado continua acertando. keyed: cada tentativa é um resultado novo.
+       */}
+      <Show when={outcome()} keyed>
+        {(o) => <Result outcome={o} item={item()} />}
+      </Show>
+      <Show when={tab() !== "suprema"}>
+        <Notice error={cmd.error()} ok={breaking() ? broke() : null} />
+      </Show>
       <Show when={item()}>
         {(it) => <ItemCard hero={h()} item={it()} compare={false} />}
       </Show>
@@ -438,6 +442,11 @@ function RefineBox(props: {
   const mult = (x: number) => B.refineMult(x, weapon());
   const goldOk = () => (cost()?.gold ?? 0) <= props.gold;
   const oreOk = () => (cost()?.ore.count ?? 0) <= props.ore;
+  /** O primeiro refino em que falhar derruba o item (+7 → +8): daí a Pedra serve. */
+  const stoneFrom = () => B.cfg.refine.dropFromTarget - 1;
+  // As três frases do "se falhar" ficam no mesmo lugar e a caixa tem a altura da maior: a troca de
+  // frase (+4, +7) não muda a altura em nenhuma largura de tela.
+  const consequence = () => (chance() >= 1 ? 0 : drops() ? 1 : 2);
   return (
     <Show
       when={cost()}
@@ -466,11 +475,22 @@ function RefineBox(props: {
             />
           </Muted>
           <Consequence data-bad={drops() ? "" : undefined}>
-            {chance() >= 1
-              ? t`Até o +4 é certo.`
-              : drops()
-                ? t`Se falhar: perde o ouro e o minério e o item cai para +${r() - 1}. Nunca quebra.`
-                : t`Se falhar: perde o ouro e o minério; o item continua +${r()}. Nunca quebra.`}
+            <For
+              each={[
+                t`Até o +4 é certo.`,
+                t`Se falhar: perde o ouro e o minério e o item cai para +${r() - 1}. Nunca quebra.`,
+                t`Se falhar: perde o ouro e o minério; o item continua +${r()}. Nunca quebra.`,
+              ]}
+            >
+              {(text, i) => (
+                <span
+                  data-off={i() === consequence() ? undefined : ""}
+                  aria-hidden={i() === consequence() ? undefined : "true"}
+                >
+                  {text}
+                </span>
+              )}
+            </For>
           </Consequence>
           <Costs>
             <span data-ok={goldOk() ? "" : undefined}>
@@ -483,23 +503,35 @@ function RefineBox(props: {
               <Muted> {t`(você tem ${props.ore})`}</Muted>
             </span>
           </Costs>
-          <Show when={drops()}>
-            <Toggle>
-              <input
-                type="checkbox"
-                checked={props.protect}
-                disabled={props.stones < 1}
-                onChange={(e) => props.setProtect(e.currentTarget.checked)}
-              />
-              <span>
-                {t`Usar Pedra de Proteção (você tem ${props.stones})`}
-                <Muted>
-                  {" "}
-                  — {t`se falhar, o item não cai; só é gasta nesse caso.`}
+          {/*
+           * A Pedra fica sempre no lugar (antes ela só aparecia do +7 em diante e empurrava o botão):
+           * abaixo disso, a caixa fica apagada e diz a partir de quando serve.
+           */}
+          <Toggle data-off={drops() ? undefined : ""}>
+            <input
+              type="checkbox"
+              checked={drops() && props.protect}
+              disabled={!drops() || props.stones < 1}
+              onChange={(e) => props.setProtect(e.currentTarget.checked)}
+            />
+            <span>
+              <span>{t`Usar Pedra de Proteção (você tem ${props.stones})`}</span>
+              <Stack>
+                <Muted
+                  data-off={drops() ? undefined : ""}
+                  aria-hidden={drops() ? undefined : "true"}
+                >
+                  {t`Se falhar, o item não cai. Só é gasta nesse caso.`}
                 </Muted>
-              </span>
-            </Toggle>
-          </Show>
+                <Muted
+                  data-off={drops() ? "" : undefined}
+                  aria-hidden={drops() ? "true" : undefined}
+                >
+                  {t`Só serve a partir do +${stoneFrom()}: antes disso, falhar não derruba o item.`}
+                </Muted>
+              </Stack>
+            </span>
+          </Toggle>
           <Show
             when={drops() && !props.protect}
             fallback={
@@ -1039,8 +1071,25 @@ const Chance = styled("span", {
     },
   },
 });
+/**
+ * Várias frases no mesmo lugar da grade: aparece só a da vez (as outras ficam invisíveis, sem sair do
+ * fluxo), e a altura é sempre a da maior. É o que segura o botão do refino parado.
+ */
+const Stack = styled("span", {
+  base: {
+    display: "grid",
+    "& > *": { gridArea: "1 / 1" },
+    "& > [data-off]": { visibility: "hidden" },
+  },
+});
 const Consequence = styled("div", {
-  base: { fontSize: "0.9em", "&[data-bad]": { color: "#ffcfc6" } },
+  base: {
+    display: "grid",
+    fontSize: "0.9em",
+    "& > span": { gridArea: "1 / 1" },
+    "& > span[data-off]": { visibility: "hidden" },
+    "&[data-bad]": { color: "#ffcfc6" },
+  },
 });
 const Costs = styled("div", {
   base: {
@@ -1062,8 +1111,11 @@ const Toggle = styled("label", {
       width: "20px",
       height: "20px",
       marginTop: "2px",
+      flexShrink: 0,
       accentColor: "#d9b45a",
     },
+    "& > span": { display: "flex", flexDirection: "column", gap: "2px" },
+    "&[data-off]": { cursor: "default", opacity: 0.55 },
   },
 });
 const Flash = styled("div", {
