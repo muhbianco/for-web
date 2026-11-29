@@ -65,7 +65,7 @@ export function statBlurb(s: Stat): string {
     case "VIT":
       return t`Vitalidade: +1% de vida por ponto, defesa, mais cura na poção de vida, regeneração de vida em combate e ameaça (segura o monstro).`;
     case "INT":
-      return t`Inteligência: +1% de mana, MATQ e defesa mágica.`;
+      return t`Inteligência: +1% de mana, MATQ, defesa mágica e mais mana na poção de mana.`;
     case "DES":
       return t`Destreza: ATQ à distância, precisão, golpe mínimo e recarga.`;
     case "SOR":
@@ -99,6 +99,10 @@ export function derivedName(k: DerivedKey): string {
       return t`Recarga −`;
     case "block":
       return t`Bloqueio`;
+    case "potionMult":
+      return t`Poção de vida`;
+    case "manaPotionMult":
+      return t`Poção de mana`;
   }
 }
 

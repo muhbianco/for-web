@@ -9,6 +9,9 @@
  * com poção e sem poção, e o efeito do druida (a mesma classe com e sem druida no grupo).
  *
  *   node scripts/mana-sweep.ts [--quick] [--build agressivo|economico] [--only "1,0.03,0.05,0.003,0.004,0.008"]
+ *   node scripts/mana-sweep.ts --current [--potion-rule compartilhada|separada|alterna] [--int-potion 0.002]
+ *     (29/11/2026: o jogo como está no config, sem os termos da varredura; as duas chaves trazem de
+ *     volta a regra da poção de antes da D73 e a INT na poção de mana de antes da D72)
  */
 import {
   type Balance,
@@ -29,6 +32,8 @@ import {
   simulateRun,
   spendPoint,
 } from "../src/game/ot/balance/index.ts";
+import { randomSource } from "../src/game/ot/balance/combat/fight.ts";
+import { Rng } from "../src/game/rng.ts";
 
 const arg = (k: string) => {
   const i = process.argv.indexOf(k);
@@ -37,14 +42,34 @@ const arg = (k: string) => {
 const QUICK = process.argv.includes("--quick");
 const BUILD = (arg("--build") ?? "agressivo") as "agressivo" | "economico" | "ref";
 const LEVELS = QUICK ? [190, 490] : [90, 190, 290, 490];
-const PARTIES: ClassId[][] = [
-  ["guerreiro", "padre", "mago", "cacador", "assassino"],
-  ["guerreiro", "druida", "mago", "cacador", "assassino"],
-  ["guerreiro", "paladino", "padre", "mago", "cacador"],
-];
+/** `--solo` (29/11/2026): cada classe sozinha na Caçada do nível, como quem joga sem grupo. */
+const SOLO = process.argv.includes("--solo");
+const PARTIES: ClassId[][] = SOLO
+  ? (["guerreiro", "paladino", "cacador", "assassino", "mago", "padre", "druida"] as ClassId[]).map((c) => [c])
+  : [
+      ["guerreiro", "padre", "mago", "cacador", "assassino"],
+      ["guerreiro", "druida", "mago", "cacador", "assassino"],
+      ["guerreiro", "paladino", "padre", "mago", "cacador"],
+    ];
 const INT_CLASSES = new Set<ClassId>(["mago", "padre", "druida"]);
+/**
+ * Como os jogadores bebem (29/11/2026): `--at "0.7,0.55"` põe os limites de vida e de mana nos
+ * heróis (sem ela, os do jogo novo: 50% e 30%); `--seeds N` roda o modo aleatório com N sementes
+ * (sem ela, o esperado, uma vez).
+ */
+const AT = (() => {
+  const v = arg("--at");
+  if (!v) return null;
+  const [hp, mp] = v.split(",").map(Number);
+  return { hp: hp!, mp: mp! };
+})();
+const SEEDS: (number | null)[] = arg("--seeds")
+  ? Array.from({ length: Number(arg("--seeds")) }, (_, i) => 101 + i)
+  : [null];
 
 interface Params {
+  /** O config como está (sem os termos abaixo). */
+  current?: boolean;
   costScale: number;
   perRank: number;
   perUp: number;
@@ -59,6 +84,11 @@ interface Params {
 
 function balanceOf(p: Params): Balance {
   const cfg = structuredClone(BALANCE) as typeof BALANCE;
+  const rule = arg("--potion-rule");
+  if (rule) cfg.potions.cooldownRule = rule as typeof cfg.potions.cooldownRule;
+  const intPot = arg("--int-potion");
+  if (intPot !== undefined) cfg.int.manaPotionPerPoint = Number(intPot);
+  if (p.current) return createBalance(cfg);
   (cfg.mana as Record<string, number>).costScale = p.costScale;
   (cfg.mana as Record<string, number>).costPerPotencyRank = p.perRank;
   (cfg.mana as Record<string, number>).costPerMechanicUp = p.perUp;
@@ -124,7 +154,7 @@ function playerFighter(
 }
 
 const masmorraAt = (L: number): DungeonDef =>
-  DUNGEONS.filter((d) => d.kind === "masmorra").reduce((a, b) =>
+  DUNGEONS.filter((d) => d.kind === (SOLO ? "cacada" : "masmorra")).reduce((a, b) =>
     Math.abs(b.level - L) < Math.abs(a.level - L) ? b : a,
   );
 
@@ -136,13 +166,14 @@ const casts = (r: ReturnType<typeof simulateRun>, j: number) =>
 
 interface Acc {
   potMP: number[];
+  potHP: number[];
   share: number[];
   barred: number[];
   lostNoPot: number[];
   shareTotal: number[];
 }
 const acc = () =>
-  ({ potMP: [], share: [], barred: [], lostNoPot: [], shareTotal: [] }) as Acc;
+  ({ potMP: [], potHP: [], share: [], barred: [], lostNoPot: [], shareTotal: [] }) as Acc;
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
 function evaluate(p: Params) {
@@ -160,12 +191,21 @@ function evaluate(p: Params) {
   for (const L of LEVELS) {
     const d = masmorraAt(L);
     const price = potionPrice(d.level, B);
-    for (const [pi, comp] of PARTIES.entries()) {
-      const party = comp.map((c) =>
-        playerFighter(c, d.level, B, BUILD, p.cancao, p.selfless ?? false),
-      );
+    for (const [pi, comp] of PARTIES.entries()) for (const seed of SEEDS) {
+      const party = comp.map((c) => {
+        const f = playerFighter(c, d.level, B, BUILD, p.cancao, p.selfless ?? false);
+        return AT ? { ...f, potionAt: AT } : f;
+      });
       const run = (fs: FighterInput[]) =>
-        simulateRun(d, fs, { mode: "esperado" }, B, M);
+        simulateRun(
+          d,
+          fs,
+          seed === null
+            ? { mode: "esperado" }
+            : { mode: "aleatorio", random: randomSource(new Rng(seed)) },
+          B,
+          M,
+        );
       const r = run(party);
       const inf = run(party.map((f) => ({ ...f, stats: { ...f.stats, mp: 1e12 } })));
       const dry = run(
@@ -182,10 +222,11 @@ function evaluate(p: Params) {
         const mp = r.rooms.reduce((a, x) => a + x.heroes[j]!.mpPotions, 0);
         const hp = r.rooms.reduce((a, x) => a + x.heroes[j]!.hpPotions, 0);
         const ci = casts(inf, j) || 1;
-        const tag = `${cls}${pi === 1 ? "+dru" : ""}`;
+        const tag = `${cls}${pi === 1 && !SOLO ? "+dru" : ""}`;
         for (const k of [cls, tag, INT_CLASSES.has(cls) ? "INT" : "outras"]) {
           const a = get(k);
           a.potMP.push(mp);
+          a.potHP.push(hp);
           a.share.push((mp * price.mp) / Math.max(1, gold.heroes[j]!.gold));
           a.barred.push(Math.max(0, 1 - casts(r, j) / ci));
           a.lostNoPot.push(Math.max(0, 1 - casts(dry, j) / ci));
@@ -216,7 +257,7 @@ function report(p: Params, detail: boolean) {
   console.log(line);
   if (detail) {
     console.log(
-      "classe\tpoção MP/corrida\t% do ouro (mana)\t% do ouro (vida+mana)\tbarradas c/ poção\tperdidas s/ poção",
+      "classe\tpoção MP/corrida\tpoção HP/corrida\t% do ouro (mana)\t% do ouro (vida+mana)\tbarradas c/ poção\tperdidas s/ poção",
     );
     for (const k of [
       "guerreiro",
@@ -237,6 +278,7 @@ function report(p: Params, detail: boolean) {
         [
           k,
           n1(avg(a.potMP)),
+          n1(avg(a.potHP)),
           pct(avg(a.share)),
           pct(avg(a.shareTotal)),
           pct(avg(a.barred)),
@@ -271,6 +313,19 @@ if (process.argv.includes("--tune")) {
         const v = (k: string) => n1(avg(e.byCls.get(k)?.potMP ?? []));
         console.log([a, c, cancao, `${e.wins}/${e.total}`, v("assassino"), v("assassino+dru"), v("cacador"), v("cacador+dru"), v("guerreiro"), v("guerreiro+dru")].join("	"));
       }
+  process.exit(0);
+}
+
+if (process.argv.includes("--current")) {
+  const p: Params = { current: true, costScale: 0, perRank: 0, perUp: 0, cutPerInt: 0, regenPct: 0, cancao: 0.02 };
+  const rule = arg("--potion-rule");
+  const intPot = arg("--int-potion");
+  console.log(
+    ["jogo atual", rule ? `poção ${rule}` : null, AT ? `limites vida ${AT.hp} / mana ${AT.mp}` : null, SEEDS[0] !== null ? `aleatório × ${SEEDS.length}` : "esperado", intPot !== undefined ? `INT na poção ${intPot}` : null, `build ${BUILD}`]
+      .filter(Boolean)
+      .join(" · "),
+  );
+  report(p, true);
   process.exit(0);
 }
 

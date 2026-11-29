@@ -247,7 +247,8 @@ test("D62: a VIT cura mais na poção de vida, regenera vida e segura o monstro;
   // A mana é da INT: VIT a mais não muda nada nela (o dono: "VIT não pode mexer na mana").
   const s1 = stats("assassino", 1);
   assert.equal(s100.mp, s1.mp);
-  assert.ok(!("manaPotionMult" in s100) && !("mpRegenPct" in s100));
+  assert.equal(s100.manaPotionMult, s1.manaPotionMult);
+  assert.ok(!("mpRegenPct" in s100));
   // Ameaça: na VIT da build de referência (sem afixo), o multiplicador da classe; sem VIT, 40%; teto 1,6.
   for (const cls of ["guerreiro", "paladino", "assassino"] as const) {
     const refVit = B.allocateByWeights(B.attributePoints(160), CLASSES[cls].referenceBuild).VIT;
@@ -258,4 +259,19 @@ test("D62: a VIT cura mais na poção de vida, regenera vida e segura o monstro;
     assert.ok(Math.abs(at(1) / CLASSES[cls].threat - (0.4 + 0.6 / refVit)) < 1e-9, cls);
     assert.equal(at(refVit * 10), CLASSES[cls].threat * 1.6, cls);
   }
+});
+
+test("D72: a INT dá mais mana na poção de mana, como a VIT dá na de vida; o resto da INT fica (29/11/2026)", () => {
+  const stats = (int: number, vit = 20) => {
+    const h = R.referenceBalanceHero("mago", 160);
+    return B.heroStats(heroLoadout({ ...h, attrs: { ...h.attrs, INT: int, VIT: vit } }));
+  };
+  const i100 = stats(100);
+  const i1 = stats(1);
+  // +0,2% por ponto, o mesmo passo da VIT na poção de vida.
+  // (a build de referência tem INT dos itens por cima: o passo é que conta.)
+  assert.ok(Math.abs(i100.manaPotionMult - i1.manaPotionMult - 0.002 * 99) < 1e-9);
+  assert.ok(Math.abs(stats(100, 100).potionMult - stats(1, 100).potionMult) < 1e-12, "a INT não mexe na poção de vida");
+  // O que a INT já dava continua: mais mana máxima e MATQ.
+  assert.ok(i100.mp > i1.mp && i100.matk > i1.matk);
 });

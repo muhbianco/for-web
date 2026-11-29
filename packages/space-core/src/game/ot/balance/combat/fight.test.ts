@@ -5,6 +5,8 @@ import { encounters as E } from "../sim/encounters.ts";
 import { GABARITO_KITS } from "../sim/kits.ts";
 import { compileSkill } from "../skills/compile.ts";
 import { skillOf } from "../skills/index.ts";
+import { BALANCE } from "../config.ts";
+import { createBalance } from "../formulas.ts";
 import { fight, skillTotalMultiplier } from "./fight.ts";
 import type { EnemyInput, FighterInput, SkillDef } from "./types.ts";
 
@@ -84,8 +86,15 @@ test("poções: no máximo 1 por segundo", () => {
   assert.ok(used <= Math.ceil(r.seconds), `${used} poções em ${r.seconds} s`);
 });
 
-test("poções: vida antes de mana quando as duas estão abaixo do limiar", () => {
-  // Limiares acima de 100%: as duas valem o tempo todo; só a de vida sai.
+/** A regra antiga da recarga (D27 + D46), que segue como opção (`potions.cooldownRule`). */
+const SHARED = (() => {
+  const cfg = structuredClone(BALANCE);
+  cfg.potions.cooldownRule = "compartilhada";
+  return createBalance(cfg);
+})();
+
+test("poções (D73, 29/11/2026): cada uma com a sua recarga; com as duas abaixo do limiar, saem as duas", () => {
+  // Limiares acima de 100%: as duas valem o tempo todo.
   const h = {
     ...bare("mago"),
     potions: { hp: 50, mp: 50, stock: 1000 },
@@ -93,7 +102,11 @@ test("poções: vida antes de mana quando as duas estão abaixo do limiar", () =
   };
   const r = run([h], [hitter(0)], 10);
   assert.ok(r.heroes[0]!.hpPotions >= 9, `${r.heroes[0]!.hpPotions} de vida`);
-  assert.equal(r.heroes[0]!.mpPotions, 0);
+  assert.ok(r.heroes[0]!.mpPotions >= 9, `${r.heroes[0]!.mpPotions} de mana`);
+  // A regra antiga (compartilhada): só a de vida sai.
+  const old = fight([h], [hitter(0)], { maxSeconds: 10, mode: "esperado" }, SHARED);
+  assert.ok(old.heroes[0]!.hpPotions >= 9);
+  assert.equal(old.heroes[0]!.mpPotions, 0);
 });
 
 test("Cataclismo: dano verdadeiro, 40% do HP máximo a cada 2 s, passa por cima de escudo", () => {
@@ -522,7 +535,7 @@ test("cura inteligente: a de grupo só sai quando rende no grupo", () => {
 });
 
 test("D46: mana crítica passa na frente da poção de vida (se a vida não estiver crítica)", () => {
-  const first = (hpPct: number, mpPct: number, at = { hp: 0.5, mp: 0.4 }) => {
+  const first = (hpPct: number, mpPct: number, at = { hp: 0.5, mp: 0.4 }, B = SHARED) => {
     const f: FighterInput = {
       ...withSkills("cacador", []),
       potions: { hp: 10, mp: 10, stock: 0, hpStock: 5, mpStock: 5 },
@@ -545,8 +558,10 @@ test("D46: mana crítica passa na frente da poção de vida (se a vida não esti
           cheatedDeath: false,
         },
       ],
-    });
-    const p = r.frames!.flatMap((x) => x.e).find((e) => e.k === "pocao");
+    }, B);
+    const ps = r.frames!.flatMap((x) => x.e).filter((e) => e.k === "pocao");
+    if (ps.length > 1) return ps.map((p) => (p.k === "pocao" && p.mana ? "mana" : "vida")).join("+");
+    const p = ps[0];
     return p ? (p.k === "pocao" && p.mana ? "mana" : "vida") : "nenhuma";
   };
   // Vida abaixo da linha (50%) mas acima da crítica (35%), mana crítica: a de mana sai antes.
@@ -557,6 +572,11 @@ test("D46: mana crítica passa na frente da poção de vida (se a vida não esti
   assert.equal(first(0.3, 0.05), "vida");
   // Quem desligou a poção de mana não bebe mana nunca.
   assert.equal(first(0.45, 0.05, { hp: 0.5, mp: 0 }), "vida");
+  // D73 (a regra do jogo agora): cada poção tem a sua recarga, as duas saem no mesmo segundo.
+  const B = createBalance(BALANCE);
+  assert.equal(first(0.45, 0.2, undefined, B), "vida+mana");
+  assert.equal(first(0.3, 0.05, undefined, B), "vida+mana");
+  assert.equal(first(0.45, 0.05, { hp: 0.5, mp: 0 }, B), "vida");
 });
 
 test("provocação (26/11/2026): em grupo, o Grito de Guerra não sai com os monstros no tanque; sozinho, sai como antes", () => {

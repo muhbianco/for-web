@@ -162,15 +162,19 @@ export type DerivedKey =
   | "critRating"
   | "attacksPerSecond"
   | "cooldownCut"
-  | "block";
+  | "block"
+  /** VIT: o a mais em cada poção de vida (× na cura). */
+  | "potionMult"
+  /** INT: o a mais em cada poção de mana (D72, 29/11/2026). */
+  | "manaPotionMult";
 
 /** O que importa para cada classe, na ordem em que aparece (o resto fica no "ver tudo"). */
 export const DERIVED_MAIN: Record<ClassId, DerivedKey[]> = {
-  guerreiro: ["hp", "def", "mdef", "atk", "block"],
-  paladino: ["hp", "def", "mdef", "atk", "block"],
-  padre: ["matk", "mp", "hp", "mdef", "def"],
-  druida: ["matk", "mp", "hp", "mdef", "def"],
-  mago: ["matk", "mp", "hp", "mdef", "cooldownCut"],
+  guerreiro: ["hp", "def", "mdef", "atk", "block", "potionMult"],
+  paladino: ["hp", "def", "mdef", "atk", "block", "potionMult"],
+  padre: ["matk", "mp", "hp", "mdef", "def", "manaPotionMult"],
+  druida: ["matk", "mp", "hp", "mdef", "def", "manaPotionMult"],
+  mago: ["matk", "mp", "hp", "mdef", "cooldownCut", "manaPotionMult"],
   cacador: ["atk", "hit", "critRating", "attacksPerSecond", "hp"],
   assassino: ["atk", "critRating", "flee", "attacksPerSecond", "hp"],
 };
@@ -187,7 +191,11 @@ export const DERIVED_ALL: DerivedKey[] = [
   "attacksPerSecond",
   "cooldownCut",
   "block",
+  "potionMult",
+  "manaPotionMult",
 ];
+
+const POTION_KEYS = new Set<DerivedKey>(["potionMult", "manaPotionMult"]);
 
 export interface DerivedRow {
   key: DerivedKey;
@@ -200,6 +208,8 @@ export interface DerivedRow {
 /** Valor como a tela mostra (inteiro, % ou por segundo com 2 casas). */
 export function derivedText(key: DerivedKey, v: number): string {
   if (key === "cooldownCut" || key === "block") return pct(v);
+  // A poção: o a mais sobre a poção do cinto (1,042 → +4,2%).
+  if (POTION_KEYS.has(key)) return `+${pct(Math.max(0, v - 1))}`;
   if (key === "attacksPerSecond") return v.toFixed(2).replace(".", ",");
   return num(v);
 }
@@ -215,7 +225,7 @@ export function derivedDiff(
     const eps =
       key === "attacksPerSecond"
         ? 0.005
-        : key === "cooldownCut" || key === "block"
+        : key === "cooldownCut" || key === "block" || POTION_KEYS.has(key)
           ? 0.0005
           : 0.5;
     return { key, a: x, b: y, dir: Math.abs(y - x) < eps ? 0 : y > x ? 1 : -1 };

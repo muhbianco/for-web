@@ -114,6 +114,8 @@ export interface HeroStats {
   threat: number;
   /** VIT: × na cura de cada poção de vida. */
   potionMult: number;
+  /** INT: × na mana de cada poção de mana (D72). */
+  manaPotionMult: number;
   /** VIT: fração da vida máxima regenerada por segundo em combate. */
   hpRegenPct: number;
 }
@@ -476,6 +478,7 @@ export function createBalance(cfg: BalanceConfig = BALANCE) {
       penetration: fam.penetration ?? 0,
       threat: cls.threat * vitThreat(cls, L, A.VIT),
       potionMult: 1 + cfg.vit.potionPerPoint * A.VIT,
+      manaPotionMult: 1 + cfg.int.manaPotionPerPoint * A.INT,
       hpRegenPct: cfg.vit.hpRegenPctPerPoint * A.VIT,
     };
   }

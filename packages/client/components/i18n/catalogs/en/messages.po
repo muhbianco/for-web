@@ -5270,8 +5270,12 @@ msgid "Instead of closing, Muchat will hide in your tray."
 msgstr "Instead of closing, Muchat will hide in your tray."
 
 #: components/space/game/gameText.ts
-msgid "Inteligência: +1% de mana, MATQ e defesa mágica."
-msgstr "Inteligência: +1% de mana, MATQ e defesa mágica."
+#~ msgid "Inteligência: +1% de mana, MATQ e defesa mágica."
+#~ msgstr "Inteligência: +1% de mana, MATQ e defesa mágica."
+
+#: components/space/game/gameText.ts
+msgid "Inteligência: +1% de mana, MATQ, defesa mágica e mais mana na poção de mana."
+msgstr "Inteligência: +1% de mana, MATQ, defesa mágica e mais mana na poção de mana."
 
 #: components/space/DecorPanel.tsx
 msgid "Interativos"
@@ -7803,6 +7807,7 @@ msgstr "Please select a reason"
 msgid "Poção"
 msgstr "Poção"
 
+#: components/space/game/gameText.ts
 #: components/space/game/MerchantPanel.tsx
 msgid "Poção de mana"
 msgstr "Poção de mana"
@@ -7812,6 +7817,7 @@ msgstr "Poção de mana"
 msgid "Poção de mana {0}"
 msgstr "Poção de mana {0}"
 
+#: components/space/game/gameText.ts
 #: components/space/game/MerchantPanel.tsx
 msgid "Poção de vida"
 msgstr "Poção de vida"

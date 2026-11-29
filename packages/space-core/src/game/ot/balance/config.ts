@@ -147,6 +147,13 @@ export const BALANCE = {
   },
 
   /**
+   * D72 (29/11/2026, o dono: "quero que a int dê pot de mana assim como a vit dá pot de vida; sem
+   * tirar nada, apenas implementar isso"): × (1 + isto × INT) no que cada poção de mana devolve,
+   * igual ao `vit.potionPerPoint` na de vida. O resto da INT (mana, regeneração, custo) fica.
+   */
+  int: { manaPotionPerPoint: 0.002 },
+
+  /**
    * O peso da mana (D44, 26/11/2026; estudo em scripts/mana-sweep.ts). Custo da skill = conteúdo ×
    * escala × classe × (1 + por rank × (Potência − 1)) × (1 + por up × ups de adereço) × (1 −
    * Eficiência) ÷ (1 + corte por INT × INT): a skill melhorada gasta mais e a INT barateia (além de
@@ -194,7 +201,10 @@ export const BALANCE = {
 
   /** §5: poções. 1 por segundo, compartilhado entre vida e mana. */
   potions: {
-    /** Recarga global de 1 s, compartilhada entre vida e mana (o gabarito; mantida pelo dono em 25/11/2026, D27). */
+    /**
+     * Recarga de 1 s (o gabarito; D27). Até a D73 era uma só para vida e mana; desde 29/11/2026 cada
+     * poção conta a sua (`cooldownRule`), e o tamanho no cinto manda (1/2/3 s).
+     */
     cooldownMs: 1000,
     /**
      * D46: mana crítica primeiro. Abaixo desta mana a poção de mana passa na frente da de vida, se a
@@ -203,6 +213,15 @@ export const BALANCE = {
      * passou 30 s com a mana abaixo de 40% e a vida abaixo de 50%).
      */
     manaCritical: { mpBelow: 0.15, hpAbove: 0.35 },
+    /**
+     * A recarga da poção (29/11/2026, o dono: "a mana continua não sendo usada, mesmo abaixo do nível
+     * configurado"). `compartilhada`: uma recarga para as duas (D27) e a vida primeiro, fora a mana
+     * crítica (D46). `separada`: cada poção do cinto com a sua recarga. `alterna`: uma recarga só,
+     * mas com vida e mana abaixo do limite elas se revezam (a vida crítica, abaixo de
+     * `manaCritical.hpAbove`, bebe sempre).
+     */
+    // D73 (29/11/2026): o dono escolheu `separada` ("pode deixar os heróis mais fortes").
+    cooldownRule: "separada" as "compartilhada" | "separada" | "alterna",
     /**
      * D35: 3 tamanhos no cinto, com a mesma cura por segundo: pequena 1× (recarga 1 s), média 2× (2 s) e
      * grande 3× (3 s); o preço segue o mesmo fator. O herói equipa um tamanho de vida e um de mana.

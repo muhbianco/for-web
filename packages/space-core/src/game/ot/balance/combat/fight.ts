@@ -128,6 +128,10 @@ interface Hero {
   gcd: number;
   auto: number;
   potCd: number;
+  /** A recarga da poção de mana quando cada poção tem a sua (`potions.cooldownRule: separada`). */
+  mpCd: number;
+  /** A última poção bebida (`alterna`: com as duas abaixo do limite, a vez é da outra). */
+  lastPot: "hp" | "mp" | null;
   pots: number;
   /** Estoques separados de vida e mana (null = um estoque só, `pots`). */
   hpPots: number | null;
@@ -261,6 +265,8 @@ export function fight(
     gcd: 0,
     auto: 0,
     potCd: 0,
+    mpCd: 0,
+    lastPot: null,
     pots: opts.carry?.[i]?.pots ?? input.potions.stock,
     hpPots: opts.carry?.[i]?.hpPots ?? input.potions.hpStock ?? null,
     mpPots: opts.carry?.[i]?.mpPots ?? input.potions.mpStock ?? null,
@@ -2088,17 +2094,59 @@ export function fight(
       });
 
       h.potCd -= DT;
+      h.mpCd -= DT;
       const hasHp = h.hpPots === null ? h.pots > 0 : h.hpPots > 0;
       const hasMp = h.mpPots === null ? h.pots > 0 : h.mpPots > 0;
-      if (h.potCd <= 0 && (hasHp || hasMp)) {
+      const potRule = cfg.potions.cooldownRule ?? "compartilhada";
+      if (potRule === "separada") {
+        // Cada poção do cinto com a sua recarga: a de mana não espera a de vida.
+        const at = h.input.potionAt ?? { hp: 0.5, mp: 0.3 };
+        if (h.potCd <= 0 && hasHp && ratio(h) < at.hp) {
+          const before = h.hp;
+          source = "pocao";
+          heal(h, h.input.potions.hp * (ch.potionMult ?? 1), null);
+          source = "auto";
+          emit({ k: "pocao", a: who(h), v: Math.round(h.hp - before) });
+          h.pots--;
+          if (h.hpPots !== null) h.hpPots--;
+          h.potionsUsed++;
+          h.hpPotions++;
+          h.potCd =
+            (h.input.potions.hpCooldownMs ?? cfg.potions.cooldownMs) / 1000;
+        }
+        const stillMp = h.mpPots === null ? h.pots > 0 : h.mpPots > 0;
+        if (h.mpCd <= 0 && stillMp && h.mp / ch.mp < at.mp) {
+          const before = h.mp;
+          h.mp = Math.min(ch.mp, h.mp + h.input.potions.mp * (ch.manaPotionMult ?? 1));
+          emit({
+            k: "pocao",
+            a: who(h),
+            v: Math.round(h.mp - before),
+            mana: true,
+          });
+          h.pots--;
+          if (h.mpPots !== null) h.mpPots--;
+          h.potionsUsed++;
+          h.mpPotions++;
+          h.mpCd =
+            (h.input.potions.mpCooldownMs ?? cfg.potions.cooldownMs) / 1000;
+        }
+      } else if (h.potCd <= 0 && (hasHp || hasMp)) {
         const at = h.input.potionAt ?? { hp: 0.5, mp: 0.3 };
         // D46: mana crítica passa na frente (só para quem bebe mana; a vida não pode estar crítica).
         const crit = cfg.potions.manaCritical;
+        const wantsMp = hasMp && h.mp / ch.mp < at.mp;
         const manaFirst =
-          hasMp &&
-          h.mp / ch.mp < Math.min(crit.mpBelow, at.mp) &&
-          ratio(h) >= crit.hpAbove;
+          (hasMp &&
+            h.mp / ch.mp < Math.min(crit.mpBelow, at.mp) &&
+            ratio(h) >= crit.hpAbove) ||
+          // `alterna`: as duas abaixo do limite e a última foi de vida: agora é a de mana.
+          (potRule === "alterna" &&
+            wantsMp &&
+            h.lastPot === "hp" &&
+            ratio(h) >= crit.hpAbove);
         if (!manaFirst && ratio(h) < at.hp && hasHp) {
+          h.lastPot = "hp";
           const before = h.hp;
           source = "pocao";
           heal(h, h.input.potions.hp * (ch.potionMult ?? 1), null);
@@ -2111,8 +2159,9 @@ export function fight(
           h.potCd =
             (h.input.potions.hpCooldownMs ?? cfg.potions.cooldownMs) / 1000;
         } else if (h.mp / ch.mp < at.mp && hasMp) {
+          h.lastPot = "mp";
           const before = h.mp;
-          h.mp = Math.min(ch.mp, h.mp + h.input.potions.mp);
+          h.mp = Math.min(ch.mp, h.mp + h.input.potions.mp * (ch.manaPotionMult ?? 1));
           emit({
             k: "pocao",
             a: who(h),

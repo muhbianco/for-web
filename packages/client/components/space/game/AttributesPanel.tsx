@@ -111,8 +111,17 @@ export function AttributesPanel(props: {
     }
   };
 
-  const keys = (): DerivedKey[] =>
-    all() ? DERIVED_ALL : DERIVED_MAIN[props.hero.cls];
+  // O principal da classe e, com pontos marcados, tudo o que eles mudam (29/11/2026, o dono: "esse
+  // ganho precisa estar aparecendo lá também"): o assassino que marca INT vê a poção de mana subir.
+  const keys = (): DerivedKey[] => {
+    if (all()) return DERIVED_ALL;
+    const main = DERIVED_MAIN[props.hero.cls];
+    if (!preview()) return main;
+    const moved = derivedDiff(now().derived, after().derived, DERIVED_ALL)
+      .filter((r) => r.dir !== 0 && !main.includes(r.key))
+      .map((r) => r.key);
+    return [...main, ...moved];
+  };
   const shares = () =>
     CLASSES[props.hero.cls].referenceBuild
       .map(([s, w]) => `${s} ${w}%`)
