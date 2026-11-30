@@ -103,6 +103,8 @@ class StoatRmsGate extends AudioWorkletProcessor {
     this.gain = 0;
     this.floor = 0.001;
     this.tick = 0;
+    // Non-finite input samples silenced since the last status message.
+    this.nonFinite = 0;
     // Lookahead ring buffer; sized for the delay plus one quantum.
     this.ring = new Float32Array(${c.lookahead} + 128);
     this.writePos = 0;
@@ -141,7 +143,7 @@ class StoatRmsGate extends AudioWorkletProcessor {
     if (port.start) port.start();
   }
   process(inputs, outputs, parameters) {
-    const input = inputs[0] && inputs[0][0];
+    let input = inputs[0] && inputs[0][0];
     const channels = outputs[0];
     if (!channels || channels.length === 0) return true;
     const output = channels[0];
@@ -151,13 +153,33 @@ class StoatRmsGate extends AudioWorkletProcessor {
     }
     const n = input.length;
     let sum = 0;
-    for (let i = 0; i < n; i++) sum += input[i] * input[i];
+    let bad = 0;
+    for (let i = 0; i < n; i++) {
+      const x = input[i];
+      if (x - x === 0) sum += x * x;
+      else bad++;
+    }
+    // One NaN/Infinity used to reach the auto floor and make the threshold
+    // NaN for good: every "rms > threshold" is then false and the gate never
+    // opens again until the graph is rebuilt. Those samples become silence
+    // here (and for the VAD and the lookahead ring); finite audio takes the
+    // exact same path as before, without a copy.
+    if (bad > 0) {
+      this.nonFinite += bad;
+      const clean = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = input[i];
+        clean[i] = x - x === 0 ? x : 0;
+      }
+      input = clean;
+    }
     const rms = Math.sqrt(sum / Math.max(n, 1));
 
     const auto = parameters.autoMode[0] >= 0.5;
     let openTh = parameters.openThreshold[0];
     let closeTh = parameters.closeThreshold[0];
     if (auto) {
+      if (!(this.floor - this.floor === 0)) this.floor = 0.001;
       if (!this.state.open) {
         this.floor += (rms - this.floor) * 0.004;
       }
@@ -236,7 +258,9 @@ class StoatRmsGate extends AudioWorkletProcessor {
         vadActive: vadActive,
         prob: vadActive ? this.prob : undefined,
         inferMs: vadActive ? this.inferMs : undefined,
+        nonFinite: this.nonFinite,
       });
+      this.nonFinite = 0;
     }
     return true;
   }

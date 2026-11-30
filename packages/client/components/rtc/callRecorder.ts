@@ -58,6 +58,23 @@ export interface DspSample {
   outputLatencyMs?: number;
   pageVisible?: boolean;
   pageFocused?: boolean;
+  /**
+   * The voice along the chain, loudest of the last 2 s (dBFS): the mic after
+   * the highpass, the suppressor's input (after the make-up gain) and the
+   * gate's input (the suppressor's output). Where the level drops between
+   * two of them is where a voice that never comes out was lost.
+   */
+  preFilterPeakDb?: number;
+  dfInputPeakDb?: number;
+  gateInputPeakDb?: number;
+  /** Open threshold the gate is using (linear RMS); null in JSON = non-finite. */
+  gateThreshold?: number;
+  /** Gain the make-up GainNode really applies (dB), not the intended one. */
+  preGainActualDb?: number;
+  /** Non-finite samples the gate silenced so far. */
+  gateNonFinite?: number;
+  /** Chain rebuilds done by the stuck-chain check (voiceChainHealth.ts). */
+  chainHeals?: number;
 }
 
 /**
@@ -106,6 +123,13 @@ export function dspSampleFrom(status: VoiceEngineStatus): DspSample {
     outputLatencyMs: status.outputLatencyMs,
     pageVisible: status.pageVisible,
     pageFocused: status.pageFocused,
+    preFilterPeakDb: status.preFilterPeakDb,
+    dfInputPeakDb: status.dfInputPeakDb,
+    gateInputPeakDb: status.gateInputPeakDb,
+    gateThreshold: status.gateOpenThreshold,
+    preGainActualDb: status.preGainActualDb,
+    gateNonFinite: status.gateNonFinite,
+    chainHeals: status.chainHeals,
   };
 }
 
@@ -203,6 +227,10 @@ export interface DspSummary {
   slowClockUnfocusedWindows: number;
   /** Windows with the page hidden, slow or not (the denominator). */
   hiddenWindows: number;
+  /** Windows in which the gate was open at the sample (0 = never heard). */
+  gateOpenWindows?: number;
+  gateNonFinite?: number;
+  chainHeals?: number;
 }
 
 export interface CallReportSummary {
@@ -373,6 +401,9 @@ export function summarizeTimeline(timeline: TimelineEntry[]): {
       (d) => isSlowClock(d) && d.pageFocused === false,
     ).length,
     hiddenWindows: dsp.filter((d) => d.pageVisible === false).length,
+    gateOpenWindows: dsp.filter((d) => d.gateOpen).length,
+    gateNonFinite: Math.max(0, ...dsp.map((d) => d.gateNonFinite ?? 0)),
+    chainHeals: Math.max(0, ...dsp.map((d) => d.chainHeals ?? 0)),
   };
 
   return { self, participants, path, verdicts, dsp: dspSummary, reconnects, signalReconnects };

@@ -63,6 +63,15 @@ const opts = {
   netem: typeof args.netem === "string" ? args.netem : undefined,
   netemAtSec: Number(args["netem-at"] ?? 0),
   netemClearAtSec: Number(args["netem-clear-at"] ?? 0),
+  /**
+   * `--fault chain-quiet --fault-at 20`: at that second A's chain starts
+   * losing the voice --fault-db (40) dB before the suppressor (spliced in by the driver). The
+   * stuck-chain check must rebuild it and B must hear A again.
+   */
+  fault: args.fault === "chain-quiet" ? "chain-quiet" : undefined,
+  faultAtSec: Number(args["fault-at"] ?? 20),
+  /** How far below the mic the voice reaches the suppressor (dB). 40 keeps it audible to Silero, as on 30/11. */
+  faultDb: Number(args["fault-db"] ?? 40),
   uplinkLoss: typeof args["uplink-loss"] === "string" ? args["uplink-loss"] : undefined,
   cpuLoad: Number(args["cpu-load"] ?? 0),
   /**
@@ -323,9 +332,29 @@ async function main() {
     const started = Date.now();
     let netemApplied = !opts.netem || opts.netemAtSec <= 0;
     let netemCleared = false;
+    let faultApplied = !opts.fault;
     while (Date.now() - started < opts.durationSec * 1000) {
       await new Promise((r) => setTimeout(r, 2000));
       const elapsed = (Date.now() - started) / 1000;
+      if (!faultApplied && elapsed >= opts.faultAtSec) {
+        // Inline so it also runs against an older lab page (before/after A/B):
+        // a GainNode (-faultDb) spliced between the processor's make-up gain and
+        // its DeepFilter node, the mic itself staying loud (30/11).
+        await A.page.evaluate((dropDb) => {
+          const p = window.__lab.processor;
+          if (!p?.preGainNode || !p.deepFilterNode) {
+            throw new Error("no DeepFilter chain to break");
+          }
+          const drop = p.preGainNode.context.createGain();
+          drop.gain.value = 10 ** (-dropDb / 20);
+          p.preGainNode.disconnect(p.deepFilterNode);
+          p.preGainNode.connect(drop);
+          drop.connect(p.deepFilterNode);
+          console.info(`[lab] fault: chain-quiet -${dropDb} dB`);
+        }, opts.faultDb);
+        log(`falha ${opts.fault} aplicada em A aos ${Math.round(elapsed)} s`);
+        faultApplied = true;
+      }
       if (!netemApplied && elapsed >= opts.netemAtSec) {
         netem(...opts.netem.split(/\s+/));
         netemApplied = true;
@@ -385,6 +414,17 @@ async function main() {
         .catch(() => null);
       log(`carga da corrida no fim: ${JSON.stringify(runLoad)}`);
     }
+    const eventsA =
+      (await A.page
+        .evaluate(() => window.__lab.events ?? [])
+        .catch(() => [])) ?? [];
+    writeFileSync(
+      join(outDir, "events-A.json"),
+      JSON.stringify(eventsA, null, 2),
+    );
+    log(
+      `eventos do processador de A: ${eventsA.map((e) => e.kind).join(", ") || "nenhum"}`,
+    );
     log("parando e coletando áudio…");
     const [audioA, audioB] = await Promise.all([
       A.page.evaluate(() => window.__lab.stop()),

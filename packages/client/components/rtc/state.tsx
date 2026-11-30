@@ -616,6 +616,12 @@ class Voice {
           : document.visibilityState === "visible",
       pageFocused:
         typeof document === "undefined" ? undefined : document.hasFocus(),
+      preFilterPeakDb: snapshot?.preFilterPeakDb,
+      dfInputPeakDb: snapshot?.dfInputPeakDb,
+      gateInputPeakDb: snapshot?.gateInputPeakDb,
+      preGainActualDb: snapshot?.preGainActualDb,
+      gateNonFinite: snapshot?.gateNonFinite,
+      chainHeals: snapshot?.chainHeals,
     });
   }
 

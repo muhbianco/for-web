@@ -263,3 +263,66 @@ test("stats include the speech probability while the VAD is live", () => {
   assert.equal(stats.inferMs, 2);
   assert.equal(typeof stats.rms, "number");
 });
+
+const autoParams = () => ({ ...params(), autoMode: new Float32Array([1]) });
+const roomNoise = new Float32Array(128).map((_, i) => 0.0005 * Math.sin(i));
+
+for (const [name, poison] of [
+  ["NaN", Number.NaN],
+  ["+Infinity", Number.POSITIVE_INFINITY],
+  ["-Infinity", Number.NEGATIVE_INFINITY],
+] as const) {
+  // 30/11/2026: the auto threshold went NaN and the gate stayed shut for a
+  // whole 2 h 42 min call with the VAD at 100 % (docs/voz, muchat-portao-travado).
+  test(`auto mode: one ${name} sample while closed does not lock the gate`, () => {
+    const gate = instantiate();
+    const vad = withVad(gate);
+    const p = autoParams();
+    run(gate, roomNoise, 750, p);
+    const poisoned = roomNoise.slice();
+    poisoned[17] = poison;
+    run(gate, poisoned, 1, p);
+    run(gate, roomNoise, 375, p);
+    vad.receive({ type: "prob", seq: 0, prob: 1, ms: 0.5 });
+    const [out] = run(gate, loud, 30, p);
+    const stats = gate.port.posted.at(-1) as {
+      threshold: number;
+      open: boolean;
+    };
+    assert.ok(Number.isFinite(stats.threshold), `threshold ${stats.threshold}`);
+    assert.equal(stats.open, true);
+    assert.ok(out[127] > 0.45, `speech never came out: ${out[127]}`);
+  });
+}
+
+test("non-finite input never reaches the output or the VAD, and is reported", () => {
+  const gate = instantiate();
+  const vad = withVad(gate);
+  vad.receive({ type: "prob", seq: 0, prob: 0.9, ms: 1 });
+  const bad = new Float32Array(128).fill(0.5);
+  bad[3] = Number.NaN;
+  bad[90] = Number.POSITIVE_INFINITY;
+  const outs: Float32Array[] = [];
+  for (let q = 0; q < 40; q++) {
+    const out = new Float32Array(128);
+    gate.process([[q === 5 ? bad : loud]], [[out]], params());
+    outs.push(out);
+  }
+  for (const out of outs) {
+    assert.ok(out.every(Number.isFinite), "non-finite sample in the output");
+  }
+  const frames = vad.posted as { pcm: Float32Array }[];
+  assert.ok(frames.length > 0);
+  for (const f of frames) {
+    assert.ok(
+      f.pcm.every(Number.isFinite),
+      "non-finite sample sent to the VAD",
+    );
+  }
+  const reports = gate.port.posted as { nonFinite: number }[];
+  assert.equal(
+    reports.reduce((a, r) => a + r.nonFinite, 0),
+    2,
+    "both bad samples counted once",
+  );
+});
