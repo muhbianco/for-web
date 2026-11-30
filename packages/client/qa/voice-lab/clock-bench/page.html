@@ -1,0 +1,204 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>ctxclock</title>
+<body style="font: 12px monospace; background: #111; color: #ddd">
+  <pre id="log"></pre>
+  <audio id="sink" autoplay></audio>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const KEEPALIVE = params.get("keepalive") || "off"; // off | dc | noise
+    const LOOPBACK = params.get("loopback") === "1";
+    const SINK = params.get("sink") || "default"; // default | none
+    const logEl = document.getElementById("log");
+    const out = (o) => {
+      console.log("CTXCLOCK " + JSON.stringify(o));
+      logEl.textContent = JSON.stringify(o) + "\n" + logEl.textContent.slice(0, 4000);
+    };
+
+    const workletSrc = `
+    class Probe extends AudioWorkletProcessor {
+      constructor() {
+        super();
+        this.q = 0; this.zeroQ = 0; this.zeroRuns = 0; this.inZero = false;
+        this.jumps = 0; this.x1 = 0; this.x2 = 0; this.peak = 0;
+        this.last = Date.now(); this.maxGap = 0; this.gaps = [0,0,0,0,0,0]; // <5,<12,<18,<25,<50,>=50 ms
+        this.k = 2 * Math.cos(2 * Math.PI * 950 / sampleRate);
+        this.startWall = Date.now(); this.lastPostWall = this.startWall; this.lastPostQ = 0;
+      }
+      process(inputs, outputs) {
+        const now = Date.now();
+        const gap = now - this.last; this.last = now;
+        if (gap > this.maxGap) this.maxGap = gap;
+        this.gaps[gap < 5 ? 0 : gap < 12 ? 1 : gap < 18 ? 2 : gap < 25 ? 3 : gap < 50 ? 4 : 5]++;
+        const inp = inputs[0] && inputs[0][0];
+        const o = outputs[0] && outputs[0][0];
+        if (inp) {
+          if (o) o.set(inp);
+          let allZero = true, pk = this.peak;
+          for (let i = 0; i < inp.length; i++) {
+            const x = inp[i];
+            if (x !== 0) allZero = false;
+            const ax = x < 0 ? -x : x; if (ax > pk) pk = ax;
+            // seno puro: x[n] = k*x[n-1] - x[n-2]; resíduo grande = descontinuidade
+            const pred = this.k * this.x1 - this.x2;
+            const res = x - pred;
+            if (this.q > 400 && (res > 0.08 || res < -0.08)) { this.jumps++; }
+            this.x2 = this.x1; this.x1 = x;
+          }
+          this.peak = pk * 0.999;
+          if (allZero) { this.zeroQ++; if (!this.inZero) { this.zeroRuns++; this.inZero = true; } }
+          else this.inZero = false;
+        }
+        this.q++;
+        if (now - this.lastPostWall >= 5000) {
+          const dq = this.q - this.lastPostQ, dt = now - this.lastPostWall;
+          this.port.postMessage({
+            t: Math.round((now - this.startWall) / 1000),
+            rateHz: Math.round(dq * 128 * 1000 / dt),
+            zeroQ: this.zeroQ, zeroRuns: this.zeroRuns, jumps: this.jumps,
+            maxGapMs: this.maxGap, gaps: this.gaps.slice(), peak: +this.peak.toFixed(3),
+          });
+          this.lastPostWall = now; this.lastPostQ = this.q;
+          this.zeroQ = 0; this.zeroRuns = 0; this.jumps = 0; this.maxGap = 0; this.gaps = [0,0,0,0,0,0];
+        }
+        return true;
+      }
+    }
+    registerProcessor("probe", Probe);`;
+
+    (async () => {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, autoGainControl: false, noiseSuppression: false, channelCount: 1 },
+      });
+      const opts = { sampleRate: 48000, latencyHint: "interactive" };
+      if (SINK === "none") opts.sinkId = { type: "none" };
+      const ctx = new AudioContext(opts);
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([workletSrc], { type: "text/javascript" })));
+      const src = ctx.createMediaStreamSource(stream);
+      const probe = new AudioWorkletNode(ctx, "probe", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+      const dst = ctx.createMediaStreamDestination();
+      src.connect(probe).connect(dst);
+      let keep;
+      if (KEEPALIVE === "dc") {
+        keep = new ConstantSourceNode(ctx, { offset: 1e-5 }); // contextKeepAlive.KEEP_ALIVE_LEVEL
+        keep.connect(ctx.destination); keep.start();
+      } else if (KEEPALIVE === "noise") {
+        const buf = ctx.createBuffer(1, 48000, 48000); const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 1e-6;
+        keep = new AudioBufferSourceNode(ctx, { buffer: buf, loop: true });
+        keep.connect(ctx.destination); keep.start();
+      }
+      await ctx.resume();
+      // Emula um contexto que rende menos que o tempo real: suspende por "off" ms a cada "period" ms.
+      const DUTY = params.get("duty");
+      if (DUTY) {
+        const [period, off, startAt, stopAt] = DUTY.split(",").map(Number);
+        const t0 = performance.now();
+        setInterval(() => {
+          const t = (performance.now() - t0) / 1000;
+          if (t < (startAt || 0) || (stopAt && t > stopAt)) return;
+          ctx.suspend().then(() => setTimeout(() => ctx.resume(), off));
+        }, period);
+      }
+      // Caminho da flag obsoleta do Chromium 138: reinicia o sink com os nós já ligados.
+      if (params.get("stale")) {
+        await new Promise((r) => setTimeout(r, 2000));
+        await ctx.suspend();
+        await ctx.resume();
+      }
+      const track = stream.getAudioTracks()[0];
+      out({ kind: "start", hasPlaybackStats: "playbackStats" in ctx, keepalive: KEEPALIVE, sink: SINK, state: ctx.state, baseLatency: ctx.baseLatency,
+            outputLatency: ctx.outputLatency, micSettings: track.getSettings(), hidden: document.hidden });
+
+      // ---- Motor alternativo: relógio da captura (MediaStreamTrackProcessor -> Worker -> MediaStreamTrackGenerator)
+      let sendTrack = dst.stream.getAudioTracks()[0];
+      if (params.get("engine") === "mstp") {
+        const workerSrc = `
+          let k = 2 * Math.cos(2 * Math.PI * 950 / 48000), x1 = 0, x2 = 0, n = 0;
+          let frames = 0, samples = 0, zeroFrames = 0, jumps = 0, maxGap = 0, last = 0, lastPost = 0, lastSamples = 0, meta = null, busyMs = 0;
+          onmessage = async (ev) => {
+            const { readable, writable } = ev.data;
+            const reader = readable.getReader(), writer = writable.getWriter();
+            lastPost = performance.now();
+            for (;;) {
+              const { value: frame, done } = await reader.read();
+              if (done) break;
+              const t0 = performance.now();
+              if (last) { const gap = t0 - last; if (gap > maxGap) maxGap = gap; }
+              last = t0;
+              const len = frame.numberOfFrames;
+              const buf = new Float32Array(len);
+              frame.copyTo(buf, { planeIndex: 0, format: "f32-planar" });
+              meta ??= { format: frame.format, sampleRate: frame.sampleRate, channels: frame.numberOfChannels, frames: len };
+              let allZero = true;
+              for (let i = 0; i < len; i++) {
+                const x = buf[i]; if (x !== 0) allZero = false;
+                const res = x - (k * x1 - x2);
+                if (n > 4800 && (res > 0.08 || res < -0.08)) jumps++;
+                x2 = x1; x1 = x; n++;
+              }
+              if (allZero) zeroFrames++;
+              const out = new AudioData({ format: "f32-planar", sampleRate: frame.sampleRate, numberOfFrames: len, numberOfChannels: 1, timestamp: frame.timestamp, data: buf });
+              frame.close();
+              await writer.write(out);
+              frames++; samples += len; busyMs += performance.now() - t0;
+              if (t0 - lastPost >= 5000) {
+                postMessage({ rateHz: Math.round((samples - lastSamples) * 1000 / (t0 - lastPost)), frames, zeroFrames, jumps, maxGapMs: Math.round(maxGap), meta, busyMsPerSec: +(busyMs / ((t0 - lastPost) / 1000)).toFixed(2) });
+                lastPost = t0; lastSamples = samples; frames = 0; zeroFrames = 0; jumps = 0; maxGap = 0; busyMs = 0;
+              }
+            }
+          };`;
+        const processor = new MediaStreamTrackProcessor({ track: stream.getAudioTracks()[0] });
+        const generator = new MediaStreamTrackGenerator({ kind: "audio" });
+        const worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" })));
+        worker.postMessage({ readable: processor.readable, writable: generator.writable }, [processor.readable, generator.writable]);
+        worker.onmessage = (ev) => { window.__mstp = ev.data; };
+        sendTrack = generator;
+        out({ kind: "engine", engine: "mstp" });
+      }
+      if (params.get("mainjank")) {
+        // Trava a thread principal por N ms a cada 500 ms (interface pesada).
+        const ms = Number(params.get("mainjank"));
+        setInterval(() => { const e = performance.now() + ms; while (performance.now() < e) {} }, 500);
+      }
+      let pc1, pc2, lastRx, lastTx;
+      if (LOOPBACK) {
+        pc1 = new RTCPeerConnection(); pc2 = new RTCPeerConnection();
+        pc1.onicecandidate = (e) => e.candidate && pc2.addIceCandidate(e.candidate);
+        pc2.onicecandidate = (e) => e.candidate && pc1.addIceCandidate(e.candidate);
+        pc2.ontrack = (e) => { const a = document.getElementById("sink"); a.srcObject = e.streams[0] ?? new MediaStream([e.track]); a.volume = 0; a.play().catch(() => {}); };
+        pc1.addTrack(sendTrack, new MediaStream([sendTrack]));
+        const offer = await pc1.createOffer(); await pc1.setLocalDescription(offer); await pc2.setRemoteDescription(offer);
+        const answer = await pc2.createAnswer(); await pc2.setLocalDescription(answer); await pc1.setRemoteDescription(answer);
+      }
+
+      probe.port.onmessage = async (ev) => {
+        const ps = ctx.playbackStats; const m = { kind: "win", ...ev.data, ps: ps ? { total: +ps.totalFramesDuration.toFixed(2), fallback: +ps.fallbackFramesDuration.toFixed(3), lat: +(ps.averageLatency ?? 0).toFixed(3) } : null, hidden: document.hidden, outLat: +(ctx.outputLatency || 0).toFixed(3), mstp: window.__mstp };
+        if (LOOPBACK) {
+          const tx = await pc1.getStats(), rx = await pc2.getStats();
+          let o, i;
+          tx.forEach((s) => { if (s.type === "outbound-rtp" && s.kind === "audio") o = s; });
+          rx.forEach((s) => { if (s.type === "inbound-rtp" && s.kind === "audio") i = s; });
+          if (o && i) {
+            if (lastRx && lastTx) {
+              const dt = (i.timestamp - lastRx.timestamp) / 1000;
+              const emitted = i.jitterBufferEmittedCount - lastRx.jitterBufferEmittedCount;
+              m.rx = {
+                pps: +((i.packetsReceived - lastRx.packetsReceived) / dt).toFixed(1),
+                jbMs: emitted > 0 ? Math.round(((i.jitterBufferDelay - lastRx.jitterBufferDelay) / emitted) * 1000) : null,
+                concealMsPerSec: Math.round(((i.concealedSamples - lastRx.concealedSamples - (i.silentConcealedSamples - lastRx.silentConcealedSamples)) / 48) / dt),
+                decelMsPerSec: Math.round(((i.insertedSamplesForDeceleration - lastRx.insertedSamplesForDeceleration) / 48) / dt),
+                accelMsPerSec: Math.round(((i.removedSamplesForAcceleration - lastRx.removedSamplesForAcceleration) / 48) / dt),
+                concealEvents: i.concealmentEvents - lastRx.concealmentEvents,
+                jitterMs: Math.round(i.jitter * 1000),
+              };
+              m.tx = { pps: +((o.packetsSent - lastTx.packetsSent) / ((o.timestamp - lastTx.timestamp) / 1000)).toFixed(1) };
+            }
+            lastRx = i; lastTx = o;
+          }
+        }
+        out(m);
+      };
+    })().catch((e) => out({ kind: "error", message: String(e && e.message || e) }));
+  </script>
+</body>

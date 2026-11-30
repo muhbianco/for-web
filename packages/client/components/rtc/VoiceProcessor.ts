@@ -17,6 +17,7 @@ import {
 import { DeepFilterHealth } from "./deepFilterHealth";
 import { installDeepFilterModelNormalizer } from "./deepFilterModel";
 import { canUseDeepFilter } from "./deepFilterSupport";
+import { keepContextOnDevice } from "./contextKeepAlive";
 import { createDfContextPool } from "./dfContextPool";
 import {
   addPatchedDeepFilterModule,
@@ -26,6 +27,7 @@ import {
 import { ensureProductionMeterNode } from "./productionMeter";
 import {
   type ProductionStats,
+  RENDER_CLOCK_RATIO_BAD,
   isProductionStats,
   renderClock,
   silentMsPerSec,
@@ -183,7 +185,10 @@ export type VoiceProcessorEvent =
   | "micSourceEnded"
   | "audioContext"
   /** Speech on the muted capture ("Você está mutado", speakingWhileMuted.ts). */
-  | "speakingWhileMuted";
+  | "speakingWhileMuted"
+  /** The chain stopped / resumed rendering in real time (renderClock). */
+  | "micClockSlow"
+  | "micClockRecovered";
 
 function deepFilterCdnUrl(): string {
   const override = CONFIGURATION.DEEPFILTERNET_CDN_URL;
@@ -287,6 +292,8 @@ export class VoiceProcessor implements TrackProcessor<
   private destinationNode?: MediaStreamAudioDestinationNode;
   private meterNode?: AudioWorkletNode;
   private lastProduction?: ProductionStats;
+  private slowClockWindows = 0;
+  private clockSlow = false;
 
   /** Private copy of the capture, only while muted (tickMutedProbe). */
   private mutedProbe?: {
@@ -983,8 +990,35 @@ export class VoiceProcessor implements TrackProcessor<
       if (!isProductionStats(event.data)) return;
       if (this.meterNode !== node) return;
       this.lastProduction = event.data;
+      this.trackRenderClock(event.data, node.context.sampleRate);
       this.emitStatus();
     };
+  }
+
+  /**
+   * Call-report events for a chain that stops rendering in real time, which
+   * contextKeepAlive is there to make impossible. Three windows in a row, so
+   * one late quantum is not an episode.
+   */
+  private trackRenderClock(stats: ProductionStats, sampleRate: number) {
+    const clock = renderClock(stats, sampleRate);
+    if (!clock) return;
+    if (clock.ratio < RENDER_CLOCK_RATIO_BAD) {
+      this.slowClockWindows += 1;
+      if (this.slowClockWindows === 3 && !this.clockSlow) {
+        this.clockSlow = true;
+        this.onEvent?.(
+          "micClockSlow",
+          `${Math.round(clock.ratio * 100)}% gap ${clock.maxGapMs}ms`,
+        );
+      }
+      return;
+    }
+    this.slowClockWindows = 0;
+    if (this.clockSlow) {
+      this.clockSlow = false;
+      this.onEvent?.("micClockRecovered");
+    }
   }
 
   private async wireGraph(context: AudioContext): Promise<void> {
@@ -1096,6 +1130,9 @@ export class VoiceProcessor implements TrackProcessor<
       context = this.livekitContext;
     }
     if (!context) return;
+    // The chain is clocked by this context; it must stay on a real device
+    // (see contextKeepAlive for the call that showed what happens otherwise).
+    keepContextOnDevice(context);
     this.watchContext(context);
 
     await this.openGraph(context, this.sourceTrack);
@@ -1200,6 +1237,8 @@ export class VoiceProcessor implements TrackProcessor<
       this.meterNode = undefined;
     }
     this.lastProduction = undefined;
+    this.slowClockWindows = 0;
+    this.clockSlow = false;
     this.destinationNode?.disconnect();
     this.sourceNode = undefined;
     this.gainNode = undefined;
