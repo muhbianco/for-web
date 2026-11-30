@@ -606,6 +606,12 @@ class Voice {
       micSourceMuted: inCall ? snapshot?.sourceMuted : undefined,
       micSourceState: inCall ? snapshot?.sourceState : undefined,
       audioContextState: inCall ? snapshot?.contextState : undefined,
+      preFilterPeakDb: snapshot?.preFilterPeakDb,
+      dfInputPeakDb: snapshot?.dfInputPeakDb,
+      gateInputPeakDb: snapshot?.gateInputPeakDb,
+      preGainActualDb: snapshot?.preGainActualDb,
+      gateNonFinite: snapshot?.gateNonFinite,
+      chainHeals: snapshot?.chainHeals,
     });
   }
 

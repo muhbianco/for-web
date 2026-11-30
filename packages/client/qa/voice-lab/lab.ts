@@ -161,6 +161,8 @@ class Lab {
   recordRaw = false;
   recorderContext?: AudioContext;
   publishedSid?: string;
+  /** VoiceProcessor events (micSourceMute, voiceChainStuck, …) of this call. */
+  events: { t: number; kind: string; detail?: string }[] = [];
 
   async connect(opts: LabConnectOptions) {
     await this.stop();
@@ -221,7 +223,15 @@ class Lab {
         source: Track.Source.Microphone,
       });
       this.publishedSid = publication.trackSid;
-      this.processor = new VoiceProcessor(settings as unknown as Voice, () => undefined);
+      this.events = [];
+      this.processor = new VoiceProcessor(
+        settings as unknown as Voice,
+        () => undefined,
+        (kind, detail) => {
+          this.events.push({ t: Date.now(), kind, detail });
+          log(`event ${kind}${detail ? ` ${detail}` : ""}`);
+        },
+      );
       await track.setProcessor(this.processor);
       log(`published mic ${publication.trackSid}, engine=${this.processor.getSnapshot().engine}`);
       this.recorderContext = new AudioContext({ sampleRate: 48000 });

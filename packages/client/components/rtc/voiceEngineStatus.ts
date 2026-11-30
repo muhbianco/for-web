@@ -91,6 +91,18 @@ export interface VoiceEngineStatus {
   micSourceState?: MediaStreamTrackState;
   /** State of the AudioContext the mic chain renders in. */
   audioContextState?: string;
+  /** Loudest level of the last 2 s after the highpass, before the make-up gain (dBFS). */
+  preFilterPeakDb?: number;
+  /** Loudest level of the last 2 s entering the suppressor (dBFS). */
+  dfInputPeakDb?: number;
+  /** Loudest level of the last 2 s entering the gate, i.e. leaving the suppressor (dBFS). */
+  gateInputPeakDb?: number;
+  /** Gain the make-up GainNode really applies right now (dB). */
+  preGainActualDb?: number;
+  /** Non-finite samples the gate silenced so far in this chain's life. */
+  gateNonFinite?: number;
+  /** Times the stuck-chain check rebuilt the chain (voiceChainHealth.ts). */
+  chainHeals?: number;
 }
 
 export const IDLE_VOICE_ENGINE_STATUS: VoiceEngineStatus = {

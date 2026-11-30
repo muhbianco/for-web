@@ -40,6 +40,12 @@ import {
 } from "./speakingWhileMuted";
 import { VadClient, canUseVadWorker } from "./vadClient";
 import type { VadEngineId } from "./vadPolicy";
+import {
+  type ChainStuckReason,
+  RecentPeak,
+  VoiceChainHealth,
+  rmsToDb,
+} from "./voiceChainHealth";
 import type { VoiceEngineId } from "./voiceEngineStatus";
 
 /**
@@ -94,6 +100,14 @@ import type { VoiceEngineId } from "./voiceEngineStatus";
 
 let sharedDeepFilterCore: Promise<DeepFilterNet3Core> | undefined;
 const deepFilterNodes = new WeakMap<BaseAudioContext, AudioWorkletNode>();
+/**
+ * Contexts whose AudioWorkletGlobalScope already registered the DeepFilter
+ * processor. The core calls addModule on every createAudioWorkletNode, and a
+ * second registerProcessor with the same name throws, which would turn a
+ * fresh node in the same context (the stuck-chain rebuild) into an RNNoise
+ * fallback.
+ */
+const deepFilterModuleContexts = new WeakSet<BaseAudioContext>();
 
 /** Shared 48 kHz DeepFilter context across rooms (see dfContextPool.ts). */
 const dfContexts = createDfContextPool();
@@ -162,6 +176,18 @@ export interface VoiceProcessorSnapshot {
   sourceState?: MediaStreamTrackState;
   /** State of the AudioContext the chain renders in. */
   contextState?: AudioContextState | string;
+  /** Loudest of the last 2 s after the highpass, before the make-up gain (dBFS). */
+  preFilterPeakDb?: number;
+  /** Loudest of the last 2 s entering the suppressor (dBFS). */
+  dfInputPeakDb?: number;
+  /** Loudest of the last 2 s entering the gate (dBFS). */
+  gateInputPeakDb?: number;
+  /** Gain the make-up GainNode really applies (dB). */
+  preGainActualDb?: number;
+  /** Non-finite samples the gate silenced so far. */
+  gateNonFinite?: number;
+  /** Chain rebuilds done by the stuck-chain check. */
+  chainHeals?: number;
 }
 
 /** Diagnostics the processor reports as they happen (call report timeline). */
@@ -171,7 +197,13 @@ export type VoiceProcessorEvent =
   | "micSourceEnded"
   | "audioContext"
   /** Speech on the muted capture ("Você está mutado", speakingWhileMuted.ts). */
-  | "speakingWhileMuted";
+  | "speakingWhileMuted"
+  /** The gate silenced NaN/Infinity samples (first time per chain). */
+  | "gateNonFinite"
+  /** The stuck-chain check fired (voiceChainHealth.ts); detail has the numbers. */
+  | "voiceChainStuck"
+  /** The chain was rebuilt after voiceChainStuck. */
+  | "voiceChainRebuilt";
 
 function deepFilterCdnUrl(): string {
   const override = CONFIGURATION.DEEPFILTERNET_CDN_URL;
@@ -254,6 +286,16 @@ export class VoiceProcessor implements TrackProcessor<
    */
   private deepFilterInitFailed = false;
   private degrading = false;
+
+  /** Stuck-chain check (voiceChainHealth.ts) and the levels it reads. */
+  private chainHealth = new VoiceChainHealth();
+  private rebuildingChain = false;
+  private preFilterPeak = new RecentPeak(2000);
+  private dfInputPeak = new RecentPeak(2000);
+  private gateInputPeak = new RecentPeak(2000);
+  private dfInputAnalyser?: AnalyserNode;
+  private gateNonFinite = 0;
+  private gateNonFiniteReported = false;
 
   private vadClient?: VadClient;
   private vadActive = false;
@@ -385,6 +427,14 @@ export class VoiceProcessor implements TrackProcessor<
       sourceMuted: this.sourceTrack?.muted,
       sourceState: this.sourceTrack?.readyState,
       contextState: graphContext?.state,
+      preFilterPeakDb: this.preFilterPeak.peak(performance.now()),
+      dfInputPeakDb: this.dfInputPeak.peak(performance.now()),
+      gateInputPeakDb: this.gateInputPeak.peak(performance.now()),
+      preGainActualDb: this.preGainNode
+        ? rmsToDb(this.preGainNode.gain.value)
+        : undefined,
+      gateNonFinite: this.engine === "deepfilter" ? this.gateNonFinite : undefined,
+      chainHeals: this.engine === "deepfilter" ? this.chainHealth.heals() : undefined,
     };
   }
 
@@ -580,6 +630,15 @@ export class VoiceProcessor implements TrackProcessor<
     tap.connect(analyser);
     this.analyserNode = analyser;
     const buffer = new Float32Array(analyser.fftSize);
+    // Second passive tap: what the suppressor really receives (after the
+    // make-up gain). Diagnostics only; it outputs nowhere.
+    let dfInput: AnalyserNode | undefined;
+    if (this.preGainNode) {
+      dfInput = context.createAnalyser();
+      dfInput.fftSize = 2048;
+      this.preGainNode.connect(dfInput);
+      this.dfInputAnalyser = dfInput;
+    }
     this.noiseFloorTimer = setInterval(() => {
       if (!this.analyserNode) return;
       if (this.engine !== "deepfilter" && this.engine !== "rnnoise") return;
@@ -587,6 +646,18 @@ export class VoiceProcessor implements TrackProcessor<
       let sum = 0;
       for (let i = 0; i < buffer.length; i++) sum += buffer[i] * buffer[i];
       const db = rmsToDbfs(Math.sqrt(sum / buffer.length));
+      const now = performance.now();
+      this.preFilterPeak.push(now, db);
+      if (dfInput && this.dfInputAnalyser === dfInput) {
+        dfInput.getFloatTimeDomainData(buffer);
+        let s = 0;
+        for (let i = 0; i < buffer.length; i++) s += buffer[i] * buffer[i];
+        this.dfInputPeak.push(now, rmsToDbfs(Math.sqrt(s / buffer.length)));
+      }
+      if (this.engine === "deepfilter") {
+        this.chainHealth.observeInput(now, db);
+        this.checkChainHealth(now);
+      }
       this.trackPreGain(context, db);
       // The floor below only drives the DeepFilter auto strength.
       if (this.engine !== "deepfilter") return;
@@ -635,6 +706,8 @@ export class VoiceProcessor implements TrackProcessor<
     }
     this.analyserNode?.disconnect();
     this.analyserNode = undefined;
+    this.dfInputAnalyser?.disconnect();
+    this.dfInputAnalyser = undefined;
   }
 
   private listenToGate(gate: AudioWorkletNode) {
@@ -646,8 +719,10 @@ export class VoiceProcessor implements TrackProcessor<
         vadActive?: boolean;
         prob?: number;
         inferMs?: number;
+        nonFinite?: number;
       };
       if (typeof data?.rms !== "number") return;
+      if (this.gateNode !== gate) return;
       this.lastRms = data.rms;
       this.gateOpen = !!data.open;
       if (typeof data.threshold === "number") {
@@ -657,8 +732,79 @@ export class VoiceProcessor implements TrackProcessor<
       this.speechProb = typeof data.prob === "number" ? data.prob : undefined;
       this.vadInferMs =
         typeof data.inferMs === "number" ? data.inferMs : undefined;
+
+      const now = performance.now();
+      this.gateInputPeak.push(now, rmsToDb(data.rms));
+      const nonFinite = typeof data.nonFinite === "number" ? data.nonFinite : 0;
+      if (nonFinite > 0) {
+        this.gateNonFinite += nonFinite;
+        if (!this.gateNonFiniteReported) {
+          this.gateNonFiniteReported = true;
+          this.onEvent?.("gateNonFinite", String(nonFinite));
+        }
+      }
+      this.chainHealth.observeGate(now, {
+        open: this.gateOpen,
+        rms: data.rms,
+        threshold: data.threshold,
+        prob: this.vadActive ? this.speechProb : undefined,
+        nonFinite,
+      });
+      this.checkChainHealth(now);
       this.emitStatus();
     };
+  }
+
+  /**
+   * The voice reaches the mic but never leaves the chain (voiceChainHealth.ts):
+   * do what leaving and rejoining the room did on 30/11, without the person
+   * noticing — rebuild the suppressor, the gate and the gains in place. The
+   * published track stays the same, so nothing is renegotiated.
+   */
+  private checkChainHealth(now: number) {
+    if (
+      this.engine !== "deepfilter" ||
+      this.rebuildingChain ||
+      this.degrading
+    ) {
+      return;
+    }
+    const verdict = this.chainHealth.check(now);
+    if (!verdict) return;
+    console.warn("[voice] chain stuck", verdict.reason, verdict.detail);
+    this.onEvent?.(
+      "voiceChainStuck",
+      `${verdict.reason} ${verdict.detail}${verdict.heal ? "" : " (no rebuild: limit reached)"}`,
+    );
+    if (verdict.heal) void this.rebuildChain(verdict.reason, now);
+  }
+
+  private async rebuildChain(reason: ChainStuckReason, now: number) {
+    const context = this.destinationNode?.context as AudioContext | undefined;
+    if (!context || !this.sourceNode) return;
+    this.rebuildingChain = true;
+    this.chainHealth.healed(now);
+    try {
+      // The suppressor may be the piece that broke: give this context a new
+      // one instead of reusing the cached node.
+      if (
+        this.deepFilterNode &&
+        deepFilterNodes.get(context) === this.deepFilterNode
+      ) {
+        deepFilterNodes.delete(context);
+      }
+      await this.wireGraph(context);
+      this.onEvent?.("voiceChainRebuilt", `${reason} engine=${this.engine}`);
+    } catch (error) {
+      console.warn("[voice] chain rebuild failed", error);
+      this.onEvent?.(
+        "voiceChainRebuilt",
+        `${reason} failed: ${errorMessage(error)}`,
+      );
+    } finally {
+      this.rebuildingChain = false;
+      this.emitStatus();
+    }
   }
 
   /**
@@ -782,6 +928,10 @@ export class VoiceProcessor implements TrackProcessor<
   }
 
   private disconnectNoiseGraph() {
+    // A new chain is judged only on what it does from its first sample.
+    this.chainHealth.reset();
+    this.gateNonFiniteReported = false;
+    this.gateInputPeak.clear();
     this.stopVad();
     if (this.gateNode) {
       this.gateNode.port.onmessage = null;
@@ -906,9 +1056,12 @@ export class VoiceProcessor implements TrackProcessor<
     const worklet = context.audioWorklet;
     const addModule = worklet.addModule.bind(worklet);
     worklet.addModule = (moduleURL: string | URL, options?: WorkletOptions) =>
-      addPatchedDeepFilterModule(addModule, moduleURL, options);
+      deepFilterModuleContexts.has(context)
+        ? Promise.resolve()
+        : addPatchedDeepFilterModule(addModule, moduleURL, options);
     try {
       const node = await core.createAudioWorkletNode(context);
+      deepFilterModuleContexts.add(context);
       // The worklet copies channel 0 to every output channel; keep it at one
       // so the rest of the chain never widens again.
       forceMono(node);

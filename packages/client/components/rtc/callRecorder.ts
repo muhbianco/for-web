@@ -52,6 +52,23 @@ export interface DspSample {
   echoCancellation?: boolean;
   autoGainControl?: boolean;
   noiseSuppression?: boolean;
+  /**
+   * The voice along the chain, loudest of the last 2 s (dBFS): the mic after
+   * the highpass, the suppressor's input (after the make-up gain) and the
+   * gate's input (the suppressor's output). Where the level drops between
+   * two of them is where a voice that never comes out was lost.
+   */
+  preFilterPeakDb?: number;
+  dfInputPeakDb?: number;
+  gateInputPeakDb?: number;
+  /** Open threshold the gate is using (linear RMS); null in JSON = non-finite. */
+  gateThreshold?: number;
+  /** Gain the make-up GainNode really applies (dB), not the intended one. */
+  preGainActualDb?: number;
+  /** Non-finite samples the gate silenced so far. */
+  gateNonFinite?: number;
+  /** Chain rebuilds done by the stuck-chain check (voiceChainHealth.ts). */
+  chainHeals?: number;
 }
 
 export function dspSampleFrom(status: VoiceEngineStatus): DspSample {
@@ -74,6 +91,13 @@ export function dspSampleFrom(status: VoiceEngineStatus): DspSample {
     echoCancellation: status.echoCancellation,
     autoGainControl: status.autoGainControl,
     noiseSuppression: status.noiseSuppression,
+    preFilterPeakDb: status.preFilterPeakDb,
+    dfInputPeakDb: status.dfInputPeakDb,
+    gateInputPeakDb: status.gateInputPeakDb,
+    gateThreshold: status.gateOpenThreshold,
+    preGainActualDb: status.preGainActualDb,
+    gateNonFinite: status.gateNonFinite,
+    chainHeals: status.chainHeals,
   };
 }
 
@@ -159,6 +183,10 @@ export interface DspSummary {
   deepFilterAttenDb?: Percentiles;
   agcGainDb?: Percentiles;
   inputSampleRate?: number;
+  /** Windows in which the gate was open at the sample (0 = never heard). */
+  gateOpenWindows?: number;
+  gateNonFinite?: number;
+  chainHeals?: number;
 }
 
 export interface CallReportSummary {
@@ -308,6 +336,9 @@ export function summarizeTimeline(timeline: TimelineEntry[]): {
     deepFilterAttenDb: percentiles(dsp.map((d) => d.deepFilterAttenDb)),
     agcGainDb: percentiles(dsp.map((d) => d.agcGainDb)),
     inputSampleRate: dsp.find((d) => d.inputSampleRate)?.inputSampleRate,
+    gateOpenWindows: dsp.filter((d) => d.gateOpen).length,
+    gateNonFinite: Math.max(0, ...dsp.map((d) => d.gateNonFinite ?? 0)),
+    chainHeals: Math.max(0, ...dsp.map((d) => d.chainHeals ?? 0)),
   };
 
   return { self, participants, path, verdicts, dsp: dspSummary, reconnects, signalReconnects };
