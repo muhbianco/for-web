@@ -23,6 +23,10 @@ node show.mjs out-lento.jsonl
 
 Abre uma janela pequena por `SECS` segundos e grava `out-<SCEN>.jsonl`.
 
+Use sempre `loopback=1` com `duty`: sem outro fluxo tocando na página, retomar o contexto
+reabre o dispositivo de saída (~1 s num headset sem fio) e a emulação vira paradas de 1 s
+em vez de um relógio lento.
+
 | Parâmetro (`QUERY`) | Efeito |
 |---|---|
 | `loopback=1` | envia a faixa processada por um par de PeerConnection e lê o receptor |
