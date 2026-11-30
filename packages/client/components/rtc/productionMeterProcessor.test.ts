@@ -4,9 +4,12 @@ import test from "node:test";
 import {
   PRODUCTION_METER_MESSAGE,
   PRODUCTION_METER_PROCESSOR_NAME,
+  RENDER_CLOCK_RATIO_BAD,
+  RENDER_GAP_STOPPED_MS,
   SILENCE_PEAK,
   buildProductionMeterSource,
   isProductionStats,
+  renderClock,
   silentMsPerSec,
 } from "./productionMeterProcessor.ts";
 
@@ -136,4 +139,56 @@ test("mensagem malformada é rejeitada", () => {
     }),
     true,
   );
+});
+
+// --- Relógio de renderização ------------------------------------------------
+
+test("janela renderizada em tempo real dá razão 1", () => {
+  const clock = renderClock({ quanta: 375, wallMs: 1000, maxGapMs: 11 });
+  assert.deepEqual(clock, { ratio: 1, blocksPerSec: 100, maxGapMs: 11 });
+});
+
+test("callbacks de 10 ms no tique de 15,6 ms do Windows dão ~65%", () => {
+  // 375 quanta = 1 s de áudio levando 1,543 s de relógio: 64,8 blocos/s,
+  // o que o servidor mediu no relógio RTP do Gabriel em 30/11/2026.
+  const clock = renderClock({ quanta: 375, wallMs: 1543, maxGapMs: 16 });
+  assert.equal(clock?.ratio, 0.648);
+  assert.equal(clock?.blocksPerSec, 64.8);
+  assert.ok((clock?.ratio ?? 1) < RENDER_CLOCK_RATIO_BAD);
+});
+
+test("contexto suspenso (microfone estacionado) não é relógio lento", () => {
+  assert.equal(
+    renderClock({ quanta: 375, wallMs: 9000, maxGapMs: RENDER_GAP_STOPPED_MS }),
+    undefined,
+  );
+});
+
+test("worklet antigo, sem relógio, não inventa medida", () => {
+  assert.equal(renderClock({ quanta: 375 }), undefined);
+});
+
+test("o worklet mede o relógio de parede de cada janela", () => {
+  const realNow = Date.now;
+  let now = 1_000_000;
+  Date.now = () => now;
+  try {
+    const { processor, posted } = makeProcessor(4);
+    // 1ª janela: 4 quanta a cada 3 ms (o ritmo de um dispositivo de 10 ms).
+    for (let i = 0; i < 4; i++) {
+      run(processor, [quantum(0.2)]);
+      now += 3;
+    }
+    // 2ª janela: mesma quantidade de áudio, com um intervalo de 16 ms.
+    for (let i = 0; i < 4; i++) {
+      now += i === 2 ? 16 : 3;
+      run(processor, [quantum(0.2)]);
+    }
+    assert.equal(posted.length, 2);
+    assert.equal(posted[0].maxGapMs, 3);
+    assert.equal(posted[1].maxGapMs, 16);
+    assert.ok((posted[1].wallMs as number) > (posted[0].wallMs as number));
+  } finally {
+    Date.now = realNow;
+  }
 });

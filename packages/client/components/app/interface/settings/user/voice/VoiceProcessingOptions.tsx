@@ -497,6 +497,18 @@ function DiagnosticsSection() {
     return t`normal`;
   };
 
+  /**
+   * Whether the mic chain renders in real time. It is clocked by its
+   * AudioContext, not by the microphone; below ~93 % the voice is leaving
+   * this computer chopped and late (callDiagnosis "local-clock").
+   */
+  const renderClockLabel = () => {
+    const ratio = status().renderClockRatio;
+    if (ratio === undefined) return "—";
+    const pct = Math.round(ratio * 100);
+    return ratio < 0.93 ? t`${pct}% do tempo real (atrasando)` : t`${pct}%`;
+  };
+
   const gateLabel = () => {
     const current = status();
     switch (current.vadEngine) {
@@ -535,6 +547,7 @@ function DiagnosticsSection() {
       // Medido no fim da cadeia, nas amostras que o LiveKit publica.
       { label: t`Silêncio publicado`, value: publishedSilenceLabel() },
       { label: t`Envio do microfone`, value: micSendLabel() },
+      { label: t`Relógio do áudio`, value: renderClockLabel() },
     ];
     if (current.agcGainDb !== undefined) {
       const gain = current.agcGainDb.toFixed(1);

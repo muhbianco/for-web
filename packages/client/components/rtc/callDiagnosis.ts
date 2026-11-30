@@ -9,6 +9,10 @@ import type { CallStatsSnapshot, ParticipantCallStats } from "./callStats";
  *   local-cpu        this machine cannot encode/decode/denoise fast enough
  *   local-origin     our own DSP chain is emitting silence (gate / glitches),
  *                    so the gaps leave this machine already in the signal
+ *   local-clock      our microphone chain renders slower than real time: the
+ *                    voice leaves this machine chopped and late for everyone
+ *   remote-source    one peer's audio leaves *their* machine late: nothing was
+ *                    lost on the wire, yet our buffer has to stretch and grow
  *   local-uplink     our upload is losing packets
  *   local-downlink   our download is losing packets (everyone sounds bad)
  *   local-playout    packets arrive fine (no loss, low jitter) but our decoder
@@ -52,6 +56,27 @@ export const DSP_SLOW_RATIO_BAD = 0.25;
 export const SILENT_MS_PER_SEC_BAD = 20;
 
 /**
+ * Share of real time below which our own mic chain is not keeping up with the
+ * microphone. Same value as productionMeterProcessor.RENDER_CLOCK_RATIO_BAD,
+ * repeated here so this module stays import-free.
+ */
+export const RENDER_CLOCK_RATIO_BAD = 0.93;
+
+/**
+ * Audio NetEQ had to *insert* per second to wait for packets that were not
+ * there yet. Loss makes it conceal; stretching means the packets do arrive,
+ * just later than their own timestamps say: the sender is behind.
+ */
+export const DECELERATED_MS_PER_SEC_BAD = 20;
+
+/**
+ * A jitter buffer this deep with a clean network is the scar of a sender that
+ * fell behind: the 30/11/2026 call sat at ~1050 ms for minutes on one peer
+ * while another, same network, stayed at 36 ms.
+ */
+export const JITTER_BUFFER_MS_BAD = 250;
+
+/**
  * Packets a 2 s window needs before a verdict means anything. Continuous
  * speech is ~50 packets/s; DTX during silence drops to a couple of
  * comfort-noise packets a second. Below this the window is silence, every
@@ -66,9 +91,11 @@ export type CallVerdictKind =
   | "ok"
   | "local-cpu"
   | "local-origin"
+  | "local-clock"
   | "local-uplink"
   | "local-downlink"
   | "local-playout"
+  | "remote-source"
   | "remote-network";
 
 export interface CallVerdict {
@@ -87,6 +114,25 @@ export interface DspHealth {
   silentMsPerSec?: number;
   /** True while the local gate is open (someone is talking into the mic). */
   gateOpen?: boolean;
+  /** Audio the local mic chain rendered per wall second (1 = real time). */
+  renderClockRatio?: number;
+}
+
+/**
+ * The stream arrives complete but behind its own clock: no loss to speak of,
+ * yet the decoder is stretching audio or holding a very deep buffer. Packet
+ * loss and network jitter look different (concealment, a high jitter figure);
+ * this is what a sender whose audio source stalls or runs slow looks like
+ * from the receiving end.
+ */
+export function senderIsLate(participant: ParticipantCallStats): boolean {
+  const audio = participant.audio;
+  if (!audio) return false;
+  if ((audio.lossPct ?? 0) >= LOSS_PCT_BAD) return false;
+  return (
+    (audio.deceleratedMsPerSec ?? 0) >= DECELERATED_MS_PER_SEC_BAD ||
+    (audio.jitterBufferMs ?? 0) >= JITTER_BUFFER_MS_BAD
+  );
 }
 
 /** True when this peer's inbound audio is visibly suffering. */
@@ -97,7 +143,8 @@ export function audioIsSuffering(participant: ParticipantCallStats): boolean {
     (audio.acceleratedMsPerSec ?? 0) >= ACCELERATED_MS_PER_SEC_BAD ||
     (audio.concealedMsPerSec ?? 0) >= CONCEALED_MS_PER_SEC_BAD ||
     (audio.lossPct ?? 0) >= LOSS_PCT_BAD ||
-    (audio.jitterMs ?? 0) >= JITTER_MS_BAD
+    (audio.jitterMs ?? 0) >= JITTER_MS_BAD ||
+    senderIsLate(participant)
   );
 }
 
@@ -127,7 +174,9 @@ function sufferingScore(participant: ParticipantCallStats): number {
     (audio.acceleratedMsPerSec ?? 0) +
     (audio.concealedMsPerSec ?? 0) +
     (audio.lossPct ?? 0) * 10 +
-    (audio.jitterMs ?? 0)
+    (audio.jitterMs ?? 0) +
+    (audio.deceleratedMsPerSec ?? 0) +
+    (audio.jitterBufferMs ?? 0) / 10
   );
 }
 
@@ -146,6 +195,12 @@ function describe(participant: ParticipantCallStats): string {
   }
   if ((audio.jitterMs ?? 0) >= JITTER_MS_BAD) {
     parts.push(`${audio.jitterMs} ms de jitter`);
+  }
+  if ((audio.deceleratedMsPerSec ?? 0) >= DECELERATED_MS_PER_SEC_BAD) {
+    parts.push(`${audio.deceleratedMsPerSec} ms/s esticado`);
+  }
+  if ((audio.jitterBufferMs ?? 0) >= JITTER_BUFFER_MS_BAD) {
+    parts.push(`${audio.jitterBufferMs} ms de buffer`);
   }
   return parts.join(", ");
 }
@@ -176,6 +231,18 @@ export function diagnoseCall(
     return {
       kind: "local-cpu",
       detail: `${pct}% dos quadros de áudio estão atrasados`,
+    };
+  }
+  // Our own chain is not rendering in real time: whatever we say leaves
+  // chopped and behind, and no network number will ever show it.
+  if (
+    dsp?.renderClockRatio !== undefined &&
+    dsp.renderClockRatio < RENDER_CLOCK_RATIO_BAD
+  ) {
+    const pct = Math.round(dsp.renderClockRatio * 100);
+    return {
+      kind: "local-clock",
+      detail: `o áudio do seu microfone está sendo processado a ${pct}% do tempo real`,
     };
   }
   // Our own chain is handing LiveKit silence while the gate says we are
@@ -233,6 +300,13 @@ export function diagnoseCall(
       return { kind: "local-playout", detail: describe(worst) };
     }
     return { kind: "local-downlink", detail: describe(worst) };
+  }
+
+  // Late, not lost: the packets of this one peer come in behind their own
+  // timestamps. Our playout cannot cause that (a starving playout makes the
+  // buffer shrink, not stretch), and a shared download would hit everyone.
+  if (senderIsLate(worst)) {
+    return { kind: "remote-source", who: worst.name, detail: describe(worst) };
   }
 
   // A single peer with clean network numbers but concealment on our side is

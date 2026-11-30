@@ -127,6 +127,13 @@ export interface OutboundAudioStats {
   retransmittedPerSec?: number;
   /** Level of the processed microphone signal handed to the encoder (0-1). */
   audioLevel?: number;
+  /**
+   * Seconds of audio the encoder was fed per second of wall time
+   * (media-source.totalSamplesDuration). 1 = real time; the RTP timestamp
+   * advances at exactly this rate, so anything well below 1 while the
+   * microphone is open reaches every listener as a stream that falls behind.
+   */
+  sourceSecPerSec?: number;
   codec?: CodecInfo;
 }
 
@@ -706,6 +713,12 @@ export class CallStatsCollector {
     if (remote) {
       now.values.remotePacketsLost = num(remote.packetsLost);
     }
+    const sourceDuration = source
+      ? optional(source.totalSamplesDuration)
+      : undefined;
+    if (sourceDuration !== undefined) {
+      now.values.sourceSamplesDuration = sourceDuration;
+    }
     const window = new Window(this.#previous.get(sid), now);
     this.#previous.set(sid, now);
 
@@ -728,6 +741,12 @@ export class CallStatsCollector {
 
     result.bitrateKbps = window.kbps("bytesSent");
     result.packetsPerSec = window.rate("packetsSent");
+    if (sourceDuration !== undefined) {
+      result.sourceSecPerSec =
+        Math.round(
+          (window.delta("sourceSamplesDuration") / window.elapsedSec) * 1000,
+        ) / 1000;
+    }
     result.nackPerSec = window.rate("nackCount");
     result.retransmittedPerSec = window.rate("retransmittedPacketsSent");
     if (remote) {

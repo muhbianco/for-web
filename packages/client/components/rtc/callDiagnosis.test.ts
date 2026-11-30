@@ -163,3 +163,102 @@ test("CPU ainda é diagnosticada mesmo sem ninguém falando", () => {
   );
   assert.equal(verdict.kind, "local-cpu");
 });
+
+// --- Relógio de áudio (30/11/2026): números da chamada real ---------------
+
+test("cadeia do microfone a 65% do tempo real é problema local de relógio", () => {
+  const verdict = diagnoseCall(snapshot([peer("gabriel", HEALTHY)]), {
+    renderClockRatio: 0.648,
+  });
+  assert.equal(verdict.kind, "local-clock");
+  assert.match(verdict.detail ?? "", /65%/);
+});
+
+test("relógio dentro da tolerância não acusa nada", () => {
+  const verdict = diagnoseCall(snapshot([peer("gabriel", HEALTHY)]), {
+    renderClockRatio: 0.999,
+  });
+  assert.equal(verdict.kind, "ok");
+});
+
+test("relógio lento vale mesmo sem ninguém falando", () => {
+  // É o caso medido: o relógio atrasava justamente com a sala em silêncio.
+  const verdict = diagnoseCall(
+    snapshot([peer("gabriel", { packetsInWindow: 2 })]),
+    { renderClockRatio: 0.65 },
+  );
+  assert.equal(verdict.kind, "local-clock");
+});
+
+test("um par só, sem perda, com a voz esticada: o atraso vem da origem dele", () => {
+  // Erudhir às 13:56:20 UTC: 49,6 pkt/s, perda 0, jitter 1 ms, 114 ms/s
+  // esticados e 825 ms de buffer; o stalo, na mesma rede, a 36 ms.
+  const verdict = diagnoseCall(
+    snapshot([
+      peer("Erudhir", {
+        jitterMs: 1,
+        lossPct: 0,
+        acceleratedMsPerSec: 0,
+        concealedMsPerSec: 0,
+        deceleratedMsPerSec: 114,
+        jitterBufferMs: 825,
+        packetsInWindow: TALKING,
+      }),
+      peer("stalo", { ...HEALTHY, jitterBufferMs: 36 }),
+    ]),
+  );
+  assert.equal(verdict.kind, "remote-source");
+  assert.equal(verdict.who, "Erudhir");
+  assert.match(verdict.detail ?? "", /esticado/);
+});
+
+test("buffer de 1 s sozinho, com rede limpa, já é atraso da origem", () => {
+  const verdict = diagnoseCall(
+    snapshot([
+      peer("Erudhir", {
+        jitterMs: 1,
+        lossPct: 0,
+        acceleratedMsPerSec: 0,
+        concealedMsPerSec: 0,
+        deceleratedMsPerSec: 0,
+        jitterBufferMs: 1043,
+        packetsInWindow: TALKING,
+      }),
+    ]),
+  );
+  assert.equal(verdict.kind, "remote-source");
+});
+
+test("buffer fundo com perda continua sendo a rede do par", () => {
+  // Acais em 22/11: 270 ms de buffer com 4 % de perda.
+  const verdict = diagnoseCall(
+    snapshot([
+      peer("Acais", {
+        jitterMs: 14,
+        lossPct: LOSS_PCT_BAD + 1,
+        acceleratedMsPerSec: 0,
+        concealedMsPerSec: 30,
+        jitterBufferMs: 270,
+        packetsInWindow: TALKING,
+      }),
+      peer("stalo", HEALTHY),
+    ]),
+  );
+  assert.equal(verdict.kind, "remote-network");
+});
+
+test("todos esticados ao mesmo tempo ainda é deste computador", () => {
+  const late = {
+    jitterMs: 1,
+    lossPct: 0,
+    acceleratedMsPerSec: ACCELERATED_MS_PER_SEC_BAD + 5,
+    concealedMsPerSec: 0,
+    deceleratedMsPerSec: 60,
+    jitterBufferMs: 400,
+    packetsInWindow: TALKING,
+  };
+  const verdict = diagnoseCall(
+    snapshot([peer("Erudhir", late), peer("stalo", late)]),
+  );
+  assert.equal(verdict.kind, "local-playout");
+});

@@ -27,6 +27,7 @@ import { ensureProductionMeterNode } from "./productionMeter";
 import {
   type ProductionStats,
   isProductionStats,
+  renderClock,
   silentMsPerSec,
 } from "./productionMeterProcessor";
 import {
@@ -162,6 +163,17 @@ export interface VoiceProcessorSnapshot {
   sourceState?: MediaStreamTrackState;
   /** State of the AudioContext the chain renders in. */
   contextState?: AudioContextState | string;
+  /**
+   * Audio the chain rendered per second of wall time; 1 = real time. Well
+   * below 1 means the context is not being paced by an audio device and the
+   * published voice is leaving this machine chopped and late
+   * (productionMeterProcessor.renderClock).
+   */
+  renderClockRatio?: number;
+  /** Longest wall-clock gap between two render calls in the last window (ms). */
+  renderMaxGapMs?: number;
+  /** Output latency the context reports (ms). */
+  outputLatencyMs?: number;
 }
 
 /** Diagnostics the processor reports as they happen (call report timeline). */
@@ -333,6 +345,10 @@ export class VoiceProcessor implements TrackProcessor<
     const graphContext = this.destinationNode?.context as
       | AudioContext
       | undefined;
+    const clock = this.lastProduction
+      ? renderClock(this.lastProduction, graphContext?.sampleRate)
+      : undefined;
+    const outputLatency = graphContext?.outputLatency;
     return {
       engine: this.engine,
       sampleRate: graphContext?.sampleRate,
@@ -385,6 +401,12 @@ export class VoiceProcessor implements TrackProcessor<
       sourceMuted: this.sourceTrack?.muted,
       sourceState: this.sourceTrack?.readyState,
       contextState: graphContext?.state,
+      renderClockRatio: clock?.ratio,
+      renderMaxGapMs: clock?.maxGapMs,
+      outputLatencyMs:
+        typeof outputLatency === "number"
+          ? Math.round(outputLatency * 1000)
+          : undefined,
     };
   }
 

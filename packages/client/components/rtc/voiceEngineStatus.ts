@@ -91,6 +91,22 @@ export interface VoiceEngineStatus {
   micSourceState?: MediaStreamTrackState;
   /** State of the AudioContext the mic chain renders in. */
   audioContextState?: string;
+  /**
+   * Audio the mic chain rendered per second of wall time (1 = real time).
+   * The chain is clocked by its AudioContext, not by the microphone: when the
+   * context is paced by a coarse timer instead of an audio device this drops
+   * to ~0.65, a third of the captured voice is discarded and every listener
+   * hears it chopped, stretched and more than a second late.
+   */
+  renderClockRatio?: number;
+  /** Longest wall-clock gap between two render calls in the last window (ms). */
+  renderMaxGapMs?: number;
+  /** Output latency reported by the mic chain's context (ms). */
+  outputLatencyMs?: number;
+  /** The app page is visible (not minimised / fully covered). */
+  pageVisible?: boolean;
+  /** The app window has keyboard focus. */
+  pageFocused?: boolean;
 }
 
 export const IDLE_VOICE_ENGINE_STATUS: VoiceEngineStatus = {

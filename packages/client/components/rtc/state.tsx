@@ -54,6 +54,7 @@ import {
   loadLastReport,
   saveReport,
 } from "./callRecorder";
+import { collectClientEnvironment } from "./clientEnvironment";
 import {
   type CallStatsSnapshot,
   CallStatsCollector,
@@ -606,6 +607,15 @@ class Voice {
       micSourceMuted: inCall ? snapshot?.sourceMuted : undefined,
       micSourceState: inCall ? snapshot?.sourceState : undefined,
       audioContextState: inCall ? snapshot?.contextState : undefined,
+      renderClockRatio: inCall ? snapshot?.renderClockRatio : undefined,
+      renderMaxGapMs: inCall ? snapshot?.renderMaxGapMs : undefined,
+      outputLatencyMs: inCall ? snapshot?.outputLatencyMs : undefined,
+      pageVisible:
+        typeof document === "undefined"
+          ? undefined
+          : document.visibilityState === "visible",
+      pageFocused:
+        typeof document === "undefined" ? undefined : document.hasFocus(),
     });
   }
 
@@ -625,6 +635,12 @@ class Voice {
 
     this.device.setWakeLocked();
     this.#recorder.start({ room: channel.id });
+    // Which machine state goes with a slow audio clock (OS, power, devices):
+    // read once per call, never blocks the connection.
+    const recorder = this.#recorder;
+    void collectClientEnvironment().then((environment) =>
+      recorder.setEnvironment(environment),
+    );
 
     // Lido uma vez por chamada: o tier decide o que esta Room pode publicar, e
     // mudá-lo no meio exigiria republicar as tracks.

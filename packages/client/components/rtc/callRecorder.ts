@@ -25,7 +25,7 @@ import type { VoiceEngineStatus } from "./voiceEngineStatus";
  * so it can be exported after the call; older calls keep only their summary.
  */
 
-export const CALL_REPORT_VERSION = 1;
+export const CALL_REPORT_VERSION = 2;
 /** 2 s windows: 1800 = one hour of call in the timeline. */
 export const MAX_TIMELINE = 1800;
 export const LAST_REPORT_KEY = "muchat:voice:lastCallReport";
@@ -52,6 +52,33 @@ export interface DspSample {
   echoCancellation?: boolean;
   autoGainControl?: boolean;
   noiseSuppression?: boolean;
+  /** Audio the mic chain rendered per wall second (1 = real time). */
+  renderClockRatio?: number;
+  renderMaxGapMs?: number;
+  outputLatencyMs?: number;
+  pageVisible?: boolean;
+  pageFocused?: boolean;
+}
+
+/**
+ * The machine around the call. Not who the person is: what the audio clock
+ * depends on (OS build, power source, which devices are in use).
+ */
+export interface ClientEnvironment {
+  userAgent: string;
+  platform: string;
+  /** UA-CH platformVersion; on Windows 13+ means Windows 11. */
+  platformVersion?: string;
+  architecture?: string;
+  hardwareConcurrency?: number;
+  deviceMemoryGb?: number;
+  /** Battery Status API: on battery Chromium gives up high-resolution timers. */
+  battery?: { charging: boolean; level: number };
+  /** Labels of the devices in use, as the browser lists them. */
+  audioInput?: string;
+  audioOutput?: string;
+  audioInputs?: number;
+  audioOutputs?: number;
 }
 
 export function dspSampleFrom(status: VoiceEngineStatus): DspSample {
@@ -74,6 +101,11 @@ export function dspSampleFrom(status: VoiceEngineStatus): DspSample {
     echoCancellation: status.echoCancellation,
     autoGainControl: status.autoGainControl,
     noiseSuppression: status.noiseSuppression,
+    renderClockRatio: status.renderClockRatio,
+    renderMaxGapMs: status.renderMaxGapMs,
+    outputLatencyMs: status.outputLatencyMs,
+    pageVisible: status.pageVisible,
+    pageFocused: status.pageFocused,
   };
 }
 
@@ -120,6 +152,8 @@ export interface SelfSummary {
   jitterMs?: Percentiles;
   bitrateKbps?: Percentiles;
   targetBitrateKbps?: Percentiles;
+  /** Audio fed to the encoder per wall second (1 = real time). */
+  sourceSecPerSec?: Percentiles;
   codec?: string;
 }
 
@@ -159,6 +193,16 @@ export interface DspSummary {
   deepFilterAttenDb?: Percentiles;
   agcGainDb?: Percentiles;
   inputSampleRate?: number;
+  /** Mic chain render rate against the wall clock (1 = real time). */
+  renderClockRatio?: Percentiles;
+  renderMaxGapMs?: Percentiles;
+  /** Windows in which the mic chain rendered slower than real time. */
+  slowClockWindows: number;
+  /** Of those, how many with the page hidden / without focus. */
+  slowClockHiddenWindows: number;
+  slowClockUnfocusedWindows: number;
+  /** Windows with the page hidden, slow or not (the denominator). */
+  hiddenWindows: number;
 }
 
 export interface CallReportSummary {
@@ -169,7 +213,7 @@ export interface CallReportSummary {
   durationSec: number;
   room?: string;
   localIdentity?: string;
-  client: { userAgent: string; platform: string };
+  client: ClientEnvironment;
   /** connect() -> "connected", ms. */
   connectMs?: number;
   reconnects: number;
@@ -185,6 +229,16 @@ export interface CallReportSummary {
 
 export interface CallReport extends CallReportSummary {
   timeline: TimelineEntry[];
+}
+
+/** Same threshold as productionMeterProcessor.RENDER_CLOCK_RATIO_BAD. */
+const SLOW_CLOCK_RATIO = 0.93;
+
+function isSlowClock(sample: DspSample): boolean {
+  return (
+    sample.renderClockRatio !== undefined &&
+    sample.renderClockRatio < SLOW_CLOCK_RATIO
+  );
 }
 
 export function percentiles(values: Array<number | undefined>): Percentiles | undefined {
@@ -286,6 +340,7 @@ export function summarizeTimeline(timeline: TimelineEntry[]): {
     jitterMs: percentiles(selfAudio.map((a) => a.jitterMs)),
     bitrateKbps: percentiles(selfAudio.map((a) => a.bitrateKbps)),
     targetBitrateKbps: percentiles(selfAudio.map((a) => a.targetBitrateKbps)),
+    sourceSecPerSec: percentiles(selfAudio.map((a) => a.sourceSecPerSec)),
     codec: codecLabel(selfAudio.find((a) => a.codec)?.codec),
   };
 
@@ -308,6 +363,16 @@ export function summarizeTimeline(timeline: TimelineEntry[]): {
     deepFilterAttenDb: percentiles(dsp.map((d) => d.deepFilterAttenDb)),
     agcGainDb: percentiles(dsp.map((d) => d.agcGainDb)),
     inputSampleRate: dsp.find((d) => d.inputSampleRate)?.inputSampleRate,
+    renderClockRatio: percentiles(dsp.map((d) => d.renderClockRatio)),
+    renderMaxGapMs: percentiles(dsp.map((d) => d.renderMaxGapMs)),
+    slowClockWindows: dsp.filter(isSlowClock).length,
+    slowClockHiddenWindows: dsp.filter(
+      (d) => isSlowClock(d) && d.pageVisible === false,
+    ).length,
+    slowClockUnfocusedWindows: dsp.filter(
+      (d) => isSlowClock(d) && d.pageFocused === false,
+    ).length,
+    hiddenWindows: dsp.filter((d) => d.pageVisible === false).length,
   };
 
   return { self, participants, path, verdicts, dsp: dspSummary, reconnects, signalReconnects };
@@ -334,6 +399,13 @@ export class CallRecorder {
   #connectMs?: number;
   #room?: string;
   #identity?: string;
+  #environment?: Partial<ClientEnvironment>;
+
+  /** Machine facts gathered asynchronously after start (clientEnvironment.ts). */
+  setEnvironment(environment: Partial<ClientEnvironment> | undefined) {
+    if (!this.#startedAt || !environment) return;
+    this.#environment = { ...this.#environment, ...environment };
+  }
 
   get active(): boolean {
     return this.#startedAt !== undefined;
@@ -372,6 +444,7 @@ export class CallRecorder {
       deepFilterSlowRatio: dsp?.deepFilterSlowRatio,
       deepFilterOverloaded: dsp?.deepFilterOverloaded,
       silentMsPerSec: dsp?.silentMsPerSec,
+      renderClockRatio: dsp?.renderClockRatio,
     }).kind;
     this.#timeline.push({
       t: Date.now() - this.#startedAt,
@@ -399,6 +472,7 @@ export class CallRecorder {
       client: {
         userAgent: typeof navigator === "undefined" ? "" : navigator.userAgent,
         platform: typeof navigator === "undefined" ? "" : navigator.platform,
+        ...this.#environment,
       },
       connectMs: this.#connectMs,
       reconnects: summary.reconnects,
@@ -415,6 +489,7 @@ export class CallRecorder {
     this.#startedAt = undefined;
     this.#timeline = [];
     this.#events = [];
+    this.#environment = undefined;
     return report;
   }
 }

@@ -38,6 +38,7 @@ export function CallDiagnosticsOptions() {
       deepFilterOverloaded: rtc.engineStatus().deepFilterOverloaded,
       silentMsPerSec: rtc.engineStatus().silentMsPerSec,
       gateOpen: rtc.engineStatus().gateOpen,
+      renderClockRatio: rtc.engineStatus().renderClockRatio,
     });
 
   // The last finished call on this device. Re-read whenever a call ends.
@@ -56,8 +57,12 @@ export function CallDiagnosticsOptions() {
         return t`Seu computador não está dando conta`;
       case "local-origin":
         return t`Seu microfone processado está saindo com silêncio`;
+      case "local-clock":
+        return t`O relógio de áudio deste computador está atrasando o seu microfone`;
       case "local-playout":
         return t`A reprodução neste computador está engasgando`;
+      case "remote-source":
+        return t`O áudio de ${v.who} está saindo atrasado do computador de origem`;
       case "local-uplink":
         return t`Sua conexão de subida está com problema`;
       case "local-downlink":
