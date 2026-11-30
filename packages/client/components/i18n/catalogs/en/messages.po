@@ -842,10 +842,18 @@ msgstr "{p} do escudo vai também para o aliado com menos vida."
 msgid "{p} do MATQ"
 msgstr "{p} do MATQ"
 
+#: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
+msgid "{pct}%"
+msgstr "{pct}%"
+
 #. placeholder {0}: ms.toFixed(1)
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "{pct}% ({0} ms)"
 msgstr "{pct}% ({0} ms)"
+
+#: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
+msgid "{pct}% do tempo real (atrasando)"
+msgstr "{pct}% do tempo real (atrasando)"
 
 #. placeholder {0}: arma ? FAMILIES[arma.family].name : "—"
 #: components/space/game/ClassPicker.tsx
@@ -6967,6 +6975,11 @@ msgstr "O 2º perk só existe na Arma Suprema: junte 5 armas Lendárias iguais n
 msgid "o alvo"
 msgstr "o alvo"
 
+#. placeholder {0}: v.who
+#: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
+msgid "O áudio de {0} está saindo atrasado do computador de origem"
+msgstr "O áudio de {0} está saindo atrasado do computador de origem"
+
 #. placeholder {0}: slots()
 #: components/space/game/ChestDialog.tsx
 msgid "O baú está cheio ({0} itens)."
@@ -7195,6 +7208,10 @@ msgstr "O que faz"
 #: components/space/game/AttributesPanel.tsx
 msgid "O que os atributos dão"
 msgstr "O que os atributos dão"
+
+#: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
+msgid "O relógio de áudio deste computador está atrasando o seu microfone"
+msgstr "O relógio de áudio deste computador está atrasando o seu microfone"
 
 #: components/modal/modals/CreateServer.tsx
 msgid "O servidor foi criado como Espaço: não deu para deixá-lo convencional agora. Troque em Configurações → Visão geral."
@@ -8505,6 +8522,10 @@ msgstr "Reject friend request"
 #: src/interface/channels/text/TextSearchSidebar.tsx
 msgid "Relevance"
 msgstr "Relevance"
+
+#: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
+msgid "Relógio do áudio"
+msgstr "Relógio do áudio"
 
 #: components/markdown/plugins/anchors.tsx
 msgid "Remote Channel"

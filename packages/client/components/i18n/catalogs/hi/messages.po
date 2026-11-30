@@ -842,9 +842,17 @@ msgstr ""
 msgid "{p} do MATQ"
 msgstr ""
 
+#: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
+msgid "{pct}%"
+msgstr ""
+
 #. placeholder {0}: ms.toFixed(1)
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "{pct}% ({0} ms)"
+msgstr ""
+
+#: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
+msgid "{pct}% do tempo real (atrasando)"
 msgstr ""
 
 #. placeholder {0}: arma ? FAMILIES[arma.family].name : "—"
@@ -6967,6 +6975,11 @@ msgstr ""
 msgid "o alvo"
 msgstr ""
 
+#. placeholder {0}: v.who
+#: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
+msgid "O áudio de {0} está saindo atrasado do computador de origem"
+msgstr ""
+
 #. placeholder {0}: slots()
 #: components/space/game/ChestDialog.tsx
 msgid "O baú está cheio ({0} itens)."
@@ -7194,6 +7207,10 @@ msgstr ""
 
 #: components/space/game/AttributesPanel.tsx
 msgid "O que os atributos dão"
+msgstr ""
+
+#: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
+msgid "O relógio de áudio deste computador está atrasando o seu microfone"
 msgstr ""
 
 #: components/modal/modals/CreateServer.tsx
@@ -8505,6 +8522,10 @@ msgstr ""
 #: src/interface/channels/text/TextSearchSidebar.tsx
 msgid "Relevance"
 msgstr "प्रासंगिकता"
+
+#: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
+msgid "Relógio do áudio"
+msgstr ""
 
 #: components/markdown/plugins/anchors.tsx
 msgid "Remote Channel"
