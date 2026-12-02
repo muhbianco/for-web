@@ -1156,8 +1156,11 @@ export function fight(
    */
   const emergencyLine = (q: Hero): number => {
     const gate = cfg.skills.healEmergencyPotionGate;
+    // Só a poção de vida conta: quem carrega só poção de mana está sem poção para este fim. Com o
+    // estoque único (calibragem, relatório), `hpPots` é nulo e vale o total, como sempre foi.
+    const hasHpPotion = q.hpPots === null ? q.pots > 0 : q.hpPots > 0;
     const noPotion =
-      gate === "nenhum" || q.pots <= 0 || (gate === "agora" && q.potCd > 0);
+      gate === "nenhum" || !hasHpPotion || (gate === "agora" && q.potCd > 0);
     return noPotion
       ? cfg.skills.healEmergencyBelow
       : cfg.skills.healEmergencyWithPotionBelow;
@@ -1832,6 +1835,9 @@ export function fight(
         q.revived = true;
         q.hp = eff.hpPct * maxHp(q);
         q.dots = [];
+        // Quem volta, volta limpo: o DoT do chefe e o Drenar Mana que estavam nele quando caiu não
+        // continuam contando (o prazo deles é absoluto e seguia correndo com o herói no chão).
+        q.debuffs.clear();
         return;
       }
       case "purificar": {

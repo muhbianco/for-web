@@ -296,7 +296,7 @@ export const BALANCE = {
     healEmergencyBelow: 0.6,
     /**
      * A exceção só vale para quem está sem poção (decisões do dono de 25/11/2026, D26 e D27): sem nenhuma na
-     * bolsa ou com a poção em recarga (1 s, compartilhada entre vida e mana). Com uma poção pronta, o
+     * bolsa ou com a poção de vida em recarga (a de mana tem a recarga dela e não conta). Com uma poção pronta, o
      * tanque continua primeiro. Quem chega sem poção atrapalha a PT, e isso é de propósito.
      * "estoque" = só sem nenhuma na bolsa (a D26); "agora" = sem nenhuma ou em recarga (a D27);
      * "nenhum" = vale para todos (a P62 antes da D26).

@@ -36,8 +36,11 @@ import { rewardsFor } from "./rewards.ts";
  *
  * 31 (02/12/2026, D76): o traço do mago passa a ser o Véu de Mana (10% de cada golpe sofrido sai da
  * mana, enquanto ela estiver acima de 30%). O dano do mago e a tabela de monstros não mudam.
+ *
+ * 32 (02/12/2026, Fase 0 do rework): a exceção da cura (D26/D27) olha só a poção de vida, e o herói
+ * revivido volta sem os debuffs do chefe. A tabela de monstros e o aperto não mudam.
  */
-export const ENGINE_VERSION = 31;
+export const ENGINE_VERSION = 32;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

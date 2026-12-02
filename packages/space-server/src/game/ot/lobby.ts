@@ -10,7 +10,7 @@ import {
   dungeonById,
 } from "@muchat/space-core/game/ot/balance";
 
-/** Prazos do grupo (os de antes; o tamanho agora vem da DG: Caçada 1–2, Masmorra e Região 3–4). */
+/** Prazos do grupo (os de antes; o tamanho agora vem da DG: de 1 a 5 em todas, D41). */
 export const LOBBY = {
   /** A sala de preparação some sozinha se ninguém começar. */
   ttlMs: 5 * 60 * 1000,

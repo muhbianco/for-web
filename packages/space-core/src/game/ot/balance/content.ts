@@ -73,7 +73,7 @@ export type ProficiencyWeights = z.infer<typeof ProficiencyWeights>;
 export const ClassSchema = z.object({
   id: z.enum(CLASS_IDS),
   role: z.enum(["tanque", "suporte", "dps"]),
-  /** Títulos por tier: T1 (início), T2 (job 20), T3 (nível 40), T4 (nível 70). */
+  /** Títulos por tier: T1 (início), T2 (job 20), T3 (job 40), T4 (job 70). */
   titles: z.tuple([z.string(), z.string(), z.string(), z.string()]),
   weapons: z.array(z.enum(FAMILY_IDS)).min(1),
   offhands: z.array(z.enum(OFFHAND_IDS)),

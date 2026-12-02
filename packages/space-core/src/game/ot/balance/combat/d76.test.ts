@@ -99,7 +99,7 @@ test("o Véu de Mana é o traço do mago e só dele", () => {
   // O lutador do gabarito (calibragem, relatório) leva o mesmo traço.
   assert.deepEqual(E.fighter("mago", L).manaGuard, VEIL);
   assert.equal(E.fighter("padre", L).manaGuard, undefined);
-  assert.equal(ENGINE_VERSION, 31);
+  assert.ok(ENGINE_VERSION >= 31);
 });
 
 test("10% de cada golpe sai da mana, 1 de mana por ponto de dano", () => {

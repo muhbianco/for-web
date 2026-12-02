@@ -2029,7 +2029,7 @@ export class RpgService {
 
   /**
    * Pegar do baú, na fila de quem pega: o baú tira os itens para a fila de saída dele, o herói credita
-   * (o que não cabe na mochila vai para o cofre) e o baú dá baixa. Outra pessoa pegou antes:
+   * (a mochila não tem limite) e o baú dá baixa. Outra pessoa pegou antes:
    * `chest_gone`, nada muda.
    */
   private async chestTake(
@@ -2076,7 +2076,7 @@ export class RpgService {
       if (!settled) pending = taken.doc;
       const chest = settled && "doc" in settled ? settled.doc : taken.doc;
       if ("reason" in got) {
-        // O herói não cabe mais no banco (cofre enorme): tudo volta para o baú.
+        // O documento do herói passou do tamanho que o banco aceita: tudo volta para o baú.
         if (settled) this.chestChanged(host, chest);
         return fail(got.reason);
       }

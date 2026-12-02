@@ -6,7 +6,7 @@ import { DUNGEON_EDGE } from "./edge.generated.ts";
 
 /**
  * O catálogo de DGs (spec §12): 10 regiões de 50 níveis; em cada uma, Caçadas em X+1, X+10, X+20,
- * X+30 e X+40, Masmorras em X+10 a X+40 (na região 1 só a partir do 20) e o Chefe de Região em X+50.
+ * X+30 e X+40, Masmorras em X+10 a X+40 (na região 1 só a do 40, D19) e o Chefe de Região em X+50.
  * Quatro salas: 4 lacaios; 5 lacaios; 3 lacaios + 1 elite; o chefe. Numa DG de nível R os lacaios vão
  * de R−4 a R, elite e chefe ficam em R (decisão do dono, D14), e a entrada é a partir de R−5.
  */
@@ -339,7 +339,7 @@ function dungeonsOf(regions: Region[]): DungeonDef[] {
 }
 
 /**
- * As ~99 DGs calibradas, por nível (até o 500). A "Toca dos Javalis" de hoje vira a Caçada de nível 1
+ * As 97 DGs calibradas, por nível (até o 500). A "Toca dos Javalis" de hoje vira a Caçada de nível 1
  * (§12.2). É a lista da calibração (relatório, aperto, jornada); o jogo usa `ALL_DUNGEONS`.
  */
 export const DUNGEONS: DungeonDef[] = dungeonsOf(REGIONS);
