@@ -4,7 +4,7 @@ import {
   type EnemyInput,
   type RpgRunFeedItem,
   FOE_BASE,
-  skillOf,
+  skillInfoOf,
 } from "@muchat/space-core/game/ot/balance";
 
 import {
@@ -54,7 +54,9 @@ export function actorName(c: RunCast, room: number, id: number): string {
 
 function skillName(st: RunState, a: number, s: string): string {
   const m = st.run.members[a];
-  return (m ? skillOf(m.cls, s)?.name : undefined) ?? weaponSourceName(s) ?? s;
+  return (
+    (m ? skillInfoOf(m.cls, s)?.name : undefined) ?? weaponSourceName(s) ?? s
+  );
 }
 
 export type FeedTone = "hit" | "heal" | "bad" | "info" | "warn" | "good";

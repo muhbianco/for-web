@@ -1,5 +1,5 @@
 import { type AmmoStock, ammoOrder } from "./ammo.ts";
-import type { FighterInput, WeaponIdentity } from "./combat/types.ts";
+import type { FighterInput, SkillDef, WeaponIdentity } from "./combat/types.ts";
 import {
   type AffixId,
   type AmmoGrade,
@@ -16,7 +16,11 @@ import { legendaryMods } from "./items/legendary.ts";
 import { type Reference, createReference } from "./reference.ts";
 import { compileLoadout } from "./skills/compile.ts";
 import type { HeroSkills } from "./skills/tree.ts";
-import { type AnyHeroSkills, isV2 } from "./skills/v2/build.ts";
+import {
+  type AnyHeroSkills,
+  type HeroSkillsV2,
+  isV2,
+} from "./skills/v2/build.ts";
 import { compileBuildV2 } from "./skills/v2/compile.ts";
 import { KITS_V2 } from "./skills/v2/index.ts";
 
@@ -55,6 +59,79 @@ export function weaponIdentity(
   return Object.keys(w).length > 0 ? { weapon: w } : {};
 }
 
+type Patch = ReturnType<typeof compileBuildV2>;
+
+/** A build nova compilada para a arma que o herói empunha; `null` na build antiga. */
+function buildPatch(
+  hero: BalanceHero,
+  skills: AnyHeroSkills,
+  B: Balance,
+  perks: ReturnType<typeof legendaryMods>,
+): Patch | null {
+  if (!isV2(skills)) return null;
+  const kit = KITS_V2[hero.cls];
+  if (!kit) throw new Error(`build nova sem kit para a classe ${hero.cls}`);
+  const fam = FAMILIES[hero.equipment.arma?.family ?? UNARMED];
+  return compileBuildV2(kit, skills, { hands: fam.hands }, B, perks);
+}
+
+/** O herói como a build o deixa vestido: sem o escudo quando um nó o tira. */
+function wornWith(hero: BalanceHero, patch: Patch | null): BalanceHero {
+  if (!patch?.noShield || hero.equipment.secundaria?.offhand !== "escudo")
+    return hero;
+  const equipment = { ...hero.equipment };
+  delete equipment.secundaria;
+  return { ...hero, equipment };
+}
+
+/** Os nós fundamentais da trilha nos derivados: vida, DEF, ameaça e velocidade de ataque. */
+function withTracks(d: HeroStats, patch: Patch | null): HeroStats {
+  if (!patch) return d;
+  return {
+    ...d,
+    hp: Math.round(d.hp * patch.mult.hp),
+    def: d.def * patch.mult.def,
+    threat: d.threat * patch.mult.threat,
+    attacksPerSecond: d.attacksPerSecond * patch.mult.attackSpeed,
+  };
+}
+
+/**
+ * Os derivados do herói como a ficha mostra: com a build nova, o que os nós de trilha somam (vida,
+ * DEF, ameaça, velocidade de ataque) e sem o escudo que a build tira. Na build antiga é o
+ * `heroDerived` de sempre. O traço de Precisão do caçador segue só na luta, como antes.
+ */
+export function heroBuildStats(
+  hero: BalanceHero,
+  skills: AnyHeroSkills,
+  B: Balance = gameBalance,
+): HeroStats {
+  const patch = buildPatch(hero, skills, B, {});
+  return withTracks(heroDerived(wornWith(hero, patch), B), patch);
+}
+
+/**
+ * Uma skill da classe como a luta a receberia deste herói, esteja ou não nos slots: o rank, as
+ * bifurcações, o que os nós de trilha põem nela e, com `perks`, os lendários vestidos. É o número
+ * que a ficha mostra, pelo mesmo caminho do lutador. `null`: a skill não é da classe ou o tier
+ * ainda não a liberou.
+ */
+export function heroSkillDef(
+  hero: BalanceHero,
+  skills: HeroSkillsV2,
+  id: string,
+  B: Balance = gameBalance,
+  perks = true,
+): SkillDef | null {
+  const patch = buildPatch(
+    hero,
+    { ...skills, slots: [id] },
+    B,
+    perks ? legendaryMods(hero.equipment) : {},
+  );
+  return patch?.skills[0] ?? null;
+}
+
 /**
  * Do herói salvo ao lutador do motor: derivados (com o traço de Precisão do caçador), as skills dos
  * slots compiladas com os lendários, os traços da classe e as poções da faixa. É o mesmo caminho do
@@ -83,32 +160,17 @@ export function heroFighter(
   const fam = FAMILIES[hero.equipment.arma?.family ?? UNARMED];
   const perks = legendaryMods(hero.equipment);
   // A build nova: as skills e o que os nós de trilha somam no lutador.
-  let patch: ReturnType<typeof compileBuildV2> | null = null;
-  if (isV2(skills)) {
-    const kit = KITS_V2[hero.cls];
-    if (!kit) throw new Error(`build nova sem kit para a classe ${hero.cls}`);
-    patch = compileBuildV2(kit, skills, { hands: fam.hands }, B, perks);
-  }
+  const patch = buildPatch(hero, skills, B, perks);
   // Sem Escudo, Sem Medo: o escudo equipado não conta (os derivados saem sem ele).
-  let worn = hero;
-  if (patch?.noShield && hero.equipment.secundaria?.offhand === "escudo") {
-    const equipment = { ...hero.equipment };
-    delete equipment.secundaria;
-    worn = { ...hero, equipment };
-  }
+  const worn = wornWith(hero, patch);
   // O traço de Precisão do caçador entra em todos os derivados que a luta pode usar; os nós
   // fundamentais da trilha (vida, DEF, ameaça, velocidade de ataque) também.
   const derived = (ammo: BalanceHero["ammo"]): HeroStats => {
     const d = heroDerived(ammo === worn.ammo ? worn : { ...worn, ammo }, B);
-    const out = { ...d, hit: d.hit * (1 + (c.trait.hitBonusPct ?? 0)) };
-    if (!patch) return out;
-    return {
-      ...out,
-      hp: Math.round(out.hp * patch.mult.hp),
-      def: out.def * patch.mult.def,
-      threat: out.threat * patch.mult.threat,
-      attacksPerSecond: out.attacksPerSecond * patch.mult.attackSpeed,
-    };
+    return withTracks(
+      { ...d, hit: d.hit * (1 + (c.trait.hitBonusPct ?? 0)) },
+      patch,
+    );
   };
   const identity = weaponIdentity(
     fam,

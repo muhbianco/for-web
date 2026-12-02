@@ -9,7 +9,7 @@ import {
   createMonsters,
   dungeonById,
   dungeonRooms,
-  skillOf,
+  skillInfoOf,
 } from "@muchat/space-core/game/ot/balance";
 
 import { type Element, type HeroGear, isRanged } from "../render/heroArt.ts";
@@ -295,7 +295,7 @@ const MAGIC_OF_CLASS: Partial<Record<ClassId, Element>> = {
 
 /** O elemento do dano de uma skill de herói: físico, sagrado ou a magia da classe. */
 function skillElement(cls: ClassId | undefined, skill: string): Element {
-  const s = cls ? skillOf(cls, skill) : undefined;
+  const s = cls ? skillInfoOf(cls, skill) : undefined;
   for (const e of s?.effects ?? [])
     if (e.type === "dano" || e.type === "dot") {
       const el = e.type === "dano" ? e.parts[0]?.element : e.element;

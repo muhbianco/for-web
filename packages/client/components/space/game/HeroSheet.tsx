@@ -6,12 +6,21 @@ import { styled } from "styled-system/jsx";
 
 import { CLASSES } from "@muchat/space-core/game/ot/balance";
 import { AttributesPanel } from "./AttributesPanel";
+import { BuildPanel } from "./BuildPanel";
 import { ClassPicker } from "./ClassPicker";
 import { GearPanel } from "./GearPanel";
 import { SkillsPanel } from "./SkillsPanel";
 import { roleName } from "./gameText";
 import { type GameLink, Bar, GameDialog, Gold, Tabs } from "./gameUi";
-import { derivedOf, gold, heroBars, num, pending } from "./heroModel";
+import {
+  derivedOf,
+  gold,
+  heroBars,
+  newBuildHero,
+  num,
+  oldBuildHero,
+  pending,
+} from "./heroModel";
 
 type Tab = "equip" | "attrs" | "skills";
 
@@ -143,7 +152,25 @@ export default function HeroSheet(props: {
               />
             </Match>
             <Match when={tab() === "skills"}>
-              <SkillsPanel link={props.link} hero={hero()!} locked={inRun()} />
+              {/* A classe que já virou tem a tela da build nova; as outras, a de sempre. */}
+              <Show
+                when={newBuildHero(hero()!)}
+                fallback={
+                  <Show when={oldBuildHero(hero()!)}>
+                    {(h) => (
+                      <SkillsPanel
+                        link={props.link}
+                        hero={h()}
+                        locked={inRun()}
+                      />
+                    )}
+                  </Show>
+                }
+              >
+                {(h) => (
+                  <BuildPanel link={props.link} hero={h()} locked={inRun()} />
+                )}
+              </Show>
             </Match>
           </Switch>
         </div>

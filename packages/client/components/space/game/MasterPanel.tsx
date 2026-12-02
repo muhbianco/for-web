@@ -7,8 +7,8 @@ import {
   CLASSES,
   attributePanel,
   balanceHero,
+  isV2,
   pointsSpent,
-  skillPointsSpent,
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
@@ -34,6 +34,7 @@ import {
   num,
   pct,
   respecCosts,
+  skillPointsUsed,
 } from "./heroModel";
 
 /**
@@ -51,6 +52,7 @@ export function MasterPanel(props: {
   const cmd = useCommands(() => props.link);
   const h = () => props.state.hero;
   const ev = createMemo(() => evolveCheck(h()));
+  const newBuild = () => isV2(h().skills);
   const costs = () => respecCosts(h());
   const panel = createMemo(() => attributePanel(balanceHero(h())));
   const boss = () => panel().versus.find((v) => v.archetype === "chefe")!;
@@ -85,19 +87,27 @@ export function MasterPanel(props: {
                   {ev().milestone?.ok ? "✓" : "✗"}{" "}
                   {t`Job ${ev().milestone!.need} (você tem ${ev().milestone!.have})`}
                 </li>
-                <li data-ok={ev().pointsLeft === 0 ? "" : undefined}>
-                  {ev().pointsLeft === 0 ? "✓" : "✗"}{" "}
-                  {ev().pointsLeft === 0
-                    ? t`Pontos de habilidade gastos`
-                    : t`Gaste mais ${ev().pointsLeft} pontos de habilidade (aba Habilidades da ficha)`}
-                </li>
+                <Show when={ev().pointsLeft !== null}>
+                  <li data-ok={ev().pointsLeft === 0 ? "" : undefined}>
+                    {ev().pointsLeft === 0 ? "✓" : "✗"}{" "}
+                    {ev().pointsLeft === 0
+                      ? t`Pontos de habilidade gastos`
+                      : t`Gaste mais ${ev().pointsLeft} pontos de habilidade (aba Habilidades da ficha)`}
+                  </li>
+                </Show>
               </Checks>
               <Muted>
-                {t`Libera: ${ev()
-                  .newSkills.map((s) => s.name)
-                  .join(
-                    ", ",
-                  )}; Potência até ${B.potencyCap(next())}; e mecânicas novas.`}
+                {newBuild()
+                  ? t`Libera: ${ev()
+                      .newSkills.map((s) => s.name)
+                      .join(
+                        ", ",
+                      )}. Os pontos guardados não atrapalham a evolução.`
+                  : t`Libera: ${ev()
+                      .newSkills.map((s) => s.name)
+                      .join(
+                        ", ",
+                      )}; Potência até ${B.potencyCap(next())}; e mecânicas novas.`}
               </Muted>
               <Confirm
                 tone="primary"
@@ -230,7 +240,9 @@ export function MasterPanel(props: {
           <Panel>
             <strong>{t`Habilidades`}</strong>
             <Muted>
-              {t`Potência, Eficiência e Mecânicas voltam ao início e os ${skillPointsSpent(h().skills)} pontos ficam livres. Os slots e a IA ficam.`}
+              {newBuild()
+                ? t`Os ranks, as bifurcações e as trilhas voltam ao início e os ${skillPointsUsed(h())} pontos ficam livres. Os slots e a IA ficam.`
+                : t`Potência, Eficiência e Mecânicas voltam ao início e os ${skillPointsUsed(h())} pontos ficam livres. Os slots e a IA ficam.`}
             </Muted>
             <Row>
               {costs().skills === 0 ? (
@@ -243,7 +255,7 @@ export function MasterPanel(props: {
               disabled={
                 cmd.busy() ||
                 costs().skills > h().gold ||
-                skillPointsSpent(h().skills) === 0
+                skillPointsUsed(h()) === 0
               }
               label={t`Redistribuir habilidades`}
               confirm={

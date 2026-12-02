@@ -689,11 +689,13 @@ test("venda e desmanche em lote: a soma dos itens, numa gravação só, tudo ou 
 // ------------------------------------------------------------ a build nova (Fase 3 do rework)
 
 import {
+  BUILD_BATCH_MAX,
   SKILLS_V1_KEEP_MS,
   fitHeroSkills,
   setSkillAi,
   setSkillSlots,
   spendBuildPoint,
+  spendBuildPoints,
   spendSkillPoint,
 } from "./hero.ts";
 import { isV2, pointsSpentV2 } from "./skills/v2/build.ts";
@@ -756,6 +758,40 @@ test("build nova: os comandos de uma build recusam a outra, e slots e IA valem n
   const spent = ok(spendBuildPoint({ ...w, job: 5 }, rank)).hero;
   assert.ok(isV2(spent.skills));
   assert.equal(spent.skills.ranks["golpe-provocador"], 2);
+  // Em lote, na ordem: três ranks abrem a bifurcação I, que vai no mesmo comando.
+  const fork = {
+    kind: "bifurcacao",
+    skill: "golpe-provocador",
+    fork: 0,
+    pick: "b",
+  } as const;
+  const many = ok(
+    spendBuildPoints({ ...w, job: 7 }, [rank, rank, rank, fork]),
+  ).hero;
+  assert.ok(isV2(many.skills));
+  assert.equal(many.skills.ranks["golpe-provocador"], 4);
+  assert.deepEqual(many.skills.forks["golpe-provocador"], ["b", null]);
+  // Tudo ou nada: faltou ponto para a bifurcação (job 6 dá 5 pontos), nenhum rank fica.
+  assert.equal(
+    (spendBuildPoints({ ...w, job: 6 }, [rank, rank, rank, fork]) as {
+      error: string;
+    }).error,
+    "sem-pontos",
+  );
+  // Fora de ordem a bifurcação não sai, e o lote vazio ou grande demais é recusado.
+  assert.equal(
+    (spendBuildPoints({ ...w, job: 7 }, [fork, rank, rank, rank]) as {
+      error: string;
+    }).error,
+    "rank-insuficiente",
+  );
+  for (const n of [0, BUILD_BATCH_MAX + 1])
+    assert.equal(
+      (spendBuildPoints({ ...w, job: 150 }, Array(n).fill(rank)) as {
+        error: string;
+      }).error,
+      "lote-invalido",
+    );
   const slots = ok(setSkillSlots(w, ["grito-de-guerra", "golpe-provocador"]));
   assert.deepEqual(slots.hero.skills.slots, [
     "grito-de-guerra",

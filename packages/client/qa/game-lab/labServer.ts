@@ -34,6 +34,7 @@ import {
   evolveTier,
   forgeSupreme,
   heroDerived,
+  isV2,
   isWorn,
   heroRunFighter,
   jobXpOf,
@@ -54,7 +55,7 @@ import {
   setSkillSlots,
   simulateRun,
   skillCooldownMs,
-  spendBuildPoint,
+  spendBuildPoints,
   spendSkillPoint,
   startDojo,
   stopDojo,
@@ -329,7 +330,7 @@ export class LabServer implements TvLink {
           spendSkillPoint(h, String(d.skill), d.target as never),
         );
       case "rpg.build.spend":
-        return this.apply(re, spendBuildPoint(h, d.target as never));
+        return this.apply(re, spendBuildPoints(h, d.targets as never));
       case "rpg.skill.slots":
         return this.apply(re, setSkillSlots(h, d.slots as string[]));
       case "rpg.skill.ai":
@@ -706,17 +707,20 @@ export class LabServer implements TvLink {
     const withKit = (h: HeroV5, uid: string): HeroV5 => {
       const kit = this.world.kits?.[uid];
       if (!kit) return h;
-      const builds = { ...h.skills.builds };
+      const sempre = (ids: string[]) =>
+        Object.fromEntries(ids.map((id) => [id, [{ kind: "sempre" as const }]]));
+      // Na build nova a vitrine só troca os slots (pelas skills que o herói já aprendeu) e a IA.
+      const skills = h.skills;
+      if (isV2(skills)) {
+        const slots = kit.filter((id) => skills.ranks[id]);
+        return { ...h, skills: { ...skills, slots, ai: sempre(slots) } };
+      }
+      const builds = { ...skills.builds };
       for (const id of kit)
         builds[id] ??= { potency: 5, efficiency: 0, mechanics: {} };
       return {
         ...h,
-        skills: {
-          ...h.skills,
-          slots: kit,
-          builds,
-          ai: Object.fromEntries(kit.map((id) => [id, [{ kind: "sempre" }]])),
-        },
+        skills: { ...skills, slots: kit, builds, ai: sempre(kit) },
       };
     };
     const heroes = lobby.members.map((m) =>
@@ -768,6 +772,7 @@ export class LabServer implements TvLink {
             id: s.id,
             mana: Math.round(s.manaPct * dv.manaBase),
             cd_ms: Math.round(skillCooldownMs(s, dv.cooldownCut)),
+            ...(s.resourceCost ? { res: s.resourceCost } : {}),
           })),
           supplies: x.supplies,
           belt: x.belt,

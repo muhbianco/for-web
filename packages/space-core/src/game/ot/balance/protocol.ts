@@ -16,7 +16,12 @@ import {
   OFFHAND_IDS,
   STATS,
 } from "./content.ts";
-import { type HeroV5, type OwnedItem, BATCH_MAX } from "./hero.ts";
+import {
+  type HeroV5,
+  type OwnedItem,
+  BATCH_MAX,
+  BUILD_BATCH_MAX,
+} from "./hero.ts";
 import type { Material } from "./items/generate.ts";
 import type { RunMeter } from "./run/meter.ts";
 import type { RunFrame, RunOutcome } from "./run/simulate.ts";
@@ -99,11 +104,15 @@ const buildTarget = z.discriminatedUnion("kind", [
 ]);
 /**
  * A build nova (Fase 3 do rework), nas classes que já viraram: gasta num rank da skill, numa
- * bifurcação (A ou B) ou num nó de trilha. O custo e as portas são do núcleo (`spendV2`).
+ * bifurcação (A ou B) ou num nó de trilha. O custo e as portas são do núcleo (`spendV2`). Vai em
+ * lista, na ordem, tudo ou nada: quem confirma 40 pontos marcados manda dois comandos, não 40 (o
+ * limite de comandos por pessoa não deixaria).
  */
 export const RpgBuildSpendCmd = cmd(
   "rpg.build.spend",
-  z.object({ target: buildTarget }).strict(),
+  z
+    .object({ targets: z.array(buildTarget).min(1).max(BUILD_BATCH_MAX) })
+    .strict(),
 );
 /** Os 4 slots, em ordem de prioridade. */
 export const RpgSkillSlotsCmd = cmd(
@@ -639,9 +648,10 @@ export interface RpgRunMemberView {
   equipment: HeroV5["equipment"];
   /**
    * As skills dos slots nesta corrida: a mana e a recarga final, como o motor usa (Eficiência,
-   * recarga global da DES e dos afixos, nunca abaixo de 50% da base).
+   * recarga global da DES e dos afixos, nunca abaixo de 50% da base). `res`: o recurso de classe que
+   * a skill pede para sair (a Fúria; só vem quando pede). O valor de cada segundo vem no quadro (`r`).
    */
-  skills: { id: string; mana: number; cd_ms: number }[];
+  skills: { id: string; mana: number; cd_ms: number; res?: number }[];
   supplies: HeroV5["supplies"];
   belt: HeroV5["belt"];
   /** Poções no cinto no começo (vida e mana do tamanho equipado). */

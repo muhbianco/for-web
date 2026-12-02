@@ -71,7 +71,7 @@ import {
   setSkillAi,
   setSkillSlots,
   simulateRun,
-  spendBuildPoint,
+  spendBuildPoints,
   spendSkillPoint,
   switchClass,
   unequipItem,
@@ -759,7 +759,7 @@ export class RpgService {
         );
       case "rpg.build.spend":
         return act(
-          (d) => apply(d, spendBuildPoint(d.hero, cmd.d.target)),
+          (d) => apply(d, spendBuildPoints(d.hero, cmd.d.targets)),
           undefined,
           POWER,
         );
@@ -1600,6 +1600,7 @@ export class RpgService {
             id: s.id,
             mana: Math.round(skillManaCostFor(s, f.stats)),
             cd_ms: Math.round(skillCooldownMs(s, f.stats.cooldownCut)),
+            ...(s.resourceCost ? { res: s.resourceCost } : {}),
           })),
           supplies: m.hero.supplies,
           belt: m.hero.belt,

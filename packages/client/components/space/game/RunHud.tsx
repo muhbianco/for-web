@@ -4,12 +4,14 @@ import { useLingui } from "@lingui/solid/macro";
 import type { RunState } from "@muchat/space-client";
 import {
   type ClassId,
+  type ClassKit,
   type HeroV5,
   type PotionSize,
   type RpgRunMemberView,
   type RunFrame,
   balance as B,
-  skillOf,
+  KITS_V2,
+  skillInfoOf,
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
@@ -49,6 +51,16 @@ export function RunHud(props: {
     const am = props.frame.am?.[props.index];
     return am !== undefined && am >= 0 ? am : start;
   };
+  /**
+   * Fase 3 do rework: o recurso da classe (a Fúria do guerreiro). O quadro traz o valor do segundo
+   * (−1 em quem não tem); antes do primeiro quadro com ele, vale o do começo da corrida.
+   */
+  const resource = () => {
+    const kit = KITS_V2[props.member.cls];
+    if (!kit?.resource) return null;
+    const r = props.frame.r?.[props.index];
+    return { kit, value: r !== undefined && r >= 0 ? r : kit.resource.start };
+  };
   return (
     <HudBox>
       <Hud
@@ -80,11 +92,15 @@ export function RunHud(props: {
           />
         </Side>
         <Center>
+          <Show when={resource()}>
+            {(r) => <ResourceBar kit={r().kit} value={r().value} />}
+          </Show>
           <SkillBar
             member={props.member}
             index={props.index}
             nowS={props.frame.s}
             mana={mp()}
+            resource={resource()?.value ?? null}
             dead={dead()}
             casts={props.state.casts[props.index] ?? {}}
             hero={props.hero}
@@ -301,6 +317,53 @@ function Orb(props: {
   );
 }
 
+// ------------------------------------------------------------ recurso de classe
+
+/**
+ * O terceiro medidor (Fase 3 do rework): o recurso da classe em cima das habilidades, com um risco
+ * em cada limiar de estado (Enfurecido aos 50 de Fúria) e aceso enquanto o estado vale.
+ */
+function ResourceBar(props: { kit: ClassKit; value: number }) {
+  const { t } = useLingui();
+  const def = () => props.kit.resource!;
+  const p = () =>
+    def().max > 0
+      ? Math.max(0, Math.min(100, (props.value * 100) / def().max))
+      : 0;
+  /** Os estados que valem agora, pelo nome do traço da classe (o id é o mesmo). */
+  const active = () =>
+    (def().states ?? [])
+      .filter((s) => props.value >= s.min)
+      .map((s) => props.kit.passives.find((x) => x.id === s.id)?.name ?? s.id);
+  const label = () => {
+    const name = def().name;
+    const now = Math.floor(props.value);
+    const max = def().max;
+    return [t`${name}: ${now} de ${max}`, ...active()].join(" · ");
+  };
+  return (
+    <Res
+      role="meter"
+      aria-label={label()}
+      aria-valuemin={0}
+      aria-valuemax={def().max}
+      aria-valuenow={Math.floor(props.value)}
+      title={label()}
+      data-on={active().length > 0 ? "" : undefined}
+      data-full={props.value >= def().max ? "" : undefined}
+    >
+      <ResFill style={{ width: `${p()}%` }} />
+      <For each={def().states ?? []}>
+        {(s) => <ResMark style={{ left: `${(s.min * 100) / def().max}%` }} />}
+      </For>
+      <ResText aria-hidden="true">
+        {def().name} <strong>{Math.floor(props.value)}</strong>
+        <Show when={active()[0]}>{(name) => <em>{name()}</em>}</Show>
+      </ResText>
+    </Res>
+  );
+}
+
 // ------------------------------------------------------------ cinto
 
 export const FLASK_SIZE: Record<PotionSize, 1 | 3 | 5> = {
@@ -478,12 +541,16 @@ function SkillBar(props: {
   index: number;
   nowS: number;
   mana: number;
+  /** O recurso de classe no fim do segundo (null: a classe não tem). */
+  resource: number | null;
   dead: boolean;
   casts: Record<string, number>;
   /** O meu herói (o detalhe da skill com os meus pontos); null: assistindo. */
   hero: HeroV5 | null;
 }) {
   const { t } = useLingui();
+  const resName = () =>
+    KITS_V2[props.member.cls]?.resource?.name ?? t`recurso da classe`;
   return (
     <Bar
       aria-label={t`Habilidades de ${props.member.name}`}
@@ -491,7 +558,7 @@ function SkillBar(props: {
     >
       <For each={props.member.skills}>
         {(s, i) => {
-          const name = skillOf(props.member.cls, s.id)?.name ?? s.id;
+          const name = skillInfoOf(props.member.cls, s.id)?.name ?? s.id;
           const at = () => props.casts[s.id];
           const left = () => {
             const a = at();
@@ -510,9 +577,13 @@ function SkillBar(props: {
               cooldownLeftMs: left(),
               mana: props.mana,
               cost: s.mana,
+              resource: props.resource,
+              resourceCost: s.res,
             });
           const noMana = () => slot() === "semMana";
+          const noRes = () => slot() === "semRecurso";
           const state = () => {
+            const res = resName();
             switch (slot()) {
               case "caiu":
                 return t`${name}: o herói caiu`;
@@ -522,6 +593,8 @@ function SkillBar(props: {
                 return t`${name}: recarga, ${secs()} s`;
               case "semMana":
                 return t`${name}: sem mana (${s.mana})`;
+              case "semRecurso":
+                return t`${name}: falta ${res} (pede ${s.res})`;
               default:
                 return t`${name}: pronta`;
             }
@@ -535,11 +608,17 @@ function SkillBar(props: {
                   aria-label={state()}
                   data-cd={left() > 0 ? "" : undefined}
                   data-nomana={noMana() ? "" : undefined}
+                  data-nores={noRes() ? "" : undefined}
                   data-ready={slot() === "pronta" ? "" : undefined}
                   data-cast={slot() === "saiu" ? "" : undefined}
                 >
                   <Symbol size={24}>{skillIcon(props.member.cls, s.id)}</Symbol>
                   <Prio aria-hidden="true">{i() + 1}</Prio>
+                  <Show when={s.res}>
+                    <ResCost aria-hidden="true" data-rescost="">
+                      {s.res}
+                    </ResCost>
+                  </Show>
                   <Cost aria-hidden="true" data-cost="">
                     {s.mana}
                   </Cost>
@@ -703,8 +782,82 @@ const Center = styled("div", {
   base: {
     gridArea: "skills",
     display: "flex",
-    justifyContent: "center",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: "6px",
     minWidth: 0,
+  },
+});
+
+/** O recurso de classe: uma barra da largura das 4 habilidades, em cima delas. */
+const Res = styled("div", {
+  base: {
+    position: "relative",
+    width: "232px",
+    maxWidth: "100%",
+    height: "14px",
+    borderRadius: "999px",
+    overflow: "hidden",
+    background: "rgba(255, 255, 255, 0.08)",
+    boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.12)",
+    transition: "box-shadow 0.3s ease",
+    // Com o estado valendo (Enfurecido): a borda acende.
+    "&[data-on]": {
+      boxShadow:
+        "inset 0 0 0 1px rgba(255, 190, 120, 0.7), 0 0 8px rgba(255, 120, 40, 0.55)",
+    },
+    "&[data-full]": {
+      boxShadow:
+        "inset 0 0 0 1px #ffe2a8, 0 0 12px 2px rgba(255, 150, 50, 0.8)",
+    },
+    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+  },
+});
+
+const ResFill = styled("span", {
+  base: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    background: "linear-gradient(to bottom, #f08a3c, #b3420f)",
+    transition: "width 0.35s ease",
+    "[data-on] > &": {
+      background: "linear-gradient(to bottom, #ffb04a, #e0541a)",
+    },
+    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+  },
+});
+
+/** O limiar de um estado: um risco na barra. */
+const ResMark = styled("span", {
+  base: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    width: "2px",
+    marginLeft: "-1px",
+    background: "rgba(255, 255, 255, 0.75)",
+    pointerEvents: "none",
+  },
+});
+
+const ResText = styled("span", {
+  base: {
+    position: "absolute",
+    inset: 0,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "5px",
+    fontSize: "0.66rem",
+    lineHeight: 1,
+    fontVariantNumeric: "tabular-nums",
+    color: "#fff",
+    textShadow: "0 1px 2px rgba(0, 0, 0, 0.95)",
+    pointerEvents: "none",
+    "& strong": { fontWeight: 800 },
+    "& em": { fontStyle: "normal", fontWeight: 700, color: "#ffe2a8" },
   },
 });
 
@@ -882,6 +1035,9 @@ const Slot = styled("li", {
     // Sem mana: apagada e fria, com o custo em vermelho.
     "&[data-nomana]": { filter: "grayscale(0.85) brightness(0.7)" },
     "&[data-nomana] > [data-cost]": { color: "#ff8a7a" },
+    // Falta o recurso da classe: apagada, com o que ela pede em vermelho.
+    "&[data-nores]": { filter: "grayscale(0.85) brightness(0.7)" },
+    "&[data-nores] > [data-rescost]": { color: "#ff8a7a" },
     // No segundo em que sai: acende.
     "&[data-cast]": { boxShadow: "0 0 0 2px #fff, 0 0 12px #d9b45a" },
     "&:focus-visible": { outline: "2px solid #f0dcae", outlineOffset: "2px" },
@@ -909,6 +1065,20 @@ const Cost = styled("span", {
     fontSize: "0.62rem",
     fontWeight: 700,
     color: "#9fc3ff",
+    zIndex: 1,
+    fontVariantNumeric: "tabular-nums",
+  },
+});
+
+/** O recurso de classe que a skill pede (a Fúria), no canto de cima, na cor da barra. */
+const ResCost = styled("span", {
+  base: {
+    position: "absolute",
+    top: "2px",
+    right: "3px",
+    fontSize: "0.62rem",
+    fontWeight: 700,
+    color: "#ffb26b",
     zIndex: 1,
     fontVariantNumeric: "tabular-nums",
   },

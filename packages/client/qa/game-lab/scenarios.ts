@@ -1,4 +1,5 @@
 import {
+  type BuildPlan,
   type ClassId,
   type HeroV5,
   type ItemBase,
@@ -9,20 +10,33 @@ import {
   type RpgLobbyView,
   ARMOR_SLOTS,
   balance as B,
+  BUILD_BATCH_MAX,
   CLASSES,
+  KITS_V2,
+  MAX_SLOTS,
   PERKS,
   bossPrereqs,
   createHero,
   dungeonById,
   evolveTier,
   generateItem,
+  heroWield,
+  isV2,
+  planFor,
+  planPurchases,
   raiseAttributes,
+  setSkillSlots,
   skillOf,
+  spendBuildPoints,
   spendSkillPoint,
   switchClass,
 } from "@muchat/space-core/game/ot/balance";
 
-import { pending, suggestRaise } from "../../components/space/game/heroModel";
+import {
+  buildCost,
+  pending,
+  suggestRaise,
+} from "../../components/space/game/heroModel";
 
 /**
  * Os heróis e as situações do laboratório das telas (Idle Hunt v5), montados com o próprio núcleo:
@@ -71,10 +85,17 @@ export function grow(
       h = ev.hero;
       continue;
     }
+    // A build nova gasta pela build recomendada da empunhadura (a evolução não pede pontos).
+    const skills = h.skills;
+    if (isV2(skills)) {
+      const kit = KITS_V2[cls];
+      if (kit) h = spendByPlan(h, planFor(kit, heroWield(h.equipment)), keep);
+      break;
+    }
     // Antes do último tier gasta tudo (a evolução pede); no último, guarda `keep` para a tela.
-    if (h.skills.tier >= target && pending(h).skillPoints <= keep) break;
+    if (skills.tier >= target && pending(h).skillPoints <= keep) break;
     let spent = false;
-    const ids = [...h.skills.slots, ...Object.keys(h.skills.builds)];
+    const ids = [...skills.slots, ...Object.keys(skills.builds)];
     outer: for (const id of ids) {
       const mech =
         skillOf(cls, id)?.mechanics.map((m) => ({ mechanic: m.id })) ?? [];
@@ -93,6 +114,25 @@ export function grow(
   if (free > 0) {
     const r = raiseAttributes(h, suggestRaise(h, free));
     if (r.ok) h = r.hero;
+  }
+  return h;
+}
+
+/** Gasta os pontos livres pela build recomendada, na ordem dela, até sobrarem `keep`. */
+function spendByPlan(h: HeroV5, plan: BuildPlan, keep: number): HeroV5 {
+  if (!isV2(h.skills)) return h;
+  let free = pending(h).skillPoints;
+  const take = [];
+  for (const target of planPurchases(h.cls, h.job, h.skills, plan).bought) {
+    const cost = buildCost(target);
+    if (free - cost < keep) break;
+    free -= cost;
+    take.push(target);
+  }
+  for (let i = 0; i < take.length; i += BUILD_BATCH_MAX) {
+    const r = spendBuildPoints(h, take.slice(i, i + BUILD_BATCH_MAX));
+    if (!r.ok) break;
+    h = r.hero;
   }
   return h;
 }
@@ -234,6 +274,54 @@ export function mage45Perks(): HeroV5 {
       },
       colar: { ...colar, rarity: "lendario", perks: [top(first!, 0)] },
     },
+  };
+}
+
+/**
+ * O guerreiro na build nova (Fase 3 do rework): vestido para a build recomendada pedida (a arma dela;
+ * de duas mãos, sem escudo), com os slots dela e os pontos gastos na ordem dela, menos `keep` (para
+ * a tela ter o que marcar).
+ */
+export function warrior(
+  level: number,
+  job: number,
+  planId: string,
+  keep = 0,
+): HeroV5 {
+  const kit = KITS_V2.guerreiro!;
+  const plan = kit.plans.find((p) => p.id === planId) ?? kit.plans[0];
+  // Sem gastar ponto ainda: primeiro a roupa e os slots da build.
+  let h = dress(grow("guerreiro", level, job, { keepSkill: 9999 }));
+  if (plan.family) {
+    const arma = own(
+      generateItem(
+        { slot: "arma", family: plan.family },
+        level,
+        "raro",
+        seeded(7),
+      ),
+    );
+    arma.refine = 7;
+    const equipment = { ...h.equipment, arma };
+    if (plan.wield !== "escudo") delete equipment.secundaria;
+    h = { ...h, equipment };
+  }
+  const skills = h.skills;
+  if (!isV2(skills)) return h;
+  const slots = plan.slots.filter((id) => skills.ranks[id]);
+  for (const id of skills.slots)
+    if (slots.length < MAX_SLOTS && !slots.includes(id)) slots.push(id);
+  const s = setSkillSlots(h, slots);
+  if (s.ok) h = s.hero;
+  h = spendByPlan(h, plan, keep);
+  return {
+    ...h,
+    gold: 62_000,
+    potions: {
+      hp: { pequena: 60, media: 40, grande: 12 },
+      mp: { pequena: 30, media: 12, grande: 0 },
+    },
+    belt: { hp: "media", mp: "pequena" },
   };
 }
 

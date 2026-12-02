@@ -1,10 +1,14 @@
 import {
   type AmmoGrade,
   type ArchetypeKey,
+  type BuildPlan,
   type ClassId,
   type Effect,
   type EnemyInput,
+  type ForkPick,
   type GearSlot,
+  type HeroSkills,
+  type HeroSkillsV2,
   type HeroStats,
   type HeroV5,
   type ItemInstance,
@@ -12,9 +16,14 @@ import {
   type PotionSize,
   type SkillBuild,
   type SkillContent,
+  type SkillContentV2,
   type SkillDef,
+  type SkillInfo,
+  type SpendTargetV2,
   type Stat,
   type Tier,
+  type TrackBuild,
+  type TrackDef,
   AMMO_BY_PRICE,
   AMMO_GRADES,
   ammoInUse,
@@ -32,11 +41,18 @@ import {
   dungeonRooms,
   equipItem,
   evolve,
+  evolveV2,
+  finalTrack,
   freshBuild,
   GEAR_SLOTS,
+  heroBuildStats,
   heroDerived,
+  heroSkillDef,
+  heroWield,
+  isV2,
   itemName,
   itemPerks,
+  KITS_V2,
   legendaryMods,
   legendaryOf,
   levelProgress,
@@ -44,8 +60,12 @@ import {
   PERKS,
   perkText,
   perkValueText,
+  planFor,
+  planPurchases,
+  pointsSpentV2,
   POTION_SIZES,
   potionPrice,
+  previewSkillV2,
   roleScore,
   scoreHero,
   skillManaCostFor,
@@ -53,6 +73,9 @@ import {
   skillPointsSpent,
   SKILLS_BY_CLASS,
   spendPoint,
+  spendV2,
+  trackBuild,
+  trackPoints,
   treeCapacity,
   usesAmmo,
 } from "@muchat/space-core/game/ot/balance";
@@ -134,6 +157,13 @@ export function freePoints(h: HeroV5) {
   const attr =
     B.attributePoints(h.level) -
     Object.values(h.attrs).reduce((a, v) => a + B.statCostTo(v), 0);
+  // Na build nova não há teto por tier: todo ponto livre tem onde entrar.
+  if (isV2(h.skills))
+    return {
+      attrPoints: Math.max(0, attr),
+      skillPoints: Math.max(0, skillPoints(h.job) - pointsSpentV2(h.skills)),
+      skillPointsHeld: 0,
+    };
   const free = skillPoints(h.job) - skillPointsSpent(h.skills);
   const room = treeCapacity(h.cls, h.skills);
   return {
@@ -154,7 +184,24 @@ export function pending(h: HeroV5) {
 
 // ------------------------------------------------------------ derivados e comparação
 
-export const derivedOf = (h: HeroV5): HeroStats => heroDerived(balanceHero(h));
+/**
+ * Os derivados da ficha. Na build nova entram os nós de trilha (vida, DEF, ameaça, velocidade de
+ * ataque), pelo mesmo caminho do lutador; na antiga é a conta de sempre.
+ */
+export const derivedOf = (h: HeroV5): HeroStats =>
+  heroBuildStats(balanceHero(h), h.skills);
+
+/** O herói de cada build: a tela de habilidades de um não serve ao outro. */
+export type OldBuildHero = HeroV5 & { skills: HeroSkills };
+export type NewBuildHero = HeroV5 & { skills: HeroSkillsV2 };
+export const newBuildHero = (h: HeroV5): NewBuildHero | null =>
+  isV2(h.skills) ? (h as NewBuildHero) : null;
+export const oldBuildHero = (h: HeroV5): OldBuildHero | null =>
+  isV2(h.skills) ? null : (h as OldBuildHero);
+
+/** Os pontos de habilidade já gastos, em qualquer uma das builds. */
+export const skillPointsUsed = (h: HeroV5): number =>
+  isV2(h.skills) ? pointsSpentV2(h.skills) : skillPointsSpent(h.skills);
 
 export type DerivedKey =
   | "hp"
@@ -521,6 +568,11 @@ export function skillNumbers(
     B,
     withPerks ? (legendaryMods(h.equipment)[s.id] ?? []) : [],
   );
+  return numbersOf(def, d);
+}
+
+/** Os números de uma skill compilada com os derivados de quem usa. */
+export function numbersOf(def: SkillDef, d: HeroStats): SkillNumbers {
   // A mesma conta do motor (combat/fight.ts): nunca abaixo de 50% da base.
   const base = (def.baseCooldownMs ?? def.cooldownMs) / 1000;
   return {
@@ -593,7 +645,7 @@ export interface SkillRow {
   }[];
 }
 
-export function skillRows(h: HeroV5, skills = h.skills): SkillRow[] {
+export function skillRows(h: OldBuildHero, skills = h.skills): SkillRow[] {
   const d = derivedOf(h);
   return SKILLS_BY_CLASS[h.cls].map((s) => {
     const learned = s.tier <= skills.tier && !!skills.builds[s.id];
@@ -620,15 +672,15 @@ export type SpendTarget = "potencia" | "eficiencia" | { mechanic: string };
 
 /** Marca 1 ponto no rascunho (a mesma regra do servidor): o rascunho novo ou o motivo. */
 export function stageSpend(
-  h: HeroV5,
-  draft: HeroV5["skills"],
+  h: OldBuildHero,
+  draft: HeroSkills,
   skill: string,
   target: SpendTarget,
 ) {
   return spendPoint(h.cls, h.job, draft, skill, target);
 }
 
-export function skillBudget(h: HeroV5, skills = h.skills) {
+export function skillBudget(h: OldBuildHero, skills = h.skills) {
   const total = skillPoints(h.job);
   const spent = skillPointsSpent(skills);
   return {
@@ -640,6 +692,143 @@ export function skillBudget(h: HeroV5, skills = h.skills) {
     efficiencyMax: B.cfg.skills.efficiencyMax,
     mechanicMax: B.cfg.skills.mechanicMax,
   };
+}
+
+// ------------------------------------------------------------ build nova (Fase 3 do rework)
+
+/** O nome do recurso da classe (Fúria), para as frases das skills; sem recurso, nada. */
+export const resourceName = (cls: ClassId): string | undefined =>
+  KITS_V2[cls]?.resource?.name;
+
+/** A skill de base (rank 1, sem nada escolhido), para quem assiste a corrida de outro. */
+export function baseSkillDef(cls: ClassId, id: string): SkillDef | null {
+  const v2 = KITS_V2[cls]?.skills.find((s) => s.id === id);
+  if (v2) return previewSkillV2(v2, { rank: 1 });
+  const v1 = SKILLS_BY_CLASS[cls].find((s) => s.id === id);
+  return v1 ? compileSkill(v1, freshBuild()) : null;
+}
+
+export interface BuildSkillRow {
+  content: SkillContentV2;
+  learned: boolean;
+  /** 1 a 10 (1 na que o tier ainda não liberou). */
+  rank: number;
+  /** A opção de cada bifurcação, [I, II]; null: ainda não escolhida. */
+  picks: (ForkPick | null)[];
+  /** 0–3 nos slots, ou −1. */
+  slot: number;
+  numbers: SkillNumbers;
+}
+
+/**
+ * Os números de uma skill da build nova como a luta a recebe deste herói (rank, bifurcações, nós de
+ * trilha e lendários), esteja ou não nos slots. A que o tier não liberou sai no rank 1, de base.
+ */
+export function buildSkillNumbers(
+  h: HeroV5,
+  skills: HeroSkillsV2,
+  s: SkillContentV2,
+  d: HeroStats = heroBuildStats(balanceHero(h), skills),
+  withPerks = true,
+): SkillNumbers {
+  const def =
+    heroSkillDef(balanceHero(h), skills, s.id, B, withPerks) ??
+    previewSkillV2(s, { rank: 1 });
+  return numbersOf(def, d);
+}
+
+export function buildRows(h: NewBuildHero, skills = h.skills): BuildSkillRow[] {
+  const kit = KITS_V2[h.cls];
+  if (!kit) return [];
+  const d = heroBuildStats(balanceHero(h), skills);
+  return kit.skills.map((s) => ({
+    content: s,
+    learned: s.tier <= skills.tier && !!skills.ranks[s.id],
+    rank: skills.ranks[s.id] ?? 1,
+    picks: [0, 1].map((i) => skills.forks[s.id]?.[i] ?? null),
+    slot: skills.slots.indexOf(s.id),
+    numbers: buildSkillNumbers(h, skills, s, d),
+  }));
+}
+
+export interface BuildTrackRow {
+  def: TrackDef;
+  build: TrackBuild;
+  /** Os pontos gastos na trilha: é o que abre as portas. */
+  points: number;
+}
+
+export function buildTracks(
+  h: NewBuildHero,
+  skills = h.skills,
+): BuildTrackRow[] {
+  return (KITS_V2[h.cls]?.tracks ?? []).map((def) => {
+    const build = trackBuild(skills, def.id);
+    return { def, build, points: trackPoints(build) };
+  });
+}
+
+export function buildBudget(h: NewBuildHero, skills = h.skills) {
+  const total = skillPoints(h.job);
+  const spent = pointsSpentV2(skills);
+  return {
+    total,
+    spent,
+    free: total - spent,
+    /** A trilha em que a especialização final já foi comprada (só pode uma). */
+    final: finalTrack(skills),
+    rules: B.cfg.build,
+  };
+}
+
+/** Marca uma compra no rascunho (a mesma regra do servidor): o rascunho novo ou o motivo. */
+export function stageBuildSpend(
+  h: NewBuildHero,
+  draft: HeroSkillsV2,
+  target: SpendTargetV2,
+) {
+  return spendV2(h.cls, h.job, draft, target);
+}
+
+/** As builds recomendadas da classe e a que serve à arma que o herói empunha agora. */
+export function recommendedPlans(h: NewBuildHero): {
+  plans: BuildPlan[];
+  fit: BuildPlan | null;
+} {
+  const kit = KITS_V2[h.cls];
+  if (!kit) return { plans: [], fit: null };
+  return { plans: kit.plans, fit: planFor(kit, heroWield(h.equipment)) };
+}
+
+/**
+ * As compras de uma build recomendada que cabem nos pontos livres do rascunho, na ordem dela e nas
+ * skills dos slots do herói (a regra é do núcleo, a mesma da migração): o que o herói já tem é
+ * pulado, para quando falta ponto para a próxima e não devolve ponto já gasto.
+ */
+export function stagePlan(
+  h: NewBuildHero,
+  draft: HeroSkillsV2,
+  plan: BuildPlan,
+): { skills: HeroSkillsV2; bought: SpendTargetV2[] } {
+  return planPurchases(h.cls, h.job, draft, plan);
+}
+
+/** Quanto custa uma compra, em pontos. */
+export function buildCost(target: SpendTargetV2): number {
+  const c = B.cfg.build;
+  switch (target.kind) {
+    case "rank":
+    case "fundamental":
+      return 1;
+    case "bifurcacao":
+      return c.forkCost;
+    case "notavel":
+      return c.notableCost;
+    case "especial":
+      return c.specialCost;
+    case "final":
+      return c.finalCost;
+  }
 }
 
 // ------------------------------------------------------------ Mestre (§6, §10)
@@ -654,9 +843,12 @@ export interface EvolveCheck {
     have: number;
     ok: boolean;
   } | null;
-  /** Pontos que ainda cabem na árvore do tier (precisa zerar; P38). */
-  pointsLeft: number;
-  newSkills: SkillContent[];
+  /**
+   * Pontos que ainda cabem na árvore do tier (precisa zerar; P38). Na build nova a evolução pede só
+   * o marco de job: null.
+   */
+  pointsLeft: number | null;
+  newSkills: SkillInfo[];
   newTitle: string | null;
   error: string | null;
 }
@@ -681,6 +873,18 @@ export function evolveCheck(h: HeroV5): EvolveCheck {
     };
   const next = (tier + 1) as Tier;
   const milestone = { kind: "job" as const, need: tierJob(next), have: h.job };
+  if (isV2(h.skills)) {
+    const r = evolveV2(h.cls, h.job, h.skills);
+    return {
+      ok: r.ok,
+      next,
+      milestone: { ...milestone, ok: milestone.have >= milestone.need },
+      pointsLeft: null,
+      newSkills: (KITS_V2[h.cls]?.skills ?? []).filter((s) => s.tier === next),
+      newTitle: CLASSES[h.cls].titles[next - 1]!,
+      error: r.ok ? null : r.error,
+    };
+  }
   const free = skillPoints(h.job) - skillPointsSpent(h.skills);
   const pointsLeft = Math.max(0, Math.min(free, treeCapacity(h.cls, h.skills)));
   const r = evolve(h.cls, h.job, h.skills);

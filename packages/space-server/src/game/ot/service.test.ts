@@ -582,12 +582,46 @@ test("build nova: o guerreiro gravado na build antiga migra ao ser lido, grava u
   const before = later.s.hero()!.hero.skills;
   assert.ok(isV2(before));
   const yes = await later.send("rpg.build.spend", {
-    target: { kind: "fundamental", track: "berserker", index: 2 },
+    targets: [{ kind: "fundamental", track: "berserker", index: 2 }],
   });
   assert.deepEqual(later.s.errors(yes), []);
   const after = later.s.hero()!.hero.skills;
   assert.ok(isV2(after));
   assert.equal(pointsSpentV2(after), pointsSpentV2(before) + 1);
+  // Um lote é tudo ou nada: a segunda compra não sai (a porta do nó especial pede 25 pontos na
+  // trilha) e a primeira não fica.
+  const half = await later.send("rpg.build.spend", {
+    targets: [
+      { kind: "fundamental", track: "berserker", index: 2 },
+      { kind: "especial", track: "senhor-da-guerra" },
+    ],
+  });
+  assert.equal(later.s.errors(half)[0]?.code, "rpg_invalid");
+  assert.deepEqual(later.s.hero()!.hero.skills, after);
+});
+
+test("build nova: a corrida do guerreiro diz o que cada skill pede de Fúria e leva a Fúria no quadro", async () => {
+  const t = setup();
+  await t.send("rpg.class", { cls: "guerreiro" });
+  await t.send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });
+  assert.deepEqual(t.s.errors(await t.send("rpg.lobby.start")), []);
+  t.clock.advance(LOBBY.countdownMs);
+  await t.tick();
+  const run = t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d.run;
+  const skills = run.members[0]!.skills;
+  // O Golpe Esmagador pede 40 de Fúria para sair; o Golpe Provocador não pede nada (o campo não vem).
+  assert.equal(skills.find((s) => s.id === "golpe-esmagador")?.res, 40);
+  const taunt = skills.find((s) => s.id === "golpe-provocador");
+  assert.ok(taunt && !("res" in taunt));
+  t.clock.advance(3000);
+  await t.svc.tickRuns();
+  const frames = t.s.of<RpgRunTickEvent>("rpg.run.tick")[0]!.d.frames;
+  assert.equal(frames.length, 3);
+  // O terceiro medidor da tela: a Fúria de cada segundo, de 0 a 100.
+  for (const f of frames) {
+    const r = f.r?.[0];
+    assert.ok(r !== undefined && r >= 0 && r <= 100, `Fúria ${r} em ${f.s}`);
+  }
 });
 
 test("regra de item que mudou: o mago vestindo adaga é lido com ela na mochila e grava uma vez (27/11/2026)", async () => {

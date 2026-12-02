@@ -74,7 +74,7 @@ import {
   spendV2,
 } from "./skills/v2/build.ts";
 import { hasKitV2 } from "./skills/v2/index.ts";
-import { migrateSkillsV1 } from "./skills/v2/plan.ts";
+import { type WieldNow, migrateSkillsV1 } from "./skills/v2/plan.ts";
 
 /**
  * O herói v5 (Fase 8): tudo o que o jogador guarda na engine nova, e cada ação dele como função pura
@@ -111,6 +111,12 @@ const noPotions = (): PotionStock => ({ pequena: 0, media: 0, grande: 0 });
  * comando leva de uma vez (o quadro do protocolo tem 4 KB): o app manda listas maiores em pedaços.
  */
 export const BATCH_MAX = 40;
+
+/**
+ * Quantas compras da build nova um comando leva (o mesmo quadro de 4 KB; cada compra tem o id da
+ * skill ou da trilha). Uma build recomendada inteira são umas 100 compras: vão em pedaços.
+ */
+export const BUILD_BATCH_MAX = 30;
 
 /**
  * Um herói por classe na mesma conta (28/11/2026, o dono: "a mesma conta joga com quantos bonecos
@@ -475,9 +481,28 @@ export function spendBuildPoint(
   target: SpendTargetV2,
   B: Balance = gameBalance,
 ) {
+  return spendBuildPoints(h, [target], B);
+}
+
+/**
+ * Várias compras da build nova de uma vez, na ordem (a ordem importa: o rank abre a bifurcação, os
+ * pontos na trilha abrem a porta). Tudo ou nada: a primeira recusa devolve o motivo e nada muda.
+ */
+export function spendBuildPoints(
+  h: HeroV5,
+  targets: readonly SpendTargetV2[],
+  B: Balance = gameBalance,
+) {
   if (!isV2(h.skills)) return fail("build-antiga" as const);
-  const r = spendV2(h.cls, h.job, h.skills, target, B);
-  return r.ok ? done({ ...h, skills: r.skills }) : fail(r.error);
+  if (targets.length === 0 || targets.length > BUILD_BATCH_MAX)
+    return fail("lote-invalido" as const);
+  let skills = h.skills;
+  for (const target of targets) {
+    const r = spendV2(h.cls, h.job, skills, target, B);
+    if (!r.ok) return fail(r.error);
+    skills = r.skills;
+  }
+  return done({ ...h, skills });
 }
 
 export function setSkillSlots(h: HeroV5, slots: string[]) {
@@ -505,6 +530,15 @@ export function setSkillAi(
   return done({ ...h, skills: { ...h.skills, ai } });
 }
 
+/** Como o herói empunha agora: é o que escolhe a build recomendada (migração e tela). */
+export function heroWield(equipment: HeroV5["equipment"]): WieldNow {
+  const arma = equipment.arma;
+  return {
+    hands: arma ? FAMILIES[arma.family].hands : 1,
+    shield: equipment.secundaria?.offhand === "escudo",
+  };
+}
+
 /**
  * O herói dentro das regras de tier de agora (D51): o servidor chama ao ler o herói do banco e grava
  * se mudou. Ver `fitSkillsToJob`.
@@ -518,15 +552,11 @@ export function fitHeroSkills(
   const one = (x: HeroV5): HeroV5 => {
     // A classe virou e o herói ainda está na build antiga: migra (roteiro §4.3) e guarda a antiga.
     if (!isV2(x.skills)) {
-      const arma = x.equipment.arma;
       const migrated = migrateSkillsV1(
         x.cls,
         x.job,
         x.skills,
-        {
-          hands: arma ? FAMILIES[arma.family].hands : 1,
-          shield: x.equipment.secundaria?.offhand === "escudo",
-        },
+        heroWield(x.equipment),
         B,
       );
       if (migrated) {

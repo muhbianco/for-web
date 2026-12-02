@@ -13,7 +13,7 @@ import {
   type ClassId,
   type FrameStatus,
   type RpgRunMemberView,
-  skillOf,
+  skillInfoOf,
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
@@ -144,7 +144,7 @@ export function statusViews(
     const authorCls =
       (st.a !== undefined ? members[st.a]?.cls : undefined) ?? own;
     const tone = statusTone(st, authorCls);
-    const skill = authorCls ? skillOf(authorCls, st.s) : undefined;
+    const skill = authorCls ? skillInfoOf(authorCls, st.s) : undefined;
     const name =
       st.s === "maldicao" || st.s === "sangramento" || st.s === "veneno"
         ? mechanicName(st.s)

@@ -11,7 +11,7 @@ import {
   type SkillDef,
   type SkillHook,
   type Targeting,
-  skillOf,
+  skillInfoOf,
 } from "@muchat/space-core/game/ot/balance";
 
 import { familyName } from "./gameText";
@@ -62,6 +62,7 @@ function targetingText(x: Targeting | undefined): string {
   if (x === "area") return t`em todos os inimigos`;
   if (x === "primeiro") return t`no primeiro inimigo da fila`;
   if (x === "aleatorios") return t`em inimigos sorteados a cada golpe`;
+  if (x === "outros") return t`nos outros inimigos`;
   if (x.kind === "cadeia") {
     const hops = x.hops;
     const loss = pct(x.falloff);
@@ -122,8 +123,17 @@ function buffText(stat: BuffStat, v: number): string {
       return t`recupera ${p} da vida máxima por segundo`;
     case "ameacaArea":
       return t`${p} da ameaça também nos outros monstros`;
+    case "rouboVida":
+      return t`${up} de roubo de vida`;
+    case "bloqueio":
+      return t`${up} de bloqueio`;
+    case "penetracao":
+      return t`ignora ${p} da defesa do alvo`;
   }
 }
+
+/** O recurso da classe pelo nome (Fúria); sem nome, "recurso da classe". */
+const resName = (res: string | undefined) => res ?? t`recurso da classe`;
 
 function debuffText(stat: DebuffStat, v: number): string {
   const up = plus(v);
@@ -144,7 +154,11 @@ function debuffText(stat: DebuffStat, v: number): string {
 }
 
 /** As frases de um efeito (o principal primeiro, os detalhes depois). */
-export function effectLines(e: Effect, d: HeroStats | null): string[] {
+export function effectLines(
+  e: Effect,
+  d: HeroStats | null,
+  res?: string,
+): string[] {
   const out: string[] = [];
   switch (e.type) {
     case "dano": {
@@ -294,11 +308,23 @@ export function effectLines(e: Effect, d: HeroStats | null): string[] {
     case "buff": {
       const dur = secs(e.durationMs);
       const what = buffText(e.stat, e.value);
-      out.push(
-        e.target === "grupo"
-          ? t`Bônus no grupo todo por ${dur}: ${what}.`
-          : t`Bônus em você por ${dur}: ${what}.`,
-      );
+      if (e.aura)
+        out.push(
+          e.target === "grupo"
+            ? e.excludeCaster
+              ? t`Bônus nos aliados enquanto você estiver de pé: ${what}.`
+              : t`Bônus no grupo todo enquanto você estiver de pé: ${what}.`
+            : t`Bônus em você enquanto estiver de pé: ${what}.`,
+        );
+      else
+        out.push(
+          e.target === "grupo"
+            ? e.excludeCaster
+              ? t`Bônus nos aliados por ${dur}: ${what}.`
+              : t`Bônus no grupo todo por ${dur}: ${what}.`
+            : t`Bônus em você por ${dur}: ${what}.`,
+        );
+      if (e.requires === "duasMaos") out.push(t`Só com arma de duas mãos.`);
       return out;
     }
     case "debuff": {
@@ -390,6 +416,18 @@ export function effectLines(e: Effect, d: HeroStats | null): string[] {
       }
       return out;
     }
+    case "recurso": {
+      const r = resName(res);
+      if (e.value > 0) {
+        const v = num(e.value);
+        out.push(t`Dá ${v} de ${r}.`);
+      }
+      if (e.durationMs) {
+        const dur = secs(e.durationMs);
+        out.push(t`Por ${dur}, nada gasta ${r}.`);
+      }
+      return out;
+    }
   }
 }
 
@@ -398,11 +436,12 @@ export function hookLine(
   h: SkillHook,
   d: HeroStats | null,
   healing: boolean,
+  res?: string,
 ): string | null {
   // Os efeitos do gancho: a frase principal de cada um, emendadas ("…; enfraquece o alvo…").
   const sub = (es: Effect[]) =>
     `${es
-      .map((e) => effectLines(e, d)[0])
+      .map((e) => effectLines(e, d, res)[0])
       .filter((l): l is string => !!l)
       .map((l) => lowerFirst(l.replace(/\.$/, "")))
       .join("; ")}.`;
@@ -442,10 +481,15 @@ export function hookLine(
               ? t`contra alvos acima de 70% da vida`
               : h.when === "aposBloqueio"
                 ? t`logo depois de um bloqueio`
-                : (() => {
-                    const fs = families(h.families ?? []);
-                    return t`contra ${fs}`;
-                  })();
+                : h.when === "alvoAbaixo"
+                  ? (() => {
+                      const p = pct(h.pct ?? 0);
+                      return t`contra alvos abaixo de ${p} da vida`;
+                    })()
+                  : (() => {
+                      const fs = families(h.families ?? []);
+                      return t`contra ${fs}`;
+                    })();
       return healing ? t`${v} de cura ${when}.` : t`${v} de dano ${when}.`;
     }
     case "fluxo": {
@@ -461,9 +505,14 @@ export function hookLine(
         : t`${p} do dano causado cura você.`;
     }
     case "porInimigo": {
-      if (h.healPctMaxHp <= 0) return null;
+      const r = resName(res);
+      const gain = h.resource && h.resource > 0 ? num(h.resource) : null;
+      if (h.healPctMaxHp <= 0)
+        return gain ? t`Cada inimigo atingido dá ${gain} de ${r}.` : null;
       const p = pct(h.healPctMaxHp);
-      return t`Cada inimigo atingido cura você em ${p} da vida máxima.`;
+      return gain
+        ? t`Cada inimigo atingido cura você em ${p} da vida máxima e dá ${gain} de ${r}.`
+        : t`Cada inimigo atingido cura você em ${p} da vida máxima.`;
     }
     case "sobracura": {
       if (h.shieldPct <= 0) return null;
@@ -486,6 +535,29 @@ export function hookLine(
       if (h.pct <= 0) return null;
       const p = pct(h.pct);
       return t`Devolve ${p} do dano recebido enquanto dura.`;
+    }
+    case "contraGolpe": {
+      if (h.coef <= 0) return null;
+      const a = scaled(h.coef, "fisico", d);
+      const parts = [
+        h.all
+          ? t`Enquanto dura, cada bloqueio devolve ${a} de dano físico em todos os inimigos que estão atacando você`
+          : t`Enquanto dura, cada bloqueio devolve ${a} de dano físico em quem bateu`,
+      ];
+      if (h.stunMs) {
+        const sd = secs(h.stunMs);
+        parts.push(t`atordoa lacaios e elites por ${sd}`);
+      }
+      if (h.resource) {
+        const v = num(h.resource);
+        const r = resName(res);
+        parts.push(t`dá ${v} de ${r}`);
+      }
+      if (h.impact) {
+        const v = num(h.impact);
+        parts.push(t`tira ${v} da Postura do chefe`);
+      }
+      return `${parts.join("; ")}.`;
     }
     case "manaVolta": {
       if (h.pct <= 0) return null;
@@ -515,14 +587,45 @@ export function hookLine(
  * Tudo o que a skill faz, na ordem: os efeitos, os ganchos, a ameaça e a conjuração; no fim, que
  * o chefe nunca é atordoado (quando a skill atordoa).
  */
-export function skillLines(def: SkillDef, d: HeroStats | null): string[] {
-  const out = def.effects.flatMap((e) => effectLines(e, d));
+export function skillLines(
+  def: SkillDef,
+  d: HeroStats | null,
+  res?: string,
+): string[] {
+  const out = def.effects.flatMap((e) => effectLines(e, d, res));
   const healing = !def.effects.some(
     (e) => e.type === "dano" || e.type === "dot",
   );
   for (const h of def.hooks ?? []) {
-    const line = hookLine(h, d, healing);
+    const line = hookLine(h, d, healing, res);
     if (line) out.push(line);
+  }
+  const r = resName(res);
+  if (def.resourceDump) {
+    const p = pct(def.resourceDump.perPoint);
+    const above = num(def.resourceDump.above);
+    const min = num(def.resourceCost ?? 0);
+    out.push(
+      t`Zera ${r} ao sair (pede ${min}): ${p} de dano a mais por ponto acima de ${above}.`,
+    );
+  } else if (def.resourceCost) {
+    const v = num(def.resourceCost);
+    out.push(t`Gasta ${v} de ${r}.`);
+  }
+  if (def.resourceGain) {
+    const v = num(def.resourceGain);
+    out.push(t`Dá ${v} de ${r} ao sair.`);
+  }
+  if (def.impact) {
+    const v = num(def.impact);
+    out.push(t`Tira ${v} da Postura do chefe.`);
+  }
+  if (def.autoCast) {
+    const p = pct(def.autoCast.hpBelow);
+    const cd = secs(def.autoCast.cooldownMs);
+    out.push(
+      t`Sai sozinha, sem custo e fora da vez, quando a sua vida cai abaixo de ${p} (no máximo uma vez a cada ${cd}).`,
+    );
   }
   if (def.threatMult && def.threatMult !== 1) {
     const m = times(def.threatMult);
@@ -543,7 +646,8 @@ export function skillLines(def: SkillDef, d: HeroStats | null): string[] {
         (h.on === "acerto" || h.on === "esquiva") &&
         h.chance > 0 &&
         h.effects.some((e) => e.type === "atordoar"),
-    );
+    ) ||
+    (def.hooks ?? []).some((h) => h.on === "contraGolpe" && !!h.stunMs);
   if (stuns) out.push(t`O chefe nunca é atordoado.`);
   return out;
 }
@@ -559,7 +663,7 @@ export function longestEffectMs(def: SkillDef): number {
 
 /** O ícone de uma skill pelo que ela faz (o primeiro efeito do conteúdo). */
 export function skillIcon(cls: ClassId, id: string): string {
-  const s = skillOf(cls, id);
+  const s = skillInfoOf(cls, id);
   const e = s?.effects[0];
   if (!e) return "star";
   switch (e.type) {
@@ -604,6 +708,8 @@ export function skillIcon(cls: ClassId, id: string): string {
       return "visibility_off";
     case "devocao":
       return "link";
+    case "recurso":
+      return "bolt";
   }
   return "star";
 }

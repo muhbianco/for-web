@@ -4,14 +4,18 @@ import { useLingui } from "@lingui/solid/macro";
 import {
   type ClassId,
   type Condition,
+  type HeroSkillsV2,
   type HeroStats,
   type HeroV5,
   type RpgRunMemberView,
   type SkillContent,
   type SkillDef,
+  type SkillInfo,
   balance as B,
-  compileSkill,
   freshBuild,
+  isV2,
+  KITS_V2,
+  skillInfoOf,
   skillOf,
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
@@ -21,10 +25,15 @@ import { Symbol } from "@revolt/ui/components/utils/Symbol";
 import { type TipBind, HoverTip } from "./ItemTip";
 import { conditionText, slotName } from "./gameText";
 import {
+  type BuildSkillRow,
+  type NewBuildHero,
   type SkillPerkSource,
   type SkillRow,
+  baseSkillDef,
+  buildSkillNumbers,
   derivedOf,
   num,
+  resourceName,
   skillNumbers,
   skillPerkSources,
 } from "./heroModel";
@@ -37,9 +46,11 @@ import { longestEffectMs, skillIcon, skillLines } from "./skillText";
 /** O que o detalhe de uma skill mostra (montado só com o detalhe aberto). */
 export interface SkillTipInfo {
   cls: ClassId;
-  content: SkillContent;
+  content: SkillInfo;
   /** A skill compilada (os pontos e os lendários de quem joga, ou a de base). */
   def: SkillDef;
+  /** O nome do recurso da classe (Fúria), para as frases de gasto e ganho. */
+  resource?: string;
   /** Os atributos de quem usa (os números prontos); null: a skill de outra pessoa. */
   stats: HeroStats | null;
   mana: number;
@@ -52,6 +63,9 @@ export interface SkillTipInfo {
   slot?: number;
   build?: { potency: number; efficiency: number };
   mechanics?: { name: string; ups: number }[];
+  /** Na build nova: o rank e o nome das opções de bifurcação escolhidas. */
+  rank?: number;
+  picks?: string[];
   /** Os números são os de base (quem assiste não recebe os pontos de quem joga). */
   base?: boolean;
   /**
@@ -104,6 +118,54 @@ export function heroSkillInfo(h: HeroV5, row: SkillRow): SkillTipInfo {
   };
 }
 
+/** A comparação com a mesma skill sem os perks vestidos, na build nova. */
+function perkCompareV2(
+  h: HeroV5,
+  skills: HeroSkillsV2,
+  content: BuildSkillRow["content"],
+): Pick<SkillTipInfo, "perks" | "baseDef" | "baseMana" | "baseCooldownS"> {
+  const perks = skillPerkSources(h, content.id);
+  if (perks.length === 0) return {};
+  const without = buildSkillNumbers(h, skills, content, undefined, false);
+  return {
+    perks,
+    baseDef: without.def,
+    baseMana: without.mana,
+    baseCooldownS: without.cooldownS,
+  };
+}
+
+/** Os nomes das opções de bifurcação escolhidas numa skill. */
+const pickNames = (row: BuildSkillRow): string[] =>
+  row.picks.flatMap((p, i) => {
+    const fork = row.content.forks[i];
+    return p && fork ? [fork[p].name] : [];
+  });
+
+/** A skill na ficha da build nova: o rank, as bifurcações e os nós marcados entram como no detalhe. */
+export function heroBuildSkillInfo(
+  h: NewBuildHero,
+  row: BuildSkillRow,
+  skills: HeroSkillsV2 = h.skills,
+): SkillTipInfo {
+  const id = row.content.id;
+  return {
+    cls: h.cls,
+    content: row.content,
+    def: row.numbers.def,
+    resource: resourceName(h.cls),
+    stats: derivedOf({ ...h, skills }),
+    mana: row.numbers.mana,
+    cooldownS: row.numbers.cooldownS,
+    ai: h.skills.ai[id] ?? row.content.ai,
+    customAi: !!h.skills.ai[id],
+    learned: row.learned,
+    slot: row.slot,
+    ...(row.learned ? { rank: row.rank, picks: pickNames(row) } : {}),
+    ...perkCompareV2(h, skills, row.content),
+  };
+}
+
 /**
  * A skill na barra da corrida: a mana e a recarga são as da corrida (o servidor manda as finais de
  * cada um). Na minha, o texto sai dos meus pontos; na de quem eu assisto, da skill de base.
@@ -113,36 +175,62 @@ export function runSkillInfo(
   s: { id: string; mana: number; cd_ms: number },
   hero: HeroV5 | null,
 ): SkillTipInfo | null {
-  const content = skillOf(member.cls, s.id);
-  if (!content) return null;
+  const info = skillInfoOf(member.cls, s.id);
+  const base = baseSkillDef(member.cls, s.id);
+  if (!info || !base) return null;
   const common = {
     cls: member.cls,
-    content,
+    content: info,
+    resource: resourceName(member.cls),
     mana: s.mana,
     cooldownS: s.cd_ms / 1000,
   };
-  if (!hero || hero.cls !== member.cls) {
+  if (!hero || hero.cls !== member.cls)
+    return { ...common, def: base, stats: null, base: true };
+  const perksDelta = (
+    mine: { mana: number; cooldownS: number },
+    cmp: Pick<SkillTipInfo, "perks" | "baseMana" | "baseCooldownS">,
+  ) =>
+    // A mana e a recarga da corrida vêm do servidor (já com os perks); sem eles, a mesma diferença
+    // que os perks fazem na conta local.
+    cmp.perks
+      ? {
+          baseMana: s.mana - (mine.mana - cmp.baseMana!),
+          baseCooldownS: s.cd_ms / 1000 - (mine.cooldownS - cmp.baseCooldownS!),
+        }
+      : {};
+  if (isV2(hero.skills)) {
+    const v2 = KITS_V2[hero.cls]?.skills.find((x) => x.id === s.id);
+    if (!v2) return { ...common, def: base, stats: null, base: true };
+    const skills = hero.skills;
+    const mine = buildSkillNumbers(hero, skills, v2);
+    const cmp = perkCompareV2(hero, skills, v2);
+    const picks = [0, 1].map((i) => skills.forks[s.id]?.[i] ?? null);
     return {
       ...common,
-      def: compileSkill(content, freshBuild()),
-      stats: null,
-      base: true,
+      ...cmp,
+      ...perksDelta(mine, cmp),
+      def: mine.def,
+      stats: derivedOf(hero),
+      ai: skills.ai[s.id] ?? v2.ai,
+      customAi: !!skills.ai[s.id],
+      slot: skills.slots.indexOf(s.id),
+      rank: skills.ranks[s.id] ?? 1,
+      picks: picks.flatMap((p, i) => {
+        const fork = v2.forks[i];
+        return p && fork ? [fork[p].name] : [];
+      }),
     };
   }
+  const content = skillOf(member.cls, s.id);
+  if (!content) return { ...common, def: base, stats: null, base: true };
   const build = hero.skills.builds[s.id] ?? freshBuild();
   const mine = skillNumbers(hero, content, build);
   const cmp = perkCompare(hero, content, build);
   return {
     ...common,
     ...cmp,
-    // A mana e a recarga da corrida vêm do servidor (já com os perks); sem eles, a mesma diferença
-    // que os perks fazem na conta local.
-    ...(cmp.perks
-      ? {
-          baseMana: s.mana - (mine.mana - cmp.baseMana!),
-          baseCooldownS: s.cd_ms / 1000 - (mine.cooldownS - cmp.baseCooldownS!),
-        }
-      : {}),
+    ...perksDelta(mine, cmp),
     def: mine.def,
     stats: derivedOf(hero),
     ai: hero.skills.ai[s.id] ?? content.ai,
@@ -184,10 +272,10 @@ export function SkillCard(props: { info: SkillTipInfo }) {
   const { t } = useLingui();
   const i = () => props.info;
   const lines = (): PerkLine[] => {
-    const now = skillLines(i().def, i().stats);
+    const now = skillLines(i().def, i().stats, i().resource);
     const without = i().baseDef;
     return without
-      ? diffSkillLines(skillLines(without, i().stats), now)
+      ? diffSkillLines(skillLines(without, i().stats, i().resource), now)
       : now.map((text) => ({ kind: "same", text, parts: [{ text }] }));
   };
   const lasts = () => longestEffectMs(i().def);
@@ -353,6 +441,22 @@ export function SkillCard(props: { info: SkillTipInfo }) {
                 <>
                   {" · "}
                   {m.name} {m.ups}/{B.cfg.skills.mechanicMax}
+                </>
+              )}
+            </For>
+          </Points>
+        )}
+      </Show>
+
+      <Show when={i().rank}>
+        {(rank) => (
+          <Points>
+            {t`Rank ${rank()} de ${B.cfg.build.rankMax}`}
+            <For each={i().picks}>
+              {(name) => (
+                <>
+                  {" · "}
+                  {name}
                 </>
               )}
             </For>

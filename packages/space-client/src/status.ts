@@ -2,7 +2,7 @@ import {
   type ClassId,
   type Effect,
   type FrameStatus,
-  skillOf,
+  skillInfoOf,
 } from "@muchat/space-core/game/ot/balance";
 
 /**
@@ -85,7 +85,7 @@ export function statusTone(
       if (st.dk === "veneno") return "poison";
       if (st.dk === "queimadura") return "burn";
       if (st.dk === "sangramento") return "bleed";
-      const dot = author ? dotOf(skillOf(author, st.s)?.effects) : null;
+      const dot = author ? dotOf(skillInfoOf(author, st.s)?.effects) : null;
       if (!dot) return st.dk ? "magic" : "poison";
       if (dot.poison) return "poison";
       if (dot.element === "fisico") return "bleed";

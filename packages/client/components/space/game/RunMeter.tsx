@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 
 import { useLingui } from "@lingui/solid/macro";
 import type { RunState } from "@muchat/space-client";
-import { type ClassId, skillOf } from "@muchat/space-core/game/ot/balance";
+import { type ClassId, skillInfoOf } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
 import { Symbol } from "@revolt/ui/components/utils/Symbol";
@@ -110,7 +110,7 @@ export default function RunMeter(props: {
             ? t`Ataque básico`
             : s === "pocao"
               ? t`Poção`
-              : (skillOf(cls, s)?.name ?? weaponSourceName(s) ?? s),
+              : (skillInfoOf(cls, s)?.name ?? weaponSourceName(s) ?? s),
         v,
         share: v / total,
       }));

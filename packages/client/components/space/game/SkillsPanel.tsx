@@ -36,6 +36,7 @@ import {
   useCommands,
 } from "./gameUi";
 import {
+  type OldBuildHero,
   type SkillRow,
   type SpendTarget,
   derivedOf,
@@ -46,7 +47,7 @@ import {
   tierJob,
 } from "./heroModel";
 import { skillLines } from "./skillText";
-import { SkillTip, heroSkillInfo } from "./SkillTip";
+import { type SkillTipInfo, SkillTip, heroSkillInfo } from "./SkillTip";
 
 /**
  * Habilidades (spec §7): os 4 slots em ordem de prioridade, cada um com a IA que decide quando a
@@ -57,7 +58,7 @@ import { SkillTip, heroSkillInfo } from "./SkillTip";
  */
 export function SkillsPanel(props: {
   link: GameLink;
-  hero: HeroV5;
+  hero: OldBuildHero;
   locked: boolean;
 }) {
   const { t } = useLingui();
@@ -139,14 +140,6 @@ export function SkillsPanel(props: {
     setOk(null);
     void cmd.run("rpg.skill.slots", { slots: next });
   };
-  const moveSlot = (i: number, d: -1 | 1) => {
-    const s = [...slots()];
-    const j = i + d;
-    if (j < 0 || j >= s.length) return;
-    [s[i], s[j]] = [s[j]!, s[i]!];
-    setSlots(s);
-  };
-
   return (
     <Wrap>
       <Head>
@@ -169,91 +162,24 @@ export function SkillsPanel(props: {
         </Show>
       </Head>
 
-      <Section aria-label={t`Slots da corrida`}>
-        <h3>{t`Slots da corrida (em ordem de prioridade)`}</h3>
-        <SlotRow>
-          <Index each={Array.from({ length: MAX_SLOTS })}>
-            {(_, i) => {
-              const id = () => slots()[i];
-              const r = () => rows().find((x) => x.content.id === id());
-              return (
-                <SlotCard
-                  data-empty={id() ? undefined : ""}
-                  aria-current={id() && sel() === id() ? "true" : undefined}
-                >
-                  <Prio>{i + 1}º</Prio>
-                  <Show
-                    when={r()}
-                    fallback={
-                      <Muted>{t`Vazio: escolha uma skill abaixo e "Pôr no slot".`}</Muted>
-                    }
-                  >
-                    {(x) => (
-                      <>
-                        <SkillTip info={() => heroSkillInfo(props.hero, x())}>
-                          {(bind) => (
-                            <SlotName
-                              {...bind}
-                              type="button"
-                              onClick={() => setSel(x().content.id)}
-                            >
-                              {x().content.name}
-                            </SlotName>
-                          )}
-                        </SkillTip>
-                        <AiLine>
-                          <For each={aiOf(props.hero, x())}>
-                            {(c) => <Chip>{conditionText(c)}</Chip>}
-                          </For>
-                          <Show when={!props.hero.skills.ai[x().content.id]}>
-                            <Muted>{t`(padrão)`}</Muted>
-                          </Show>
-                        </AiLine>
-                        <Row>
-                          <Btn
-                            type="button"
-                            data-size="sm"
-                            aria-label={t`Subir a prioridade`}
-                            disabled={props.locked || cmd.busy() || i === 0}
-                            onClick={() => moveSlot(i, -1)}
-                          >
-                            ↑
-                          </Btn>
-                          <Btn
-                            type="button"
-                            data-size="sm"
-                            aria-label={t`Descer a prioridade`}
-                            disabled={
-                              props.locked ||
-                              cmd.busy() ||
-                              i >= slots().length - 1
-                            }
-                            onClick={() => moveSlot(i, 1)}
-                          >
-                            ↓
-                          </Btn>
-                          <Btn
-                            type="button"
-                            data-size="sm"
-                            data-tone="quiet"
-                            aria-label={t`Tirar do slot`}
-                            disabled={props.locked || cmd.busy()}
-                            onClick={() =>
-                              setSlots(slots().filter((s) => s !== id()))
-                            }
-                          >
-                            ×
-                          </Btn>
-                        </Row>
-                      </>
-                    )}
-                  </Show>
-                </SlotCard>
-              );
-            }}
-          </Index>
-        </SlotRow>
-      </Section>
+      <SlotsSection
+        slots={slots()}
+        selected={sel()}
+        locked={props.locked || cmd.busy()}
+        item={(id) => {
+          const r = rows().find((x) => x.content.id === id);
+          return r
+            ? {
+                name: r.content.name,
+                info: () => heroSkillInfo(props.hero, r),
+                ai: aiOf(props.hero, r),
+                custom: !!props.hero.skills.ai[id],
+              }
+            : null;
+        }}
+        onSelect={setSel}
+        onSlots={setSlots}
+      />
 
       <Layout>
         <Section aria-label={t`Skills da classe`}>
@@ -350,7 +276,6 @@ function Detail(props: {
   onSaveAi: (c: Condition[] | null) => void;
 }) {
   const { t } = useLingui();
-  const [editing, setEditing] = createSignal(false);
   const s = () => props.row.content;
   const n = () => props.row.numbers;
   const o = () => props.old.numbers;
@@ -473,53 +398,190 @@ function Detail(props: {
       </Show>
 
       <Show when={props.row.learned}>
-        <AiBox>
-          <Row>
-            <strong>{t`Quando usar (IA)`}</strong>
-            <Show when={!editing()}>
-              <Btn
-                type="button"
-                data-size="sm"
-                disabled={props.locked}
-                onClick={() => setEditing(true)}
-              >
-                {t`Editar`}
-              </Btn>
-            </Show>
-          </Row>
-          <Show
-            when={editing()}
-            fallback={
-              <AiLine>
-                <For each={aiOf(props.hero, props.row)}>
-                  {(c, i) => (
-                    <>
-                      <Show when={i() > 0}>
-                        <Muted>{t`ou`}</Muted>
-                      </Show>
-                      <Chip>{conditionText(c)}</Chip>
-                    </>
-                  )}
-                </For>
-                <Show when={!props.hero.skills.ai[s().id]}>
-                  <Muted>{t`(a padrão da skill)`}</Muted>
-                </Show>
-              </AiLine>
-            }
-          >
-            <AiEditor
-              start={aiOf(props.hero, props.row)}
-              fallback={s().ai}
-              onCancel={() => setEditing(false)}
-              onSave={(c) => {
-                props.onSaveAi(c);
-                setEditing(false);
-              }}
-            />
-          </Show>
-        </AiBox>
+        <AiSection
+          ai={aiOf(props.hero, props.row)}
+          custom={!!props.hero.skills.ai[s().id]}
+          fallback={s().ai}
+          locked={props.locked}
+          onSave={props.onSaveAi}
+        />
       </Show>
     </Panel>
+  );
+}
+
+/** O que um slot mostra de uma skill, nas duas builds. */
+export interface SlotItem {
+  name: string;
+  info: () => SkillTipInfo | null;
+  ai: Condition[];
+  /** A IA é a que o jogador escolheu (não a padrão da skill). */
+  custom: boolean;
+}
+
+/**
+ * Os 4 slots da corrida em ordem de prioridade, com a IA de cada skill sempre visível (P39). Trocar
+ * a ordem ou tirar do slot vale na hora. É o mesmo nas duas builds.
+ */
+export function SlotsSection(props: {
+  slots: string[];
+  selected: string | null;
+  locked: boolean;
+  item: (id: string) => SlotItem | null;
+  onSelect: (id: string) => void;
+  onSlots: (next: string[]) => void;
+}) {
+  const { t } = useLingui();
+  const move = (i: number, d: -1 | 1) => {
+    const next = [...props.slots];
+    const j = i + d;
+    if (j < 0 || j >= next.length) return;
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    props.onSlots(next);
+  };
+  return (
+    <Section aria-label={t`Slots da corrida`}>
+      <h3>{t`Slots da corrida (em ordem de prioridade)`}</h3>
+      <SlotRow>
+        <Index each={Array.from({ length: MAX_SLOTS })}>
+          {(_, i) => {
+            const id = () => props.slots[i];
+            const it = () => (id() ? props.item(id()!) : null);
+            return (
+              <SlotCard
+                data-empty={id() ? undefined : ""}
+                aria-current={
+                  id() && props.selected === id() ? "true" : undefined
+                }
+              >
+                <Prio>{i + 1}º</Prio>
+                <Show
+                  when={it()}
+                  fallback={
+                    <Muted>{t`Vazio: escolha uma skill abaixo e "Pôr no slot".`}</Muted>
+                  }
+                >
+                  {(x) => (
+                    <>
+                      <SkillTip info={() => x().info()}>
+                        {(bind) => (
+                          <SlotName
+                            {...bind}
+                            type="button"
+                            onClick={() => props.onSelect(id()!)}
+                          >
+                            {x().name}
+                          </SlotName>
+                        )}
+                      </SkillTip>
+                      <AiLine>
+                        <For each={x().ai}>
+                          {(c) => <Chip>{conditionText(c)}</Chip>}
+                        </For>
+                        <Show when={!x().custom}>
+                          <Muted>{t`(padrão)`}</Muted>
+                        </Show>
+                      </AiLine>
+                      <Row>
+                        <Btn
+                          type="button"
+                          data-size="sm"
+                          aria-label={t`Subir a prioridade`}
+                          disabled={props.locked || i === 0}
+                          onClick={() => move(i, -1)}
+                        >
+                          ↑
+                        </Btn>
+                        <Btn
+                          type="button"
+                          data-size="sm"
+                          aria-label={t`Descer a prioridade`}
+                          disabled={props.locked || i >= props.slots.length - 1}
+                          onClick={() => move(i, 1)}
+                        >
+                          ↓
+                        </Btn>
+                        <Btn
+                          type="button"
+                          data-size="sm"
+                          data-tone="quiet"
+                          aria-label={t`Tirar do slot`}
+                          disabled={props.locked}
+                          onClick={() =>
+                            props.onSlots(props.slots.filter((s) => s !== id()))
+                          }
+                        >
+                          ×
+                        </Btn>
+                      </Row>
+                    </>
+                  )}
+                </Show>
+              </SlotCard>
+            );
+          }}
+        </Index>
+      </SlotRow>
+    </Section>
+  );
+}
+
+/** Quando a IA solta a skill, com o editor (até 3 condições). É o mesmo nas duas builds. */
+export function AiSection(props: {
+  ai: Condition[];
+  custom: boolean;
+  fallback: Condition[];
+  locked: boolean;
+  onSave: (c: Condition[] | null) => void;
+}) {
+  const { t } = useLingui();
+  const [editing, setEditing] = createSignal(false);
+  return (
+    <AiBox>
+      <Row>
+        <strong>{t`Quando usar (IA)`}</strong>
+        <Show when={!editing()}>
+          <Btn
+            type="button"
+            data-size="sm"
+            disabled={props.locked}
+            onClick={() => setEditing(true)}
+          >
+            {t`Editar`}
+          </Btn>
+        </Show>
+      </Row>
+      <Show
+        when={editing()}
+        fallback={
+          <AiLine>
+            <For each={props.ai}>
+              {(c, i) => (
+                <>
+                  <Show when={i() > 0}>
+                    <Muted>{t`ou`}</Muted>
+                  </Show>
+                  <Chip>{conditionText(c)}</Chip>
+                </>
+              )}
+            </For>
+            <Show when={!props.custom}>
+              <Muted>{t`(a padrão da skill)`}</Muted>
+            </Show>
+          </AiLine>
+        }
+      >
+        <AiEditor
+          start={props.ai}
+          fallback={props.fallback}
+          onCancel={() => setEditing(false)}
+          onSave={(c) => {
+            props.onSave(c);
+            setEditing(false);
+          }}
+        />
+      </Show>
+    </AiBox>
   );
 }
 
@@ -630,7 +692,13 @@ function AiEditor(props: {
                 <input
                   type="number"
                   min={1}
-                  max={c().kind === "inimigos" ? 20 : 4}
+                  max={
+                    c().kind === "inimigos"
+                      ? 20
+                      : c().kind === "recurso"
+                        ? 100
+                        : 4
+                  }
                   value={(c() as { min: number }).min}
                   aria-label={t`Quantos no mínimo`}
                   onChange={(e) =>
@@ -695,7 +763,7 @@ function AiEditor(props: {
   );
 }
 
-const Wrap = styled("div", {
+export const Wrap = styled("div", {
   base: {
     display: "flex",
     flexDirection: "column",
@@ -703,10 +771,10 @@ const Wrap = styled("div", {
     paddingTop: "8px",
   },
 });
-const Head = styled("div", {
+export const Head = styled("div", {
   base: { display: "flex", flexDirection: "column", gap: "2px" },
 });
-const Big = styled("span", {
+export const Big = styled("span", {
   base: {
     fontSize: "1.2em",
     "&[data-has]": { color: "var(--md-sys-color-primary)" },
@@ -780,7 +848,7 @@ const Chip = styled("span", {
     color: "#d6e6ff",
   },
 });
-const Layout = styled("div", {
+export const Layout = styled("div", {
   base: {
     display: "grid",
     gridTemplateColumns: "minmax(200px, 260px) minmax(0, 1fr)",
@@ -789,10 +857,10 @@ const Layout = styled("div", {
     "@container (max-width: 640px)": { gridTemplateColumns: "minmax(0, 1fr)" },
   },
 });
-const List = styled("div", {
+export const List = styled("div", {
   base: { display: "flex", flexDirection: "column", gap: "4px" },
 });
-const SkillBtn = styled("button", {
+export const SkillBtn = styled("button", {
   base: {
     textAlign: "left",
     display: "flex",
@@ -819,7 +887,7 @@ const SkillBtn = styled("button", {
     "&:focus-visible": { outline: "2px solid var(--md-sys-color-primary)" },
   },
 });
-const Does = styled("ul", {
+export const Does = styled("ul", {
   base: {
     margin: 0,
     paddingInlineStart: "18px",
@@ -830,7 +898,7 @@ const Does = styled("ul", {
     "& li::marker": { color: "var(--md-sys-color-primary)" },
   },
 });
-const Nums = styled("div", {
+export const Nums = styled("div", {
   base: {
     display: "grid",
     gridTemplateColumns: "auto 1fr",
@@ -839,10 +907,10 @@ const Nums = styled("div", {
     "& > :nth-child(even)": { textAlign: "right" },
   },
 });
-const Ups = styled("div", {
+export const Ups = styled("div", {
   base: { display: "flex", flexDirection: "column", gap: "6px" },
 });
-const UpRow = styled("div", {
+export const UpRow = styled("div", {
   base: {
     display: "grid",
     gridTemplateColumns: "1fr auto auto",
@@ -865,7 +933,7 @@ const UpRow = styled("div", {
     "&[data-staged]": { outline: "1px solid var(--md-sys-color-primary)" },
   },
 });
-const Pips = styled("span", {
+export const Pips = styled("span", {
   base: {
     fontVariantNumeric: "tabular-nums",
     fontWeight: 700,
@@ -902,7 +970,7 @@ const EditRow = styled("div", {
     "& label": { display: "inline-flex", alignItems: "center", gap: "4px" },
   },
 });
-const Footer = styled("div", {
+export const Footer = styled("div", {
   base: {
     position: "sticky",
     bottom: "-20px",

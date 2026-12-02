@@ -11,6 +11,7 @@ import {
   type SpendTargetV2,
   learnableSkillsV2,
   spendV2,
+  trackBuild,
 } from "./build.ts";
 import { KITS_V2 } from "./index.ts";
 import type { BuildPlan, ClassKit, ForkPick, PlanTrack } from "./schema.ts";
@@ -136,9 +137,48 @@ export function planTargets(
 }
 
 /**
- * Gasta os pontos livres do herói pelo plano, nas skills dos slots dele. Não devolve ponto já gasto:
- * quem quer a build recomendada inteira aplica sobre a build zerada.
+ * As compras do plano que o herói ainda não tem e que cabem nos pontos livres dele, na ordem do
+ * plano e nas skills dos slots dele. Cada passo do plano é um ponto de chegada ("esta skill no rank
+ * 4", "este nó no 3"): o que o herói já tem é pulado, então aplicar duas vezes dá o mesmo que
+ * aplicar uma, e quem já gastou por conta própria continua do ponto em que o plano está. Para na
+ * primeira compra que os pontos não pagam. Não devolve ponto já gasto: quem quer a build
+ * recomendada inteira aplica sobre a build zerada.
  */
+export function planPurchases(
+  cls: ClassId,
+  job: number,
+  hs: HeroSkillsV2,
+  plan: BuildPlan,
+  prefer: BuildV2["forks"] = {},
+  B: Balance = gameBalance,
+): { skills: HeroSkillsV2; bought: SpendTargetV2[] } {
+  let cur = hs;
+  const bought: SpendTargetV2[] = [];
+  // Onde o plano está em cada rank de skill e em cada nó de número, andando do começo.
+  const wantRank = new Map<string, number>();
+  const wantNode = new Map<string, number>();
+  for (const target of planTargets(plan, hs.slots, prefer, B)) {
+    if (target.kind === "rank") {
+      const want = (wantRank.get(target.skill) ?? 1) + 1;
+      wantRank.set(target.skill, want);
+      if ((cur.ranks[target.skill] ?? 0) >= want) continue;
+    } else if (target.kind === "fundamental") {
+      const key = `${target.track}/${target.index}`;
+      const want = (wantNode.get(key) ?? 0) + 1;
+      wantNode.set(key, want);
+      if ((trackBuild(cur, target.track).f[target.index] ?? 0) >= want)
+        continue;
+    }
+    const r = spendV2(cls, job, cur, target, B);
+    if (r.ok) {
+      cur = r.skills;
+      bought.push(target);
+    } else if (r.error === "sem-pontos") break;
+  }
+  return { skills: cur, bought };
+}
+
+/** Gasta os pontos livres do herói pelo plano (ver `planPurchases`). */
 export function applyPlan(
   cls: ClassId,
   job: number,
@@ -147,13 +187,7 @@ export function applyPlan(
   prefer: BuildV2["forks"] = {},
   B: Balance = gameBalance,
 ): HeroSkillsV2 {
-  let cur = hs;
-  for (const target of planTargets(plan, hs.slots, prefer, B)) {
-    const r = spendV2(cls, job, cur, target, B);
-    if (r.ok) cur = r.skills;
-    else if (r.error === "sem-pontos") break;
-  }
-  return cur;
+  return planPurchases(cls, job, hs, plan, prefer, B).skills;
 }
 
 /** A build zerada no tier, com os slots pedidos primeiro e o resto na ordem da ficha. */

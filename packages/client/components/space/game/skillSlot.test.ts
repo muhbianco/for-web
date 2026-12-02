@@ -26,3 +26,36 @@ test("fora do segundo da saída: recarga, sem mana ou pronta, nessa ordem; caíd
   assert.equal(skillSlotState({ ...base, mana: 19 }), "pronta");
   assert.equal(skillSlotState({ ...base, dead: true, castAt: 79 }), "caiu");
 });
+
+test("recurso de classe: a skill que pede Fúria fica 'sem recurso' abaixo do custo, e só ela", () => {
+  // Pede 40 de Fúria e o herói tem 30 no fim do segundo.
+  assert.equal(
+    skillSlotState({ ...base, resource: 30, resourceCost: 40 }),
+    "semRecurso",
+  );
+  assert.equal(
+    skillSlotState({ ...base, resource: 40, resourceCost: 40 }),
+    "pronta",
+  );
+  // No segundo em que sai o quadro já traz a Fúria gasta: vale "saiu", como na mana.
+  assert.equal(
+    skillSlotState({
+      ...base,
+      castAt: 79,
+      cooldownLeftMs: 6000,
+      resource: 0,
+      resourceCost: 40,
+    }),
+    "saiu",
+  );
+  // Sem mana vem antes; a skill que não pede recurso e a classe sem recurso não mudam.
+  assert.equal(
+    skillSlotState({ ...base, mana: 5, resource: 0, resourceCost: 40 }),
+    "semMana",
+  );
+  assert.equal(skillSlotState({ ...base, resource: 0 }), "pronta");
+  assert.equal(
+    skillSlotState({ ...base, resource: null, resourceCost: 40 }),
+    "pronta",
+  );
+});

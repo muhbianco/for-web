@@ -18,6 +18,7 @@ import {
   migrateSkillsV1,
   planBuild,
   planFor,
+  planPurchases,
   planTargets,
 } from "./plan.ts";
 
@@ -36,6 +37,17 @@ function v1(
 for (const kit of Object.values(KITS_V2)) {
   const cls = kit.cls;
   const ids = kit.skills.map((s) => s.id);
+  /** A build zerada no último tier, com os slots dados. */
+  const blankAt4 = (slots: string[]): HeroSkillsV2 => ({
+    v: 2,
+    tier: 4,
+    ranks: Object.fromEntries(ids.map((id) => [id, 1])),
+    forks: {},
+    tree: {},
+    slots: [...slots],
+    ai: {},
+    resets: 0,
+  });
 
   test(`${cls}: as builds recomendadas falam de coisas que existem`, () => {
     assert.equal(new Set(kit.plans.map((p) => p.id)).size, kit.plans.length);
@@ -74,16 +86,7 @@ for (const kit of Object.values(KITS_V2)) {
   test(`${cls}: no job 150 cada build recomendada gasta os 149 pontos, sem compra recusada`, () => {
     for (const p of kit.plans) {
       // A compra uma a uma, para ver cada recusa.
-      let cur: HeroSkillsV2 = {
-        v: 2,
-        tier: 4,
-        ranks: Object.fromEntries(ids.map((id) => [id, 1])),
-        forks: {},
-        tree: {},
-        slots: [...p.slots],
-        ai: {},
-        resets: 0,
-      };
+      let cur = blankAt4(p.slots);
       const refused: string[] = [];
       for (const t of planTargets(p, cur.slots)) {
         const r = spendV2(cls, 150, cur, t);
@@ -130,6 +133,42 @@ for (const kit of Object.values(KITS_V2)) {
     assert.ok(pointsSpentV2(more) > pointsSpentV2(half));
     for (const [id, rank] of Object.entries(half.ranks))
       assert.ok(more.ranks[id]! >= rank);
+  });
+
+  test(`${cls}: aplicar o plano por partes dá a mesma build que aplicar de uma vez`, () => {
+    for (const p of kit.plans) {
+      // No último tier (os slots já são os do plano), subindo o job de 7 em 7 por cima do que já
+      // tem: é a build do job, sem rank fora da ordem (um passo do plano é um ponto de chegada,
+      // não "mais um").
+      let cur = blankAt4(p.slots);
+      for (const job of [
+        70, 77, 84, 91, 98, 105, 112, 119, 126, 133, 140, 150,
+      ]) {
+        cur = planPurchases(cls, job, cur, p).skills;
+        assert.deepEqual(cur, planBuild(cls, job, p), `${p.id} job ${job}`);
+        // De novo por cima: nada a comprar.
+        assert.equal(planPurchases(cls, job, cur, p).bought.length, 0);
+      }
+    }
+  });
+
+  test(`${cls}: quem já gastou por conta própria continua do ponto em que o plano está`, () => {
+    const p = kit.plans[0];
+    const first = p.slots[0]!;
+    // Sete ranks na primeira skill, à mão.
+    let cur = blankAt4(p.slots);
+    for (let i = 0; i < 7; i++) {
+      const r = spendV2(cls, 150, cur, { kind: "rank", skill: first });
+      assert.ok(r.ok);
+      if (r.ok) cur = r.skills;
+    }
+    const { bought } = planPurchases(cls, 150, cur, p);
+    // O plano não compra de novo os ranks que o herói já tem: só os 2 que faltam para o teto.
+    assert.equal(
+      bought.filter((t) => t.kind === "rank" && t.skill === first).length,
+      2,
+    );
+    assert.equal(pointsSpentV2(planPurchases(cls, 150, cur, p).skills), 149);
   });
 }
 

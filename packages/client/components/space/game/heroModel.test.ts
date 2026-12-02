@@ -14,12 +14,22 @@ import {
   autoPlan,
   bagMarks,
   beltOptions,
+  buildBudget,
+  buildCost,
+  buildRows,
+  buildTracks,
+  derivedOf,
   evolveCheck,
   heroBars,
+  newBuildHero,
+  oldBuildHero,
   pending,
+  recommendedPlans,
   runRooms,
   skillBudget,
   skillRows,
+  stageBuildSpend,
+  stagePlan,
   stageSpend,
   suggestRaise,
 } from "./heroModel.ts";
@@ -85,7 +95,10 @@ test("a new hero has its points pending and the T1 skills in the slots", () => {
   assert.equal(p.attrPoints, 45);
   assert.equal(p.skillPoints, 7);
   assert.equal(heroBars(h).title, "Aprendiz");
-  assert.equal(skillRows(h).filter((r) => r.slot >= 0).length, 2);
+  assert.equal(
+    skillRows(oldBuildHero(h)!).filter((r) => r.slot >= 0).length,
+    2,
+  );
 });
 
 test("the suggestion spends the free points on the class build without going over", () => {
@@ -99,7 +112,7 @@ test("the suggestion spends the free points on the class build without going ove
 });
 
 test("staging a Potency point raises the main number of the skill", () => {
-  const h = at("mago", 10, 8);
+  const h = oldBuildHero(at("mago", 10, 8))!;
   const row = skillRows(h).find(
     (r) => r.learned && r.numbers.main.kind === "dano",
   )!;
@@ -160,7 +173,7 @@ test("evolution: the milestone and the points that still fit", () => {
   const c = evolveCheck(h);
   assert.equal(c.next, 2);
   assert.equal(c.milestone?.ok, true);
-  assert.ok(c.pointsLeft > 0);
+  assert.ok(c.pointsLeft !== null && c.pointsLeft > 0);
   assert.equal(c.ok, false);
 });
 
@@ -202,4 +215,78 @@ test("rarity and comparison colors pass 4.5:1 on every game background", async (
       );
   // Forma além da cor: cada raridade tem marcador ou moldura diferente.
   assert.equal(new Set(Object.values(RARITY).map((r) => r.frame)).size, 5);
+});
+
+// ------------------------------------------------------------ a build nova (Fase 3 do rework)
+
+test("build nova: o guerreiro tem a tela nova, com as 8 skills e as 3 trilhas", () => {
+  const h = newBuildHero(at("guerreiro", 60, 30))!;
+  assert.ok(h);
+  assert.equal(oldBuildHero(h), null);
+  // O mago ainda não virou: segue na tela antiga.
+  assert.equal(newBuildHero(at("mago", 10, 8)), null);
+  const rows = buildRows(h);
+  assert.equal(rows.length, 8);
+  // Recém-criado é T1: só as do T1 aprendidas, as outras dizem o tier.
+  assert.ok(rows.some((r) => r.learned));
+  assert.ok(rows.some((r) => !r.learned && r.content.tier > 1));
+  assert.equal(buildTracks(h).length, 3);
+  assert.equal(pending(h).skillPoints, 29);
+  assert.equal(buildBudget(h).free, 29);
+  // A evolução pede só o marco de job: os pontos guardados não atrapalham.
+  const c = evolveCheck(h);
+  assert.equal(c.pointsLeft, null);
+  assert.equal(c.ok, true);
+});
+
+test("build nova: um rank marcado sobe o número e a mana; o nó de vida entra na ficha", () => {
+  const h = newBuildHero(at("guerreiro", 60, 30))!;
+  const row = buildRows(h).find(
+    (r) => r.learned && r.numbers.main.kind === "dano",
+  )!;
+  const s = stageBuildSpend(h, h.skills, {
+    kind: "rank",
+    skill: row.content.id,
+  });
+  assert.ok(s.ok);
+  if (!s.ok) return;
+  const after = buildRows(h, s.skills).find(
+    (r) => r.content.id === row.content.id,
+  )!;
+  assert.equal(after.rank, 2);
+  assert.ok(after.numbers.main.value > row.numbers.main.value);
+  assert.ok(after.numbers.mana > row.numbers.mana);
+  assert.equal(buildBudget(h, s.skills).spent, 1);
+  // A bifurcação I pede rank 4: a regra do servidor recusa antes.
+  const early = stageBuildSpend(h, h.skills, {
+    kind: "bifurcacao",
+    skill: row.content.id,
+    fork: 0,
+    pick: "a",
+  });
+  assert.equal(early.ok, false);
+  // Bastião, 2º nó de número: vida.
+  const hp = stageBuildSpend(h, h.skills, {
+    kind: "fundamental",
+    track: "bastiao",
+    index: 1,
+  });
+  assert.ok(hp.ok);
+  if (hp.ok)
+    assert.ok(derivedOf({ ...h, skills: hp.skills }).hp > derivedOf(h).hp);
+});
+
+test("build nova: a build recomendada marca o que cabe nos pontos livres, sem passar", () => {
+  const h = newBuildHero(at("guerreiro", 60, 30))!;
+  const { plans, fit } = recommendedPlans(h);
+  assert.equal(plans.length, 3);
+  assert.ok(fit);
+  const r = stagePlan(h, h.skills, fit!);
+  const cost = r.bought.reduce((n, x) => n + buildCost(x), 0);
+  assert.ok(cost > 0 && cost <= 29);
+  assert.equal(buildBudget(h, r.skills).spent, cost);
+  // Para só quando falta ponto para a próxima compra (a mais cara custa 10).
+  assert.ok(29 - cost < 10, `${29 - cost} pontos parados`);
+  // Marcar de novo por cima não acha mais nada que caiba.
+  assert.equal(stagePlan(h, r.skills, fit!).bought.length, 0);
 });

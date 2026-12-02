@@ -1,4 +1,6 @@
 import type { ClassId } from "../../content.ts";
+import { skillOf } from "../index.ts";
+import type { SkillContent } from "../schema.ts";
 import { GUERREIRO_KIT } from "./guerreiro.ts";
 import type { ClassKit } from "./schema.ts";
 
@@ -13,4 +15,15 @@ export const KITS_V2: Partial<Record<ClassId, ClassKit>> = {
 /** A classe já virou? */
 export function hasKitV2(cls: ClassId): boolean {
   return KITS_V2[cls] !== undefined;
+}
+
+/** O que as telas leem de uma skill nas duas builds: nome, tier, alvo, efeitos de base e IA padrão. */
+export type SkillInfo = Omit<SkillContent, "mechanics">;
+
+/**
+ * A skill pelo id, para mostrar (nome, ícone, cor do dano): a da build nova quando a classe já
+ * virou, senão a da antiga. A calibragem segue lendo `skillOf`, que é só a build antiga.
+ */
+export function skillInfoOf(cls: ClassId, id: string): SkillInfo | undefined {
+  return KITS_V2[cls]?.skills.find((s) => s.id === id) ?? skillOf(cls, id);
 }

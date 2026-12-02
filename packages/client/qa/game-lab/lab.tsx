@@ -58,6 +58,7 @@ import {
   newUid,
   stateOf,
   stuffBag,
+  warrior,
   withClasses,
 } from "./scenarios";
 
@@ -157,6 +158,15 @@ const party4 = () =>
     { id: "u-duda", name: "Duda", cls: "cacador", level: 44 },
   ]);
 
+/** Fase 3: eu de guerreiro na build nova (as skills e a Fúria no HUD). */
+const partyWarrior = () =>
+  lobbyOf("masmorra-40", [
+    { id: "u-ana", name: "Ana", cls: "guerreiro", level: 45 },
+    { id: "u-caio", name: "Caio", cls: "padre", level: 43 },
+    { id: "u-duda", name: "Duda", cls: "cacador", level: 44 },
+    { id: "u-bia", name: "Bia", cls: "mago", level: 44 },
+  ]);
+
 /** D75: eu de arco (a aljava no HUD) e outra caçadora no grupo (as flechas no cartão dela). */
 const partyHunter = (extra: Parameters<typeof lobbyOf>[2] = {}) =>
   lobbyOf(
@@ -205,6 +215,25 @@ const SCENARIOS: Scenario[] = [
     label: "Ficha (caçador 52, munição)",
     screen: "hero",
     build: () => world(stateOf(hunter52())),
+  },
+  {
+    id: "ficha-guerreiro",
+    label: "Ficha (guerreiro 120 de escudo: build nova, 30 pontos livres)",
+    screen: "hero",
+    // Fase 3 do rework: ranks, bifurcações e trilhas. Sobram 30 pontos para marcar na tela.
+    build: () => world(stateOf(warrior(120, 90, "bastiao-de-masmorra", 30))),
+  },
+  {
+    id: "ficha-berserker",
+    label: "Ficha (guerreiro 300 de duas mãos: build nova cheia)",
+    screen: "hero",
+    build: () => world(stateOf(warrior(300, 150, "berserker-solo"))),
+  },
+  {
+    id: "ficha-guerreiro-novo",
+    label: "Ficha (guerreiro 20: build nova sem nenhum ponto gasto)",
+    screen: "hero",
+    build: () => world(stateOf(warrior(20, 12, "bastiao-de-masmorra", 9999))),
   },
   {
     id: "mercador",
@@ -522,6 +551,16 @@ const SCENARIOS: Scenario[] = [
     screen: "run",
     build: () => world(stateOf(mage45Perks()), { lobbies: { x: party4() } }),
     run: { dungeon: "masmorra-40", seek: 4 },
+  },
+  {
+    id: "corrida-guerreiro",
+    label: "Corrida de guerreiro (build nova, Fúria)",
+    screen: "run",
+    build: () =>
+      world(stateOf(warrior(45, 40, "berserker-solo")), {
+        lobbies: { x: partyWarrior() },
+      }),
+    run: { dungeon: "masmorra-40", seek: 12 },
   },
   {
     id: "corrida-cacador",
