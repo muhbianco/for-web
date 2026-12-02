@@ -54,9 +54,9 @@ test("trava: o nível não trava (27/11/2026); o chefe pede o resto da região",
 
 test("catálogo: concluídas por região, filtro por tipo, a região do nível marcada", () => {
   const g = dungeonCatalog(45, ["toca", "cacada-10", "masmorra-40"], "todas");
-  // As 10 regiões calibradas e as 2 do fim de jogo (501–600).
-  assert.equal(g.length, 12);
-  assert.equal(g.at(-1)!.rows.at(-1)!.def.id, "regiao-12");
+  // As 10 regiões calibradas e as 10 do fim de jogo (501–1000, D69).
+  assert.equal(g.length, 20);
+  assert.equal(g.at(-1)!.rows.at(-1)!.def.id, "regiao-20");
   const r1 = g[0]!;
   assert.equal(r1.current, true);
   assert.deepEqual([r1.done, r1.total], [3, 7]);

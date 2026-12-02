@@ -1990,7 +1990,15 @@ msgid "Atordoado"
 msgstr ""
 
 #: components/space/game/gameText.ts
-msgid "ATQ"
+#~ msgid "ATQ"
+#~ msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "ATQ (golpe)"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "ATQ (skill)"
 msgstr ""
 
 #: components/space/Onboarding.tsx

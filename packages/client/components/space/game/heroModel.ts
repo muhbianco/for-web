@@ -160,6 +160,8 @@ export type DerivedKey =
   | "hp"
   | "mp"
   | "atk"
+  /** O ATQ que as skills físicas leem (D79): a empunhadura no lugar do Golpe da arma. */
+  | "skillAtk"
   | "matk"
   | "def"
   | "mdef"
@@ -176,18 +178,26 @@ export type DerivedKey =
 
 /** O que importa para cada classe, na ordem em que aparece (o resto fica no "ver tudo"). */
 export const DERIVED_MAIN: Record<ClassId, DerivedKey[]> = {
-  guerreiro: ["hp", "def", "mdef", "atk", "block", "potionMult"],
-  paladino: ["hp", "def", "mdef", "atk", "block", "potionMult"],
+  guerreiro: ["hp", "def", "mdef", "atk", "skillAtk", "block", "potionMult"],
+  paladino: ["hp", "def", "mdef", "atk", "skillAtk", "block", "potionMult"],
   padre: ["matk", "mp", "hp", "mdef", "def", "manaPotionMult"],
   druida: ["matk", "mp", "hp", "mdef", "def", "manaPotionMult"],
   mago: ["matk", "mp", "hp", "mdef", "cooldownCut", "manaPotionMult"],
-  cacador: ["atk", "hit", "critRating", "attacksPerSecond", "hp"],
-  assassino: ["atk", "critRating", "flee", "attacksPerSecond", "hp"],
+  cacador: ["atk", "skillAtk", "hit", "critRating", "attacksPerSecond", "hp"],
+  assassino: [
+    "atk",
+    "skillAtk",
+    "critRating",
+    "flee",
+    "attacksPerSecond",
+    "hp",
+  ],
 };
 export const DERIVED_ALL: DerivedKey[] = [
   "hp",
   "mp",
   "atk",
+  "skillAtk",
   "matk",
   "def",
   "mdef",
@@ -443,6 +453,14 @@ export interface MainNumber {
   value: number;
 }
 
+/**
+ * O ataque que o dano de uma skill lê, como na luta: o maior entre o ATQ de skill e o MATQ (a skill
+ * é híbrida desde 27/11/2026; o elemento decide defesa, crítico e erro, não o ataque). O golpe básico
+ * é que usa o ATQ do golpe.
+ */
+export const skillPower = (d: HeroStats): number =>
+  Math.max(d.skillAtk, d.matk);
+
 /** O número principal de uma skill compilada (dano, cura ou escudo), para a prévia de Potência. */
 export function mainNumber(def: SkillDef, d: HeroStats): MainNumber {
   let dano = 0;
@@ -451,26 +469,22 @@ export function mainNumber(def: SkillDef, d: HeroStats): MainNumber {
   const of = (e: Effect) => {
     switch (e.type) {
       case "dano":
-        for (const p of e.parts)
-          dano +=
-            p.coef * (p.element === "magico" ? d.matk : d.atk) * (e.hits ?? 1);
+        for (const p of e.parts) dano += p.coef * skillPower(d) * (e.hits ?? 1);
         return;
       case "dot":
-        dano +=
-          e.coefPerSec *
-          (e.element === "magico" ? d.matk : d.atk) *
-          (e.durationMs / 1000);
+        dano += e.coefPerSec * skillPower(d) * (e.durationMs / 1000);
         return;
       case "cura":
-        cura += (e.coefMatk ?? 0) * d.matk + (e.pctMaxHp ?? 0) * d.hp;
+        cura += (e.coefMatk ?? 0) * d.healAtk + (e.pctMaxHp ?? 0) * d.hp;
         return;
       case "hot":
         cura +=
-          ((e.coefMatkPerSec ?? 0) * d.matk + (e.pctMaxHpPerSec ?? 0) * d.hp) *
+          ((e.coefMatkPerSec ?? 0) * d.healAtk +
+            (e.pctMaxHpPerSec ?? 0) * d.hp) *
           (e.durationMs / 1000);
         return;
       case "escudo":
-        escudo += (e.pctMaxHp ?? 0) * d.hp + (e.coefMatk ?? 0) * d.matk;
+        escudo += (e.pctMaxHp ?? 0) * d.hp + (e.coefMatk ?? 0) * d.healAtk;
         return;
       default:
         return;

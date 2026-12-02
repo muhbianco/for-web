@@ -34,6 +34,7 @@ import {
   affixRarityShift,
   armorFit,
   canWearWeight,
+  familySpecialText,
   generateItem,
   itemName,
   itemTooltip,
@@ -182,6 +183,10 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
       return t`Peso ${weightName(x.weight)}: sem penalidade para quem é desse peso ou mais pesado; a classe um peso abaixo veste (◐) com ${overweightText()}.`;
     return t`Todas as classes. Não refina; 1 afixo a mais.`;
   };
+
+  /** O que só essa família de arma faz (D79), como a dica do item mostra. */
+  const baseIdentity = (b: Base): string | null =>
+    b.base.slot === "arma" ? familySpecialText(FAMILIES[b.base.family]) : null;
 
   const groups = createMemo(() => [
     {
@@ -375,6 +380,9 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
                         <strong>{baseName(b)}</strong>
                         <Muted>{baseSub(b)}</Muted>
                       </CardTitle>
+                      <Show when={baseIdentity(b)}>
+                        <Muted>{baseIdentity(b)}</Muted>
+                      </Show>
                       <Muted>
                         {t`No jogo: ${itemName(comum())} · iL ${ilvl()}`}
                       </Muted>

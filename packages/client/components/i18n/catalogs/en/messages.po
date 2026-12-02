@@ -1979,8 +1979,16 @@ msgid "Atordoado"
 msgstr "Atordoado"
 
 #: components/space/game/gameText.ts
-msgid "ATQ"
-msgstr "ATQ"
+#~ msgid "ATQ"
+#~ msgstr "ATQ"
+
+#: components/space/game/gameText.ts
+msgid "ATQ (golpe)"
+msgstr "ATQ (golpe)"
+
+#: components/space/game/gameText.ts
+msgid "ATQ (skill)"
+msgstr "ATQ (skill)"
 
 #: components/space/Onboarding.tsx
 msgid "Atravesse a porta para entrar numa sala; saia por ela quando quiser."

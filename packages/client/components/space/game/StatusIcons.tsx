@@ -19,7 +19,7 @@ import { styled } from "styled-system/jsx";
 
 import { Symbol } from "@revolt/ui/components/utils/Symbol";
 
-import { mechanicName } from "./gameText";
+import { mechanicName, weaponSourceName } from "./gameText";
 import { num } from "./heroModel";
 import { skillIcon } from "./skillText";
 
@@ -154,7 +154,9 @@ export function statusViews(
             ? t`Atordoado`
             : st.k === "provocado"
               ? t`Provocado`
-              : (skill?.name ?? (st.k === "escudo" ? t`Escudo` : st.s));
+              : (skill?.name ??
+                weaponSourceName(st.s) ??
+                (st.k === "escudo" ? t`Escudo` : st.s));
     const icon =
       tone === "buff" && authorCls && skill
         ? skillIcon(authorCls, st.s)

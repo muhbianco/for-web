@@ -10,6 +10,7 @@ import { Symbol } from "@revolt/ui/components/utils/Symbol";
 import GainTab from "./GainTab";
 import { CLASS_ICON } from "./RunHud";
 import { AGGRO_SWITCH_PCT, type AggroLevel, aggroFill, aggroViews } from "./aggro";
+import { weaponSourceName } from "./gameText";
 import { gameFrame } from "./gameTheme";
 import { type GameLink, Grip, Tabs } from "./gameUi";
 import { num } from "./heroModel";
@@ -109,7 +110,7 @@ export default function RunMeter(props: {
             ? t`Ataque básico`
             : s === "pocao"
               ? t`Poção`
-              : (skillOf(cls, s)?.name ?? s),
+              : (skillOf(cls, s)?.name ?? weaponSourceName(s) ?? s),
         v,
         share: v / total,
       }));

@@ -15,7 +15,7 @@ import {
 } from "@muchat/space-core/game/ot/balance";
 
 import { familyName } from "./gameText";
-import { num, pct } from "./heroModel";
+import { num, pct, skillPower } from "./heroModel";
 
 /**
  * O que uma skill faz, em frases (pedido do dono, 25/11/2026: "não dá pra saber o que elas fazem,
@@ -45,13 +45,14 @@ function elementName(el: Element): string {
 
 /** O dano/cura de um coeficiente: ≈ número (com o herói) ou a fração do ATQ/MATQ. */
 function scaled(coef: number, el: Element, d: HeroStats | null): string {
-  if (d) return `≈ ${num(coef * (el === "magico" ? d.matk : d.atk))}`;
+  if (d) return `≈ ${num(coef * skillPower(d))}`;
   const p = pct(coef);
   return el === "magico" ? t`${p} do MATQ` : t`${p} do ATQ`;
 }
 
 function matkPart(coef: number, d: HeroStats | null): string {
-  if (d) return `≈ ${num(coef * d.matk)}`;
+  // A cura lê o `healAtk`: o MATQ, ou o maior entre ele e o ATQ de skill com o bastão (Harmonia).
+  if (d) return `≈ ${num(coef * d.healAtk)}`;
   const p = pct(coef);
   return t`${p} do MATQ`;
 }
@@ -197,11 +198,7 @@ export function effectLines(e: Effect, d: HeroStats | null): string[] {
           : t`Dano contínuo por ${dur}: ${per} de dano ${el} por segundo ${where}.`,
       );
       if (d) {
-        const total = num(
-          e.coefPerSec *
-            (e.element === "magico" ? d.matk : d.atk) *
-            (e.durationMs / 1000),
-        );
+        const total = num(e.coefPerSec * skillPower(d) * (e.durationMs / 1000));
         out.push(t`≈ ${total} no total, em cada inimigo atingido.`);
       }
       if (e.stacks && e.stacks > 1) {

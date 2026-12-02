@@ -112,6 +112,14 @@ export function statBlurb(s: Stat): string {
   }
 }
 
+/**
+ * O nome de uma fonte de dano que não é skill da classe: a identidade de arma que aparece sozinha no
+ * registro, no medidor e no ícone de efeito (D79: o sangramento do Talho do machado).
+ */
+export function weaponSourceName(s: string): string | undefined {
+  return s === "talho" ? t`Talho` : undefined;
+}
+
 export function derivedName(k: DerivedKey): string {
   switch (k) {
     case "hp":
@@ -119,7 +127,9 @@ export function derivedName(k: DerivedKey): string {
     case "mp":
       return t`Mana`;
     case "atk":
-      return t`ATQ`;
+      return t`ATQ (golpe)`;
+    case "skillAtk":
+      return t`ATQ (skill)`;
     case "matk":
       return t`MATQ`;
     case "def":
