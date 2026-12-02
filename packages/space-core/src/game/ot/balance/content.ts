@@ -350,8 +350,14 @@ export const FamilySchema = z.object({
   kind: z.enum(["melee", "ranged", "magic"]),
   /** Especiais da família (§9.2). */
   penetration: z.number().optional(),
+  /** +x no dano das skills de área (as que caem na sala inteira), golpe e DoT. */
   aoeBonus: z.number().optional(),
+  /**
+   * Cada golpe físico que acerta (ataque básico ou golpe de skill) tem esta chance de atordoar o
+   * alvo por `stunMs`. Como todo atordoamento, pega lacaio e elite; chefe nunca.
+   */
   stunChance: z.number().optional(),
+  stunMs: z.number().positive().optional(),
   healBonus: z.number().optional(),
   critMultBonus: z.number().optional(),
   critRatingMult: z.number().optional(),
@@ -404,6 +410,7 @@ export const FAMILIES: Record<FamilyId, FamilyDef> = {
     scale: "FOR",
     kind: "melee",
     stunChance: 0.05,
+    stunMs: 1000,
   },
   maca: {
     id: "maca",

@@ -692,6 +692,12 @@ export const BALANCE = {
     /** Aljava: +15% no ATQ da arma à distância; +100 de capacidade de munição. */
     quiverAtk: 0.15,
     quiverAmmoCapacity: 100,
+    /**
+     * Afixo "Resistência a efeitos" (§9.5; 02/12/2026): a Maldição, o Sangramento, o Veneno e o Drenar
+     * Mana do chefe duram esta fração a menos no herói que veste o afixo; a soma das peças para aqui.
+     * Colar e anel juntos chegam a ~24% (Lendário, rolagem no topo): o teto é só trava.
+     */
+    effectResCap: 0.5,
     /** Punhal (mão esquerda do Assassino, 27/11/2026): +15% no ATQ da arma corpo a corpo de 1 mão. */
     offDaggerAtk: 0.15,
     /**

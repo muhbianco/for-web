@@ -1,5 +1,5 @@
 import type { FighterInput } from "./combat/types.ts";
-import { CLASSES, FAMILIES } from "./content.ts";
+import { type AffixId, CLASSES, FAMILIES } from "./content.ts";
 import { type BalanceHero, UNARMED, heroDerived } from "./equipment.ts";
 import { type Balance, balance as gameBalance } from "./formulas.ts";
 import { legendaryMods } from "./items/legendary.ts";
@@ -25,6 +25,10 @@ export function heroFighter(
   const c = CLASSES[hero.cls];
   const fam = FAMILIES[hero.equipment.arma?.family ?? UNARMED];
   const d = heroDerived(hero, B);
+  const effectRes = Math.min(
+    B.cfg.items.effectResCap,
+    affixSum(hero, "effectResPct"),
+  );
   return {
     cls: hero.cls,
     role: c.role,
@@ -33,10 +37,25 @@ export function heroFighter(
     potencyRank: 1,
     lifesteal: c.trait.lifesteal ?? 0,
     blockBonus: c.trait.blockBonus ?? 0,
-    healBonus: (c.trait.healBonus ?? 0) + (fam.healBonus ?? 0) + healPct(hero),
+    healBonus:
+      (c.trait.healBonus ?? 0) +
+      (fam.healBonus ?? 0) +
+      affixSum(hero, "healPct"),
     hotBonus: c.trait.hotBonus ?? 0,
     poisonBonus: c.trait.poisonBonus ?? 0,
     magicAutoAttack: fam.magicAutoAttack ?? c.trait.magicAutoAttack ?? 0.6,
+    // Os especiais de arma que agem na luta (§9.2). Até o motor 28 o machado e o martelo traziam o
+    // número no conteúdo e ninguém lia.
+    ...(fam.aoeBonus ? { areaBonus: fam.aoeBonus } : {}),
+    ...(fam.stunChance
+      ? {
+          weaponStun: {
+            chance: fam.stunChance,
+            durationMs: fam.stunMs ?? 1000,
+          },
+        }
+      : {}),
+    ...(effectRes > 0 ? { effectRes } : {}),
     potions: opts.potions ?? {
       hp: R.potionHp(hero.level),
       mp: R.potionMp(hero.level),
@@ -46,10 +65,13 @@ export function heroFighter(
   };
 }
 
-/** Afixos de +% cura causada no equipamento. */
-function healPct(hero: BalanceHero): number {
+/**
+ * A soma de um afixo que age na luta e não nos derivados (+% de cura causada, +% de resistência a
+ * efeitos) em tudo o que o herói veste.
+ */
+function affixSum(hero: BalanceHero, id: AffixId): number {
   let n = 0;
   for (const it of Object.values(hero.equipment))
-    for (const a of it?.affixes ?? []) if (a.id === "healPct") n += a.value;
+    for (const a of it?.affixes ?? []) if (a.id === id) n += a.value;
   return n;
 }

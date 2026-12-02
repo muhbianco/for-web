@@ -20,6 +20,7 @@ import type {
   MechanicEvent,
   SkillDef,
   SkillHook,
+  Targeting,
 } from "./types.ts";
 import { FOE_BASE } from "./types.ts";
 
@@ -613,6 +614,12 @@ export function fight(
         if (x !== e && x.alive) h.threat[x.i]! += v * area;
   };
   const ratio = (h: Hero): number => h.hp / maxHp(h);
+  /**
+   * Afixo "Resistência a efeitos" (§9.5): × na duração dos efeitos negativos que o chefe põe no herói
+   * (Maldição, Sangramento, Veneno e Drenar Mana).
+   */
+  const effectTime = (h: Hero): number =>
+    1 - Math.min(1, Math.max(0, h.input.effectRes ?? 0));
 
   /** Chance: rola no aleatório; no esperado, acumula e dispara a cada 1 inteiro. */
   const proc = (h: Hero, key: string, chance: number): boolean => {
@@ -777,6 +784,22 @@ export function fight(
     if (!e.alive || isBoss(e)) return;
     e.stunnedUntil = Math.max(e.stunnedUntil, t + ms / 1000);
   };
+
+  /**
+   * O especial do martelo (§9.2): `hits` golpes físicos acertaram o inimigo; cada um tem a chance da
+   * arma de atordoá-lo. Golpe em chefe não conta (ele nunca é atordoado): não rola nem enche o
+   * acumulador do modo esperado.
+   */
+  const weaponStun = (h: Hero, e: Enemy, hits = 1) => {
+    const ws = h.input.weaponStun;
+    if (!ws || !e.alive || isBoss(e)) return;
+    const chance = 1 - Math.pow(1 - ws.chance, hits);
+    if (proc(h, "arma:atordoar", chance)) stun(e, ws.durationMs);
+  };
+
+  /** O especial do machado (§9.2): × no dano de um efeito que cai na sala inteira. */
+  const areaMult = (h: Hero, targets: Targeting | undefined): number =>
+    targets === "area" ? 1 + (h.input.areaBonus ?? 0) : 1;
 
   // -------------------------------------------------------------- inimigo → herói
 
@@ -1336,6 +1359,8 @@ export function fight(
     const critMult =
       buffOf(h, "multCritico") + h.ch.critMultBonus + (eff.critMult ?? 0);
     const below = (s.hooks ?? []).find((x) => x.on === "criticoAbaixo");
+    const area = areaMult(h, eff.targets);
+    const physical = eff.parts.some((p) => p.element === "fisico");
     let any = false;
     let enemiesHit = 0;
     for (const { x: target, scale } of damageTargets(eff, e)) {
@@ -1385,7 +1410,7 @@ export function fight(
           eff.vsFamilies.families.includes(x.input.family)
         )
           d *= eff.vsFamilies.mult;
-        d *= (1 + skillBonus(h, s, x)) * scale * (ctx.scale ?? 1);
+        d *= (1 + skillBonus(h, s, x)) * scale * (ctx.scale ?? 1) * area;
         any ||= landed;
         if (d <= 0 && !landed) {
           // Errou (Precisão × Fuga): só para a tela, sem sorteio (26/11/2026).
@@ -1403,7 +1428,11 @@ export function fight(
         dealtHere += dealt;
         if (s.threatMult)
           gainThreat(h, x, dealt * h.ch.threat * (s.threatMult - 1));
-        if (landed) onHit(h, s, x);
+        if (landed) {
+          onHit(h, s, x);
+          // No esperado, uma volta do laço vale os `hits` golpes de uma vez.
+          if (physical) weaponStun(h, x, loops === 1 ? hits : 1);
+        }
       }
       if (dealtHere > 0) enemiesHit++;
       ctx.dealt = (ctx.dealt ?? 0) + dealtHere;
@@ -1476,7 +1505,7 @@ export function fight(
             skill: true,
           }).value;
           if (eff.poison) per *= 1 + (h.input.poisonBonus ?? 0);
-          per *= 1 + skillBonus(h, s, x);
+          per *= (1 + skillBonus(h, s, x)) * areaMult(h, eff.targets);
           const key = `${s.id}:dot:${eff.element}:${eff.coefPerSec}`;
           const mine = h.dots.filter(
             (d) => d.key === key && d.enemy === x.i && d.until > t,
@@ -1947,7 +1976,7 @@ export function fight(
           for (const q of hit)
             q.debuffs.set(kind, {
               kind,
-              until: t + cu.maxSeconds,
+              until: t + cu.maxSeconds * effectTime(q),
               // A fase 2 vale no DoT como no golpe (o bruto; a fração do HP fica como era).
               value: raw ? cu.rawPerSecond! * dmg : (cu.pctPerSecond ?? 0),
               by: e.i,
@@ -1965,7 +1994,7 @@ export function fight(
             if (q.alive && CASTERS.has(q.input.cls))
               q.debuffs.set("drenar", {
                 kind: "drenar",
-                until: t + md.durationSeconds,
+                until: t + md.durationSeconds * effectTime(q),
                 value: md.pctPerSecond,
               });
           e.drainTimer += md.everySeconds;
@@ -2200,6 +2229,7 @@ export function fight(
             if (!r.landed)
               emit({ k: "golpe", a: who(h), b: FOE_BASE + e.i, v: 0, bl: "erro" });
             h.autoDamage += deal(h, e, r.value, { crit: r.crit ?? false });
+            if (r.landed && ch.kind !== "magic") weaponStun(h, e);
           }
           h.auto += 1 / ch.attacksPerSecond;
         }

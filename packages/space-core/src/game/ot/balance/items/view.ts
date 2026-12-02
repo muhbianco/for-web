@@ -1,6 +1,7 @@
 import {
   type AffixId,
   type ClassId,
+  type FamilyDef,
   type RarityId,
   AFFIXES,
   FAMILIES,
@@ -104,9 +105,35 @@ export function affixRangeText(
 
 function affixText(id: AffixId, value: number): string {
   const n = affixNumber(id, value);
-  return id === "cooldownPct"
-    ? `−${n} ${AFFIX_LABEL[id]}`
-    : `+${n} ${AFFIX_LABEL[id]}`;
+  if (id === "cooldownPct") return `−${n} ${AFFIX_LABEL[id]}`;
+  // O único afixo cujo nome não diz o que faz: a dica explica (02/12/2026, quando passou a valer).
+  if (id === "effectResPct")
+    return `+${n} ${AFFIX_LABEL[id]}: maldição, sangramento, veneno e dreno de mana duram menos`;
+  return `+${n} ${AFFIX_LABEL[id]}`;
+}
+
+/**
+ * O especial da família de arma (§9.2) como a dica do item mostra; `null` quando a família não tem.
+ * Até 02/12/2026 a dica não dizia nenhum deles (nem os que já valiam, como a lança).
+ */
+export function familySpecialText(f: FamilyDef): string | null {
+  const pct = (v: number) =>
+    `${String(Math.round(v * 1000) / 10).replace(".", ",")}%`;
+  const out: string[] = [];
+  if (f.penetration) out.push(`ignora ${pct(f.penetration)} da defesa do alvo`);
+  if (f.aoeBonus) out.push(`+${pct(f.aoeBonus)} de dano nas skills de área`);
+  if (f.stunChance) {
+    const secs = String((f.stunMs ?? 1000) / 1000).replace(".", ",");
+    out.push(
+      `cada golpe tem ${pct(f.stunChance)} de chance de atordoar lacaio ou elite por ${secs} s`,
+    );
+  }
+  if (f.healBonus) out.push(`+${pct(f.healBonus)} de cura causada`);
+  if (f.critMultBonus)
+    out.push(`+${pct(f.critMultBonus)} de multiplicador crítico`);
+  if (f.critRatingMult) out.push(`nota de crítico ×${f.critRatingMult}`);
+  if (f.cooldownCut) out.push(`−${pct(f.cooldownCut)} de recarga`);
+  return out.length > 0 ? out.join("; ") : null;
 }
 
 export function itemVisual(item: ItemInstance): ItemVisual {
@@ -151,6 +178,8 @@ export function itemTooltip(
       B.refineMult(item.refine, true) *
       (1 + supremePower(item));
     kind = `${f.name} (${f.hands === 2 ? "2 mãos" : "1 mão"}, ${f.aps.toFixed(2).replace(".", ",")} ataques/s, escala ${f.scale})`;
+    const special = familySpecialText(f);
+    if (special) kind += ` · ${special}`;
     if (f.atk > 0) base.push({ label: "ATQ", value: Math.round(wb * f.atk) });
     if (f.matk > 0)
       base.push({ label: "MATQ", value: Math.round(wb * f.matk) });

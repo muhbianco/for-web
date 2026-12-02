@@ -26,8 +26,11 @@ import { rewardsFor } from "./rewards.ts";
 /**
  * Versão das regras da corrida: a corrida gravada só tem os quadros refeitos pela semente se esta for a
  * mesma do início. Subir quando mudar fórmula, config ou motor (a v4 do jogo era a 15).
+ *
+ * 29 (02/12/2026): o machado (+10% nas skills de área), o martelo (5% de atordoar) e o afixo
+ * Resistência a efeitos passam a valer na luta (D74).
  */
-export const ENGINE_VERSION = 28;
+export const ENGINE_VERSION = 29;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

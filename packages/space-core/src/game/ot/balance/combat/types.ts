@@ -319,6 +319,18 @@ export interface FighterInput {
   poisonBonus?: number;
   /** Auto-ataque mágico (fração do MATQ) para armas mágicas. */
   magicAutoAttack?: number;
+  /** Especial do machado (§9.2): +x no dano das skills de área (sala inteira), golpe e DoT. */
+  areaBonus?: number;
+  /**
+   * Especial do martelo (§9.2): cada golpe físico que acerta (ataque básico ou golpe de skill) tem
+   * `chance` de atordoar o alvo por `durationMs`. Lacaio e elite; chefe nunca é atordoado.
+   */
+  weaponStun?: { chance: number; durationMs: number };
+  /**
+   * Afixo "Resistência a efeitos" (§9.5), somado e já no teto: os efeitos negativos que o chefe põe
+   * neste herói (Maldição, Sangramento, Veneno e Drenar Mana) duram esta fração a menos.
+   */
+  effectRes?: number;
   /**
    * Cura de cada poção e o estoque. Sem `hpStock`/`mpStock` o estoque é um só (o gabarito); com eles,
    * vida e mana têm cada uma o seu (o herói de verdade, Fase 8).
