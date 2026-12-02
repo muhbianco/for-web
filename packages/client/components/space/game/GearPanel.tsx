@@ -16,7 +16,13 @@ import { styled } from "styled-system/jsx";
 import { Search, searchText } from "./BankPanel";
 import { ItemCard, TouchHint } from "./ItemCard";
 import { ItemTip } from "./ItemTip";
-import { rarityName, sizeName, slotName } from "./gameText";
+import {
+  ammoName,
+  ammoWarnText,
+  rarityName,
+  sizeName,
+  slotName,
+} from "./gameText";
 import { RARITY } from "./gameTheme";
 import {
   type GameLink,
@@ -32,12 +38,15 @@ import {
 } from "./gameUi";
 import {
   type BagMark,
+  ammoOptions,
+  ammoState,
   autoPlan,
   bagMarks,
   beltOptions,
   equippedIn,
   findItem,
   num,
+  pct,
 } from "./heroModel";
 
 /** Um item da prévia do "escolher o melhor": o detalhe ao parar em cima ou no foco (Tab). */
@@ -558,6 +567,41 @@ function Belt(props: { link: GameLink; state: RpgHeroState }) {
       <Muted>
         {t`Os três tamanhos curam o mesmo por segundo: a grande cura mais de uma vez, mas demora mais para a próxima.`}
       </Muted>
+      {/* D75: a munição em uso, escolhida como o tamanho da poção. Só com arco ou besta na mão. */}
+      <Show when={ammoState(h()).ranged}>
+        <Panel data-ammo="">
+          <strong>{t`Munição`}</strong>
+          <Sizes role="radiogroup" aria-label={t`Munição em uso`}>
+            <For each={ammoOptions(h())}>
+              {(o) => (
+                <SizeBtn
+                  type="button"
+                  role="radio"
+                  aria-checked={o.inUse}
+                  disabled={cmd.busy() || o.stock === 0}
+                  onClick={() =>
+                    !o.inUse && void cmd.run("rpg.ammo", { grade: o.grade })
+                  }
+                >
+                  <span>{ammoName(o.grade)}</span>
+                  <strong data-zero={o.stock === 0 ? "" : undefined}>
+                    ×{num(o.stock)}
+                  </strong>
+                  <small>
+                    {o.bonus > 0 ? t`+${pct(o.bonus)} de ATQ` : t`sem bônus`}
+                  </small>
+                </SizeBtn>
+              )}
+            </For>
+          </Sizes>
+          <Show when={ammoWarnText(ammoState(h()))}>
+            {(msg) => <Warn role="note">{msg()}</Warn>}
+          </Show>
+          <Muted>
+            {t`Gasta 1 por ataque básico (as habilidades não gastam). Acabando a que está em uso, entra a mais barata que você tiver.`}
+          </Muted>
+        </Panel>
+      </Show>
       <Notice error={cmd.error()} />
     </Section>
   );

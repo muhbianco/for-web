@@ -11,6 +11,7 @@ import {
 import { useLingui } from "@lingui/solid/macro";
 import type { RunState } from "@muchat/space-client";
 import {
+  type HeroV5,
   type OwnedItem,
   type RpgHeroState,
   type RpgLobbyView,
@@ -25,10 +26,11 @@ import { styled } from "styled-system/jsx";
 import { Symbol } from "@revolt/ui/components/utils/Symbol";
 
 import { ItemTip } from "./ItemTip";
-import { CLASS_ICON, FLASK_SIZE, Flask, RunHud } from "./RunHud";
+import { Arrow, CLASS_ICON, FLASK_SIZE, Flask, RunHud } from "./RunHud";
 import { RunScene } from "./RunScene";
 import { StatusIcons } from "./StatusIcons";
 import {
+  ammoWarnText,
   kindName,
   mechanicHint,
   mechanicName,
@@ -36,7 +38,7 @@ import {
   slotName,
 } from "./gameText";
 import { type GameLink, Gold, Grip, ItemIcon, useCommands } from "./gameUi";
-import { BOSS_ARCHETYPES, bagMarks, gold, num } from "./heroModel";
+import { BOSS_ARCHETYPES, ammoState, bagMarks, gold, num } from "./heroModel";
 import {
   dungeonName,
   loopStopText,
@@ -104,6 +106,11 @@ export default function RunPanel(props: {
   const st = () => props.state;
   const run = () => st().run;
   const frame = () => st().frame;
+  /** D75: a munição que resta ao herói `i` (o quadro traz o número do segundo). */
+  const ammoLeftOf = (i: number, start: number) => {
+    const am = frame()?.am?.[i];
+    return am !== undefined && am >= 0 ? am : start;
+  };
   const end = () => st().end;
   const room = () => frame()?.st ?? 0;
   const dg = () => dungeonById(run().dungeon);
@@ -295,6 +302,18 @@ export default function RunPanel(props: {
                 <Flask kind="mp" size={FLASK_SIZE[m.belt.mp]} px={14} />
                 {num(st().potions[i()]?.mp ?? 0)}
               </span>
+              {/* D75: a munição de quem largou de arco ou besta (o quadro traz o que resta). */}
+              <Show when={m.ammo !== undefined}>
+                <span
+                  title={t`Munição: ${num(ammoLeftOf(i(), m.ammo ?? 0))}`}
+                  data-empty={
+                    ammoLeftOf(i(), m.ammo ?? 0) <= 0 ? "" : undefined
+                  }
+                >
+                  <Arrow px={12} />
+                  {num(ammoLeftOf(i(), m.ammo ?? 0))}
+                </span>
+              </Show>
             </Pots>
             <Show when={!end()}>
               <StatusIcons
@@ -665,6 +684,7 @@ export default function RunPanel(props: {
               myId={props.myId}
               link={props.link}
               serverNow={props.serverNow ?? Date.now}
+              hero={props.hero?.hero ?? null}
             />
           )}
         </Show>
@@ -924,6 +944,8 @@ export function StartOverlay(props: {
   myId: string | null;
   link: GameLink;
   serverNow: () => number;
+  /** O herói de quem joga: a largada avisa se a munição dele não cobre a corrida (D75). */
+  hero?: HeroV5 | null;
 }) {
   const { t } = useLingui();
   const cmd = useCommands(() => props.link);
@@ -968,6 +990,9 @@ export function StartOverlay(props: {
                 <small>{t`Você está com a janela aberta: feche quando terminar.`}</small>
               </Show>
             </Show>
+            <Show when={props.hero && ammoWarnText(ammoState(props.hero))}>
+              {(msg) => <small data-warn="">⚠ {msg()}</small>}
+            </Show>
             <Show when={leader()}>
               <Pill
                 type="button"
@@ -998,6 +1023,8 @@ export function RunStage(props: {
   myId: string | null;
   link: GameLink;
   serverNow: () => number;
+  /** O herói de quem joga (o aviso de munição da largada). */
+  hero?: HeroV5 | null;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -1064,6 +1091,7 @@ export function RunStage(props: {
           myId={props.myId}
           link={props.link}
           serverNow={props.serverNow}
+          hero={props.hero ?? null}
         />
       </Screen>
     </Panel>
@@ -1310,11 +1338,14 @@ const Mate = styled("div", {
 const Pots = styled("div", {
   base: {
     display: "flex",
-    gap: "10px",
+    // D75: com a munição na linha, um estoque grande quebra para baixo em vez de estourar o cartão.
+    flexWrap: "wrap",
+    gap: "2px 10px",
     fontSize: "0.68rem",
     fontVariantNumeric: "tabular-nums",
     opacity: 0.9,
     "& > span": { display: "inline-flex", alignItems: "center", gap: "3px" },
+    "& > span[data-empty]": { color: "#ff8a7a" },
   },
 });
 
@@ -1500,6 +1531,7 @@ const Box = styled("div", {
     "& > strong": { fontSize: "1rem" },
     "& > em": { fontStyle: "normal", fontSize: "0.8rem", color: "#d8ceb9" },
     "& > small": { fontSize: "0.78rem", color: "#c4b8a2" },
+    "& > small[data-warn]": { color: "#ffcf8a", maxWidth: "34ch" },
     "& > ul": {
       listStyle: "none",
       margin: "2px 0",

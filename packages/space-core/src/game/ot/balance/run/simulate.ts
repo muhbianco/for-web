@@ -29,8 +29,12 @@ import { rewardsFor } from "./rewards.ts";
  *
  * 29 (02/12/2026): o machado (+10% nas skills de área), o martelo (5% de atordoar) e o afixo
  * Resistência a efeitos passam a valer na luta (D74).
+ *
+ * 30 (02/12/2026, D75): a munição entra na luta com estoque (1 por ataque básico de arco ou besta; sem
+ * nenhuma, tiro improvisado); a "+% de cura causada" alcança as curas em % da vida; o acúmulo de cura
+ * contínua é por quem lança e sai do traço do druida; Necrose 5/5 dura +3 s.
  */
-export const ENGINE_VERSION = 29;
+export const ENGINE_VERSION = 30;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

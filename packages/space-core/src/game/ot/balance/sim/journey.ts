@@ -1,4 +1,5 @@
 import { Rng } from "../../../rng.ts";
+import { ammoSum, ammoTotal } from "../ammo.ts";
 import { randomSource } from "../combat/fight.ts";
 import type { FighterInput } from "../combat/types.ts";
 import { type ClassId, ARMOR_SLOTS, CLASSES } from "../content.ts";
@@ -9,6 +10,7 @@ import {
   type OwnedItem,
   applyRun,
   autoEquipBag,
+  buyAmmo,
   buyPotions,
   createHero,
   evolveTier,
@@ -17,10 +19,11 @@ import {
   refineItem,
   sellItem,
   spendSkillPoint,
+  usesAmmo,
 } from "../hero.ts";
 import { jobXpOf } from "../items/legendary.ts";
 import { createMonsters } from "../monsters/generate.ts";
-import { potionPrice } from "../npcs/merchant.ts";
+import { ammoPackPrice, potionPrice } from "../npcs/merchant.ts";
 import { runLoot } from "../run/loot.ts";
 import { runRewards } from "../run/rewards.ts";
 import { simulateRun } from "../run/simulate.ts";
@@ -74,12 +77,19 @@ export interface JourneyResult {
   stuckAt: number | null;
   /** Ouro em poções / ouro ganho, na jornada toda. */
   potionShare: number;
+  /** Ouro em munição / ouro ganho (só quem usa arco ou besta; D75). */
+  ammoShare: number;
+  /** Corridas em que a munição acabou no meio (o resto foi tiro improvisado). */
+  ammoDry: number;
   marks: JourneyLevelMark[];
   /** O herói no fim (onde chegou ou empacou), para medir a corrida que travou. */
   hero: HeroV5;
 }
 
 const MARKS = [10, 20, 30, 40, 50, 70, 100, 150, 200];
+
+/** Quanta munição o jogador da jornada mantém (D75): cobre a corrida mais longa medida, com folga. */
+const AMMO_KEEP = 500;
 
 /** A Caçada (ou Masmorra) mais alta em que o herói pode entrar (a partir de R − 5, D14). */
 function pickDungeon(
@@ -210,6 +220,8 @@ export function simulateJourney(
   let streak = 0;
   let earned = 0;
   let spentOnPotions = 0;
+  let spentOnAmmo = 0;
+  let ammoDry = 0;
   let stuckAt: number | null = null;
   let cautiousUntil = 0;
   /** O nível em que bateu na parede e foi para a Caçada de baixo (`retreatAfter`). */
@@ -276,6 +288,8 @@ export function simulateJourney(
       hp: r.rooms.reduce((a, x) => a + x.heroes[0]!.hpPotions, 0),
       mp: r.rooms.reduce((a, x) => a + x.heroes[0]!.mpPotions, 0),
     };
+    // D75: cada ataque básico de arco ou besta gastou 1 munição do estoque.
+    const ammoSpent = ammoSum(r.rooms.map((x) => x.heroes[0]!.ammoUsed));
     const applied = applyRun(
       h,
       {
@@ -286,10 +300,12 @@ export function simulateJourney(
         ores: loot.ores[0] ?? {},
         stones: loot.protectionStones[0] ?? 0,
         potionsUsed,
-        ammoUsed: 0,
+        ammoUsed: ammoTotal(ammoSpent),
+        ammoSpent,
       },
       B,
     );
+    if (usesAmmo(h) && ammoTotal(ammoSpent) >= ammoTotal(h.ammo)) ammoDry++;
     if (applied.ok) h = applied.hero;
     earned += rw.gold;
     // Veste o melhor e vende o resto (o +7 fica).
@@ -301,6 +317,21 @@ export function simulateJourney(
         if (s.ok) h = s.hero;
       }
     h = refine(h, roll, B);
+    // Repõe a munição comum (D75): pacotes até ter `AMMO_KEEP`, antes das poções (é o mais barato).
+    if (usesAmmo(h)) {
+      const pack = ammoPackPrice("comum", h.level, B);
+      const want = Math.ceil(
+        Math.max(0, AMMO_KEEP - ammoTotal(h.ammo)) / pack.units,
+      );
+      const can = Math.min(want, Math.floor(h.gold / Math.max(1, pack.gold)));
+      if (can > 0) {
+        const b = buyAmmo(h, "comum", can, B);
+        if (b.ok) {
+          h = b.hero;
+          spentOnAmmo += b.cost;
+        }
+      }
+    }
     // Repõe as poções pequenas até 100 de cada, com o ouro que tiver.
     for (const kind of ["hp", "mp"] as const) {
       const want = 100 - h.potions[kind].pequena;
@@ -338,6 +369,8 @@ export function simulateJourney(
     losses,
     stuckAt,
     potionShare: earned > 0 ? spentOnPotions / earned : 0,
+    ammoShare: earned > 0 ? spentOnAmmo / earned : 0,
+    ammoDry,
     marks,
     hero: h,
   };

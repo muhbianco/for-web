@@ -13,6 +13,8 @@ import {
   type RunResult,
   CHEST_ITEM_TTL_MS,
   CHEST_SLOTS,
+  ammoSum,
+  ammoTotal,
   applyRun,
   autoEquipBag,
   chestNeedsConfirm,
@@ -46,6 +48,7 @@ import {
   runRewards,
   sellItem,
   sellItems,
+  setAmmo,
   setBelt,
   setSkillAi,
   setSkillSlots,
@@ -56,6 +59,7 @@ import {
   stopDojo,
   switchClass,
   unequipItem,
+  usesAmmo,
   vaultMoveMany,
   withCleared,
 } from "@muchat/space-core/game/ot/balance";
@@ -371,6 +375,8 @@ export class LabServer implements TvLink {
           re,
           setBelt(h, d.kind as "hp" | "mp", d.size as never),
         );
+      case "rpg.ammo":
+        return this.apply(re, setAmmo(h, d.grade as never));
       case "rpg.shop.buy": {
         const b = d.buy as Record<string, unknown>;
         if (b.kind === "pocao")
@@ -762,6 +768,8 @@ export class LabServer implements TvLink {
           supplies: x.supplies,
           belt: x.belt,
           potions: { hp: x.potions.hp[x.belt.hp], mp: x.potions.mp[x.belt.mp] },
+          // Como o servidor (D75): a munição da largada de quem atira de arco ou besta.
+          ...(usesAmmo(x) ? { ammo: ammoTotal(x.ammo) } : {}),
         };
       }),
     };
@@ -836,6 +844,9 @@ export class LabServer implements TvLink {
       res,
       seeded(5),
     );
+    // Como o servidor (D75): o que a luta tirou do estoque, por tipo.
+    const spentAmmo = (i: number) =>
+      ammoSum(res.rooms.map((r) => r.heroes[i]?.ammoUsed));
     const end: RpgRunEndView = {
       outcome: res.outcome,
       members: view.members.map((m, i) => {
@@ -866,7 +877,7 @@ export class LabServer implements TvLink {
               m.potions.mp - (res.heroes[i]?.mpPots ?? m.potions.mp),
             ),
           },
-          ammo_used: 0,
+          ammo_used: ammoTotal(spentAmmo(i)),
           levels_gained: 0,
           jobs_gained: 0,
         };
@@ -884,7 +895,8 @@ export class LabServer implements TvLink {
         ores: mine.reward.ores,
         stones: mine.reward.stones,
         potionsUsed: mine.potions_used,
-        ammoUsed: 0,
+        ammoUsed: mine.ammo_used,
+        ammoSpent: spentAmmo(meIdx),
       });
       if (r.ok) {
         hero = r.hero;

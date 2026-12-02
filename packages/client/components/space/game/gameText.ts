@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import type {
+  AmmoGrade,
   ArchetypeKey,
   ClassId,
   Condition,
@@ -16,7 +17,7 @@ import type {
 
 import { balance as B } from "@muchat/space-core/game/ot/balance";
 
-import type { DerivedKey } from "./heroModel";
+import type { AmmoState, DerivedKey } from "./heroModel";
 
 /**
  * Os textos das telas do Idle Hunt v5 (macro `t` de @lingui/core, extraído pelo `lingui extract`;
@@ -144,6 +145,19 @@ export function rarityName(r: RarityId): string {
 
 export function sizeName(s: PotionSize): string {
   return s === "pequena" ? t`Pequena` : s === "media" ? t`Média` : t`Grande`;
+}
+
+export function ammoName(g: AmmoGrade): string {
+  return g === "comum" ? t`Comum` : g === "afiada" ? t`Afiada` : t`Rúnica`;
+}
+
+/** O aviso de munição da ficha, do Mercador e da largada (D75); null quando não há o que avisar. */
+export function ammoWarnText(a: AmmoState): string | null {
+  if (!a.ranged || a.level === "ok") return null;
+  const loss = Math.round(a.improvisedLoss * 100);
+  return a.level === "sem"
+    ? t`Sem munição: o tiro sai improvisado, com ${loss}% a menos de ATQ. Compre no Mercador.`
+    : t`Munição baixa: ${a.total} para uma corrida que pode gastar ${a.need}. Acabando, o tiro sai improvisado (${loss}% a menos de ATQ).`;
 }
 
 export function weightName(w: string): string {

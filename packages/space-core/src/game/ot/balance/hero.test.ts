@@ -595,7 +595,7 @@ test("um herói por classe (28/11/2026): nível, ouro, mochila e cofre são da c
   // O caçador novo ganha flechas quando a conta não tem nenhuma.
   assert.equal(
     ok(switchClass({ ...m, ammo: {} }, "cacador", id)).hero.ammo.comum,
-    100,
+    500,
   );
   // Com o "escolher o melhor" ligado, a classe nova passa pela escolha da mochila; nada se perde.
   const better = own({ slot: "anel" }, 40, "epico");

@@ -1,4 +1,5 @@
 import {
+  type AmmoGrade,
   type ArchetypeKey,
   type ClassId,
   type Effect,
@@ -14,6 +15,10 @@ import {
   type SkillDef,
   type Stat,
   type Tier,
+  AMMO_BY_PRICE,
+  AMMO_GRADES,
+  ammoInUse,
+  ammoTotal,
   AUTO_SLOTS,
   autoEquipBag,
   balance as B,
@@ -49,6 +54,7 @@ import {
   SKILLS_BY_CLASS,
   spendPoint,
   treeCapacity,
+  usesAmmo,
 } from "@muchat/space-core/game/ot/balance";
 
 /**
@@ -368,6 +374,65 @@ export function beltOptions(h: HeroV5, kind: "hp" | "mp"): BeltOption[] {
       equipped: h.belt[kind] === size,
     };
   });
+}
+
+// ------------------------------------------------------------ munição (D75)
+
+export interface AmmoOption {
+  grade: AmmoGrade;
+  stock: number;
+  /** O a mais no ATQ da arma (0; 0,04; 0,09). */
+  bonus: number;
+  /** A que sai no primeiro tiro (a escolhida, ou a mais barata que há). */
+  inUse: boolean;
+}
+
+/** As três munições, da mais barata para a mais cara, com a que está em uso. */
+export function ammoOptions(h: HeroV5): AmmoOption[] {
+  const now = ammoInUse(h.ammo, h.ammoInUse);
+  return AMMO_BY_PRICE.map((grade) => ({
+    grade,
+    stock: Math.floor(h.ammo[grade] ?? 0),
+    bonus: AMMO_GRADES[grade],
+    inUse: grade === now,
+  }));
+}
+
+/**
+ * Quantos segundos de tiro o aviso de "munição baixa" cobre. A corrida gasta 1 por ataque básico e
+ * os ataques por segundo da ficha vezes a duração dão o total; a mais longa medida foi a Masmorra do
+ * 490 em grupo, 205 s (02/12/2026). Com folga.
+ */
+const AMMO_RUN_SECONDS = 240;
+
+export interface AmmoState {
+  /** O herói está de arco ou besta. */
+  ranged: boolean;
+  total: number;
+  /** Ataques básicos de uma corrida longa. */
+  need: number;
+  /** "sem": nenhuma (tiro improvisado); "pouca": pode acabar no meio da corrida. */
+  level: "ok" | "pouca" | "sem";
+  /** Quanto do ATQ da ficha o tiro improvisado perde, em fração. */
+  improvisedLoss: number;
+}
+
+/** A munição do herói diante de uma corrida: dá, pode faltar ou não tem. */
+export function ammoState(h: HeroV5): AmmoState {
+  const total = ammoTotal(h.ammo);
+  if (!usesAmmo(h))
+    return { ranged: false, total, need: 0, level: "ok", improvisedLoss: 0 };
+  const bh = balanceHero(h);
+  const withArrows = heroDerived({ ...bh, ammo: undefined });
+  const improvised = heroDerived({ ...bh, ammo: "nenhuma" });
+  const need = Math.ceil(withArrows.attacksPerSecond * AMMO_RUN_SECONDS);
+  return {
+    ranged: true,
+    total,
+    need,
+    level: total <= 0 ? "sem" : total < need ? "pouca" : "ok",
+    improvisedLoss: 1 - improvised.atk / withArrows.atk,
+  };
 }
 
 // ------------------------------------------------------------ skills (§7)

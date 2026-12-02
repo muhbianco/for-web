@@ -478,9 +478,12 @@ export const ASSASSINO: SkillContent[] = [
         "necrose",
         "Necrose",
         4,
-        "+4% (máx. +20%). No 5/5, o veneno acumula 2×.",
+        "+4% (máx. +20%). No 5/5, o veneno dura +3 s e acumula 2×.",
         [potencia([1], 0.04)],
-        [valor(1, "stacks", 2)],
+        // D75: os +3 s são o que faz o 2× valer com a recarga cheia (6 s de recarga e 6 s de veneno
+        // nunca davam dois venenos juntos, e o 5º ponto rendia só os +4%). Com 9 s ficam 1,5 venenos
+        // em média; o corte de recarga leva a 2.
+        [valor(1, "stacks", 2), duracao([1], 3000)],
       ),
     ],
   },

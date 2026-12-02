@@ -1556,6 +1556,7 @@ function ServerSpace(props: { serverId: string }) {
                   myId={client().user?.id ?? null}
                   link={view()!}
                   serverNow={serverNow}
+                  hero={ui()?.rpg?.hero?.hero ?? null}
                   onClose={() => {
                     view()?.closeStage();
                     host?.focus();
@@ -1572,6 +1573,7 @@ function ServerSpace(props: { serverId: string }) {
                   lobby={l()}
                   run={myRun()}
                   myId={client().user?.id ?? null}
+                  hero={ui()?.rpg?.hero?.hero ?? null}
                   serverNow={serverNow}
                   compact={
                     !!ui()?.runOpen || (!!ui()?.stageOpen && !!l().pending)

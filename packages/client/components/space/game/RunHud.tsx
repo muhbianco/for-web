@@ -42,6 +42,13 @@ export function RunHud(props: {
   const mp = () => props.frame.m[props.index] ?? 0;
   const dead = () => hp() <= 0;
   const supplies = () => props.member.supplies;
+  /** D75: a munição que resta (só quem largou de arco ou besta); o quadro traz o número do segundo. */
+  const ammoLeft = () => {
+    const start = props.member.ammo;
+    if (start === undefined) return null;
+    const am = props.frame.am?.[props.index];
+    return am !== undefined && am >= 0 ? am : start;
+  };
   return (
     <HudBox>
       <Hud
@@ -84,14 +91,19 @@ export function RunHud(props: {
           />
         </Center>
         <Side data-side="mana">
-          <Belt
-            kind="mp"
-            size={props.member.belt.mp}
-            level={props.member.level}
-            count={props.state.potions[props.index]?.mp ?? 0}
-            drankAt={props.state.drank[props.index]?.mp ?? -1}
-            nowS={props.frame.s}
-          />
+          <Stack>
+            <Belt
+              kind="mp"
+              size={props.member.belt.mp}
+              level={props.member.level}
+              count={props.state.potions[props.index]?.mp ?? 0}
+              drankAt={props.state.drank[props.index]?.mp ?? -1}
+              nowS={props.frame.s}
+            />
+            <Show when={ammoLeft() !== null}>
+              <Quiver left={ammoLeft()!} start={props.member.ammo ?? 0} />
+            </Show>
+          </Stack>
           <Orb
             kind="mana"
             name={props.member.name}
@@ -344,6 +356,54 @@ function Belt(props: {
         <Secs data-small="">{Math.ceil(left() / 1000)}</Secs>
       </Show>
     </Vial>
+  );
+}
+
+/** A munição do arco e da besta (D75): quantas restam; zerada, o tiro sai improvisado. */
+function Quiver(props: { left: number; start: number }) {
+  const { t } = useLingui();
+  const label = () =>
+    props.left > 0
+      ? t`Munição: ${num(props.left)} de ${num(props.start)}`
+      : t`Sem munição: tiro improvisado`;
+  return (
+    <AmmoChip
+      data-empty={props.left <= 0 ? "" : undefined}
+      role="img"
+      aria-label={label()}
+      title={label()}
+    >
+      <Arrow px={14} />
+      <strong>{num(props.left)}</strong>
+    </AmmoChip>
+  );
+}
+
+/** Uma flecha desenhada (o contador de munição). */
+export function Arrow(props: { px: number }) {
+  return (
+    <svg
+      width={props.px}
+      height={props.px}
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+    >
+      <path
+        d="M3 13 L11.5 4.5"
+        stroke="#d9c8a0"
+        stroke-width="1.6"
+        stroke-linecap="round"
+        fill="none"
+      />
+      <path d="M8.6 3 H13 V7.4 Z" fill="#f0e9d8" />
+      <path
+        d="M3 13 V10.2 M3 13 H5.8"
+        stroke="#9fb4c8"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        fill="none"
+      />
+    </svg>
   );
 }
 
@@ -757,6 +817,33 @@ const Vial = styled("div", {
     "&[data-empty]": { opacity: 0.45, boxShadow: "inset 0 0 0 1px #ff8a7a" },
     "&[data-cast]": {
       boxShadow: "inset 0 0 0 2px #fff, 0 0 8px rgba(255, 255, 255, 0.8)",
+    },
+  },
+});
+
+/** O cinto de mana e, embaixo, a munição de quem usa arco ou besta. */
+const Stack = styled("div", {
+  base: { display: "flex", flexDirection: "column", gap: "4px" },
+});
+
+const AmmoChip = styled("div", {
+  base: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "4px",
+    minHeight: "20px",
+    padding: "1px 6px",
+    borderRadius: "8px",
+    background: "rgba(255, 255, 255, 0.07)",
+    boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.14)",
+    fontSize: "0.78rem",
+    fontVariantNumeric: "tabular-nums",
+    lineHeight: 1,
+    "& > strong": { fontWeight: 800 },
+    "&[data-empty]": {
+      color: "#ff8a7a",
+      boxShadow: "inset 0 0 0 1px #ff8a7a",
     },
   },
 });

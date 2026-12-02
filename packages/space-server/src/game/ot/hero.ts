@@ -263,6 +263,9 @@ export function markRun(
   return yes;
 }
 
+/** O que o herói gastou na corrida (o que entra mesmo sem recompensa, para quem sai no meio). */
+export type RunSpent = Pick<RunSpoils, "potionsUsed" | "ammoUsed" | "ammoSpent">;
+
 export interface SettledHero {
   /** Itens que ficaram para trás (só quando o documento do herói não comporta mais; ver o serviço). */
   left: OwnedItem[];
@@ -278,7 +281,7 @@ export function settleRunHero(
   d: RpgHeroDoc,
   runId: string,
   spoils: RunSpoils | null,
-  spent: { potionsUsed: { hp: number; mp: number }; ammoUsed: number },
+  spent: RunSpent,
 ): { ok: true; settled: SettledHero } | { ok: false; reason: string } {
   if (d.run?.id !== runId) return { ok: false, reason: "no_run" };
   const s: RunSpoils = spoils ?? {
@@ -290,6 +293,7 @@ export function settleRunHero(
     stones: 0,
     potionsUsed: spent.potionsUsed,
     ammoUsed: spent.ammoUsed,
+    ...(spent.ammoSpent ? { ammoSpent: spent.ammoSpent } : {}),
   };
   // A classe que correu recebe o job (um herói por classe, 28/11/2026); nível, ouro e itens são da conta.
   let settled: SettledHero = { left: [], levelsGained: 0, jobsGained: 0 };
@@ -321,7 +325,10 @@ export function settleRunFitting(
   | { ok: true; settled: SettledHero; dropped: OwnedItem[] }
   | { ok: false; reason: string } {
   const before = { hero: d.hero, run: d.run };
-  const spent = spoils ?? { potionsUsed: { hp: 0, mp: 0 }, ammoUsed: 0 };
+  const spent: RunSpent = spoils ?? {
+    potionsUsed: { hp: 0, mp: 0 },
+    ammoUsed: 0,
+  };
   const r = settleRunHero(d, runId, spoils, spent);
   if (!r.ok || !spoils || spoils.items.length === 0) return r.ok ? { ...r, dropped: [] } : r;
   if (rpgDocBytes(d) <= maxBytes - 1024) return { ...r, dropped: [] };

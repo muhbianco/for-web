@@ -32,6 +32,7 @@ test("os comandos novos passam com os dados certos", () => {
     ["rpg.unequip", { slot: "elmo" }],
     ["rpg.autoequip", { apply: true }],
     ["rpg.belt", { kind: "hp", size: "grande" }],
+    ["rpg.ammo", { grade: "runica" }],
     ["rpg.supplies", { hp: 0.5, mp: 0.3 }],
     [
       "rpg.shop.buy",
@@ -86,6 +87,8 @@ test("dados errados e comandos antigos são recusados; o que não é rpg. passa 
     ["rpg.skill.ai", { skill: "curar", conditions: [] }],
     ["rpg.skill.ai", { skill: "curar", conditions: [{ kind: "qualquer" }] }],
     ["rpg.belt", { kind: "hp", size: "enorme" }],
+    ["rpg.ammo", { grade: "dourada" }],
+    ["rpg.ammo", { grade: "comum", count: 5 }],
     [
       "rpg.shop.buy",
       { npc: "m", buy: { kind: "pocao", type: "hp", size: "media", count: 0 } },

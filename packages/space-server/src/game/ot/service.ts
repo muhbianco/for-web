@@ -25,7 +25,6 @@ import {
   type RunResult,
   type RunSpoils,
   ENGINE_VERSION,
-  FAMILIES,
   GAIN_MAX_RUNS,
   Rng,
   autoEquipBag,
@@ -57,12 +56,16 @@ import {
   forgeSupreme,
   isWorn,
   jobXpOf,
+  ammoSpend,
+  ammoSum,
+  ammoTotal,
   respecAttributes,
   respecSkills,
   runLoot,
   runRewards,
   sellItem,
   sellItems,
+  setAmmo,
   setBelt,
   setSkillAi,
   setSkillSlots,
@@ -70,6 +73,7 @@ import {
   spendSkillPoint,
   switchClass,
   unequipItem,
+  usesAmmo,
   vaultMoveMany,
   balance as gameBalance,
 } from "@muchat/space-core/game/ot/balance";
@@ -94,6 +98,7 @@ import {
 } from "./chest.ts";
 import {
   type RpgHeroDoc,
+  type RunSpent,
   type RpgOutcome,
   type RpgTransfer,
   CHEST_PREFIX,
@@ -281,31 +286,44 @@ function apply<E extends string>(d: RpgHeroDoc, r: HeroResult<E>): RpgOutcome {
   return { ok: true };
 }
 
-/** Poções e munição que o herói gastou até o segundo `sec` (para quem sai no meio). */
-/** O herói usa arma de distância (gasta munição a cada ataque básico). */
-function ranged(h: HeroV5): boolean {
-  return (
-    !!h.equipment.arma && FAMILIES[h.equipment.arma.family].kind === "ranged"
-  );
-}
-
+/**
+ * Poções e munição que o herói gastou até o segundo `sec` (para quem sai no meio). A munição sai do
+ * que o quadro diz que resta (`am`, D75): o estoque da largada menos isso, repartido na ordem em que
+ * o herói atira. Sem os quadros (a corrida que não pôde ser refeita depois de um restart), nada.
+ */
 function spentUntil(
   frames: RunFrame[] | null,
   member: number,
   sec: number,
   hero: HeroV5,
-): { potionsUsed: { hp: number; mp: number }; ammoUsed: number } {
+): RunSpent {
   let hp = 0;
   let mp = 0;
-  let autos = 0;
+  let left: number | null = null;
   for (const f of frames ?? []) {
     if (f.s > sec) break;
-    for (const e of f.e) {
+    for (const e of f.e)
       if (e.k === "pocao" && e.a === member) e.mana ? mp++ : hp++;
-      if (e.k === "golpe" && e.a === member) autos++;
-    }
+    const am = f.am?.[member];
+    if (am !== undefined && am >= 0) left = am;
   }
-  return { potionsUsed: { hp, mp }, ammoUsed: ranged(hero) ? autos : 0 };
+  const shots =
+    left === null ? 0 : Math.max(0, ammoTotal(hero.ammo) - left);
+  const ammoSpent = ammoSpend(hero.ammo, hero.ammoInUse, shots).spent;
+  return {
+    potionsUsed: { hp, mp },
+    ammoUsed: ammoTotal(ammoSpent),
+    ammoSpent,
+  };
+}
+
+/** A munição que o herói `i` gastou na corrida inteira: o total e por tipo. */
+function ammoSpentIn(
+  result: RunResult,
+  i: number,
+): Pick<RunSpoils, "ammoUsed" | "ammoSpent"> {
+  const ammoSpent = ammoSum(result.rooms.map((r) => r.heroes[i]?.ammoUsed));
+  return { ammoUsed: ammoTotal(ammoSpent), ammoSpent };
 }
 
 export class RpgService {
@@ -818,6 +836,8 @@ export class RpgService {
         });
       case "rpg.belt":
         return act((d) => apply(d, setBelt(d.hero, cmd.d.kind, cmd.d.size)));
+      case "rpg.ammo":
+        return act((d) => apply(d, setAmmo(d.hero, cmd.d.grade)));
       case "rpg.shop.buy": {
         if (!near(cmd.d.npc, "mercador")) return;
         const b = cmd.d.buy;
@@ -1495,9 +1515,8 @@ export class RpgService {
           hp: result.rooms.reduce((a, r) => a + r.heroes[i]!.hpPotions, 0),
           mp: result.rooms.reduce((a, r) => a + r.heroes[i]!.mpPotions, 0),
         },
-        ammoUsed: ranged(heroes[i]!)
-          ? result.rooms.reduce((a, r) => a + r.heroes[i]!.autos, 0)
-          : 0,
+        // D75: o que a luta tirou do estoque, por tipo (o tiro improvisado não gasta nada).
+        ...ammoSpentIn(result, i),
       };
     });
   }
@@ -1580,6 +1599,7 @@ export class RpgService {
             hp: m.hero.potions.hp[m.hero.belt.hp],
             mp: m.hero.potions.mp[m.hero.belt.mp],
           },
+          ...(usesAmmo(m.hero) ? { ammo: ammoTotal(m.hero.ammo) } : {}),
         };
       }),
     };

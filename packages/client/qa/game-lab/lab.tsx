@@ -36,9 +36,10 @@ import LobbyChip from "../../components/space/game/LobbyChip";
 import ChestDialog from "../../components/space/game/ChestDialog";
 import ClassesDialog from "../../components/space/game/ClassesDialog";
 import NpcDialog from "../../components/space/game/NpcDialog";
+import PartyDock from "../../components/space/game/PartyDock";
 import RunChip from "../../components/space/game/RunChip";
 import RunMeter from "../../components/space/game/RunMeter";
-import RunPanel from "../../components/space/game/RunPanel";
+import RunPanel, { RunStage } from "../../components/space/game/RunPanel";
 import TrainingChip from "../../components/space/game/TrainingChip";
 import TrainingDialog from "../../components/space/game/TrainingDialog";
 import TvMenu from "../../components/space/game/TvMenu";
@@ -74,6 +75,7 @@ type Screen =
   | "dojo"
   | "tv"
   | "run"
+  | "stage"
   | "map"
   | "news"
   | "arsenal"
@@ -155,6 +157,24 @@ const party4 = () =>
     { id: "u-duda", name: "Duda", cls: "cacador", level: 44 },
   ]);
 
+/** D75: eu de arco (a aljava no HUD) e outra caçadora no grupo (as flechas no cartão dela). */
+const partyHunter = (extra: Parameters<typeof lobbyOf>[2] = {}) =>
+  lobbyOf(
+    "masmorra-40",
+    [
+      { id: "u-ana", name: "Ana", cls: "cacador", level: 52 },
+      { id: "u-bia", name: "Bia", cls: "guerreiro", level: 44 },
+      { id: "u-caio", name: "Caio", cls: "padre", level: 43 },
+      { id: "u-duda", name: "Duda", cls: "cacador", level: 44 },
+    ],
+    extra,
+  );
+/** O caçador com as flechas contadas: acabam no meio da corrida (o tiro improvisado). */
+const hunterLow = (arrows: number) => ({
+  ...hunter52(),
+  ammo: { comum: arrows },
+});
+
 const SCENARIOS: Scenario[] = [
   {
     id: "novo",
@@ -179,6 +199,12 @@ const SCENARIOS: Scenario[] = [
     label: "Ficha com perks lendários",
     screen: "hero",
     build: () => world(stateOf(mage45Perks())),
+  },
+  {
+    id: "ficha-cacador",
+    label: "Ficha (caçador 52, munição)",
+    screen: "hero",
+    build: () => world(stateOf(hunter52())),
   },
   {
     id: "mercador",
@@ -496,6 +522,39 @@ const SCENARIOS: Scenario[] = [
     screen: "run",
     build: () => world(stateOf(mage45Perks()), { lobbies: { x: party4() } }),
     run: { dungeon: "masmorra-40", seek: 4 },
+  },
+  {
+    id: "corrida-cacador",
+    label: "Corrida de caçador (aljava)",
+    screen: "run",
+    build: () => world(stateOf(hunter52()), { lobbies: { x: partyHunter() } }),
+    run: { dungeon: "masmorra-40", seek: 4 },
+  },
+  {
+    id: "corrida-sem-flecha",
+    label: "Corrida de caçador (flecha acabou)",
+    screen: "run",
+    // 25 flechas: acabam antes do meio da 1ª sala, e daí em diante o tiro sai improvisado.
+    build: () =>
+      world(stateOf(hunterLow(25)), { lobbies: { x: partyHunter() } }),
+    run: { dungeon: "masmorra-40", seek: 40 },
+  },
+  {
+    id: "largada-cacador",
+    label: "Largada (caçador com pouca flecha)",
+    screen: "stage",
+    // A largada esperando a Bia e o aviso de munição, no quadro da largada e no do grupo.
+    build: () =>
+      world(stateOf(hunterLow(60)), {
+        lobbies: {
+          x: partyHunter({
+            state: "ready",
+            pending: true,
+            start_at: null,
+            prep: [{ user_id: "u-bia", what: "ficha" }],
+          }),
+        },
+      }),
   },
   {
     id: "efeitos",
@@ -831,6 +890,28 @@ function Lab() {
                   onClose={() => setOpen(false)}
                 />
               </Suspense>
+            </Match>
+            <Match when={screen() === "stage" ? mine() : null}>
+              {(l) => (
+                <>
+                  <RunStage
+                    lobby={l()}
+                    myId={server.me}
+                    link={server}
+                    serverNow={Date.now}
+                    hero={w().rpg.hero?.hero ?? null}
+                    onClose={() => setOpen(false)}
+                  />
+                  <PartyDock
+                    link={server}
+                    lobby={l()}
+                    run={null}
+                    myId={server.me}
+                    hero={w().rpg.hero?.hero ?? null}
+                    serverNow={Date.now}
+                  />
+                </>
+              )}
             </Match>
             <Match when={screen() === "run" && run()}>
               <RunPanel

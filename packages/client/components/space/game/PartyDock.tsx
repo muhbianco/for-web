@@ -3,6 +3,7 @@ import { For, Show, createSignal, onCleanup } from "solid-js";
 import { useLingui } from "@lingui/solid/macro";
 import type { RunState } from "@muchat/space-client";
 import {
+  type HeroV5,
   type RpgLobbyView,
   dungeonById,
 } from "@muchat/space-core/game/ot/balance";
@@ -11,8 +12,10 @@ import { styled } from "styled-system/jsx";
 import { Symbol } from "@revolt/ui/components/utils/Symbol";
 
 import { CLASS_ICON } from "./RunHud";
+import { ammoWarnText } from "./gameText";
 import { gameChip } from "./gameTheme";
 import { type GameLink, useCommands } from "./gameUi";
+import { ammoState } from "./heroModel";
 import {
   dungeonName,
   loopStopText,
@@ -51,6 +54,8 @@ export default function PartyDock(props: {
   /** A corrida do grupo que o app acompanha (a em andamento ou a última, que acabou). */
   run: RunState | null;
   myId: string | null;
+  /** O herói de quem joga: o quadro avisa se a munição dele não cobre a corrida (D75). */
+  hero?: HeroV5 | null;
   /** O relógio do servidor agora (a contagem vem nele). */
   serverNow: () => number;
   /** Abre a corrida ou a largada (sem nada para abrir, o quadro só mostra o estado). */
@@ -209,6 +214,9 @@ export default function PartyDock(props: {
           </For>
         </Members>
         <Show when={loopStopText(l())}>
+          {(msg) => <Warn role="status">⚠ {msg()}</Warn>}
+        </Show>
+        <Show when={props.hero && ammoWarnText(ammoState(props.hero))}>
           {(msg) => <Warn role="status">⚠ {msg()}</Warn>}
         </Show>
         <Actions>

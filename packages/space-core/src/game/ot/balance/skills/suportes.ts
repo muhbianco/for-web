@@ -264,7 +264,7 @@ export const DRUIDA: SkillContent[] = [
         target: "aliado",
         coefMatkPerSec: 0.045,
         durationMs: s(10),
-        stacks: 2,
+        // Acumula 2× pelo traço do druida (Ciclo da Vida, `hotStacks`): a compilação põe o número.
       },
     ],
     mechanics: [

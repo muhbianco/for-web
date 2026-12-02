@@ -1,3 +1,4 @@
+import { type AmmoStock, AMMO_BY_PRICE, ammoInUse } from "./ammo.ts";
 import { resetAllocation, resetAttributes, raiseStats } from "./attributes.ts";
 import type { Condition, FighterInput } from "./combat/types.ts";
 import {
@@ -129,8 +130,13 @@ export interface HeroV5 {
   potions: { hp: PotionStock; mp: PotionStock };
   /** O tamanho que vai no cinto na corrida, para vida e para mana. */
   belt: { hp: PotionSize; mp: PotionSize };
-  /** Munição do caçador: a melhor que tiver vai na corrida. */
-  ammo: Partial<Record<AmmoGrade, number>>;
+  /** Munição do arco e da besta: cada ataque básico gasta 1 na corrida (D75; balance/ammo.ts). */
+  ammo: AmmoStock;
+  /**
+   * A munição que o jogador escolheu usar (D75), como o tamanho da poção no cinto. Sem o campo, ou
+   * com a escolhida zerada, sai a mais barata que ele tem.
+   */
+  ammoInUse?: AmmoGrade;
   ores: Partial<Record<Material, number>>;
   essence: number;
   stones: number;
@@ -177,19 +183,19 @@ export function balanceHero(h: HeroV5): BalanceHero {
     proficiency: h.proficiency,
     attrs: h.attrs,
     equipment: h.equipment,
-    ...(bestAmmo(h) ? { ammo: bestAmmo(h)! } : {}),
+    ...(usesAmmo(h)
+      ? { ammo: ammoInUse(h.ammo, h.ammoInUse) ?? ("nenhuma" as const) }
+      : {}),
     attrResets: h.attrResets,
     xp: h.xp,
     jobXp: h.jobXp,
   };
 }
 
-function bestAmmo(h: HeroV5): AmmoGrade | null {
+/** O herói está de arco ou besta (a arma que gasta munição). */
+export function usesAmmo(h: HeroV5): boolean {
   const fam = h.equipment.arma ? FAMILIES[h.equipment.arma.family] : null;
-  if (!fam || fam.kind !== "ranged") return null;
-  for (const g of ["runica", "afiada", "comum"] as const)
-    if ((h.ammo[g] ?? 0) > 0) return g;
-  return null;
+  return fam?.kind === "ranged";
 }
 
 // ------------------------------------------------------------ criação
@@ -197,7 +203,8 @@ function bestAmmo(h: HeroV5): AmmoGrade | null {
 /**
  * Jogador novo (D37): nível 1, atributos em 1, as skills do T1 e o equipamento do perfil de referência do
  * L1 (Raro +4 com os afixos do perfil, na família e no peso da classe; o conteúdo é calibrado nele),
- * 100 poções pequenas de vida e 100 de mana e, no caçador, 100 flechas comuns. Com o kit Comum e 10
+ * 100 poções pequenas de vida e 100 de mana e, no caçador, 500 flechas comuns (`items.starterAmmo`,
+ * D75: 100 não cobriam duas corridas). Com o kit Comum e 10
  * poções nenhuma classe vencia a primeira Caçada (medido em 25/11/2026).
  */
 export function createHero(
@@ -225,7 +232,7 @@ export function createHero(
       mp: { ...noPotions(), pequena: 100 },
     },
     belt: { hp: "pequena", mp: "pequena" },
-    ammo: isRangedClass(cls) ? { comum: 100 } : {},
+    ammo: isRangedClass(cls) ? { comum: B.cfg.items.starterAmmo } : {},
     ores: {},
     essence: 0,
     stones: 0,
@@ -347,7 +354,7 @@ export function switchClass(
     (g) => (next.ammo[g] ?? 0) > 0,
   );
   if (isRangedClass(cls) && !arrows)
-    next = { ...next, ammo: { ...next.ammo, comum: 100 } };
+    next = { ...next, ammo: { ...next.ammo, comum: B.cfg.items.starterAmmo } };
   if (next.autoEquip) {
     const auto = autoEquipBag(next, B);
     if (auto.ok) next = auto.hero;
@@ -645,6 +652,12 @@ export function buyPotions(
 export function setBelt(h: HeroV5, kind: "hp" | "mp", size: PotionSize) {
   if (!POTION_SIZES.includes(size)) return fail("tamanho-invalido" as const);
   return done({ ...h, belt: { ...h.belt, [kind]: size } });
+}
+
+/** A munição que o herói usa primeiro (D75). Pode escolher sem ter: vale quando comprar. */
+export function setAmmo(h: HeroV5, grade: AmmoGrade) {
+  if (!AMMO_BY_PRICE.includes(grade)) return fail("municao-invalida" as const);
+  return done({ ...h, ammoInUse: grade });
 }
 
 export function buyAmmo(
@@ -995,6 +1008,10 @@ export function heroRunFighter(
         mpCooldownMs: B.cfg.potions.sizes[h.belt.mp].cooldownMs,
       },
       potionAt: h.supplies,
+      ammo: {
+        stock: h.ammo,
+        ...(h.ammoInUse ? { chosen: h.ammoInUse } : {}),
+      },
     },
     B,
     R,
@@ -1009,7 +1026,13 @@ export interface RunSpoils {
   ores: Partial<Record<Material, number>>;
   stones: number;
   potionsUsed: { hp: number; mp: number };
+  /** Quantas munições saíram do estoque ao todo. */
   ammoUsed: number;
+  /**
+   * D75: o que saiu de cada munição. A corrida gravada antes do motor 30 não tem o campo; nela o
+   * gasto sai como era (a mais cara primeiro).
+   */
+  ammoSpent?: AmmoStock;
 }
 
 /**
@@ -1023,14 +1046,21 @@ export function applyRun(h: HeroV5, s: RunSpoils, B: Balance = gameBalance) {
   const ores = { ...h.ores };
   for (const [m, n] of Object.entries(s.ores))
     ores[m as Material] = (ores[m as Material] ?? 0) + (n ?? 0);
-  let ammoLeft = s.ammoUsed;
   const ammo = { ...h.ammo };
-  for (const gr of ["runica", "afiada", "comum"] as const) {
-    if (ammoLeft <= 0) break;
-    const have = ammo[gr] ?? 0;
-    const take = Math.min(have, ammoLeft);
-    if (take > 0) ammo[gr] = have - take;
-    ammoLeft -= take;
+  if (s.ammoSpent) {
+    for (const gr of AMMO_BY_PRICE) {
+      const take = Math.min(ammo[gr] ?? 0, Math.floor(s.ammoSpent[gr] ?? 0));
+      if (take > 0) ammo[gr] = (ammo[gr] ?? 0) - take;
+    }
+  } else {
+    let ammoLeft = s.ammoUsed;
+    for (const gr of ["runica", "afiada", "comum"] as const) {
+      if (ammoLeft <= 0) break;
+      const have = ammo[gr] ?? 0;
+      const take = Math.min(have, ammoLeft);
+      if (take > 0) ammo[gr] = have - take;
+      ammoLeft -= take;
+    }
   }
   return done(
     {

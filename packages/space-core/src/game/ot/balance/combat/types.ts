@@ -1,4 +1,5 @@
-import type { ClassId } from "../content.ts";
+import type { AmmoStock } from "../ammo.ts";
+import type { AmmoGrade, ClassId } from "../content.ts";
 import type { HeroStats } from "../formulas.ts";
 
 /**
@@ -134,7 +135,10 @@ export type Effect =
       target: "aliado" | "grupo" | "proprio";
       coefMatk?: number;
       pctMaxHp?: number;
-      /** Cura sem os bônus de cura de quem conjura (Imposição de Mãos, Última Resistência). */
+      /**
+       * Cura que não leva a "Cura causada" de quem conjura. Nenhuma skill usa desde a D75 (a Imposição
+       * de Mãos e a Última Resistência passaram a levar); fica para uma cura que precise ficar de fora.
+       */
       noBonus?: boolean;
     }
   | {
@@ -144,7 +148,11 @@ export type Effect =
       /** HoT em fração do HP máximo do alvo por segundo (Terra Santa). */
       pctMaxHpPerSec?: number;
       durationMs: number;
-      /** Quantas vezes acumula no mesmo alvo (Rejuvenescer: 2). */
+      /**
+       * Quantas vezes o HoT de quem conjura acumula no mesmo alvo. O conteúdo não escreve o número: a
+       * compilação põe o do traço da classe (druida: 2) e os lendários somam. Sem número, 1: o HoT novo
+       * renova o anterior.
+       */
       stacks?: number;
     }
   | {
@@ -314,10 +322,18 @@ export interface FighterInput {
   /** Traço da classe (§6). */
   lifesteal?: number;
   blockBonus?: number;
+  /**
+   * "Cura causada" (traço do padre, maça e afixo, somados): × em toda cura de skill do herói, a que
+   * escala com MATQ e a que é fração da vida máxima (D75). Fora: roubo de vida, cura que vem do dano
+   * causado, regeneração e poção.
+   */
   healBonus?: number;
   hotBonus?: number;
   poisonBonus?: number;
-  /** Auto-ataque mágico (fração do MATQ) para armas mágicas. */
+  /**
+   * Auto-ataque mágico (fração do MATQ) de quem empunha arma mágica: o do traço da classe (mago,
+   * Canalização Arcana) ou, sem traço, o do cajado e do cetro. Hoje é 60% nos dois casos.
+   */
   magicAutoAttack?: number;
   /** Especial do machado (§9.2): +x no dano das skills de área (sala inteira), golpe e DoT. */
   areaBonus?: number;
@@ -331,6 +347,18 @@ export interface FighterInput {
    * neste herói (Maldição, Sangramento, Veneno e Drenar Mana) duram esta fração a menos.
    */
   effectRes?: number;
+  /**
+   * A munição do arco e da besta com estoque (D75; só na corrida de verdade). Cada ataque básico
+   * gasta 1 da carga da vez; ao zerar, o herói passa para a próxima carga e os derivados dele trocam
+   * (o bônus da munição está no ATQ). Sem carga nenhuma atira improvisado, com `empty`. Sem o campo
+   * (simulador, perfil de referência), a munição de `stats` não acaba.
+   */
+  ammo?: {
+    /** Na ordem em que o herói atira (balance/ammo.ts): a escolhida e depois a mais barata. */
+    loads: { grade: AmmoGrade; stock: number; stats: HeroStats }[];
+    /** Os derivados sem munição nenhuma (tiro improvisado). */
+    empty: HeroStats;
+  };
   /**
    * Cura de cada poção e o estoque. Sem `hpStock`/`mpStock` o estoque é um só (o gabarito); com eles,
    * vida e mana têm cada uma o seu (o herói de verdade, Fase 8).
@@ -429,6 +457,8 @@ export interface HeroCarry {
   /** Estoques separados (quando o lutador os tem). */
   hpPots?: number;
   mpPots?: number;
+  /** O que sobrou de cada carga de munição, na ordem de `FighterInput.ammo.loads`. */
+  ammo?: number[];
   /** Segundos que faltam de cada recarga. */
   cooldowns: Record<string, number>;
   revived: boolean;
@@ -455,8 +485,10 @@ export interface FighterResult {
   healed: number;
   hpPct: number;
   potionsUsed: number;
-  /** Ataques básicos (o caçador gasta 1 munição por ataque). */
+  /** Ataques básicos (com arco ou besta, cada um gasta 1 munição enquanto houver). */
   autos: number;
+  /** A munição que saiu do estoque nesta luta, por tipo (só com `FighterInput.ammo`). */
+  ammoUsed?: AmmoStock;
   /** Poções bebidas de cada tipo (o total é `potionsUsed`). */
   hpPotions: number;
   mpPotions: number;
@@ -595,6 +627,11 @@ export interface FightFrame {
   u?: { h: FrameStatus[][]; x: FrameStatus[][] };
   /** A ameaça de cada inimigo (null: caído); só nas salas, não no descanso. */
   g?: (FrameAggro | null)[];
+  /**
+   * A munição que cada herói ainda tem no fim do segundo (−1: não usa munição com estoque). Só vem
+   * quando alguém do grupo usa; é o que a tela mostra e o que acerta a conta de quem sai no meio.
+   */
+  am?: number[];
 }
 
 /** Um inimigo abatido: quem estava de pé na hora divide o XP e o ouro (D4). */

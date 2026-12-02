@@ -1,18 +1,20 @@
+import type { AmmoStock } from "../ammo.ts";
+import type { AmmoGrade } from "../content.ts";
 import type { HeroStats } from "../formulas.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import type {
+  BossDot,
   BuffStat,
   Condition,
   DebuffStat,
-  BossDot,
   DotKind,
   Effect,
   Element,
   EnemyInput,
   FighterInput,
-  FightOptions,
   FightEvent,
   FightFrame,
+  FightOptions,
   FightResult,
   FrameAggro,
   FrameStatus,
@@ -107,7 +109,11 @@ interface HeroDebuff {
 }
 
 /** Os DoTs de chefe (D71): todos saem com a purificação e contam como "aliado amaldiçoado". */
-const BOSS_DOTS: ReadonlySet<string> = new Set<BossDot>(["maldicao", "sangramento", "veneno"]);
+const BOSS_DOTS: ReadonlySet<string> = new Set<BossDot>([
+  "maldicao",
+  "sangramento",
+  "veneno",
+]);
 const DOT_KIND: Record<BossDot, DotKind> = {
   maldicao: "dot",
   sangramento: "sangramento",
@@ -137,6 +143,14 @@ interface Hero {
   /** Estoques separados de vida e mana (null = um estoque só, `pots`). */
   hpPots: number | null;
   mpPots: number | null;
+  /**
+   * D75: o que resta de cada carga de munição (na ordem de `input.ammo.loads`) e a carga em uso;
+   * `ammoAt` no fim da lista é o tiro improvisado. null = o lutador não conta munição (o gabarito, o
+   * simulador e quem não usa arco nem besta).
+   */
+  ammoLeft: number[] | null;
+  ammoStart: number[] | null;
+  ammoAt: number;
   shield: number;
   shieldUntil: number;
   /** A skill do escudo atual (só a tela lê). */
@@ -238,6 +252,20 @@ function conditions(s: SkillDef): Condition[] {
   return Array.isArray(s.condition) ? s.condition : [s.condition];
 }
 
+/** O que saiu de cada munição nesta luta (só o que foi gasto). */
+function ammoUsedOf(
+  loads: { grade: AmmoGrade }[],
+  start: number[],
+  left: number[],
+): AmmoStock {
+  const used: AmmoStock = {};
+  loads.forEach((l, j) => {
+    const n = (start[j] ?? 0) - (left[j] ?? 0);
+    if (n > 0) used[l.grade] = (used[l.grade] ?? 0) + n;
+  });
+  return used;
+}
+
 export function fight(
   heroInputs: FighterInput[],
   enemyInputs: EnemyInput[],
@@ -252,47 +280,95 @@ export function fight(
     return opts.random.next();
   };
 
-  const heroes: Hero[] = heroInputs.map((input, i) => ({
-    i,
-    input,
-    ch: input.stats,
-    hp: opts.carry?.[i]?.hp ?? input.stats.hp,
-    mp: opts.carry?.[i]?.mp ?? input.stats.mp,
-    alive: opts.carry?.[i]?.alive ?? true,
-    revived: opts.carry?.[i]?.revived ?? false,
-    cheatedDeath: opts.carry?.[i]?.cheatedDeath ?? false,
-    threat: enemyInputs.map(() => 0),
-    cds: new Map(Object.entries(opts.carry?.[i]?.cooldowns ?? {})),
-    gcd: 0,
-    auto: 0,
-    potCd: 0,
-    mpCd: 0,
-    lastPot: null,
-    pots: opts.carry?.[i]?.pots ?? input.potions.stock,
-    hpPots: opts.carry?.[i]?.hpPots ?? input.potions.hpStock ?? null,
-    mpPots: opts.carry?.[i]?.mpPots ?? input.potions.mpStock ?? null,
-    shield: 0,
-    shieldUntil: 0,
-    shieldBreak: null,
-    manaShield: null,
-    devotion: null,
-    buffs: new Map(),
-    debuffs: new Map(),
-    hots: [],
-    dots: [],
-    windows: [],
-    casting: null,
-    blockedSince: new Set(),
-    acc: new Map(),
-    damage: 0,
-    autoDamage: 0,
-    healed: 0,
-    potionsUsed: 0,
-    autos: 0,
-    hpPotions: 0,
-    mpPotions: 0,
-    casts: {},
-  }));
+  const ammoOf = (input: FighterInput, i: number): number[] | null =>
+    input.ammo
+      ? input.ammo.loads.map((l, j) =>
+          Math.max(0, Math.floor(opts.carry?.[i]?.ammo?.[j] ?? l.stock)),
+        )
+      : null;
+  /** A primeira carga que ainda tem munição (o tamanho da lista = nenhuma). */
+  const ammoNext = (left: number[], from: number): number => {
+    let at = from;
+    while (at < left.length && left[at]! <= 0) at++;
+    return at;
+  };
+  const ammoStats = (input: FighterInput, at: number): HeroStats =>
+    input.ammo
+      ? (input.ammo.loads[at]?.stats ?? input.ammo.empty)
+      : input.stats;
+
+  const heroes: Hero[] = heroInputs.map((input, i) => {
+    const ammoLeft = ammoOf(input, i);
+    const ammoAt = ammoLeft ? ammoNext(ammoLeft, 0) : 0;
+    return newHero(input, i, ammoLeft, ammoAt);
+  });
+  function newHero(
+    input: FighterInput,
+    i: number,
+    ammoLeft: number[] | null,
+    ammoAt: number,
+  ): Hero {
+    return {
+      i,
+      input,
+      ch: ammoStats(input, ammoAt),
+      hp: opts.carry?.[i]?.hp ?? input.stats.hp,
+      mp: opts.carry?.[i]?.mp ?? input.stats.mp,
+      alive: opts.carry?.[i]?.alive ?? true,
+      revived: opts.carry?.[i]?.revived ?? false,
+      cheatedDeath: opts.carry?.[i]?.cheatedDeath ?? false,
+      threat: enemyInputs.map(() => 0),
+      cds: new Map(Object.entries(opts.carry?.[i]?.cooldowns ?? {})),
+      gcd: 0,
+      auto: 0,
+      potCd: 0,
+      mpCd: 0,
+      lastPot: null,
+      pots: opts.carry?.[i]?.pots ?? input.potions.stock,
+      hpPots: opts.carry?.[i]?.hpPots ?? input.potions.hpStock ?? null,
+      mpPots: opts.carry?.[i]?.mpPots ?? input.potions.mpStock ?? null,
+      ammoLeft,
+      ammoStart: ammoLeft ? [...ammoLeft] : null,
+      ammoAt,
+      shield: 0,
+      shieldUntil: 0,
+      shieldBreak: null,
+      manaShield: null,
+      devotion: null,
+      buffs: new Map(),
+      debuffs: new Map(),
+      hots: [],
+      dots: [],
+      windows: [],
+      casting: null,
+      blockedSince: new Set(),
+      acc: new Map(),
+      damage: 0,
+      autoDamage: 0,
+      healed: 0,
+      potionsUsed: 0,
+      autos: 0,
+      hpPotions: 0,
+      mpPotions: 0,
+      casts: {},
+    };
+  }
+  /**
+   * D75: cada ataque básico de arco ou besta gasta 1 da munição em uso (acertando ou não, como no
+   * Tibia); as skills não gastam. Acabou a carga, a próxima da lista entra no tiro seguinte; acabou
+   * tudo, o herói atira improvisado e não gasta mais nada.
+   */
+  const spendAmmo = (h: Hero): void => {
+    const left = h.ammoLeft;
+    if (!left || h.ammoAt >= left.length) return;
+    left[h.ammoAt]!--;
+    if (left[h.ammoAt]! > 0) return;
+    h.ammoAt = ammoNext(left, h.ammoAt);
+    h.ch = ammoStats(h.input, h.ammoAt);
+  };
+  const ammoTotalLeft = (h: Hero): number =>
+    h.ammoLeft ? h.ammoLeft.reduce((a, b) => a + b, 0) : -1;
+  const tracksAmmo = heroes.some((h) => h.ammoLeft);
   const newEnemy = (input: EnemyInput, i: number): Enemy => ({
     i,
     input,
@@ -417,6 +493,7 @@ export function fight(
       e,
       ...(u ? { u } : {}),
       g: aggroAt(),
+      ...(tracksAmmo ? { am: heroes.map(ammoTotalLeft) } : {}),
     });
   };
   /** Quem cada inimigo mira e a ameaça de cada herói em % da do alvo (só lê o estado). */
@@ -620,6 +697,19 @@ export function fight(
    */
   const effectTime = (h: Hero): number =>
     1 - Math.min(1, Math.max(0, h.input.effectRes ?? 0));
+  /**
+   * "Cura causada" (traço do padre, maça e afixo): × em toda cura que a skill do herói faz, a que
+   * escala com MATQ e a que é fração da vida máxima (D75, motor 30; até o 29, só a de MATQ, e a maça
+   * não fazia nada no paladino). Não entra no roubo de vida, na cura que vem do dano causado, na
+   * regeneração nem na poção.
+   */
+  const healMult = (h: Hero): number => 1 + (h.input.healBonus ?? 0);
+  /**
+   * Quantas vezes o mesmo HoT de quem conjura fica no mesmo alvo. O número já vem na skill compilada
+   * (o traço do druida, Ciclo da Vida, põe 2 nos HoTs dele); sem número, a aplicação nova renova a
+   * anterior.
+   */
+  const hotCap = (eff: { stacks?: number }): number => eff.stacks ?? 1;
 
   /** Chance: rola no aleatório; no esperado, acumula e dispara a cada 1 inteiro. */
   const proc = (h: Hero, key: string, chance: number): boolean => {
@@ -1014,7 +1104,7 @@ export function fight(
 
   /** Quanto a skill cura neste aliado (direta + HoT inteiro), com os bônus de quem conjura e de quem recebe. */
   const expectedHeal = (h: Hero, s: SkillDef, q: Hero): number => {
-    const hb = 1 + (h.input.healBonus ?? 0);
+    const hb = healMult(h);
     const power = 1 + buffOf(h, "poder");
     const pm = pmOf(h);
     const received =
@@ -1024,13 +1114,10 @@ export function fight(
     let out = 0;
     for (const eff of s.effects) {
       if (eff.type === "cura" && eff.target !== "proprio") {
+        const bonus = eff.noBonus ? 1 : hb;
         let amount =
-          (eff.coefMatk ?? 0) *
-            h.ch.matk *
-            power *
-            pm *
-            (eff.noBonus ? 1 : hb) +
-          (eff.pctMaxHp ?? 0) * maxHp(q);
+          (eff.coefMatk ?? 0) * h.ch.matk * power * pm * bonus +
+          (eff.pctMaxHp ?? 0) * maxHp(q) * bonus;
         amount *= 1 + skillBonus(h, s, null, q);
         out += amount * received;
       } else if (eff.type === "hot") {
@@ -1040,7 +1127,7 @@ export function fight(
             power *
             pm *
             (hb + (h.input.hotBonus ?? 0)) +
-          (eff.pctMaxHpPerSec ?? 0) * maxHp(q);
+          (eff.pctMaxHpPerSec ?? 0) * maxHp(q) * hb;
         out += per * (eff.durationMs / 1000) * received;
       }
     }
@@ -1088,7 +1175,7 @@ export function fight(
       hot && hot.type === "hot"
         ? `${s.id}:hot:${hot.coefMatkPerSec ?? 0}:${hot.pctMaxHpPerSec ?? 0}`
         : null;
-    const cap = hot && hot.type === "hot" ? (hot.stacks ?? 1) : Infinity;
+    const cap = hot && hot.type === "hot" ? hotCap(hot) : Infinity;
     let best: { q: Hero; lands: number } | null = null;
     let bestTank: { q: Hero; lands: number } | null = null;
     let emergency: Hero | null = null;
@@ -1100,7 +1187,8 @@ export function fight(
     for (const q of alive) {
       if (
         key &&
-        q.hots.filter((x) => x.key === key && x.until > t).length >= cap
+        q.hots.filter((x) => x.key === key && x.src === h && x.until > t)
+          .length >= cap
       )
         continue;
       const amount = expectedHeal(h, s, q);
@@ -1440,7 +1528,7 @@ export function fight(
     ctx.landed = any;
     for (const hook of s.hooks ?? []) {
       if (hook.on === "porInimigo")
-        heal(h, enemiesHit * hook.healPctMaxHp * maxHp(h), null);
+        heal(h, enemiesHit * hook.healPctMaxHp * maxHp(h) * healMult(h), null);
     }
   };
 
@@ -1488,7 +1576,7 @@ export function fight(
     ctx: Ctx,
   ) => {
     const dur = (ms: number) => t + ms / 1000;
-    const hb = 1 + (h.input.healBonus ?? 0);
+    const hb = healMult(h);
     const power = 1 + buffOf(h, "poder");
     const pm = pmOf(h);
     switch (eff.type) {
@@ -1525,7 +1613,7 @@ export function fight(
               ? { tickStun: eff.tickStun }
               : {}),
             ...(eff.selfHealPctMaxHpPerSec
-              ? { selfHeal: eff.selfHealPctMaxHpPerSec }
+              ? { selfHeal: eff.selfHealPctMaxHpPerSec * hb }
               : {}),
             ...(s.threatMult ? { threatMult: s.threatMult } : {}),
           });
@@ -1539,7 +1627,8 @@ export function fight(
           if (eff.coefMatk)
             amount +=
               eff.coefMatk * h.ch.matk * power * pm * (eff.noBonus ? 1 : hb);
-          if (eff.pctMaxHp) amount += eff.pctMaxHp * maxHp(q);
+          if (eff.pctMaxHp)
+            amount += eff.pctMaxHp * maxHp(q) * (eff.noBonus ? 1 : hb);
           amount *= 1 + skillBonus(h, s, null, q);
           const over = heal(q, amount, src);
           for (const hook of s.hooks ?? [])
@@ -1562,15 +1651,18 @@ export function fight(
           (hb + (h.input.hotBonus ?? 0));
         const key = `${s.id}:hot:${eff.coefMatkPerSec ?? 0}:${eff.pctMaxHpPerSec ?? 0}`;
         for (const q of targets) {
-          const mine = q.hots.filter((x) => x.key === key && x.until > t);
-          if (mine.length >= (eff.stacks ?? 99)) {
+          // O teto conta só os HoTs de quem conjura: dois heróis com a mesma skill não se atropelam.
+          const mine = q.hots.filter(
+            (x) => x.key === key && x.src === h && x.until > t,
+          );
+          if (mine.length >= hotCap(eff)) {
             const oldest = mine.reduce((a, b) => (a.until <= b.until ? a : b));
             q.hots.splice(q.hots.indexOf(oldest), 1);
           }
           q.hots.push({
             key,
             perSec: per,
-            pctMaxHpPerSec: eff.pctMaxHpPerSec ?? 0,
+            pctMaxHpPerSec: (eff.pctMaxHpPerSec ?? 0) * hb,
             until: dur(eff.durationMs),
             src: h,
           });
@@ -1783,7 +1875,8 @@ export function fight(
       if (hook.on === "repete") {
         const again: Ctx = { landed: true, scale: hook.pct };
         for (const eff of s.effects)
-          if (eff.type === "dano") applyEffect(h, s, eff, focus(h), ally, again);
+          if (eff.type === "dano")
+            applyEffect(h, s, eff, focus(h), ally, again);
       } else if (hook.on === "danoCura" && (ctx.dealt ?? 0) > 0) {
         const target = hook.target === "proprio" ? h : (lowest(Infinity) ?? h);
         heal(
@@ -1831,10 +1924,11 @@ export function fight(
     for (const eff of s.effects) {
       if (eff.type === "reviver" && !fallen()) return { ok: false };
       if (eff.type === "hot" && eff.target === "aliado") {
-        const cap = eff.stacks ?? 1;
+        const cap = hotCap(eff);
         const key = `${s.id}:hot:${eff.coefMatkPerSec ?? 0}:${eff.pctMaxHpPerSec ?? 0}`;
         const count = (q: Hero) =>
-          q.hots.filter((x) => x.key === key && x.until > t).length;
+          q.hots.filter((x) => x.key === key && x.src === h && x.until > t)
+            .length;
         const below = conditions(s).find((c) => c.kind === "aliadoAbaixo");
         const limit = below && below.kind === "aliadoAbaixo" ? below.pct : 1;
         if (!ally || count(ally) >= cap) {
@@ -2146,7 +2240,10 @@ export function fight(
         const stillMp = h.mpPots === null ? h.pots > 0 : h.mpPots > 0;
         if (h.mpCd <= 0 && stillMp && h.mp / ch.mp < at.mp) {
           const before = h.mp;
-          h.mp = Math.min(ch.mp, h.mp + h.input.potions.mp * (ch.manaPotionMult ?? 1));
+          h.mp = Math.min(
+            ch.mp,
+            h.mp + h.input.potions.mp * (ch.manaPotionMult ?? 1),
+          );
           emit({
             k: "pocao",
             a: who(h),
@@ -2190,7 +2287,10 @@ export function fight(
         } else if (h.mp / ch.mp < at.mp && hasMp) {
           h.lastPot = "mp";
           const before = h.mp;
-          h.mp = Math.min(ch.mp, h.mp + h.input.potions.mp * (ch.manaPotionMult ?? 1));
+          h.mp = Math.min(
+            ch.mp,
+            h.mp + h.input.potions.mp * (ch.manaPotionMult ?? 1),
+          );
           emit({
             k: "pocao",
             a: who(h),
@@ -2225,9 +2325,16 @@ export function fight(
                     critMult: buffOf(h, "multCritico") + ch.critMultBonus,
                   });
             h.autos++;
+            spendAmmo(h);
             // Errou (Precisão × Fuga): a tela mostra; antes o golpe sumia (26/11/2026).
             if (!r.landed)
-              emit({ k: "golpe", a: who(h), b: FOE_BASE + e.i, v: 0, bl: "erro" });
+              emit({
+                k: "golpe",
+                a: who(h),
+                b: FOE_BASE + e.i,
+                v: 0,
+                bl: "erro",
+              });
             h.autoDamage += deal(h, e, r.value, { crit: r.crit ?? false });
             if (r.landed && ch.kind !== "magic") weaponStun(h, e);
           }
@@ -2301,6 +2408,9 @@ export function fight(
       hpPct: h.hp / h.ch.hp,
       potionsUsed: h.potionsUsed,
       autos: h.autos,
+      ...(h.ammoLeft && h.ammoStart && h.input.ammo
+        ? { ammoUsed: ammoUsedOf(h.input.ammo.loads, h.ammoStart, h.ammoLeft) }
+        : {}),
       hpPotions: h.hpPotions,
       mpPotions: h.mpPotions,
       alive: h.alive,
@@ -2313,6 +2423,7 @@ export function fight(
         pots: h.pots,
         ...(h.hpPots !== null ? { hpPots: h.hpPots } : {}),
         ...(h.mpPots !== null ? { mpPots: h.mpPots } : {}),
+        ...(h.ammoLeft ? { ammo: [...h.ammoLeft] } : {}),
         cooldowns: Object.fromEntries(
           [...h.cds]
             .map(([id, until]) => [id, Math.max(0, until - t)] as const)

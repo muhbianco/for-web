@@ -94,7 +94,11 @@ export interface BalanceHero {
   /** Atributos de pontos (começam em 1). Os afixos somam por cima, nos derivados. */
   attrs: Stats;
   equipment: Equipment;
-  ammo?: AmmoGrade;
+  /**
+   * A munição em uso (só conta com arco ou besta). Sem o campo vale a comum, que é a do perfil de
+   * referência; "nenhuma" é o herói de verdade sem flecha, que atira improvisado (D75).
+   */
+  ammo?: AmmoGrade | "nenhuma";
   /** Quantas vezes já redistribuiu os atributos no Mestre (a 1ª é grátis; D25). */
   attrResets?: number;
   /** XP de nível e de job acumulados desde o 1 (progress.ts). */
@@ -286,7 +290,12 @@ export function heroLoadout(
     shieldDef,
     armorDef,
     armorMdef,
-    ammoPct: hero.ammo ? AMMO_GRADES[hero.ammo] : 0,
+    ammoPct:
+      hero.ammo === "nenhuma"
+        ? -B.cfg.items.noAmmoPenalty
+        : hero.ammo
+          ? AMMO_GRADES[hero.ammo]
+          : 0,
     overweight,
     bonus,
   };

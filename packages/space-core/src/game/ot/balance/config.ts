@@ -483,7 +483,10 @@ export const BALANCE = {
     confirmRefineFrom: 7,
   },
 
-  /** §11.2: escala(n) = 1 + 0,75·(n−1); a Masmorra usa n mínimo de 3. */
+  /**
+   * §11.2: escala(n) = 1 + 0,75·(n−1); a Masmorra usa n mínimo de 3. `maxParty` é o teto do grupo em
+   * toda DG (o catálogo lê daqui; os grupos do servidor seguem o catálogo).
+   */
   partyScale: { perExtra: 0.75, masmorraMin: 3, maxParty: 5 },
 
   /** §11.1: arquétipos (multiplicadores sobre N(m) e K(m)). */
@@ -689,9 +692,24 @@ export const BALANCE = {
     shieldDefPerIlvl: 1.6,
     /** Focus: +45% da base da arma como MATQ (só com arma mágica de 1 mão). */
     focusMatkOfBase: 0.45,
-    /** Aljava: +15% no ATQ da arma à distância; +100 de capacidade de munição. */
+    /**
+     * Aljava: +15% no ATQ da arma à distância. O "+100 de capacidade de munição" do §9.2 não existe:
+     * munição é contador da conta, sem limite, como a poção (D36), e o número saiu daqui (D75).
+     */
     quiverAtk: 0.15,
-    quiverAmmoCapacity: 100,
+    /**
+     * Arco ou besta sem munição nenhuma (D75): o tiro improvisado perde esta fração do ATQ da arma.
+     * No Tibia quem fica sem flecha bate de punho; aqui o herói continua atirando, bem mais fraco,
+     * para a corrida esquecida não virar derrota certa.
+     */
+    noAmmoPenalty: 0.5,
+    /**
+     * Flechas comuns do caçador recém-criado (D75). Eram 100 quando a luta não conferia o estoque; a
+     * primeira Caçada gasta ~61 (medido, 20 sementes), então 100 acabavam no meio da segunda corrida.
+     * 500 dão ~8 corridas, o tempo de o jogador conhecer o Mercador (no L1 o pacote de 100 custa 2 de
+     * ouro e a corrida rende ~110).
+     */
+    starterAmmo: 500,
     /**
      * Afixo "Resistência a efeitos" (§9.5; 02/12/2026): a Maldição, o Sangramento, o Veneno e o Drenar
      * Mana do chefe duram esta fração a menos no herói que veste o afixo; a soma das peças para aqui.

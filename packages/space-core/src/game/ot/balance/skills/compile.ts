@@ -4,7 +4,7 @@ import type {
   SkillDef,
   SkillHook,
 } from "../combat/types.ts";
-import type { ClassId } from "../content.ts";
+import { type ClassId, CLASSES } from "../content.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import { SKILLS_BY_CLASS } from "./index.ts";
 import {
@@ -141,6 +141,15 @@ export function compileSkill(
     flatCutMs: 0,
     pctCut: 0,
   };
+  // O traço da classe diz quantas vezes o HoT dela acumula no mesmo alvo (druida: 2). Entra aqui,
+  // antes dos adereços e dos lendários, que somam em cima (D75; antes o 2 estava na skill).
+  const traitStacks = CLASSES[content.cls].trait.hotStacks;
+  const fillStacks = () => {
+    if (!traitStacks) return;
+    for (const e of acc.effects)
+      if (e.type === "hot" && e.stacks === undefined) e.stacks = traitStacks;
+  };
+  fillStacks();
   for (const m of content.mechanics) {
     const ups = Math.max(
       0,
@@ -153,6 +162,8 @@ export function compileSkill(
   }
   // Efeitos de fora da árvore (lendários), como um adereço de 1 up.
   for (const mod of extra) applyMod(acc, mod, 1);
+  // Os HoTs que um adereço acrescentou também seguem o traço.
+  fillStacks();
 
   const rank = Math.max(1, Math.min(sk.potencyMax, build.potency));
   const eff = Math.max(0, Math.min(sk.efficiencyMax, build.efficiency));

@@ -1425,3 +1425,85 @@ test("o cofre de antes (28/11/2026): ao abrir o jogo, o ouro guardado vai para a
   assert.deepEqual(stored.hero.vault, { items: [elmo] });
   assert.equal(stored.hero.gold, 100);
 });
+
+// ------------------------------------------------------------ munição com estoque (D75)
+
+/** Uma Caçada solo do caçador com o estoque de munição dado, até a largada. */
+async function hunterRun(
+  t: ReturnType<typeof setup>,
+  ammo: RpgHeroState["hero"]["ammo"],
+  chosen?: "comum" | "afiada" | "runica",
+) {
+  await t.send("rpg.class", { cls: "cacador" });
+  edit(t, "U1", (h) => ({ ...h, ammo }));
+  await t.send("rpg.open");
+  if (chosen) {
+    const pick = await t.send("rpg.ammo", { grade: chosen });
+    assert.deepEqual(t.s.errors(pick), []);
+  }
+  await t.send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });
+  const start = await t.send("rpg.lobby.start");
+  assert.deepEqual(t.s.errors(start), []);
+  t.clock.advance(LOBBY.countdownMs);
+  await t.tick();
+  return t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d.run;
+}
+
+test("munição: a escolhida sai primeiro, a corrida gasta por tipo e o fim diz quanto saiu", async () => {
+  const t = setup();
+  const run = await hunterRun(t, { comum: 1000, runica: 10 }, "runica");
+  assert.equal(t.s.hero()!.hero.ammoInUse, "runica");
+  assert.equal(run.members[0]!.ammo, 1010);
+  const doc = t.runStore.docs.get(run.id)!;
+  assert.equal(doc.members[0]!.hero.ammoInUse, "runica");
+  t.clock.advance(doc.seconds * 1000);
+  await t.svc.tickRuns();
+  await t.svc.idle("U1");
+  const end = t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d.end!;
+  const used = end.members[0]!.ammo_used;
+  assert.ok(used > 10, `${used} flechas na corrida`);
+  assert.deepEqual(doc.members[0]!.spoils.ammoSpent, {
+    runica: 10,
+    comum: used - 10,
+  });
+  // As 10 rúnicas saíram primeiro; o resto foi da comum.
+  assert.deepEqual(t.s.hero()!.hero.ammo, {
+    comum: 1000 - (used - 10),
+    runica: 0,
+  });
+  // O último quadro (o do fechamento) leva o que restou.
+  const last = t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d.frame!;
+  assert.equal(last.am![0], 1010 - used);
+});
+
+test("munição: quem sai no meio paga só o que atirou até ali", async () => {
+  const t = setup();
+  await hunterRun(t, { comum: 1000 });
+  t.clock.advance(10_000);
+  await t.svc.tickRuns();
+  const frames = t.s
+    .of<RpgRunTickEvent>("rpg.run.tick")
+    .flatMap((e) => e.d.frames);
+  const left = frames.find((f) => f.s === 10)!.am![0]!;
+  assert.ok(left < 1000 && left > 900, `sobraram ${left} em 10 s`);
+  await t.send("rpg.run.leave");
+  assert.equal(t.s.hero()!.run, null);
+  assert.deepEqual(t.s.hero()!.hero.ammo, { comum: left });
+});
+
+test("munição: sem flecha o caçador larga assim mesmo (tiro improvisado) e nada é cobrado", async () => {
+  const t = setup();
+  const run = await hunterRun(t, {});
+  assert.equal(run.members[0]!.ammo, 0);
+  const doc = t.runStore.docs.get(run.id)!;
+  t.clock.advance(doc.seconds * 1000);
+  await t.svc.tickRuns();
+  await t.svc.idle("U1");
+  const end = t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d.end!;
+  assert.equal(end.outcome, "vitoria");
+  assert.equal(end.members[0]!.ammo_used, 0);
+  assert.deepEqual(t.s.hero()!.hero.ammo, {});
+  // Quem não usa arco nem besta não leva o contador.
+  const t2 = setup();
+  assert.equal((await huntRun(t2)).members[0]!.ammo, undefined);
+});

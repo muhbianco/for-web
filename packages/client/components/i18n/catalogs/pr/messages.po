@@ -950,6 +950,11 @@ msgstr ""
 msgid "+{0} · nível {1} no fim"
 msgstr ""
 
+#. placeholder {0}: pct(o.bonus)
+#: components/space/game/GearPanel.tsx
+msgid "+{0} de ATQ"
+msgstr ""
+
 #. placeholder {0}: pct(AMMO_GRADES[props.grade])
 #. placeholder {1}: h().ammo[props.grade] ?? 0
 #: components/space/game/MerchantPanel.tsx
@@ -1449,6 +1454,10 @@ msgstr ""
 msgid "Abrir o canal {0} na tela cheia"
 msgstr ""
 
+#: components/space/game/GearPanel.tsx
+#~ msgid "Acabando a que está em uso, entra a mais barata que você tiver."
+#~ msgstr ""
+
 #: components/modal/modals/SignOutSessions.tsx
 #: components/ui/components/features/voice/IncomingCallOverlay.tsx
 msgid "Accept"
@@ -1520,7 +1529,7 @@ msgstr ""
 msgid "afiada"
 msgstr ""
 
-#: components/space/game/MerchantPanel.tsx
+#: components/space/game/gameText.ts
 msgid "Afiada"
 msgstr ""
 
@@ -2908,7 +2917,6 @@ msgid "comum"
 msgstr ""
 
 #: components/space/game/gameText.ts
-#: components/space/game/MerchantPanel.tsx
 msgid "Comum"
 msgstr ""
 
@@ -4154,6 +4162,10 @@ msgstr ""
 msgid "Em uso"
 msgstr ""
 
+#: components/space/game/MerchantPanel.tsx
+msgid "Em uso: sai primeiro na corrida."
+msgstr ""
+
 #: components/app/interface/settings/user/Account.tsx
 #: components/auth/src/flows/Form.tsx
 #: components/modal/modals/EditEmail.tsx
@@ -4943,6 +4955,15 @@ msgstr ""
 #: components/space/game/RunMeter.tsx
 msgid "Ganho"
 msgstr ""
+
+#: components/space/game/GearPanel.tsx
+#: components/space/game/MerchantPanel.tsx
+msgid "Gasta 1 por ataque básico (as habilidades não gastam). Acabando a que está em uso, entra a mais barata que você tiver."
+msgstr ""
+
+#: components/space/game/GearPanel.tsx
+#~ msgid "gasta 1 por ataque básico; as habilidades não gastam"
+#~ msgstr ""
 
 #. placeholder {0}: ev().pointsLeft
 #: components/space/game/MasterPanel.tsx
@@ -6388,8 +6409,29 @@ msgstr ""
 msgid "Munição {0}"
 msgstr ""
 
+#. placeholder {0}: a.total
+#. placeholder {1}: a.need
+#: components/space/game/gameText.ts
+msgid "Munição baixa: {0} para uma corrida que pode gastar {1}. Acabando, o tiro sai improvisado ({loss}% a menos de ATQ)."
+msgstr ""
+
 #: components/space/game/MerchantPanel.tsx
 msgid "Munição é para arco e besta: a sua arma não gasta flechas."
+msgstr ""
+
+#: components/space/game/GearPanel.tsx
+msgid "Munição em uso"
+msgstr ""
+
+#. placeholder {0}: num(ammoLeftOf(i(), m.ammo ?? 0))
+#: components/space/game/RunPanel.tsx
+msgid "Munição: {0}"
+msgstr ""
+
+#. placeholder {0}: num(props.left)
+#. placeholder {1}: num(props.start)
+#: components/space/game/RunHud.tsx
+msgid "Munição: {0} de {1}"
 msgstr ""
 
 #: components/space/game/TvMenu.tsx
@@ -6454,8 +6496,8 @@ msgid "My Bots"
 msgstr "Me Landlubbers"
 
 #: components/space/game/MerchantPanel.tsx
-msgid "Na corrida vai a melhor que você tiver; gasta 1 por ataque básico."
-msgstr ""
+#~ msgid "Na corrida vai a melhor que você tiver; gasta 1 por ataque básico."
+#~ msgstr ""
 
 #: components/space/game/partyUi.ts
 msgid "na ficha do herói"
@@ -8790,7 +8832,7 @@ msgstr ""
 msgid "rúnica"
 msgstr ""
 
-#: components/space/game/MerchantPanel.tsx
+#: components/space/game/gameText.ts
 msgid "Rúnica"
 msgstr ""
 
@@ -9060,6 +9102,10 @@ msgstr ""
 msgid "sem alvo"
 msgstr ""
 
+#: components/space/game/GearPanel.tsx
+msgid "sem bônus"
+msgstr ""
+
 #: components/space/SpacePage.tsx
 msgid "Sem conexão com o espaço — tentando de novo"
 msgstr ""
@@ -9078,6 +9124,14 @@ msgstr ""
 
 #: components/space/game/GearPanel.tsx
 msgid "Sem minérios."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Sem munição: o tiro sai improvisado, com {loss}% a menos de ATQ. Compre no Mercador."
+msgstr ""
+
+#: components/space/game/RunHud.tsx
+msgid "Sem munição: tiro improvisado"
 msgstr ""
 
 #. placeholder {0}: r() - 1
@@ -10458,6 +10512,10 @@ msgstr ""
 
 #: components/space/SpacePage.tsx
 msgid "Usar aqui"
+msgstr ""
+
+#: components/space/game/MerchantPanel.tsx
+msgid "Usar esta na corrida"
 msgstr ""
 
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsEditor.tsx

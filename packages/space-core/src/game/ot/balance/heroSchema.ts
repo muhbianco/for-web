@@ -142,6 +142,7 @@ export const heroV5Schema = z.object({
     mp: z.enum(["pequena", "media", "grande"]),
   }),
   ammo: z.partialRecord(z.enum(["comum", "afiada", "runica"]), count),
+  ammoInUse: z.enum(["comum", "afiada", "runica"]).optional(),
   ores: materials,
   essence: count,
   stones: count,

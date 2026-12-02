@@ -177,6 +177,11 @@ export const RpgBeltCmd = cmd(
     })
     .strict(),
 );
+/** A munição que o arco e a besta usam primeiro (D75). */
+export const RpgAmmoCmd = cmd(
+  "rpg.ammo",
+  z.object({ grade: z.enum(["comum", "afiada", "runica"]) }).strict(),
+);
 
 // ------------------------------------------------------------ NPCs
 
@@ -431,6 +436,7 @@ export const RpgCommand = z.discriminatedUnion("t", [
   RpgDiscardCmd,
   RpgSuppliesCmd,
   RpgBeltCmd,
+  RpgAmmoCmd,
   RpgShopBuyCmd,
   RpgShopSellCmd,
   RpgShopSellManyCmd,
@@ -610,6 +616,11 @@ export interface RpgRunMemberView {
   belt: HeroV5["belt"];
   /** Poções no cinto no começo (vida e mana do tamanho equipado). */
   potions: { hp: number; mp: number };
+  /**
+   * Munição no começo, de todos os tipos (D75; só quem largou de arco ou besta). O que resta a cada
+   * segundo vem no quadro (`am`).
+   */
+  ammo?: number;
 }
 
 /**

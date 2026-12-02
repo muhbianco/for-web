@@ -49,6 +49,9 @@ export function scoreHero(
   B: Balance = gameBalance,
   R: Reference = createReference(B),
 ): HeroScore {
+  // A nota não olha a munição que o herói tem (D75): vale a comum, a do perfil de referência. Sem
+  // isso, o caçador sem flecha trocaria o arco pela adaga sozinho e destrocaria ao comprar flecha.
+  if (hero.ammo !== undefined) hero = { ...hero, ammo: undefined };
   const f = heroFighter(hero, skills, {}, B, R);
   const r = fight(
     [f],

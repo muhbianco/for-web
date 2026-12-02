@@ -239,7 +239,7 @@ export const GUERREIRO: SkillContent[] = [
     manaPct: 0.035,
     ai: [meuHp(0.35)],
     effects: [
-      { type: "cura", target: "proprio", pctMaxHp: 0.085, noBonus: true },
+      { type: "cura", target: "proprio", pctMaxHp: 0.085 },
       {
         type: "buff",
         target: "proprio",
@@ -509,7 +509,7 @@ export const PALADINO: SkillContent[] = [
     cooldownMs: s(30),
     manaPct: 0.08,
     ai: [PRECISA_CURA],
-    effects: [{ type: "cura", target: "aliado", pctMaxHp: 0.2, noBonus: true }],
+    effects: [{ type: "cura", target: "aliado", pctMaxHp: 0.2 }],
     mechanics: [
       mech(
         "maos-abencoadas",

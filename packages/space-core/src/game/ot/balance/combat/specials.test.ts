@@ -250,6 +250,12 @@ test("a dica do item diz o especial da arma e o que a Resistência a efeitos faz
 
 // ------------------------------------------------------------------ guarda
 
+/** O lutador com as skills de referência compiladas (o que a corrida de verdade usa). */
+function wholeFighter(hero: BalanceHero): FighterInput {
+  const ref = R.referenceHero(hero.cls, hero.level);
+  return heroFighter(hero, referenceSkills(hero.cls, ref.tier, ref.job, false));
+}
+
 /** O lutador como texto: derivados e tudo o que o motor lê dele (menos as skills). */
 const fingerprint = (f: FighterInput) => JSON.stringify({ ...f, skills: [] });
 
@@ -284,13 +290,13 @@ test("guarda: todo traço de classe e todo afixo chega ao lutador", () => {
     const trait = CLASSES[cls].trait as Record<string, unknown>;
     for (const [field, value] of Object.entries(trait)) {
       if (typeof value !== "number") continue;
-      // O acúmulo do Ciclo da Vida está na própria Rejuvenescer (`stacks: 2`): o número do traço é
-      // só a ficha. O auto-ataque mágico de 60% é também o padrão de toda arma mágica.
-      if (field === "hotStacks" || field === "magicAutoAttack") continue;
-      const on = fingerprint(fighterOf(heroOf(cls)));
+      // Desde a D75 não há exceção: o acúmulo do Ciclo da Vida entra nas skills compiladas (por isso
+      // a digital aqui é a do lutador inteiro) e o auto-ataque mágico do mago sai do traço dele.
+      const whole = () => JSON.stringify(wholeFighter(heroOf(cls)));
+      const on = whole();
       try {
         trait[field] = 0;
-        assert.notEqual(fingerprint(fighterOf(heroOf(cls))), on, `${cls}.${field} não muda o lutador`);
+        assert.notEqual(whole(), on, `${cls}.${field} não muda o lutador`);
       } finally {
         trait[field] = value;
       }

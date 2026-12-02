@@ -9,6 +9,8 @@ import {
 } from "@muchat/space-core/game/ot/balance";
 
 import {
+  ammoOptions,
+  ammoState,
   autoPlan,
   bagMarks,
   beltOptions,
@@ -25,6 +27,52 @@ import { ICON, iconPixels, OUTLINE } from "./pixelArt.ts";
 
 let n = 0;
 const id = () => `t${n++}`;
+
+test("munição (D75): a que está em uso, e o aviso de pouca ou nenhuma", () => {
+  const hunter = createHero("cacador", () => `a${n++}`);
+  // O kit de criação cobre uma corrida longa com folga.
+  const fresh = ammoState(hunter);
+  assert.equal(fresh.ranged, true);
+  assert.equal(fresh.level, "ok");
+  assert.ok(
+    fresh.need > 100 && fresh.need < hunter.ammo.comum!,
+    `${fresh.need}`,
+  );
+  assert.deepEqual(
+    ammoOptions(hunter).map((o) => [o.grade, o.inUse]),
+    [
+      ["comum", true],
+      ["afiada", false],
+      ["runica", false],
+    ],
+  );
+  // Escolheu a rúnica e tem: é ela; zerada, volta a mais barata que há.
+  const mixed = {
+    ...hunter,
+    ammo: { comum: 50, runica: 20 },
+    ammoInUse: "runica" as const,
+  };
+  assert.equal(ammoOptions(mixed).find((o) => o.inUse)!.grade, "runica");
+  assert.equal(
+    ammoOptions({ ...mixed, ammo: { comum: 50 } }).find((o) => o.inUse)!.grade,
+    "comum",
+  );
+  assert.equal(ammoState(mixed).level, "pouca");
+  const dry = ammoState({ ...hunter, ammo: {} });
+  assert.equal(dry.level, "sem");
+  assert.ok(
+    dry.improvisedLoss > 0.1 && dry.improvisedLoss < 0.5,
+    `${dry.improvisedLoss}`,
+  );
+  assert.equal(
+    ammoOptions({ ...hunter, ammo: {} }).some((o) => o.inUse),
+    false,
+  );
+  // Quem não usa arco nem besta não recebe aviso, mesmo sem flecha.
+  const mage = ammoState(createHero("mago", () => `a${n++}`));
+  assert.equal(mage.ranged, false);
+  assert.equal(mage.level, "ok");
+});
 const half = { next: () => 0.5 };
 
 function at(cls: HeroV5["cls"], level: number, job: number): HeroV5 {

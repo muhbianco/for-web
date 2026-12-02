@@ -101,7 +101,9 @@ export const ClassSchema = z.object({
     blockBonus: z.number().optional(),
     healBonus: z.number().optional(),
     hotBonus: z.number().optional(),
+    /** Quantas vezes o mesmo HoT da classe acumula no mesmo alvo (sem o traço, o HoT renova). */
     hotStacks: z.number().int().optional(),
+    /** O auto-ataque mágico da classe, em fração do MATQ; passa na frente do da arma mágica. */
     magicAutoAttack: z.number().optional(),
     hitBonusPct: z.number().optional(),
     poisonBonus: z.number().optional(),
@@ -236,6 +238,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       id: "ciclo-da-vida",
       name: "Ciclo da Vida",
       hotBonus: 0.1,
+      // "HoT acumula 2× no mesmo alvo" (§6): é daqui que a luta lê (D75; antes o 2 estava escrito na
+      // skill Rejuvenescer e este número não era lido).
       hotStacks: 2,
     },
   },
@@ -270,6 +274,12 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     trait: {
       id: "canalizacao-arcana",
       name: "Canalização Arcana",
+      // É daqui que a luta lê o auto-ataque mágico do mago (D75; antes o número da arma vinha na
+      // frente e este não era lido). Continua 60%, igual ao do cajado e do cetro nas outras classes:
+      // subir para 70% foi medido em 02/12/2026 e NÃO entrou, porque o mago calibra os monstros.
+      // Com 70% a tabela gerada sobe a vida de todo monstro em 1,1% a 2,4% para todas as classes e o
+      // grupo guerreiro + paladino + padre + mago do limite perde a Região 8. Mexer aqui pede
+      // `gen-monsters`, o aperto das Regiões e o ok do dono.
       magicAutoAttack: 0.6,
     },
   },

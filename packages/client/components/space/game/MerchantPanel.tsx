@@ -20,7 +20,14 @@ import {
 import { styled } from "styled-system/jsx";
 
 import { ItemCard, ItemGrid } from "./ItemCard";
-import { offhandName, sizeName, slotName, weightName } from "./gameText";
+import {
+  ammoName,
+  ammoWarnText,
+  offhandName,
+  sizeName,
+  slotName,
+  weightName,
+} from "./gameText";
 import {
   batches,
   type GameLink,
@@ -35,7 +42,15 @@ import {
   Tabs,
   useCommands,
 } from "./gameUi";
-import { bagMarks, beltOptions, gold, num, pct } from "./heroModel";
+import {
+  ammoOptions,
+  ammoState,
+  bagMarks,
+  beltOptions,
+  gold,
+  num,
+  pct,
+} from "./heroModel";
 
 type Tab = "pocoes" | "municao" | "itens" | "vender";
 
@@ -98,9 +113,27 @@ export function MerchantPanel(props: {
             {t`Munição é para arco e besta: a sua arma não gasta flechas.`}
           </Muted>
         </Show>
+        <Show when={ranged()}>
+          <Muted>
+            {t`Gasta 1 por ataque básico (as habilidades não gastam). Acabando a que está em uso, entra a mais barata que você tiver.`}
+          </Muted>
+        </Show>
+        <Show when={ammoWarnText(ammoState(h()))}>
+          {(msg) => <AmmoWarn role="note">{msg()}</AmmoWarn>}
+        </Show>
         <For each={Object.keys(AMMO_GRADES) as AmmoGrade[]}>
           {(g) => (
-            <Ammo grade={g} state={props.state} busy={cmd.busy()} onBuy={buy} />
+            <Ammo
+              grade={g}
+              state={props.state}
+              busy={cmd.busy()}
+              onBuy={buy}
+              onUse={
+                ranged()
+                  ? (grade) => void cmd.run("rpg.ammo", { grade })
+                  : undefined
+              }
+            />
           )}
         </For>
       </Show>
@@ -212,18 +245,16 @@ function Ammo(props: {
   state: RpgHeroState;
   busy: boolean;
   onBuy: BuyFn;
+  /** Põe esta munição em uso (D75); sem o campo, a arma do herói não usa munição. */
+  onUse?: (grade: AmmoGrade) => void;
 }) {
   const { t } = useLingui();
   const h = () => props.state.hero;
   const p = () => ammoPackPrice(props.grade, h().level);
   const [n, setN] = createSignal(1);
   const max = () => Math.max(1, Math.floor(h().gold / p().gold));
-  const name = () =>
-    props.grade === "comum"
-      ? t`Comum`
-      : props.grade === "afiada"
-        ? t`Afiada`
-        : t`Rúnica`;
+  const name = () => ammoName(props.grade);
+  const mine = () => ammoOptions(h()).find((o) => o.grade === props.grade)!;
   return (
     <Panel>
       <Row>
@@ -256,7 +287,22 @@ function Ammo(props: {
       >
         {t`Comprar ${n() * p().units} por ${gold(p().gold * n())}`}
       </Btn>
-      <Muted>{t`Na corrida vai a melhor que você tiver; gasta 1 por ataque básico.`}</Muted>
+      <Show when={props.onUse}>
+        <Show
+          when={!mine().inUse}
+          fallback={
+            <InUse role="status">{t`Em uso: sai primeiro na corrida.`}</InUse>
+          }
+        >
+          <Btn
+            type="button"
+            disabled={props.busy || mine().stock === 0}
+            onClick={() => props.onUse?.(props.grade)}
+          >
+            {t`Usar esta na corrida`}
+          </Btn>
+        </Show>
+      </Show>
     </Panel>
   );
 }
@@ -476,6 +522,17 @@ function Sell(props: {
   );
 }
 
+const InUse = styled("p", {
+  base: {
+    margin: 0,
+    fontSize: "0.85em",
+    fontWeight: 700,
+    color: "var(--md-sys-color-primary)",
+  },
+});
+const AmmoWarn = styled("p", {
+  base: { margin: 0, fontSize: "0.85em", color: "#ffcfc6" },
+});
 const Wrap = styled("div", {
   base: { display: "flex", flexDirection: "column", gap: "12px" },
 });
