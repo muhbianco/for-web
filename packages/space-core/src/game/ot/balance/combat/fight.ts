@@ -20,6 +20,7 @@ import type {
   FrameStatus,
   KillEvent,
   MechanicEvent,
+  ResourceGain,
   SkillDef,
   SkillHook,
   Targeting,
@@ -206,6 +207,10 @@ interface Hero {
   acc: Map<string, number>;
   /** Golpes básicos que acertaram desde o último golpe do punhal (D79). */
   offHits: number;
+  /** Recurso de classe (Fase 3): o que tem agora, o que entrou e o que as skills gastaram. */
+  res: number;
+  resGained: number;
+  resSpent: number;
   damage: number;
   autoDamage: number;
   healed: number;
@@ -362,6 +367,15 @@ export function fight(
       blockedSince: new Set(),
       acc: new Map(),
       offHits: 0,
+      res: Math.max(
+        0,
+        Math.min(
+          input.resource?.max ?? 0,
+          opts.carry?.[i]?.resource ?? input.resource?.start ?? 0,
+        ),
+      ),
+      resGained: 0,
+      resSpent: 0,
       damage: 0,
       autoDamage: 0,
       healed: 0,
@@ -392,6 +406,7 @@ export function fight(
   const ammoTotalLeft = (h: Hero): number =>
     h.ammoLeft ? h.ammoLeft.reduce((a, b) => a + b, 0) : -1;
   const tracksAmmo = heroes.some((h) => h.ammoLeft);
+  const tracksResource = heroes.some((h) => h.input.resource);
   const newEnemy = (input: EnemyInput, i: number): Enemy => ({
     i,
     input,
@@ -593,6 +608,13 @@ export function fight(
       ...(u ? { u } : {}),
       g: aggroAt(),
       ...(tracksAmmo ? { am: heroes.map(ammoTotalLeft) } : {}),
+      ...(tracksResource
+        ? {
+            r: heroes.map((h) =>
+              h.input.resource ? Math.round(h.res * 10) / 10 : -1,
+            ),
+          }
+        : {}),
       ...(ev ? { ev } : {}),
     });
   };
@@ -808,7 +830,9 @@ export function fight(
   const isBoss = (e: Enemy) => BOSSES.has(e.input.archetype);
   /** Buff do próprio herói + o do grupo. */
   const buffOf = (h: Hero, stat: BuffStat): number =>
-    sum(active(h.buffs, stat)) + sum(active(partyBuffs, stat));
+    sum(active(h.buffs, stat)) +
+    sum(active(partyBuffs, stat)) +
+    resState(h, stat);
   const maxHp = (h: Hero): number => h.ch.hp * (1 + buffOf(h, "hpMaxPct"));
   /** Ameaça no alvo e, com o bônus de ameaça em área (D49), a fração dela nos outros monstros vivos. */
   const gainThreat = (h: Hero, e: Enemy, v: number) => {
@@ -857,6 +881,34 @@ export function fight(
     }
     h.acc.set(key, v);
     return false;
+  };
+
+  // -------------------------------------------------------------- recurso de classe (Fase 3)
+
+  /** Soma `v` ao recurso do herói, sem passar do máximo. Quem não tem recurso não faz nada. */
+  const gainRes = (h: Hero, v: number): void => {
+    const r = h.input.resource;
+    if (!r || v <= 0 || !h.alive) return;
+    const next = Math.min(r.max, h.res + v);
+    h.resGained += next - h.res;
+    h.res = next;
+  };
+  /** O ganho do recurso do herói para um evento (0 sem recurso ou sem a regra). */
+  const resOn = (h: Hero, on: ResourceGain["on"]): number => {
+    const gain = h.input.resource?.gain;
+    if (!gain) return 0;
+    let n = 0;
+    for (const g of gain) if (g.on === on) n += g.value;
+    return n;
+  };
+  /** Os estados do recurso que valem agora (Enfurecido), somados no atributo pedido. */
+  const resState = (h: Hero, stat: BuffStat): number => {
+    const states = h.input.resource?.states;
+    if (!states) return 0;
+    let n = 0;
+    for (const s of states)
+      if (s.stat === stat && h.res + 1e-9 >= s.min) n += s.value;
+    return n;
   };
 
   const die = (h: Hero, cause: "golpe" | "cataclismo" | "mecanica") => {
@@ -990,6 +1042,7 @@ export function fight(
     let mult = 1;
     for (const b of active(partyBuffs, "dano")) mult *= 1 + b.value;
     for (const b of active(e.debuffs, "danoRecebido")) mult *= 1 + b.value;
+    mult *= 1 + resState(h, "dano");
     amount *= mult * (1 + B.levelDiffMod(h.ch.level - e.input.level));
     add(
       who(h),
@@ -1091,6 +1144,8 @@ export function fight(
     const hitP = r.pHit ?? (r.landed ? 1 : 0);
     const critP = r.pCrit ?? (r.crit ? 1 : 0);
     h.autoDamage += deal(h, e, r.value, { crit: r.crit ?? false });
+    // Recurso de classe: o golpe básico que acerta enche (e o crítico dele, a mais).
+    gainRes(h, hitP * (resOn(h, "golpe") + critP * resOn(h, "critico")));
     if (r.landed && !magic) weaponStun(h, e);
     if (!w) return;
 
@@ -1144,6 +1199,8 @@ export function fight(
             sure: true,
           });
           h.autoDamage += deal(h, x, y.value, { crit: y.crit ?? false });
+          // O golpe da segunda lâmina é um golpe: conta para o recurso.
+          gainRes(h, resOn(h, "golpe"));
         }
       }
     }
@@ -1171,6 +1228,7 @@ export function fight(
     let m = 1;
     for (const b of active(h.buffs, "reducao")) m *= 1 - b.value;
     for (const b of active(partyBuffs, "reducao")) m *= 1 - b.value;
+    m *= 1 - resState(h, "reducao");
     for (const b of active(e.debuffs, "danoCausado")) m *= 1 - b.value;
     for (const b of active(
       partyBuffs,
@@ -1261,8 +1319,14 @@ export function fight(
           blocked = true;
         }
       }
-      if (dodged) h.dodges++;
-      if (blocked) h.blocks++;
+      if (dodged) {
+        h.dodges++;
+        gainRes(h, resOn(h, "esquiva"));
+      }
+      if (blocked) {
+        h.blocks++;
+        gainRes(h, resOn(h, "bloqueio"));
+      }
       if (dodged)
         for (const { s, hook } of equippedHooks(h, "esquiva"))
           if (hook.on === "esquiva" && proc(h, `${s.id}:esquiva`, hook.chance))
@@ -1354,8 +1418,11 @@ export function fight(
       blockedNow,
       o.dot ? { dot: o.dot } : {},
     );
-    h.taken += Math.max(0, Math.min(d, h.hp));
+    const lost = Math.max(0, Math.min(d, h.hp));
+    h.taken += lost;
     h.hp -= d;
+    // Recurso de classe: apanhar enche (por 1% da vida máxima perdida).
+    if (lost > 0) gainRes(h, resOn(h, "sofrido") * (lost / maxHp(h)) * 100);
     if (h.hp <= 0 && h.alive) {
       if (!h.cheatedDeath && tryCheatDeath(h)) return;
       die(h, o.dot ? "mecanica" : "golpe");
@@ -1577,6 +1644,10 @@ export function fight(
         };
       case "perdiAggro":
         return { ok: looseFoes(h).length > 0 };
+      case "recurso":
+        return {
+          ok: h.input.resource !== undefined && h.res + 1e-9 >= c.min,
+        };
     }
   };
 
@@ -2237,6 +2308,12 @@ export function fight(
     for (const hook of s.hooks ?? [])
       if (hook.on === "semCusto" && proc(h, `${s.id}:semCusto`, hook.chance))
         h.mp += cost;
+    if (h.input.resource) {
+      const spent = Math.min(h.res, s.resourceCost ?? 0);
+      h.res -= spent;
+      h.resSpent += spent;
+      gainRes(h, (s.resourceGain ?? 0) + resOn(h, "lancar"));
+    }
     const base = (s.baseCooldownMs ?? s.cooldownMs) / 1000;
     const cd = Math.max(
       cfg.cooldown.floorOfBase * base,
@@ -2706,6 +2783,7 @@ export function fight(
         if ((h.cds.get(s.id) ?? 0) > t) continue;
         const cost = s.manaPct * ch.manaBase * intCut(h);
         if (cost > h.mp) continue;
+        if (h.input.resource && (s.resourceCost ?? 0) > h.res + 1e-9) continue;
         const cond = anyCondition(h, s);
         if (!cond.ok) continue;
         if (!tauntAllowed(h, s)) continue;
@@ -2758,6 +2836,15 @@ export function fight(
       absorbed: h.absorbed,
       dodges: h.dodges,
       blocks: h.blocks,
+      ...(h.input.resource
+        ? {
+            resource: {
+              gained: h.resGained,
+              spent: h.resSpent,
+              end: h.res,
+            },
+          }
+        : {}),
       threat: [...h.threat],
       carry: {
         hp: Math.max(0, h.hp),
@@ -2774,6 +2861,9 @@ export function fight(
         ),
         revived: h.revived,
         cheatedDeath: h.cheatedDeath,
+        ...(h.input.resource
+          ? { resource: h.res * h.input.resource.carryPct }
+          : {}),
       },
     })),
   };

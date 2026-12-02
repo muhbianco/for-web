@@ -420,6 +420,8 @@ export function conditionText(c: Condition): string {
       return t`Perdi o monstro`;
     case "sendoAlvo":
       return t`Quando sou o alvo`;
+    case "recurso":
+      return t`Com ${c.min} ou mais do recurso da classe`;
   }
 }
 
@@ -435,6 +437,8 @@ export function defaultCondition(kind: ConditionKind): Condition {
       return { kind, pct: 0.6, min: 2 };
     case "meuHpAbaixo":
       return { kind, pct: 0.4 };
+    case "recurso":
+      return { kind, min: 50 };
     default:
       return { kind } as Condition;
   }

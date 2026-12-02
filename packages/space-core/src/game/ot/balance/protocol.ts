@@ -106,6 +106,7 @@ export const conditionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("chefePreparando") }),
   z.object({ kind: z.literal("perdiAggro") }),
   z.object({ kind: z.literal("sendoAlvo") }),
+  z.object({ kind: z.literal("recurso"), min: z.number().min(0).max(1000) }),
 ]);
 /** A IA de uma skill: até 3 condições (vale se qualquer uma valer), ou null para a padrão. */
 export const RpgSkillAiCmd = cmd(

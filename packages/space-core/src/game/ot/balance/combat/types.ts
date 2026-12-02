@@ -232,7 +232,9 @@ export type Condition =
   | { kind: "meuHpAbaixo"; pct: number }
   | { kind: "chefePreparando" }
   | { kind: "perdiAggro" }
-  | { kind: "sendoAlvo" };
+  | { kind: "sendoAlvo" }
+  /** Tenho `min` ou mais do recurso de classe (Fase 3 do rework). Sem recurso, nunca vale. */
+  | { kind: "recurso"; min: number };
 
 /**
  * Efeitos de adereço que agem durante a luta (os que só mudam números entram já somados no efeito).
@@ -304,8 +306,46 @@ export interface SkillDef {
   condition: Condition | Condition[];
   /** Conjuração: os efeitos caem depois deste tempo (Meteoro: 2 s). */
   castMs?: number;
+  /**
+   * Recurso de classe (Fase 3 do rework): o que a skill gasta para sair (sem o bastante, a IA pula
+   * a skill) e o que ela dá ao sair. Só valem em quem tem `FighterInput.resource`.
+   */
+  resourceCost?: number;
+  resourceGain?: number;
   effects: Effect[];
   hooks?: SkillHook[];
+}
+
+/**
+ * De onde o recurso de classe vem (Fase 3 do rework). `value` é o ganho por evento: por golpe
+ * básico que acerta (`golpe`, e o golpe da segunda lâmina conta), por crítico de golpe básico
+ * (`critico`), por bloqueio, por esquiva, por skill lançada (`lancar`) e, em `sofrido`, a cada 1% da
+ * vida máxima que o herói perde. No modo esperado o ganho entra na proporção da chance do evento.
+ */
+export interface ResourceGain {
+  on: "golpe" | "critico" | "bloqueio" | "esquiva" | "lancar" | "sofrido";
+  value: number;
+}
+
+/**
+ * O recurso de classe na luta (Fúria, Fé, Foco…): um número de 0 a `max` que enche por eventos e
+ * as skills gastam. Sem o campo no lutador, nada na luta muda (o critério da peça: resultado
+ * idêntico).
+ */
+export interface ResourceInput {
+  id: string;
+  max: number;
+  /** Com quanto o herói começa a corrida. */
+  start: number;
+  /** A fração que passa de uma sala para a seguinte. */
+  carryPct: number;
+  gain: ResourceGain[];
+  /**
+   * Estados por limiar: com o recurso em `min` ou mais, o herói tem o atributo somado, como um
+   * buff próprio (Enfurecido: Fúria a partir de 50, +10% de dano). Atributos lidos: `dano`,
+   * `reducao` e os que `buffOf` soma (poder, crítico, fuga…).
+   */
+  states?: { id: string; min: number; stat: BuffStat; value: number }[];
 }
 
 /** Um herói na luta: os derivados já calculados, o kit na ordem de prioridade e as poções. */
@@ -375,6 +415,8 @@ export interface FighterInput {
    * `chance` de atordoar o alvo por `durationMs`. Lacaio e elite; chefe nunca é atordoado.
    */
   weaponStun?: { chance: number; durationMs: number };
+  /** O recurso de classe (Fase 3 do rework); sem o campo, o herói não tem e nada muda. */
+  resource?: ResourceInput;
   /**
    * As identidades de arma da Fase 2 do rework (D79), como a luta as lê. Vêm da família da arma e
    * da mão secundária (`weaponIdentity`, fighter.ts); sem o campo, o herói não tem nenhuma.
@@ -501,6 +543,8 @@ export interface HeroCarry {
   cooldowns: Record<string, number>;
   revived: boolean;
   cheatedDeath: boolean;
+  /** O recurso de classe que passa para a próxima sala (já com o `carryPct`). */
+  resource?: number;
 }
 
 export interface FightOptions {
@@ -549,6 +593,8 @@ export interface FighterResult {
   absorbed: number;
   dodges: number;
   blocks: number;
+  /** O recurso de classe nesta luta: quanto entrou, quanto as skills gastaram e com quanto acabou. */
+  resource?: { gained: number; spent: number; end: number };
   /** Ameaça no fim, em cada inimigo (na ordem de `enemiesLeft`, invocados no fim). */
   threat: number[];
   /** Estado no fim, para a próxima sala. */
@@ -722,6 +768,11 @@ export interface FightFrame {
    * quando alguém do grupo usa; é o que a tela mostra e o que acerta a conta de quem sai no meio.
    */
   am?: number[];
+  /**
+   * O recurso de classe de cada herói no fim do segundo (−1: a classe não tem). Só vem quando alguém
+   * do grupo tem; é o terceiro medidor da tela.
+   */
+  r?: number[];
   /** A linha do tempo do segundo, em ordem (só com `FightOptions.timeline`). */
   ev?: TimelineEvent[];
 }
