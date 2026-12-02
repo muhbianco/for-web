@@ -1306,8 +1306,12 @@ msgstr "A dungeon mais difícil que cada herói venceu sozinho, em todos os serv
 #~ msgstr "A dungeon mais difícil que cada herói venceu sozinho. Empate: quem chegou antes."
 
 #: components/space/game/ArsenalView.tsx
-msgid "A família define mãos, alcance, velocidade e o atributo que escala o dano."
-msgstr "A família define mãos, alcance, velocidade e o atributo que escala o dano."
+#~ msgid "A família define mãos, alcance, velocidade e o atributo que escala o dano."
+#~ msgstr "A família define mãos, alcance, velocidade e o atributo que escala o dano."
+
+#: components/space/game/ArsenalView.tsx
+msgid "A família define mãos, alcance, velocidade e o atributo que escala o dano. Golpe é o ATQ do ataque básico; Skill, o ATQ que as habilidades físicas usam."
+msgstr "A família define mãos, alcance, velocidade e o atributo que escala o dano. Golpe é o ATQ do ataque básico; Skill, o ATQ que as habilidades físicas usam."
 
 #. placeholder {0}: l.stopped_detail ?? "?"
 #: components/space/game/partyUi.ts
@@ -5082,6 +5086,10 @@ msgstr "Go to account settings to edit your username"
 #: components/app/interface/settings/user/Feedback.tsx
 msgid "Go to the Stoat Lounge"
 msgstr "Go to the Stoat Lounge"
+
+#: components/space/game/ArsenalView.tsx
+msgid "Golpe"
+msgstr "Golpe"
 
 #: components/space/game/gameText.ts
 msgid "Golpe certeiro e pesado no alvo do chefe."
@@ -9503,6 +9511,10 @@ msgstr "Sim, criar a sala"
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "sinal"
 msgstr "sinal"
+
+#: components/space/game/ArsenalView.tsx
+msgid "Skill"
+msgstr "Skill"
 
 #: components/space/game/SkillsPanel.tsx
 msgid "Skills da classe"

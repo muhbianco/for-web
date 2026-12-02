@@ -1306,7 +1306,11 @@ msgstr ""
 #~ msgstr ""
 
 #: components/space/game/ArsenalView.tsx
-msgid "A família define mãos, alcance, velocidade e o atributo que escala o dano."
+#~ msgid "A família define mãos, alcance, velocidade e o atributo que escala o dano."
+#~ msgstr ""
+
+#: components/space/game/ArsenalView.tsx
+msgid "A família define mãos, alcance, velocidade e o atributo que escala o dano. Golpe é o ATQ do ataque básico; Skill, o ATQ que as habilidades físicas usam."
 msgstr ""
 
 #. placeholder {0}: l.stopped_detail ?? "?"
@@ -5085,6 +5089,10 @@ msgstr "Kullanıcı adını düzenlemek için hesap ayarlarına git"
 #: components/app/interface/settings/user/Feedback.tsx
 msgid "Go to the Stoat Lounge"
 msgstr "Stoat Resmi Sunucusuna Gidin"
+
+#: components/space/game/ArsenalView.tsx
+msgid "Golpe"
+msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "Golpe certeiro e pesado no alvo do chefe."
@@ -9506,6 +9514,10 @@ msgstr ""
 
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "sinal"
+msgstr ""
+
+#: components/space/game/ArsenalView.tsx
+msgid "Skill"
 msgstr ""
 
 #: components/space/game/SkillsPanel.tsx

@@ -188,11 +188,25 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
   const baseIdentity = (b: Base): string | null =>
     b.base.slot === "arma" ? familySpecialText(FAMILIES[b.base.family]) : null;
 
+  /**
+   * A coluna de cada raridade é estreita: um número por linha, e os dois ATQ da arma física (D79)
+   * com o nome curto. O texto do grupo diz o que é cada um.
+   */
+  const tierStat = (l: { label: string; value: number }): string => {
+    const label =
+      l.label === "ATQ (golpe)"
+        ? t`Golpe`
+        : l.label === "ATQ (skill)"
+          ? t`Skill`
+          : l.label;
+    return `${label} ${Math.round(l.value).toLocaleString("pt-BR")}`;
+  };
+
   const groups = createMemo(() => [
     {
       id: "arma" as const,
       title: t`Armas`,
-      blurb: t`A família define mãos, alcance, velocidade e o atributo que escala o dano.`,
+      blurb: t`A família define mãos, alcance, velocidade e o atributo que escala o dano. Golpe é o ATQ do ataque básico; Skill, o ATQ que as habilidades físicas usam.`,
     },
     {
       id: "secundaria" as const,
@@ -399,14 +413,11 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
                                 <b style={{ color: RARITY[r].color }}>
                                   {rarityName(r)}
                                 </b>
-                                <span>
-                                  {lines()
-                                    .map(
-                                      (l) =>
-                                        `${l.label} ${Math.round(l.value).toLocaleString("pt-BR")}`,
-                                    )
-                                    .join(" · ") || "—"}
-                                </span>
+                                <TierStats>
+                                  <For each={lines()} fallback={<span>—</span>}>
+                                    {(l) => <span>{tierStat(l)}</span>}
+                                  </For>
+                                </TierStats>
                                 <Muted>
                                   {r === "lendario"
                                     ? t`${aff} afixos + perk`
@@ -432,14 +443,11 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
                               <Tier>
                                 <ItemIcon item={it()} size={48} />
                                 <b style={{ color: SUPREME_COLOR }}>{t`Suprema`}</b>
-                                <span>
-                                  {lines()
-                                    .map(
-                                      (l) =>
-                                        `${l.label} ${Math.round(l.value).toLocaleString("pt-BR")}`,
-                                    )
-                                    .join(" · ") || "—"}
-                                </span>
+                                <TierStats>
+                                  <For each={lines()} fallback={<span>—</span>}>
+                                    {(l) => <span>{tierStat(l)}</span>}
+                                  </For>
+                                </TierStats>
                                 <Muted>
                                   {t`${aff} afixos + 2 perks · +${supremeMin}% a +${supremeMax}% no dano (média ${Math.round(supremeAvg * 100)}%)`}
                                 </Muted>
@@ -885,6 +893,14 @@ const Tier = styled("div", {
     fontSize: "0.74rem",
     fontVariantNumeric: "tabular-nums",
     minWidth: 0,
+  },
+});
+const TierStats = styled("span", {
+  base: {
+    display: "grid",
+    justifyItems: "center",
+    alignContent: "start",
+    gap: "1px",
   },
 });
 const LegRow = styled("div", {
