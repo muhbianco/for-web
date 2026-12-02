@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CALIBRATION_ANCHORS, anchorClasses } from "./anchors.ts";
+import { anchorClasses, CALIBRATION_ANCHORS } from "./anchors.ts";
 import { CLASS_IDS, CLASSES } from "./content.ts";
 import { computeMonsterRow } from "./monsters/generate.ts";
 import { MONSTER_TABLE } from "./monsters/table.generated.ts";

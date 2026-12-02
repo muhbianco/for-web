@@ -479,6 +479,12 @@ export interface FightOptions {
   carry?: (HeroCarry | undefined)[];
   /** Grava um quadro por segundo para a tela da corrida (custa um pouco; o simulador não liga). */
   record?: boolean;
+  /**
+   * Com `record`: cada quadro leva também a linha do tempo (`ev`), os acontecimentos um a um, na
+   * ordem e com o décimo de segundo em que saíram, e os avisos das mecânicas do chefe. Sem o campo, os
+   * quadros são os de sempre, byte a byte.
+   */
+  timeline?: boolean;
 }
 
 export interface FighterResult {
@@ -498,6 +504,16 @@ export interface FighterResult {
   alive: boolean;
   /** Quantas vezes cada skill saiu. */
   casts: Record<string, number>;
+  /**
+   * A contribuição além de dano e cura (Fase 1 do rework; só leitura, não muda a luta). `taken`: o
+   * dano que chegou à vida deste herói, depois de defesa, bloqueio, escudos e mana. `absorbed`: o
+   * dano que os escudos postos por ele seguraram, nele ou num aliado. `dodges` e `blocks`: quantos
+   * golpes ele esquivou e bloqueou (no modo esperado, pela taxa média).
+   */
+  taken: number;
+  absorbed: number;
+  dodges: number;
+  blocks: number;
   /** Ameaça no fim, em cada inimigo (na ordem de `enemiesLeft`, invocados no fim). */
   threat: number[];
   /** Estado no fim, para a próxima sala. */
@@ -576,6 +592,42 @@ export type FightEvent =
   | { k: "cataclismo"; a: number; n: number };
 
 /**
+ * O aviso de uma mecânica de chefe (Fase 1 do rework): sai quando o contador dela entra na janela de
+ * `cfg.monsters.warningSeconds`, antes do golpe, e não junto com ele. `in`: décimos de segundo até
+ * cair; `b`: quem o chefe mira agora (só nas mecânicas que vão no alvo).
+ */
+export interface WarnEvent {
+  k: "aviso";
+  a: number;
+  s: MechanicEvent;
+  b?: number;
+  in: number;
+}
+
+/** Um escudo segurou `v` de um golpe (inteiro ou em parte); `s`: a skill do escudo. */
+export interface AbsorbEvent {
+  k: "absorve";
+  a: number;
+  b: number;
+  v: number;
+  s?: string;
+}
+
+/**
+ * Um acontecimento na linha do tempo da luta (Fase 1 do rework), para a tela tocar a luta na ordem em
+ * que ela foi. É o mesmo `FightEvent`, mas um por acontecimento (nada somado por segundo) e com `t`,
+ * o décimo de segundo dentro do quadro (0–9). O que é contínuo (tique de DoT, de HoT e de DoT de
+ * chefe) vem somado no segundo, com `fl`. O `lanca` de skill com conjuração traz `c`, o tempo dela
+ * em décimos.
+ */
+export type TimelineBody = FightEvent | WarnEvent | AbsorbEvent;
+export type TimelineEvent = TimelineBody & {
+  t: number;
+  fl?: true;
+  c?: number;
+};
+
+/**
  * Um efeito ativo num herói ou inimigo no fim do segundo (26/11/2026, só para a tela: gravar não
  * muda a luta). `s`: a skill que pôs (ou a mecânica do chefe, "maldicao" e "drenar").
  */
@@ -635,6 +687,8 @@ export interface FightFrame {
    * quando alguém do grupo usa; é o que a tela mostra e o que acerta a conta de quem sai no meio.
    */
   am?: number[];
+  /** A linha do tempo do segundo, em ordem (só com `FightOptions.timeline`). */
+  ev?: TimelineEvent[];
 }
 
 /** Um inimigo abatido: quem estava de pé na hora divide o XP e o ouro (D4). */

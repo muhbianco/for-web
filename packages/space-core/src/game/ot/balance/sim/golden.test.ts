@@ -86,7 +86,11 @@ function battery(): Case[] {
 }
 
 /** O que a corrida decidiu, campo a campo (nada de `JSON.stringify` do objeto inteiro). */
-function digest(c: Case, mode: "esperado" | "aleatorio", seed: number): unknown {
+function digest(
+  c: Case,
+  mode: "esperado" | "aleatorio",
+  seed: number,
+): unknown {
   const r = simulateRun(
     c.dungeon,
     c.party,

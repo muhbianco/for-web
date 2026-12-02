@@ -267,10 +267,8 @@ export function createReference(
     if (game) return game.potionHp(level);
     return Math.round(
       cfg.potions.hpPctOfReference *
-        referenceHero(
-          CALIBRATION_ANCHORS.softTarget,
-          B.potionTierLevel(level),
-        ).hp,
+        referenceHero(CALIBRATION_ANCHORS.softTarget, B.potionTierLevel(level))
+          .hp,
     );
   }
 

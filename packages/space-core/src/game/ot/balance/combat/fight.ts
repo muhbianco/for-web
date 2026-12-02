@@ -23,6 +23,8 @@ import type {
   SkillDef,
   SkillHook,
   Targeting,
+  TimelineBody,
+  TimelineEvent,
 } from "./types.ts";
 import { FOE_BASE } from "./types.ts";
 
@@ -155,6 +157,8 @@ interface Hero {
   shieldUntil: number;
   /** A skill do escudo atual (só a tela lê). */
   shieldSrc?: string;
+  /** Quem pôs o escudo atual (só o contador de contribuição lê). */
+  shieldBy: Hero | null;
   /** O que acontece quando o escudo atual quebra (Reflexo Sagrado, Espinhos de Luz). */
   shieldBreak: {
     pct: number;
@@ -204,6 +208,11 @@ interface Hero {
   hpPotions: number;
   mpPotions: number;
   casts: Record<string, number>;
+  /** Contribuição (só leitura): dano que chegou à vida, o que os escudos dele seguraram, esquivas e bloqueios. */
+  taken: number;
+  absorbed: number;
+  dodges: number;
+  blocks: number;
 }
 
 interface Enemy {
@@ -228,6 +237,8 @@ interface Enemy {
   /** Rodízio de quem a mecânica escolhe no modo esperado. */
   pick: number;
   debuffs: Map<string, Timed>;
+  /** As mecânicas já avisadas neste ciclo (só a linha do tempo usa; não entra em nenhuma conta). */
+  warned: Set<MechanicEvent>;
 }
 
 const BOSSES = new Set(["chefe", "chefeMenor", "regional"]);
@@ -332,6 +343,7 @@ export function fight(
       ammoAt,
       shield: 0,
       shieldUntil: 0,
+      shieldBy: null,
       shieldBreak: null,
       manaShield: null,
       devotion: null,
@@ -351,6 +363,10 @@ export function fight(
       hpPotions: 0,
       mpPotions: 0,
       casts: {},
+      taken: 0,
+      absorbed: 0,
+      dodges: 0,
+      blocks: 0,
     };
   }
   /**
@@ -389,6 +405,7 @@ export function fight(
     inPhase: false,
     pick: 0,
     debuffs: new Map(),
+    warned: new Set(),
   });
   const enemies: Enemy[] = enemyInputs.map(newEnemy);
   /** Os da sala; daqui para a frente, só invocados. */
@@ -416,8 +433,31 @@ export function fight(
           }
         >(),
         cataclysm: new Map<number, number>(),
+        /** A linha do tempo (`opts.timeline`): os acontecimentos em ordem; null = desligada. */
+        line: opts.timeline ? ([] as TimelineEvent[]) : null,
+        /** O que é contínuo (tiques), somado no segundo para a linha do tempo. */
+        flow: new Map<
+          string,
+          {
+            a: number;
+            b: number;
+            s: string;
+            v: number;
+            cura: boolean;
+            dot: DotKind | null;
+          }
+        >(),
       }
     : null;
+  /** A cura que está saindo agora é tique de HoT (na linha do tempo vai somada, não golpe a golpe). */
+  let flowing = false;
+  /** O décimo de segundo de agora dentro do quadro (0–9). */
+  const tickNow = (): number =>
+    Math.min(9, Math.max(0, Math.round((t - Math.floor(t + 1e-9)) * 10)));
+  /** Só na linha do tempo (o quadro de sempre não muda). */
+  const mark = (ev: TimelineBody) => {
+    if (rec?.line) rec.line.push({ ...ev, t: tickNow() });
+  };
   /** De onde vem o dano ou a cura que está saindo agora ("auto" = ataque básico). */
   let source = "auto";
   let foeSource = "golpe";
@@ -426,7 +466,9 @@ export function fight(
   const intCut = (h: Hero) =>
     1 / (1 + B.cfg.mana.costCutPerInt * h.ch.attrs.INT);
   const emit = (ev: FightEvent) => {
-    if (rec) rec.events.push(ev);
+    if (!rec) return;
+    rec.events.push(ev);
+    mark(ev);
   };
   const add = (
     a: number,
@@ -440,6 +482,35 @@ export function fight(
     if (!rec || !(v > 0)) return;
     const crit = tag.crit ?? false;
     const dot = tag.dot ?? null;
+    if (rec.line) {
+      if (dot || flowing) {
+        const fk = `${a}|${b}|${s}|${cura ? 1 : 0}|${dot ?? ""}`;
+        const f = rec.flow.get(fk);
+        if (f) f.v += v;
+        else rec.flow.set(fk, { a, b, s, v, cura, dot });
+      } else {
+        const tv = Math.round(v * 10) / 10;
+        if (!cura && (s === "auto" || s === "golpe"))
+          mark({
+            k: "golpe",
+            a,
+            b,
+            v: tv,
+            ...(blocked ? { bl: "bloqueio" as const } : {}),
+            ...(crit ? { cr: true as const } : {}),
+          });
+        else
+          mark({
+            k: "magia",
+            a,
+            b,
+            v: tv,
+            s,
+            ...(cura ? { cura: true as const } : {}),
+            ...(crit ? { cr: true as const } : {}),
+          });
+      }
+    }
     const key = `${a}|${b}|${s}|${cura ? 1 : 0}|${crit ? "c" : ""}|${dot ?? ""}`;
     const x = rec.acc.get(key);
     if (x) {
@@ -484,6 +555,27 @@ export function fight(
     rec.acc.clear();
     e.push(...rec.events);
     rec.events = [];
+    let ev: TimelineEvent[] | null = null;
+    if (rec.line) {
+      ev = rec.line;
+      rec.line = [];
+      for (const f of rec.flow.values()) {
+        const v = Math.round(f.v * 10) / 10;
+        if (v <= 0) continue;
+        ev.push({
+          k: "magia",
+          a: f.a,
+          b: f.b,
+          v,
+          s: f.s,
+          ...(f.cura ? { cura: true as const } : {}),
+          ...(f.dot ? { dt: f.dot } : {}),
+          t: 9,
+          fl: true,
+        });
+      }
+      rec.flow.clear();
+    }
     const u = statusesAt(second);
     rec.frames.push({
       s: second,
@@ -494,6 +586,35 @@ export function fight(
       ...(u ? { u } : {}),
       g: aggroAt(),
       ...(tracksAmmo ? { am: heroes.map(ammoTotalLeft) } : {}),
+      ...(ev ? { ev } : {}),
+    });
+  };
+  /**
+   * O aviso de uma mecânica (só na linha do tempo): sai uma vez por ciclo, quando o contador entra na
+   * janela de aviso; o ciclo fecha quando a mecânica dispara. `pace`: quanto o contador anda por
+   * tique (a fase 2 acelera), para o tempo que falta sair em segundos de verdade.
+   */
+  const warn = (
+    e: Enemy,
+    s: MechanicEvent,
+    timer: number,
+    pace: number,
+    b?: Hero | null,
+  ) => {
+    if (!rec?.line) return;
+    if (timer <= 0) {
+      e.warned.delete(s);
+      return;
+    }
+    if (timer > cfg.monsters.warningSeconds || e.warned.has(s)) return;
+    e.warned.add(s);
+    mark({
+      k: "aviso",
+      a: FOE_BASE + e.i,
+      s,
+      ...(b && b.alive ? { b: who(b) } : {}),
+      // Quantos tiques até o contador zerar (um tique é um décimo de segundo).
+      in: Math.max(1, Math.ceil(timer / pace)),
     });
   };
   /** Quem cada inimigo mira e a ameaça de cada herói em % da do alvo (só lê o estado). */
@@ -986,6 +1107,8 @@ export function fight(
           blocked = true;
         }
       }
+      if (dodged) h.dodges++;
+      if (blocked) h.blocks++;
       if (dodged)
         for (const { s, hook } of equippedHooks(h, "esquiva"))
           if (hook.on === "esquiva" && proc(h, `${s.id}:esquiva`, hook.chance))
@@ -1041,6 +1164,16 @@ export function fight(
       const a = Math.min(h.shield, d);
       h.shield -= a;
       d -= a;
+      if (a > 0) {
+        if (h.shieldBy) h.shieldBy.absorbed += a;
+        mark({
+          k: "absorve",
+          a: FOE_BASE + e.i,
+          b: who(h),
+          v: Math.round(a * 10) / 10,
+          ...(h.shieldSrc ? { s: h.shieldSrc } : {}),
+        });
+      }
       if (h.shieldBreak) {
         h.shieldBreak.absorbed += a;
         if (h.shield <= 0) breakShield(h, e);
@@ -1055,6 +1188,7 @@ export function fight(
       blockedNow,
       o.dot ? { dot: o.dot } : {},
     );
+    h.taken += Math.max(0, Math.min(d, h.hp));
     h.hp -= d;
     if (h.hp <= 0 && h.alive) {
       if (!h.cheatedDeath && tryCheatDeath(h)) return;
@@ -1651,6 +1785,7 @@ export function fight(
               q.shield = Math.max(q.shield, over * hook.shieldPct);
               q.shieldUntil = Math.max(q.shieldUntil, dur(8000));
               q.shieldSrc = s.id;
+              q.shieldBy = h;
             }
         }
         return;
@@ -1716,6 +1851,7 @@ export function fight(
           tt.shield = amountFor(tt);
           tt.shieldUntil = dur(eff.durationMs);
           tt.shieldSrc = s.id;
+          tt.shieldBy = h;
           tt.shieldBreak =
             breakHook && breakHook.on === "escudoQuebra"
               ? {
@@ -1741,6 +1877,7 @@ export function fight(
                 dur(eff.durationMs),
               );
               other.shieldSrc = s.id;
+              other.shieldBy = h;
             }
           }
         return;
@@ -1929,6 +2066,8 @@ export function fight(
     h.gcd = cfg.skills.gcdMs / 1000;
     h.casts[s.id] = (h.casts[s.id] ?? 0) + 1;
     emit({ k: "lanca", a: who(h), s: s.id });
+    if (s.castMs && rec?.line && rec.line.length > 0)
+      rec.line[rec.line.length - 1]!.c = Math.round(s.castMs / 100);
     if (s.castMs) h.casting = { skill: s, until: t + s.castMs / 1000, ally };
     else resolve(h, s, ally);
   };
@@ -2005,6 +2144,7 @@ export function fight(
       }
       for (const q of heroes) {
         if (!q.alive) continue;
+        q.taken += Math.max(0, Math.min(c.pct * maxHp(q), q.hp));
         q.hp -= c.pct * maxHp(q);
         if (q.hp <= 0) die(q, "cataclismo");
       }
@@ -2034,6 +2174,7 @@ export function fight(
       }
       if (e.input.buster) {
         e.busterTimer -= tick;
+        warn(e, "golpe-pesado", e.busterTimer, tick, e.target);
         if (e.busterTimer <= 0) {
           if (e.target.alive) {
             announce(e, "golpe-pesado", e.target);
@@ -2048,6 +2189,12 @@ export function fight(
       }
       if (e.input.pulse) {
         e.pulseTimer -= tick;
+        warn(
+          e,
+          (e.input.pulse.magic ?? true) ? "pulso" : "talho",
+          e.pulseTimer,
+          tick,
+        );
         if (e.pulseTimer <= 0) {
           const magicPulse = e.input.pulse.magic ?? true;
           const name = magicPulse ? "pulso" : "talho";
@@ -2072,6 +2219,7 @@ export function fight(
       const cu = e.input.curse;
       if (cu) {
         e.curseTimer -= tick;
+        warn(e, cu.kind ?? "maldicao", e.curseTimer, tick);
         if (e.curseTimer <= 0) {
           const kind: BossDot = cu.kind ?? "maldicao";
           const hit: Hero[] = [];
@@ -2100,6 +2248,7 @@ export function fight(
       const md = e.input.manaDrain;
       if (md) {
         e.drainTimer -= tick;
+        warn(e, "dreno", e.drainTimer, tick);
         if (e.drainTimer <= 0) {
           announce(e, "dreno");
           for (const q of heroes)
@@ -2115,6 +2264,7 @@ export function fight(
       const ca = e.input.charge;
       if (ca) {
         e.chargeTimer -= tick;
+        warn(e, "investida", e.chargeTimer, tick);
         if (e.chargeTimer <= 0) {
           const q = pickNonTank();
           if (q) {
@@ -2129,6 +2279,7 @@ export function fight(
       const su = e.input.summon;
       if (su) {
         e.summonTimer -= tick;
+        warn(e, "invocacao", e.summonTimer, tick);
         if (e.summonTimer <= 0) {
           announce(e, "invocacao");
           const prey: Hero[] = [];
@@ -2159,6 +2310,7 @@ export function fight(
         if (e.finalTimer <= 0) {
           for (const q of heroes) {
             if (!q.alive) continue;
+            q.taken += Math.max(0, Math.min(fp.pct * maxHp(q), q.hp));
             q.hp -= fp.pct * maxHp(q);
             if (q.hp <= 0) die(q, "mecanica");
           }
@@ -2194,6 +2346,7 @@ export function fight(
           } else {
             const v = d.value * maxHp(h) * DT;
             add(FOE_BASE + by.i, who(h), d.kind, v, false, false, { dot: dk });
+            h.taken += Math.max(0, Math.min(v, h.hp));
             h.hp -= v;
           }
           if (!h.alive) break;
@@ -2227,7 +2380,9 @@ export function fight(
       h.hots = h.hots.filter((x) => {
         if (x.until > t) {
           source = x.key.split(":")[0]!;
+          flowing = true;
           heal(h, (x.perSec + x.pctMaxHpPerSec * maxHp(h)) * DT, x.src);
+          flowing = false;
           source = "auto";
           return true;
         }
@@ -2368,7 +2523,11 @@ export function fight(
           const dealt = deal(h, e, x.perSec * DT, { dot: x.kind });
           if (x.threatMult)
             gainThreat(h, e, dealt * h.ch.threat * (x.threatMult - 1));
-          if (x.selfHeal) heal(h, x.selfHeal * maxHp(h) * DT, null);
+          if (x.selfHeal) {
+            flowing = true;
+            heal(h, x.selfHeal * maxHp(h) * DT, null);
+            flowing = false;
+          }
           if (x.tickStun && t >= x.nextPulse) {
             x.nextPulse += 1;
             if (proc(h, `${x.key}:pulso`, x.tickStun.chance))
@@ -2433,6 +2592,10 @@ export function fight(
       mpPotions: h.mpPotions,
       alive: h.alive,
       casts: h.casts,
+      taken: h.taken,
+      absorbed: h.absorbed,
+      dodges: h.dodges,
+      blocks: h.blocks,
       threat: [...h.threat],
       carry: {
         hp: Math.max(0, h.hp),

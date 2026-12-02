@@ -73,7 +73,7 @@ export interface RunResult {
 export function simulateRun(
   d: DungeonDef,
   party: FighterInput[],
-  opts: Pick<FightOptions, "mode" | "random" | "record">,
+  opts: Pick<FightOptions, "mode" | "random" | "record" | "timeline">,
   B: Balance = gameBalance,
   M: Monsters = createMonsters(B),
 ): RunResult {
