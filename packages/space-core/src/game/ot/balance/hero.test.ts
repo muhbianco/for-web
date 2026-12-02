@@ -685,3 +685,159 @@ test("venda e desmanche em lote: a soma dos itens, numa gravação só, tudo ou 
     error: "item-nao-encontrado",
   });
 });
+
+// ------------------------------------------------------------ a build nova (Fase 3 do rework)
+
+import {
+  SKILLS_V1_KEEP_MS,
+  fitHeroSkills,
+  setSkillAi,
+  setSkillSlots,
+  spendBuildPoint,
+  spendSkillPoint,
+} from "./hero.ts";
+import { isV2, pointsSpentV2 } from "./skills/v2/build.ts";
+import { hasKitV2 } from "./skills/v2/index.ts";
+
+/** Um guerreiro como o banco guarda hoje: na build antiga, com pontos gastos e os slots dele. */
+function oldWarrior(job = 150): HeroV5 {
+  const h = createHero("guerreiro", id);
+  const skills = freshHeroSkills("guerreiro");
+  skills.tier = 4;
+  for (const s of [
+    "golpe-provocador",
+    "grito-de-guerra",
+    "muralha-de-ferro",
+    "redemoinho",
+    "ultima-resistencia",
+    "estandarte-de-guerra",
+  ])
+    skills.builds[s] = { potency: 10, efficiency: 2, mechanics: {} };
+  skills.builds["golpe-provocador"]!.mechanics = { "quebra-guarda": 5 };
+  skills.slots = [
+    "redemoinho",
+    "golpe-provocador",
+    "muralha-de-ferro",
+    "estandarte-de-guerra",
+  ];
+  skills.resets = 2;
+  return { ...h, level: 500, job, skills };
+}
+
+test("build nova: herói novo de classe que já virou nasce nela; as outras seguem na antiga", () => {
+  for (const cls of CLASS_IDS) {
+    const h = createHero(cls, id);
+    assert.equal(isV2(h.skills), hasKitV2(cls), cls);
+    // A classe nova que entra pela tela Classes, igual.
+    const other = cls === "guerreiro" ? "mago" : "guerreiro";
+    const sw = ok(switchClass(createHero(other, id), cls, id)).hero;
+    assert.equal(isV2(sw.skills), hasKitV2(cls), cls);
+  }
+});
+
+test("build nova: os comandos de uma build recusam a outra, e slots e IA valem nas duas", () => {
+  const w = createHero("guerreiro", id);
+  const m = createHero("mago", id);
+  const rank = { kind: "rank", skill: "golpe-provocador" } as const;
+  assert.equal(
+    (spendSkillPoint(w, "golpe-provocador", "potencia") as { error: string })
+      .error,
+    "build-nova",
+  );
+  assert.equal(
+    (spendBuildPoint(m, rank) as { error: string }).error,
+    "build-antiga",
+  );
+  // Sem ponto no job 1; com job, gasta.
+  assert.equal(
+    (spendBuildPoint(w, rank) as { error: string }).error,
+    "sem-pontos",
+  );
+  const spent = ok(spendBuildPoint({ ...w, job: 5 }, rank)).hero;
+  assert.ok(isV2(spent.skills));
+  assert.equal(spent.skills.ranks["golpe-provocador"], 2);
+  const slots = ok(setSkillSlots(w, ["grito-de-guerra", "golpe-provocador"]));
+  assert.deepEqual(slots.hero.skills.slots, [
+    "grito-de-guerra",
+    "golpe-provocador",
+  ]);
+  const ai = ok(
+    setSkillAi(w, "grito-de-guerra", [{ kind: "sempre" }]),
+  ).hero;
+  assert.deepEqual(ai.skills.ai["grito-de-guerra"], [{ kind: "sempre" }]);
+  assert.equal(
+    (setSkillAi(w, "nao-existe", null) as { error: string }).error,
+    "skill-desconhecida",
+  );
+  // Mestre: evolui no marco e redistribui (a primeira é grátis).
+  const evolved = ok(evolveTier({ ...w, job: 20 })).hero;
+  assert.equal(evolved.skills.tier, 2);
+  const reset = ok(respecSkills(spent));
+  assert.equal(reset.cost, 0);
+  assert.ok(isV2(reset.hero.skills));
+  assert.equal(pointsSpentV2(reset.hero.skills), 0);
+  assert.equal(reset.hero.skills.resets, 1);
+});
+
+test("build nova: a leitura migra o herói antigo, guarda a build antiga e a apaga depois de 30 dias", () => {
+  const old = oldWarrior();
+  const now = 1_800_000_000_000;
+  const read = fitHeroSkills(old, B, now);
+  assert.equal(read.changed, true);
+  const h = read.hero;
+  assert.ok(isV2(h.skills));
+  // Os slots dele, os 149 pontos gastos e a redistribuição grátis de volta.
+  assert.deepEqual(h.skills.slots, old.skills.slots);
+  assert.equal(pointsSpentV2(h.skills), 149);
+  assert.equal(h.skills.resets, 0);
+  // A bifurcação com o nome da mecânica que ele tinha.
+  assert.equal(h.skills.forks["golpe-provocador"]![0], "b");
+  assert.deepEqual(h.skillsV1, old.skills);
+  assert.equal(h.skillsV1At, now);
+  // O documento migrado passa na validação, vai e volta do banco e luta.
+  const back = JSON.parse(JSON.stringify(h));
+  const checked = checkHero(back);
+  assert.equal(checked.ok, true, JSON.stringify(checked));
+  assert.deepEqual((checked as { hero: HeroV5 }).hero, h);
+  assert.ok(heroRunFighter(h).skills.length === 4);
+  // Lido de novo, não muda; depois do prazo, a build antiga sai.
+  assert.equal(fitHeroSkills(h, B, now + 1000).changed, false);
+  const late = fitHeroSkills(h, B, now + SKILLS_V1_KEEP_MS + 1);
+  assert.equal(late.changed, true);
+  assert.equal(late.hero.skillsV1, undefined);
+  assert.equal(late.hero.skillsV1At, undefined);
+  assert.deepEqual(late.hero.skills, h.skills);
+});
+
+test("build nova: a classe guardada também migra, e a build antiga guardada é de cada classe", () => {
+  // O guerreiro antigo fica guardado e a conta joga de mago.
+  const account = ok(switchClass(oldWarrior(120), "mago", id)).hero;
+  assert.equal(account.cls, "mago");
+  assert.ok(!isV2(account.roster!.guerreiro!.skills));
+  const read = fitHeroSkills(account, B, 5);
+  assert.equal(read.changed, true);
+  const h = read.hero;
+  const saved = h.roster!.guerreiro!;
+  assert.ok(isV2(saved.skills));
+  assert.equal(saved.skillsV1At, 5);
+  // O mago em uso não ganhou a build antiga do guerreiro.
+  assert.ok(!isV2(h.skills));
+  assert.equal(h.skillsV1, undefined);
+  assert.equal(checkHero(JSON.parse(JSON.stringify(h))).ok, true);
+  // Trocando: o guerreiro entra com a dele, e ao sair ela vai junto.
+  const asWarrior = ok(switchClass(h, "guerreiro", id)).hero;
+  assert.deepEqual(asWarrior.skillsV1, saved.skillsV1);
+  const asMage = ok(switchClass(asWarrior, "mago", id)).hero;
+  assert.equal(asMage.skillsV1, undefined);
+  assert.equal(asMage.skillsV1At, undefined);
+  assert.deepEqual(asMage.roster!.guerreiro!.skillsV1, saved.skillsV1);
+});
+
+test("build nova: documento com mais pontos gastos que o job dá é recusado", () => {
+  const h = fitHeroSkills(oldWarrior(), B, 1).hero;
+  const cheat = JSON.parse(JSON.stringify({ ...h, job: 100 }));
+  assert.match(
+    (checkHero(cheat) as { reason: string }).reason,
+    /skills acima dos pontos do job/,
+  );
+});

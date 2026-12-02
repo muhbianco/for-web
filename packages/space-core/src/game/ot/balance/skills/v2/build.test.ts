@@ -281,14 +281,15 @@ test("slots: até 4, sem repetir, só skill aprendida", () => {
   assert.equal(err(["redemoinho"], freshHeroSkillsV2(CLS)), "slot-invalido");
 });
 
-test("evolução: no marco de job e com os pontos gastos; aprende as skills do tier", () => {
+test("evolução: no marco de job, com ponto guardado ou não; aprende as skills do tier", () => {
   let hs = freshHeroSkillsV2(CLS);
   const err = (job: number, h: HeroSkillsV2) => {
     const r = evolveV2(CLS, job, h);
     return r.ok ? null : r.error;
   };
   assert.equal(err(19, hs), "marco-nao-alcancado");
-  assert.equal(err(20, hs), "pontos-nao-gastos");
+  // Ponto guardado não segura a evolução (a regra da build antiga não vale aqui).
+  assert.equal(err(20, hs), null);
   hs = spend(
     hs,
     20,

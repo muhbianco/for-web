@@ -6,7 +6,7 @@ import type {
   SkillDef,
   Talents,
 } from "../../combat/types.ts";
-import type { ClassId } from "../../content.ts";
+import type { ClassId, FamilyId } from "../../content.ts";
 import type { FieldPath, MechanicMod, SkillContent } from "../schema.ts";
 
 /**
@@ -177,6 +177,43 @@ export interface PassiveDef {
   text: string;
 }
 
+/** Como o herói empunha: o que uma build recomendada pede e o que a migração do herói antigo olha. */
+export type Wield = "escudo" | "duasMaos";
+
+/** O que uma build recomendada gasta numa trilha. */
+export interface PlanTrack {
+  track: string;
+  /** Os nós fundamentais que a build enche, na ordem (índices); os de fora não recebem ponto. */
+  f: number[];
+  /** Os nós notáveis que a build compra (índices), cada um quando a porta abre. */
+  n: number[];
+  special?: boolean;
+  final?: boolean;
+}
+
+/**
+ * Uma build recomendada da classe: os quatro slots, a opção de cada bifurcação (de todas as skills,
+ * para valer com os slots que o jogador escolher) e o que vai em cada trilha. Serve à migração do
+ * herói antigo, à build recomendada da tela e à build de referência da calibragem. Nenhum ponto de
+ * uma build recomendada pode ser inerte com os slots dela (`inert.test.ts`).
+ */
+export interface BuildPlan {
+  id: string;
+  name: string;
+  /** Para que serve e o que ela não faz. */
+  text: string;
+  /** A empunhadura que a build pede; sem o campo, serve a qualquer uma. */
+  wield?: Wield;
+  /** A arma em que a build foi medida (a referência da calibragem veste esta). */
+  family?: FamilyId;
+  /** As skills dos slots, em ordem de prioridade. */
+  slots: string[];
+  /** A opção de cada bifurcação [I, II], por skill (todas as da ficha). */
+  forks: Record<string, [ForkPick, ForkPick]>;
+  /** As trilhas em ordem de prioridade: a primeira é a principal. */
+  tracks: PlanTrack[];
+}
+
 /** O kit de uma classe na build nova: 8 skills, 3 trilhas, o recurso e as passivas. */
 export interface ClassKit {
   cls: ClassId;
@@ -184,4 +221,6 @@ export interface ClassKit {
   passives: PassiveDef[];
   skills: SkillContentV2[];
   tracks: [TrackDef, TrackDef, TrackDef];
+  /** As builds recomendadas; a primeira é a de grupo, a que vale quando nenhuma outra serve. */
+  plans: [BuildPlan, ...BuildPlan[]];
 }

@@ -1635,10 +1635,13 @@ export function fight(
     const lost = Math.max(0, Math.min(d, h.hp));
     h.taken += lost;
     h.hp -= d;
-    // Recurso de classe: apanhar enche (por 1% da vida máxima perdida).
-    if (lost > 0) gainRes(h, resOn(h, "sofrido") * (lost / maxHp(h)) * 100);
-    // Frenesi: a vida não desce de 1 por golpe.
+    // Frenesi: a vida não desce de 1 por golpe. Vale o Frenesi que já estava aberto: o recurso que
+    // o próprio golpe dá entra depois, senão o golpe que mata enchia a barra, abria o Frenesi e se
+    // anulava (quanto maior o golpe, mais certo), e o herói não morria de golpe grande nunca.
     if (h.frenzyUntil > t && h.hp < 1) h.hp = 1;
+    // Recurso de classe: apanhar enche (por 1% da vida máxima perdida), para quem ficou de pé.
+    if (lost > 0 && h.hp > 0)
+      gainRes(h, resOn(h, "sofrido") * (lost / maxHp(h)) * 100);
     if (h.hp <= 0 && h.alive) {
       if (!h.cheatedDeath && tryCheatDeath(h)) return;
       die(h, o.dot ? "mecanica" : "golpe");
@@ -1973,6 +1976,8 @@ export function fight(
 
   interface Ctx {
     landed: boolean;
+    /** Um efeito de dano da skill já rodou (o segundo não apaga o acerto do primeiro). */
+    struck?: boolean;
     /** Dano causado pela skill nesta conjuração (para Luz Purificadora e Penitência). */
     dealt?: number;
     /** Multiplicador extra (2º meteoro). */
@@ -2160,7 +2165,11 @@ export function fight(
       if (dealtHere > 0) enemiesHit++;
       ctx.dealt = (ctx.dealt ?? 0) + dealtHere;
     }
-    ctx.landed = any;
+    // Com dois efeitos de dano na skill (o Tremor, nos outros inimigos), a skill acertou se algum
+    // acertou: contra um alvo só, o segundo não acha ninguém e apagava o acerto do primeiro, e com
+    // ele o impacto na Postura e o que mais dependesse do golpe.
+    ctx.landed = ctx.struck ? ctx.landed || any : any;
+    ctx.struck = true;
     for (const hook of s.hooks ?? []) {
       if (hook.on === "porInimigo") {
         heal(h, enemiesHit * hook.healPctMaxHp * maxHp(h) * healMult(h), null);

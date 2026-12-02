@@ -11,7 +11,7 @@ import {
 import { heroFighter } from "../fighter.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import { type Reference, createReference } from "../reference.ts";
-import type { HeroSkills } from "../skills/tree.ts";
+import type { AnyHeroSkills } from "../skills/v2/build.ts";
 
 /**
  * "Escolher o melhor sozinho" (spec §9.8): compara itens com a mesma conta do combate, sem pesos à
@@ -45,7 +45,7 @@ export interface HeroScore {
 
 export function scoreHero(
   hero: BalanceHero,
-  skills: HeroSkills,
+  skills: AnyHeroSkills,
   B: Balance = gameBalance,
   R: Reference = createReference(B),
 ): HeroScore {
@@ -118,7 +118,7 @@ function offhandFits(eq: Equipment): boolean {
 
 export function autoEquip(
   hero: BalanceHero,
-  skills: HeroSkills,
+  skills: AnyHeroSkills,
   candidates: ItemInstance[],
   B: Balance = gameBalance,
 ): AutoEquipResult {

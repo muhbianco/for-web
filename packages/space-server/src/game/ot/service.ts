@@ -43,6 +43,7 @@ import {
   fitHeroSkills,
   gainByDungeon,
   heroRunFighter,
+  isV2,
   meterOf,
   normalizeCleared,
   skillManaCostFor,
@@ -70,6 +71,7 @@ import {
   setSkillAi,
   setSkillSlots,
   simulateRun,
+  spendBuildPoint,
   spendSkillPoint,
   switchClass,
   unequipItem,
@@ -752,6 +754,12 @@ export class RpgService {
       case "rpg.skill.spend":
         return act(
           (d) => apply(d, spendSkillPoint(d.hero, cmd.d.skill, cmd.d.target)),
+          undefined,
+          POWER,
+        );
+      case "rpg.build.spend":
+        return act(
+          (d) => apply(d, spendBuildPoint(d.hero, cmd.d.target)),
           undefined,
           POWER,
         );
@@ -2310,7 +2318,9 @@ export class RpgService {
    * processo gravou antes, segue com a versão adequada em memória: a próxima leitura refaz o mesmo.
    */
   private async fitSkills(doc: RpgHeroDoc): Promise<RpgHeroDoc> {
-    const fit = fitHeroSkills(doc.hero);
+    // A leitura também leva o herói da build antiga para a nova, nas classes que já viraram (Fase 3
+    // do rework): os pontos voltam gastos pela build recomendada e a antiga fica guardada 30 dias.
+    const fit = fitHeroSkills(doc.hero, undefined, this.now());
     if (!fit.changed) return doc;
     const next: RpgHeroDoc = {
       ...doc,
@@ -2324,6 +2334,7 @@ export class RpgService {
       job: doc.hero.job,
       from: doc.hero.skills.tier,
       to: fit.hero.skills.tier,
+      migrated: !isV2(doc.hero.skills) && isV2(fit.hero.skills),
       saved,
     });
     return saved ? next : { ...doc, hero: fit.hero };

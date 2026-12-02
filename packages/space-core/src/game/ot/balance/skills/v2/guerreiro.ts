@@ -769,6 +769,119 @@ const SENHOR_DA_GUERRA: TrackDef = {
   ),
 };
 
+/**
+ * As builds recomendadas (ficha 08a, "Builds de exemplo"): 149 pontos no job 150, sem ponto morto
+ * para os slots e a empunhadura de cada uma. Os índices são os da ordem dos nós na trilha.
+ */
+const PLANS: ClassKit["plans"] = [
+  {
+    id: "bastiao-de-masmorra",
+    name: "Bastião de Masmorra",
+    text: "Segura o chefe e protege o grupo. O menor dano do grupo.",
+    wield: "escudo",
+    family: "espada",
+    slots: [
+      "golpe-provocador",
+      "muralha-de-ferro",
+      "contra-golpe",
+      "estandarte-de-guerra",
+    ],
+    forks: {
+      "golpe-provocador": ["a", "a"],
+      "grito-de-guerra": ["a", "a"],
+      "golpe-esmagador": ["a", "a"],
+      "muralha-de-ferro": ["b", "a"],
+      "estandarte-de-guerra": ["a", "b"],
+      redemoinho: ["a", "a"],
+      // Sem skill que gaste Fúria, a barra vive cheia: a Represália (+Fúria) não daria nada.
+      "contra-golpe": ["a", "b"],
+      "ultima-resistencia": ["a", "a"],
+    },
+    tracks: [
+      // Vida e DEF antes do bloqueio e da ameaça.
+      {
+        track: "bastiao",
+        f: [1, 3, 0, 2],
+        n: [0, 1, 2, 3],
+        special: true,
+        final: true,
+      },
+      { track: "senhor-da-guerra", f: [2], n: [] },
+      // A Fúria de quem apanha: roubo de vida, velocidade e Fúria (o nó de duas mãos fica de fora).
+      { track: "berserker", f: [1, 3, 2], n: [0, 1] },
+    ],
+  },
+  {
+    id: "berserker-solo",
+    name: "Berserker solo",
+    text: "Caça sozinho no nível. Sem escudo e com 30% a menos de cura: não segura chefe de Masmorra.",
+    wield: "duasMaos",
+    family: "machado",
+    slots: [
+      "golpe-provocador",
+      "golpe-esmagador",
+      "redemoinho",
+      "ultima-resistencia",
+    ],
+    forks: {
+      "golpe-provocador": ["b", "b"],
+      "grito-de-guerra": ["b", "b"],
+      "golpe-esmagador": ["b", "a"],
+      "muralha-de-ferro": ["a", "b"],
+      "estandarte-de-guerra": ["b", "a"],
+      redemoinho: ["a", "b"],
+      "contra-golpe": ["b", "a"],
+      "ultima-resistencia": ["a", "b"],
+    },
+    tracks: [
+      {
+        track: "berserker",
+        f: [0, 1, 2, 3],
+        n: [0, 1, 2, 3],
+        special: true,
+        final: true,
+      },
+      // Vida, impacto e o Quebra-Linhas: o Golpe Esmagador abrindo a Postura do chefe.
+      { track: "senhor-da-guerra", f: [2, 3], n: [1] },
+      // Sem escudo, da trilha do Bastião só vida, DEF e ameaça servem.
+      { track: "bastiao", f: [1, 3, 2], n: [] },
+    ],
+  },
+  {
+    id: "quebrador",
+    name: "Quebrador",
+    text: "Segundo tanque que abre a janela de dano. Não aguenta o Golpe Pesado sozinho.",
+    wield: "duasMaos",
+    family: "martelo",
+    slots: [
+      "grito-de-guerra",
+      "golpe-esmagador",
+      "estandarte-de-guerra",
+      "muralha-de-ferro",
+    ],
+    forks: {
+      "golpe-provocador": ["b", "b"],
+      "grito-de-guerra": ["a", "b"],
+      "golpe-esmagador": ["a", "b"],
+      "muralha-de-ferro": ["a", "b"],
+      "estandarte-de-guerra": ["b", "a"],
+      redemoinho: ["b", "b"],
+      "contra-golpe": ["b", "a"],
+      "ultima-resistencia": ["a", "a"],
+    },
+    tracks: [
+      {
+        track: "senhor-da-guerra",
+        f: [0, 1, 2, 3],
+        n: [0, 1, 2, 3],
+        special: true,
+        final: true,
+      },
+      { track: "berserker", f: [0, 1, 2, 3], n: [0, 1] },
+    ],
+  },
+];
+
 export const GUERREIRO_KIT: ClassKit = {
   cls: "guerreiro",
   resource: {
@@ -798,4 +911,5 @@ export const GUERREIRO_KIT: ClassKit = {
   ],
   skills: SKILLS,
   tracks: [BASTIAO, BERSERKER, SENHOR_DA_GUERRA],
+  plans: PLANS,
 };

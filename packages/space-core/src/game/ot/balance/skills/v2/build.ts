@@ -94,8 +94,7 @@ export type TreeErrorV2 =
 export type EvolveErrorV2 =
   | "classe-sem-kit"
   | "tier-maximo"
-  | "marco-nao-alcancado"
-  | "pontos-nao-gastos";
+  | "marco-nao-alcancado";
 
 type Result<E> = { ok: true; skills: HeroSkillsV2 } | { ok: false; error: E };
 
@@ -330,8 +329,11 @@ export function setSlotsV2(
 }
 
 /**
- * Evolução no Mestre (D51): T2 no job 20, T3 no 40, T4 no 70, com todos os pontos gastos (na build
- * nova sempre cabe mais um ponto, então "todos" é todos). Grátis; aprende as skills novas.
+ * Evolução no Mestre (D51): T2 no job 20, T3 no 40, T4 no 70. Grátis; aprende as skills novas.
+ *
+ * Só o marco de job. A build antiga pedia os pontos gastos porque o tier tinha um teto (a Potência
+ * parava em 5, 10, 15) e evoluir era encher o tier; na nova não há teto por tier e sempre cabe mais
+ * um ponto, então a regra só obrigaria a gastar os pontos que o jogador guarda para um nó de 5 ou 10.
  */
 export function evolveV2(
   cls: ClassId,
@@ -344,8 +346,6 @@ export function evolveV2(
   if (hs.tier >= 4) return { ok: false, error: "tier-maximo" };
   const next = (hs.tier + 1) as Tier;
   if (B.tierFor(job) < next) return { ok: false, error: "marco-nao-alcancado" };
-  if (skillPoints(job, B) - pointsSpentV2(hs, B) > 0)
-    return { ok: false, error: "pontos-nao-gastos" };
   const out: HeroSkillsV2 = {
     ...hs,
     tier: next,

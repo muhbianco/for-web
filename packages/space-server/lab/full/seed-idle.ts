@@ -17,6 +17,7 @@ import {
   type ClassId,
   type HeroV5,
   CLASSES,
+  KITS_V2,
   REFERENCE_KITS,
   balance as B,
   buyCommonItem,
@@ -24,7 +25,9 @@ import {
   dungeonById,
   evolveTier,
   heroRunFighter,
+  isV2,
   learnableSkills,
+  planBuild,
   raiseAttributes,
   setSkillSlots,
   simulateRun,
@@ -57,6 +60,12 @@ const WHO: Array<[string, ClassId, { freePoints?: boolean }]> = [
 
 /** Pontos de habilidade nos slots (Potência, depois Eficiência), evoluindo de tier no marco. */
 function growSkills(h: HeroV5): HeroV5 {
+  // Classe que já está na build nova (Fase 3 do rework): evolui e fica com a build de grupo.
+  if (isV2(h.skills)) {
+    for (let e = evolveTier(h, B); e.ok; e = evolveTier(h, B)) h = e.hero;
+    const plan = KITS_V2[h.cls]!.plans[0];
+    return { ...h, skills: planBuild(h.cls, h.job, plan, B) };
+  }
   for (let guard = 0; guard < 600; guard++) {
     let spent = false;
     for (const target of ["potencia", "eficiencia"] as const) {
@@ -94,9 +103,12 @@ function growSkills(h: HeroV5): HeroV5 {
 function heroFor(cls: ClassId, opts: { freePoints?: boolean }): HeroV5 {
   let h = createHero(cls, randomUUID, B);
   h = { ...h, level: LEVEL, job: LEVEL, gold: 200_000, autoEquip: !opts.freePoints };
-  const kit = REFERENCE_KITS[cls].filter((id) => h.skills.builds[id]);
-  const slots = setSkillSlots(h, kit);
-  if (slots.ok) h = slots.hero;
+  const sk = h.skills;
+  if (!isV2(sk)) {
+    const kit = REFERENCE_KITS[cls].filter((id) => sk.builds[id]);
+    const slots = setSkillSlots(h, kit);
+    if (slots.ok) h = slots.hero;
+  }
   h = growSkills(h);
   if (!opts.freePoints) {
     const target = B.allocateByWeights(

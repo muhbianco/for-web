@@ -62,6 +62,19 @@ import {
   setSlots,
   spendPoint,
 } from "./skills/tree.ts";
+import {
+  type AnyHeroSkills,
+  type SpendTargetV2,
+  evolveV2,
+  fitSkillsToJobV2,
+  freshHeroSkillsV2,
+  isV2,
+  resetSkillsV2,
+  setSlotsV2,
+  spendV2,
+} from "./skills/v2/build.ts";
+import { hasKitV2 } from "./skills/v2/index.ts";
+import { migrateSkillsV1 } from "./skills/v2/plan.ts";
 
 /**
  * O herói v5 (Fase 8): tudo o que o jogador guarda na engine nova, e cada ação dele como função pura
@@ -71,6 +84,13 @@ import {
  */
 
 export const HERO_VERSION = 5;
+
+/** Por quanto tempo a build antiga de um herói migrado fica guardada ao lado da nova: 30 dias. */
+export const SKILLS_V1_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** As skills do herói recém-criado: na build nova se a classe já virou. */
+const newSkills = (cls: ClassId): AnyHeroSkills =>
+  hasKitV2(cls) ? freshHeroSkillsV2(cls) : freshHeroSkills(cls);
 
 /** Um item que é de alguém: o item do §9 com um id, para equipar, vender e transferir. */
 export type OwnedItem = ItemInstance & { uid: string };
@@ -105,7 +125,14 @@ export interface HeroClassState {
   proficiencyXp: number;
   attrs: Stats;
   attrResets: number;
-  skills: HeroSkills;
+  /** A build antiga ou a nova (`v: 2`), conforme a classe já virou (Fase 3 do rework). */
+  skills: AnyHeroSkills;
+  /**
+   * A build antiga de quem foi migrado, guardada por `SKILLS_V1_KEEP_MS` (roteiro §4.3): é o que
+   * permite devolver o herói a um servidor anterior à virada. A leitura apaga depois do prazo.
+   */
+  skillsV1?: HeroSkills;
+  skillsV1At?: number;
   equipment: OwnedEquipment;
 }
 
@@ -122,7 +149,9 @@ export interface HeroV5 {
   proficiencyXp: number;
   attrs: Stats;
   attrResets: number;
-  skills: HeroSkills;
+  skills: AnyHeroSkills;
+  skillsV1?: HeroSkills;
+  skillsV1At?: number;
   equipment: OwnedEquipment;
   bag: OwnedItem[];
   gold: number;
@@ -223,7 +252,7 @@ export function createHero(
     proficiencyXp: 0,
     attrs: { FOR: 1, AGI: 1, VIT: 1, INT: 1, DES: 1, SOR: 1 },
     attrResets: 0,
-    skills: freshHeroSkills(cls),
+    skills: newSkills(cls),
     equipment: starterKit(cls, newId, B),
     bag: [],
     gold: 0,
@@ -274,6 +303,7 @@ const classStateOf = (h: HeroV5): HeroClassState => ({
   attrs: h.attrs,
   attrResets: h.attrResets,
   skills: h.skills,
+  ...(h.skillsV1 ? { skillsV1: h.skillsV1, skillsV1At: h.skillsV1At } : {}),
   equipment: h.equipment,
 });
 
@@ -282,7 +312,13 @@ function swapIn(h: HeroV5, cls: ClassId, state: HeroClassState): HeroV5 {
   const roster = { ...(h.roster ?? {}) };
   delete roster[cls];
   roster[h.cls] = classStateOf(h);
-  return { ...h, ...state, cls, roster };
+  const next: HeroV5 = { ...h, ...state, cls, roster };
+  // A build antiga guardada é de cada classe: a de quem saiu não fica na que entrou.
+  if (!state.skillsV1) {
+    delete next.skillsV1;
+    delete next.skillsV1At;
+  }
+  return next;
 }
 
 /** As classes guardadas (fora de uso), na ordem do jogo. */
@@ -347,7 +383,7 @@ export function switchClass(
     proficiencyXp: 0,
     attrs: resetAllocation(B),
     attrResets: 0,
-    skills: freshHeroSkills(cls),
+    skills: newSkills(cls),
     equipment: starterKit(cls, newId, B),
   });
   const arrows = (["comum", "afiada", "runica"] as const).some(
@@ -427,12 +463,27 @@ export function spendSkillPoint(
   target: SpendTarget,
   B: Balance = gameBalance,
 ) {
+  // Classe que já virou gasta por `spendBuildPoint`.
+  if (isV2(h.skills)) return fail("build-nova" as const);
   const r = spendPoint(h.cls, h.job, h.skills, skillId, target, B);
   return r.ok ? done({ ...h, skills: r.skills }) : fail(r.error);
 }
 
+/** A build nova (Fase 3): um rank, uma bifurcação ou um nó de trilha. */
+export function spendBuildPoint(
+  h: HeroV5,
+  target: SpendTargetV2,
+  B: Balance = gameBalance,
+) {
+  if (!isV2(h.skills)) return fail("build-antiga" as const);
+  const r = spendV2(h.cls, h.job, h.skills, target, B);
+  return r.ok ? done({ ...h, skills: r.skills }) : fail(r.error);
+}
+
 export function setSkillSlots(h: HeroV5, slots: string[]) {
-  const r = setSlots(h.cls, h.skills, slots);
+  const r = isV2(h.skills)
+    ? setSlotsV2(h.cls, h.skills, slots)
+    : setSlots(h.cls, h.skills, slots);
   return r.ok ? done({ ...h, skills: r.skills }) : fail(r.error);
 }
 
@@ -442,7 +493,10 @@ export function setSkillAi(
   skillId: string,
   conditions: Condition[] | null,
 ) {
-  if (!h.skills.builds[skillId]) return fail("skill-desconhecida" as const);
+  const learned = isV2(h.skills)
+    ? h.skills.ranks[skillId]
+    : h.skills.builds[skillId];
+  if (!learned) return fail("skill-desconhecida" as const);
   if (conditions && (conditions.length === 0 || conditions.length > 3))
     return fail("condicoes-invalidas" as const);
   const ai = { ...h.skills.ai };
@@ -458,13 +512,43 @@ export function setSkillAi(
 export function fitHeroSkills(
   h: HeroV5,
   B: Balance = gameBalance,
+  now: number = Date.now(),
 ): { hero: HeroV5; changed: boolean } {
   let changed = false;
   const one = (x: HeroV5): HeroV5 => {
-    const r = fitSkillsToJob(x.cls, x.job, x.skills, B);
-    if (!r.changed) return x;
-    changed = true;
-    return { ...x, skills: r.skills };
+    // A classe virou e o herói ainda está na build antiga: migra (roteiro §4.3) e guarda a antiga.
+    if (!isV2(x.skills)) {
+      const arma = x.equipment.arma;
+      const migrated = migrateSkillsV1(
+        x.cls,
+        x.job,
+        x.skills,
+        {
+          hands: arma ? FAMILIES[arma.family].hands : 1,
+          shield: x.equipment.secundaria?.offhand === "escudo",
+        },
+        B,
+      );
+      if (migrated) {
+        changed = true;
+        return { ...x, skills: migrated, skillsV1: x.skills, skillsV1At: now };
+      }
+      const r = fitSkillsToJob(x.cls, x.job, x.skills, B);
+      if (!r.changed) return x;
+      changed = true;
+      return { ...x, skills: r.skills };
+    }
+    let out = x;
+    const r = fitSkillsToJobV2(x.cls, x.job, x.skills, B);
+    if (r.changed) out = { ...out, skills: r.skills };
+    // A build antiga guardada sai depois do prazo.
+    if (out.skillsV1 && now - (out.skillsV1At ?? 0) > SKILLS_V1_KEEP_MS) {
+      out = { ...out };
+      delete out.skillsV1;
+      delete out.skillsV1At;
+    }
+    if (out !== x) changed = true;
+    return out;
   };
   // Cada classe guardada também (28/11/2026): a regra vale para o job de cada uma.
   let cur = one(h);
@@ -523,13 +607,17 @@ function fitWornGearActive(
 
 /** Mestre: evoluir de tier (grátis, D11). */
 export function evolveTier(h: HeroV5, B: Balance = gameBalance) {
-  const r = evolve(h.cls, h.job, h.skills, B);
+  const r = isV2(h.skills)
+    ? evolveV2(h.cls, h.job, h.skills, B)
+    : evolve(h.cls, h.job, h.skills, B);
   return r.ok ? done({ ...h, skills: r.skills }) : fail(r.error);
 }
 
 /** Mestre: redistribuir as skills (a 1ª grátis, depois 5.000; D25). */
 export function respecSkills(h: HeroV5, B: Balance = gameBalance) {
-  const r = resetSkills(h.skills, B);
+  const r = isV2(h.skills)
+    ? resetSkillsV2(h.cls, h.skills, B)
+    : resetSkills(h.skills, B);
   if (r.cost > h.gold) return fail("sem-ouro" as const);
   return done(
     { ...h, skills: r.skills, gold: h.gold - r.cost },

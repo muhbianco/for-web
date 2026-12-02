@@ -1056,3 +1056,62 @@ test("Postura: o que passa da barra fica para a próxima, até metade dela", () 
   assert.equal(one.breaks, 1);
   near(last, 50, 1, "metade da barra nova");
 });
+
+test("skill com dois efeitos de dano: o segundo sem alvo não apaga o acerto do primeiro", () => {
+  // O golpe no alvo e 70% nos outros (o Tremor). Contra um inimigo só, o segundo efeito não acha
+  // ninguém; a skill acertou do mesmo jeito e o impacto dela tem de entrar na Postura.
+  const tremor = skill("tremor", {
+    impact: 60,
+    effects: [
+      { type: "dano", parts: [{ element: "fisico", coef: 1 }] },
+      {
+        type: "dano",
+        parts: [{ element: "fisico", coef: 0.7 }],
+        targets: "outros",
+      },
+      {
+        type: "debuff",
+        stat: "danoRecebido",
+        value: 0.5,
+        durationMs: 60000,
+        targets: "alvo",
+      },
+    ],
+  });
+  const plain = skill("tremor", { impact: 60 });
+  const f = (s: SkillDef) => fighterOf("guerreiro", [s]);
+  const boss = [foe({ posture: { max: 100 } })];
+  const one = run([f(tremor)], boss, { maxSeconds: 6 });
+  assert.equal(one.breaks, run([f(plain)], boss, { maxSeconds: 6 }).breaks);
+  assert.equal(one.breaks, 1, "duas conjurações de 60 quebram a barra de 100");
+  // O que vem depois do golpe (o debuff) também entra: o dano da skill sobe com ele.
+  const noDebuff = skill("tremor", { effects: tremor.effects.slice(0, 2) });
+  assert.ok(
+    eventSum(one, "tremor") >
+      eventSum(run([f(noDebuff)], boss, { maxSeconds: 6 }), "tremor") * 1.2,
+  );
+});
+
+test("talento: o golpe que mata não abre o Frenesi a tempo de se salvar", () => {
+  // Apanhar enche o recurso; um golpe do tamanho da vida enchia a barra inteira, abria o Frenesi e
+  // se anulava. O Frenesi que segura o golpe é o que já estava aberto quando ele chegou.
+  const fury = { start: 0, gain: [{ on: "sofrido" as const, value: 2 }] };
+  const frenzy = { frenzy: { seconds: 8, lockHits: 10 } };
+  const f = withTalents(withRes(dry(fighterOf("guerreiro")), fury), frenzy);
+  const killer = [foe({ autoRaw: 1, buster: { everySeconds: 3, mult: 1e9 } })];
+  const r = run([f], killer);
+  assert.equal(r.firstDeath!.seconds, 2.9, "o primeiro golpe mata");
+  assert.equal(hero(r).alive, false);
+  // Com a barra já cheia antes do golpe, o Frenesi está aberto e segura.
+  const ready = withTalents(
+    withRes(dry(fighterOf("guerreiro")), {
+      start: 99,
+      gain: [
+        { on: "sofrido", value: 2 },
+        { on: "golpe", value: 50 },
+      ],
+    }),
+    frenzy,
+  );
+  assert.ok(run([ready], killer).firstDeath!.seconds > 2.9);
+});

@@ -4,6 +4,11 @@ import test from "node:test";
 import {
   CHEST_ITEM_TTL_MS,
   CHEST_SLOTS,
+  CLASS_IDS,
+  hasKitV2,
+  isV2,
+  learnableSkills,
+  pointsSpentV2,
   type RpgChestEvent,
   type RpgCommand,
   type RpgHeroState,
@@ -458,30 +463,34 @@ test("herói torto no banco: o comando falha e nada é regravado", async () => {
   assert.equal(t.store.docs.get("U1")!.hero.attrs.INT, 9999);
 });
 
-test("D51: herói acima do que o job dá desce ao ser lido, perde a skill, recebe os pontos e grava uma vez", async () => {
+test("D51: herói acima do que o job dá desce ao ser lido, perde a skill, recebe os pontos e grava uma vez", async (ctx) => {
+  // A regra da build antiga, numa classe que ainda está nela. As que já viraram migram (teste abaixo).
+  const cls = CLASS_IDS.find((c) => !hasKitV2(c));
+  if (!cls) return ctx.skip("todas as classes já estão na build nova");
+  const t2 = learnableSkills(cls, 2).map((x) => x.id);
+  const t3 = learnableSkills(cls, 3).map((x) => x.id);
+  const above = t3.filter((id) => !t2.includes(id));
   const t = setup();
-  await t.send("rpg.class", { cls: "guerreiro" });
+  await t.send("rpg.class", { cls });
   // O caso do dono: nível 48, job 27, no T3 (o nível 40 abria o T3) e com 25 pontos gastos.
+  const ranks = [
+    { potency: 10, efficiency: 5, mechanics: {} },
+    { potency: 5, efficiency: 5, mechanics: {} },
+    { potency: 1, efficiency: 0, mechanics: {} },
+    { potency: 3, efficiency: 0, mechanics: {} },
+    { potency: 1, efficiency: 0, mechanics: {} },
+  ];
   edit(t, "U1", (h) => ({
     ...h,
     level: 48,
     job: 27,
     skills: {
       tier: 3,
-      builds: {
-        "golpe-provocador": { potency: 10, efficiency: 5, mechanics: {} },
-        "grito-de-guerra": { potency: 5, efficiency: 5, mechanics: {} },
-        "muralha-de-ferro": { potency: 1, efficiency: 0, mechanics: {} },
-        redemoinho: { potency: 3, efficiency: 0, mechanics: {} },
-        "ultima-resistencia": { potency: 1, efficiency: 0, mechanics: {} },
-      },
-      slots: [
-        "golpe-provocador",
-        "grito-de-guerra",
-        "muralha-de-ferro",
-        "ultima-resistencia",
-      ],
-      ai: { "ultima-resistencia": [{ kind: "sempre" }] },
+      builds: Object.fromEntries(
+        [...t2, ...above].map((id, i) => [id, ranks[i]!]),
+      ),
+      slots: [...t2, above[1]!],
+      ai: { [above[1]!]: [{ kind: "sempre" }] },
       resets: 0,
     },
   }));
@@ -489,19 +498,12 @@ test("D51: herói acima do que o job dá desce ao ser lido, perde a skill, receb
   const fresh = setup({ store: t.store, runStore: t.runStore });
   await fresh.send("rpg.open");
   const h = fresh.s.hero()!.hero;
+  assert.ok(!isV2(h.skills));
   assert.equal(h.skills.tier, 2);
-  assert.deepEqual(Object.keys(h.skills.builds).sort(), [
-    "golpe-provocador",
-    "grito-de-guerra",
-    "muralha-de-ferro",
-  ]);
+  assert.deepEqual(Object.keys(h.skills.builds).sort(), [...t2].sort());
   for (const b of Object.values(h.skills.builds))
     assert.deepEqual(b, { potency: 1, efficiency: 0, mechanics: {} });
-  assert.deepEqual(h.skills.slots, [
-    "golpe-provocador",
-    "grito-de-guerra",
-    "muralha-de-ferro",
-  ]);
+  assert.deepEqual(h.skills.slots, t2);
   assert.deepEqual(h.skills.ai, {});
   assert.equal(h.skills.resets, 0);
   assert.equal(t.store.writes, writes + 1);
@@ -511,6 +513,81 @@ test("D51: herói acima do que o job dá desce ao ser lido, perde a skill, receb
   await again.send("rpg.open");
   assert.equal(again.s.hero()!.hero.skills.tier, 2);
   assert.equal(t.store.writes, writes + 1);
+});
+
+test("build nova: o guerreiro gravado na build antiga migra ao ser lido, grava uma vez e guarda a antiga", async () => {
+  const t = setup();
+  await t.send("rpg.class", { cls: "guerreiro" });
+  // O herói novo de uma classe que já virou nasce na build nova.
+  assert.ok(isV2(t.s.hero()!.hero.skills));
+  const old = {
+    tier: 3 as const,
+    builds: {
+      "golpe-provocador": {
+        potency: 10,
+        efficiency: 5,
+        mechanics: { "quebra-guarda": 5 },
+      },
+      "grito-de-guerra": { potency: 5, efficiency: 5, mechanics: {} },
+      "muralha-de-ferro": { potency: 8, efficiency: 0, mechanics: {} },
+      redemoinho: { potency: 3, efficiency: 0, mechanics: {} },
+      "ultima-resistencia": { potency: 1, efficiency: 0, mechanics: {} },
+    },
+    slots: [
+      "golpe-provocador",
+      "ultima-resistencia",
+      "muralha-de-ferro",
+      "redemoinho",
+    ],
+    ai: { "muralha-de-ferro": [{ kind: "sempre" as const }] },
+    resets: 2,
+  };
+  edit(t, "U1", (h) => ({ ...h, level: 120, job: 55, skills: old }));
+  const writes = t.store.writes;
+  const fresh = setup({ store: t.store, runStore: t.runStore });
+  await fresh.send("rpg.open");
+  const h = fresh.s.hero()!.hero;
+  assert.ok(isV2(h.skills));
+  assert.equal(h.skills.tier, 3);
+  // Os slots dele; a Última Resistência virou T4 e o buraco foi preenchido.
+  assert.equal(h.skills.slots.length, 4);
+  assert.deepEqual(
+    h.skills.slots.filter((id) => old.slots.includes(id)),
+    ["golpe-provocador", "muralha-de-ferro", "redemoinho"],
+  );
+  assert.equal(h.skills.ranks["ultima-resistencia"], undefined);
+  // A bifurcação com o nome da mecânica que ele tinha, a IA dele e a redistribuição grátis.
+  assert.equal(h.skills.forks["golpe-provocador"]![0], "b");
+  assert.deepEqual(h.skills.ai, old.ai);
+  assert.equal(h.skills.resets, 0);
+  const spent = pointsSpentV2(h.skills);
+  assert.ok(spent > 44 && spent <= 54, `${spent} pontos gastos de 54`);
+  // A build antiga fica guardada ao lado, e foi uma gravação só.
+  assert.deepEqual(h.skillsV1, old);
+  assert.equal(typeof h.skillsV1At, "number");
+  assert.equal(t.store.writes, writes + 1);
+  assert.ok(isV2(t.store.docs.get("U1")!.hero.skills));
+  const again = setup({ store: t.store, runStore: t.runStore });
+  await again.send("rpg.open");
+  assert.equal(t.store.writes, writes + 1);
+  // O comando antigo recusa; o novo gasta (três jobs depois há ponto livre).
+  edit(t, "U1", (x) => ({ ...x, job: 58 }));
+  const later = setup({ store: t.store, runStore: t.runStore });
+  await later.send("rpg.open");
+  const no = await later.send("rpg.skill.spend", {
+    skill: "golpe-provocador",
+    target: "potencia",
+  });
+  assert.equal(later.s.errors(no)[0]?.code, "rpg_invalid");
+  const before = later.s.hero()!.hero.skills;
+  assert.ok(isV2(before));
+  const yes = await later.send("rpg.build.spend", {
+    target: { kind: "fundamental", track: "berserker", index: 2 },
+  });
+  assert.deepEqual(later.s.errors(yes), []);
+  const after = later.s.hero()!.hero.skills;
+  assert.ok(isV2(after));
+  assert.equal(pointsSpentV2(after), pointsSpentV2(before) + 1);
 });
 
 test("regra de item que mudou: o mago vestindo adaga é lido com ela na mochila e grava uma vez (27/11/2026)", async () => {

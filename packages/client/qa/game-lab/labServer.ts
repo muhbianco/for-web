@@ -54,6 +54,7 @@ import {
   setSkillSlots,
   simulateRun,
   skillCooldownMs,
+  spendBuildPoint,
   spendSkillPoint,
   startDojo,
   stopDojo,
@@ -283,6 +284,7 @@ export class LabServer implements TvLink {
     const power = [
       "rpg.attrs",
       "rpg.skill.spend",
+      "rpg.build.spend",
       "rpg.skill.slots",
       "rpg.skill.ai",
       "rpg.master",
@@ -326,6 +328,8 @@ export class LabServer implements TvLink {
           re,
           spendSkillPoint(h, String(d.skill), d.target as never),
         );
+      case "rpg.build.spend":
+        return this.apply(re, spendBuildPoint(h, d.target as never));
       case "rpg.skill.slots":
         return this.apply(re, setSkillSlots(h, d.slots as string[]));
       case "rpg.skill.ai":

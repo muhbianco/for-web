@@ -24,6 +24,18 @@ test("os comandos novos passam com os dados certos", () => {
       "rpg.skill.spend",
       { skill: "curar", target: { mechanic: "cura-rapida" } },
     ],
+    ["rpg.build.spend", { target: { kind: "rank", skill: "redemoinho" } }],
+    [
+      "rpg.build.spend",
+      {
+        target: { kind: "bifurcacao", skill: "redemoinho", fork: 1, pick: "b" },
+      },
+    ],
+    [
+      "rpg.build.spend",
+      { target: { kind: "fundamental", track: "bastiao", index: 3 } },
+    ],
+    ["rpg.build.spend", { target: { kind: "final", track: "bastiao" } }],
     ["rpg.skill.slots", { slots: ["curar", "santuario"] }],
     ["rpg.skill.ai", { skill: "curar", conditions: [{ kind: "precisaCura" }] }],
     ["rpg.skill.ai", { skill: "curar", conditions: null }],
@@ -84,6 +96,18 @@ test("dados errados e comandos antigos são recusados; o que não é rpg. passa 
     ["rpg.class", { cls: "cavaleiro" }],
     ["rpg.attrs", { add: { FOR: 0 } }],
     ["rpg.skill.slots", { slots: ["a", "b", "c", "d", "e"] }],
+    ["rpg.build.spend", { target: { kind: "rank" } }],
+    [
+      "rpg.build.spend",
+      {
+        target: { kind: "bifurcacao", skill: "redemoinho", fork: 2, pick: "a" },
+      },
+    ],
+    [
+      "rpg.build.spend",
+      { target: { kind: "notavel", track: "bastiao", index: 4 } },
+    ],
+    ["rpg.build.spend", { target: { kind: "especial", track: "b", index: 0 } }],
     ["rpg.skill.ai", { skill: "curar", conditions: [] }],
     ["rpg.skill.ai", { skill: "curar", conditions: [{ kind: "qualquer" }] }],
     ["rpg.belt", { kind: "hp", size: "enorme" }],

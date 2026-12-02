@@ -2,7 +2,7 @@ import { Rng } from "../../../rng.ts";
 import { ammoSum, ammoTotal } from "../ammo.ts";
 import { randomSource } from "../combat/fight.ts";
 import type { FighterInput } from "../combat/types.ts";
-import { type ClassId, ARMOR_SLOTS, CLASSES } from "../content.ts";
+import { type ClassId, ARMOR_SLOTS, CLASSES, FAMILIES } from "../content.ts";
 import { type DungeonDef, DUNGEONS } from "../dungeons/catalog.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import {
@@ -28,6 +28,9 @@ import { runLoot } from "../run/loot.ts";
 import { runRewards } from "../run/rewards.ts";
 import { simulateRun } from "../run/simulate.ts";
 import { learnableSkills, skillCapacity } from "../skills/tree.ts";
+import { isV2 } from "../skills/v2/build.ts";
+import { KITS_V2 } from "../skills/v2/index.ts";
+import { planBuild, planFor } from "../skills/v2/plan.ts";
 import { createEncounters } from "./encounters.ts";
 
 /**
@@ -125,8 +128,27 @@ function allocate(h: HeroV5, B: Balance): HeroV5 {
   return r.ok ? r.hero : h;
 }
 
+/**
+ * A build nova na jornada: evolui no marco e fica com a build recomendada da empunhadura no job de
+ * agora. É a build recomendada refeita a cada passo (como quem redistribui sem custo): a jornada
+ * mede o que a build que o jogo oferece rende em cada job, não o caminho de compra ponto a ponto.
+ */
+function growBuild(h: HeroV5, B: Balance): HeroV5 {
+  const kit = KITS_V2[h.cls];
+  if (!kit || !isV2(h.skills)) return h;
+  for (let e = evolveTier(h, B); e.ok; e = evolveTier(h, B)) h = e.hero;
+  const arma = h.equipment.arma;
+  const plan = planFor(kit, {
+    hands: arma ? FAMILIES[arma.family].hands : 1,
+    shield: h.equipment.secundaria?.offhand === "escudo",
+  });
+  const built = planBuild(h.cls, h.job, plan, B);
+  return { ...h, skills: { ...built, resets: h.skills.resets } };
+}
+
 /** Gasta os pontos de habilidade: Potência nas skills dos slots, depois Eficiência; evolui no marco. */
 function growSkills(h: HeroV5, B: Balance): HeroV5 {
+  if (isV2(h.skills)) return growBuild(h, B);
   for (let guard = 0; guard < 400; guard++) {
     let spent = false;
     for (const target of ["potencia", "eficiencia"] as const) {
@@ -142,16 +164,16 @@ function growSkills(h: HeroV5, B: Balance): HeroV5 {
     }
     if (!spent) {
       // Sobrou ponto e não cabe nos slots: põe em qualquer skill aprendida com espaço.
-      const s = learnableSkills(h.cls, h.skills.tier).find(
+      const sk = h.skills;
+      if (isV2(sk)) break;
+      const s = learnableSkills(h.cls, sk.tier).find(
         (x) =>
-          h.skills.builds[x.id] &&
-          skillCapacity(x, h.skills.builds[x.id]!, h.skills.tier, B) > 0,
+          sk.builds[x.id] && skillCapacity(x, sk.builds[x.id]!, sk.tier, B) > 0,
       );
       const m = s?.mechanics.find(
         (x) =>
-          x.unlockTier <= h.skills.tier &&
-          (h.skills.builds[s.id]!.mechanics[x.id] ?? 0) <
-            B.cfg.skills.mechanicMax,
+          x.unlockTier <= sk.tier &&
+          (sk.builds[s.id]!.mechanics[x.id] ?? 0) < B.cfg.skills.mechanicMax,
       );
       const r = s
         ? spendSkillPoint(h, s.id, m ? { mechanic: m.id } : "eficiencia", B)

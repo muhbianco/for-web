@@ -19,9 +19,11 @@ import {
   type TrackBuild,
   emptyTrack,
   freshHeroSkillsV2,
+  trackById,
 } from "./build.ts";
 import { KITS_V2 } from "./index.ts";
-import type { ClassKit, ForkPick } from "./schema.ts";
+import { planBuild } from "./plan.ts";
+import type { BuildPlan, ClassKit, ForkPick } from "./schema.ts";
 
 /**
  * Nenhuma escolha paga é inerte NA LUTA. A compilação já prova que cada opção muda a skill e cada nó
@@ -61,6 +63,16 @@ function scenarios(f: FighterInput): Record<string, EnemyInput[]> {
     chefe: [boss],
     "chefe mágico": [{ ...boss, magicAuto: true }],
     lacaios: [minion, minion, minion, minion],
+    // Um chefe que mata em segundos: o que segura a morte com a vida baixa aparece aqui.
+    letal: [
+      {
+        archetype: "chefe",
+        level: L,
+        hp: 1e12,
+        autoRaw: hits.chefe * 2.5,
+        attacksPerSecond: 1,
+      },
+    ],
     // Um golpe certeiro que mata, com a vida ainda cheia: o que segura golpe fatal aparece aqui.
     fatal: [
       {
@@ -121,7 +133,9 @@ function ally(): FighterInput {
 }
 
 /** As empunhaduras da classe na bateria: a primeira arma de uma mão (com escudo) e a de duas. */
-function wields(cls: ClassId): { family: FamilyId; shield: boolean }[] {
+type WieldCase = { family: FamilyId; shield: boolean };
+
+function wields(cls: ClassId): WieldCase[] {
   const weapons = CLASSES[cls].weapons as readonly FamilyId[];
   const one = weapons.find((w) => FAMILIES[w].hands === 1);
   const two = weapons.find((w) => FAMILIES[w].hands === 2);
@@ -149,9 +163,13 @@ function build(
 }
 
 /** Todas as lutas da bateria com esta build, numa impressão só por (empunhadura, luta, grupo). */
-function battery(kit: ClassKit, hs: HeroSkillsV2): Map<string, string> {
+function battery(
+  kit: ClassKit,
+  hs: HeroSkillsV2,
+  cases: WieldCase[] = wields(kit.cls),
+): Map<string, string> {
   const out = new Map<string, string>();
-  for (const w of wields(kit.cls)) {
+  for (const w of cases) {
     const f = heroFighter(heroOf(kit.cls, w.family, w.shield), hs);
     for (const [name, foes] of Object.entries(scenarios(f)))
       for (const party of [[f], [f, ally()]])
@@ -161,6 +179,17 @@ function battery(kit: ClassKit, hs: HeroSkillsV2): Map<string, string> {
         );
   }
   return out;
+}
+
+/** A empunhadura em que a build recomendada luta: a arma dela, com escudo se ela pede. */
+function wieldOf(cls: ClassId, p: BuildPlan): WieldCase {
+  const hands = p.wield === "duasMaos" ? 2 : 1;
+  const family =
+    p.family ??
+    (CLASSES[cls].weapons as readonly FamilyId[]).find(
+      (w) => FAMILIES[w].hands === hands,
+    )!;
+  return { family, shield: p.wield === "escudo" };
 }
 
 /** Em quais lutas da bateria as duas builds diferem. */
@@ -222,5 +251,55 @@ for (const kit of Object.values(KITS_V2)) {
         inert.push(`${t.id}: ${t.final.id}`);
     }
     assert.deepEqual(inert, [], "nós que não mudam nenhuma luta da bateria");
+  });
+  test(`${kit.cls}: nenhuma compra de uma build recomendada é inerte com os slots dela`, () => {
+    // A build que o jogo entrega pronta (na migração, na tela) não pode ter ponto morto: tirando uma
+    // compra de cada vez, alguma luta da bateria tem de mudar.
+    const inert: string[] = [];
+    for (const p of kit.plans) {
+      const hs = planBuild(kit.cls, 150, p);
+      const cases = [wieldOf(kit.cls, p)];
+      const base = battery(kit, hs, cases);
+      const without = (what: string, other: HeroSkillsV2) => {
+        if (differs(base, battery(kit, other, cases)).length === 0)
+          inert.push(`${p.id}: ${what}`);
+      };
+      for (const id of hs.slots)
+        (hs.forks[id] ?? []).forEach((pick, i) => {
+          if (!pick) return;
+          const picks = [...hs.forks[id]!];
+          picks[i] = null;
+          without(`${id} ${i === 0 ? "I" : "II"}`, {
+            ...hs,
+            forks: { ...hs.forks, [id]: picks },
+          });
+        });
+      for (const [track, tb] of Object.entries(hs.tree)) {
+        const def = trackById(kit, track)!;
+        const withTrack = (t: TrackBuild): HeroSkillsV2 => ({
+          ...hs,
+          tree: { ...hs.tree, [track]: t },
+        });
+        tb.f.forEach((rank, i) => {
+          if (rank === 0) return;
+          const f = [...tb.f];
+          f[i] = 0;
+          without(def.fundamentals[i]!.id, withTrack({ ...tb, f }));
+        });
+        tb.n.forEach((got, i) => {
+          if (!got) return;
+          const n = [...tb.n];
+          n[i] = false;
+          without(def.notables[i]!.id, withTrack({ ...tb, n }));
+        });
+        if (tb.s) without(def.special.id, withTrack({ ...tb, s: false }));
+        if (tb.final) without(def.final.id, withTrack({ ...tb, final: false }));
+      }
+    }
+    assert.deepEqual(
+      inert,
+      [],
+      "compras que não mudam nenhuma luta da bateria",
+    );
   });
 }

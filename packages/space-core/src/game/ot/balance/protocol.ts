@@ -77,6 +77,34 @@ export const RpgSkillSpendCmd = cmd(
   "rpg.skill.spend",
   z.object({ skill: ref, target: spendTarget }).strict(),
 );
+const trackNode = z.number().int().min(0).max(3);
+const buildTarget = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("rank"), skill: ref }).strict(),
+  z
+    .object({
+      kind: z.literal("bifurcacao"),
+      skill: ref,
+      fork: z.union([z.literal(0), z.literal(1)]),
+      pick: z.enum(["a", "b"]),
+    })
+    .strict(),
+  z
+    .object({ kind: z.literal("fundamental"), track: ref, index: trackNode })
+    .strict(),
+  z
+    .object({ kind: z.literal("notavel"), track: ref, index: trackNode })
+    .strict(),
+  z.object({ kind: z.literal("especial"), track: ref }).strict(),
+  z.object({ kind: z.literal("final"), track: ref }).strict(),
+]);
+/**
+ * A build nova (Fase 3 do rework), nas classes que já viraram: gasta num rank da skill, numa
+ * bifurcação (A ou B) ou num nó de trilha. O custo e as portas são do núcleo (`spendV2`).
+ */
+export const RpgBuildSpendCmd = cmd(
+  "rpg.build.spend",
+  z.object({ target: buildTarget }).strict(),
+);
 /** Os 4 slots, em ordem de prioridade. */
 export const RpgSkillSlotsCmd = cmd(
   "rpg.skill.slots",
@@ -426,6 +454,7 @@ export const RpgCommand = z.discriminatedUnion("t", [
   RpgDojoStopCmd,
   RpgAttrsCmd,
   RpgSkillSpendCmd,
+  RpgBuildSpendCmd,
   RpgSkillSlotsCmd,
   RpgRankCmd,
   RpgSkillAiCmd,

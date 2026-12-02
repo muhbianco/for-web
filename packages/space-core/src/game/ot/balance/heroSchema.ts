@@ -27,6 +27,7 @@ import { MATERIALS } from "./items/generate.ts";
 import { LEGENDARIES } from "./items/legendary.ts";
 import { PERKS } from "./items/perks.ts";
 import { skillPoints, skillPointsSpent } from "./skills/tree.ts";
+import { isV2, pointsSpentV2 } from "./skills/v2/build.ts";
 
 /**
  * Validação do herói v5 lido do banco (Fase 8). Um documento que não passa NÃO é consertado em
@@ -98,6 +99,46 @@ const stats = z.object({
 });
 const materials = z.partialRecord(z.enum(MATERIALS), count);
 
+const tier = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
+const skillAi = z.record(z.string(), z.array(z.any()).min(1).max(3));
+/** A build antiga: Potência, Eficiência e Mecânicas por skill. */
+const skillsV1 = z.object({
+  tier,
+  builds: z.record(
+    z.string(),
+    z.object({
+      potency: z.number().int().min(1).max(20),
+      efficiency: z.number().int().min(0).max(5),
+      mechanics: z.record(z.string(), z.number().int().min(0).max(5)),
+    }),
+  ),
+  slots: z.array(z.string()).max(4),
+  ai: skillAi,
+  resets: z.number().int().min(0),
+});
+/** A build nova (Fase 3 do rework): rank, bifurcações e trilhas. As regras confere `fitHeroSkills`. */
+const skillsV2 = z.object({
+  v: z.literal(2),
+  tier,
+  ranks: z.record(z.string(), z.number().int().min(1).max(10)),
+  forks: z.record(
+    z.string(),
+    z.array(z.union([z.literal("a"), z.literal("b"), z.null()])).max(2),
+  ),
+  tree: z.record(
+    z.string(),
+    z.object({
+      f: z.array(z.number().int().min(0).max(5)).max(4),
+      n: z.array(z.boolean()).max(4),
+      s: z.boolean(),
+      final: z.boolean(),
+    }),
+  ),
+  slots: z.array(z.string()).max(4),
+  ai: skillAi,
+  resets: z.number().int().min(0),
+});
+
 /** O que é de cada classe (28/11/2026): o da classe em uso fica no herói; o das outras, em `roster`. */
 const classState = {
   job: z.number().int().min(1).max(150),
@@ -106,20 +147,11 @@ const classState = {
   proficiencyXp: z.number().min(0).finite(),
   attrs: stats,
   attrResets: z.number().int().min(0),
-  skills: z.object({
-    tier: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
-    builds: z.record(
-      z.string(),
-      z.object({
-        potency: z.number().int().min(1).max(20),
-        efficiency: z.number().int().min(0).max(5),
-        mechanics: z.record(z.string(), z.number().int().min(0).max(5)),
-      }),
-    ),
-    slots: z.array(z.string()).max(4),
-    ai: z.record(z.string(), z.array(z.any()).min(1).max(3)),
-    resets: z.number().int().min(0),
-  }),
+  // A nova primeiro: a antiga não tem `v` e a nova não tem `builds`, uma não passa pela outra.
+  skills: z.union([skillsV2, skillsV1]),
+  // A build antiga de quem foi migrado, guardada por 30 dias (`SKILLS_V1_KEEP_MS`).
+  skillsV1: skillsV1.optional(),
+  skillsV1At: z.number().int().min(0).optional(),
   equipment: z.record(z.string(), item),
 };
 
@@ -237,8 +269,10 @@ export function checkHero(
 function classProblem(h: HeroV5, B: Balance): string | null {
   if (!validAllocation(h.level, h.attrs, B))
     return "atributos acima dos pontos do nível";
-  if (skillPointsSpent(h.skills) > skillPoints(h.job, B))
-    return "skills acima dos pontos do job";
+  const spent = isV2(h.skills)
+    ? pointsSpentV2(h.skills, B)
+    : skillPointsSpent(h.skills);
+  if (spent > skillPoints(h.job, B)) return "skills acima dos pontos do job";
   for (const [slot, it] of Object.entries(h.equipment)) {
     if (!it || it.slot !== slot) return `slot ${slot}`;
     const others = { ...h.equipment } as Record<string, unknown>;
