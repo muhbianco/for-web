@@ -1019,10 +1019,22 @@ export function fight(
       for (const w of h.windows)
         if (w.until > t && w.hook.on === "reflete" && e.alive)
           deal(h, e, d * w.hook.pct);
-    if (h.manaShield && h.manaShield.until > t) {
-      const take = Math.min(d * h.manaShield.pct, h.mp);
+    // A mana paga parte do golpe: o Escudo de Mana (skill, sem piso) ou o Véu de Mana (traço do
+    // mago, D76, só com a mana acima do piso). Com os dois vale o maior, não a soma.
+    const veil = h.input.manaGuard;
+    const shieldPct =
+      h.manaShield && h.manaShield.until > t ? h.manaShield.pct : 0;
+    if (h.manaShield && shieldPct > 0 && shieldPct >= (veil?.pct ?? 0)) {
+      const take = Math.min(d * shieldPct, h.mp);
       h.mp -= take;
       h.manaShield.spent += take;
+      d -= take;
+    } else if (veil && veil.pct > 0) {
+      const take = Math.min(
+        d * veil.pct,
+        Math.max(0, h.mp - veil.floor * ch.mp),
+      );
+      h.mp -= take;
       d -= take;
     }
     if (h.shield > 0 && h.shieldUntil > t) {

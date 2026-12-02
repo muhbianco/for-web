@@ -16,7 +16,13 @@ import {
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
-import { classBlurb, roleName, slotName, weightName } from "./gameText";
+import {
+  classBlurb,
+  roleName,
+  slotName,
+  traitText,
+  weightName,
+} from "./gameText";
 import {
   type GameLink,
   Btn,
@@ -256,9 +262,6 @@ function Detail(props: {
               <span>
                 {t`Armadura`}: {weightName(c().armor)}
               </span>
-              <span>
-                {t`Traço`}: {c().trait.name}
-              </span>
             </Facts>
             <Muted>
               {t`Nasce no nível ${props.hero.level} da conta, no job 1 e na proficiência 1, com os pontos de atributo livres para distribuir e o kit inicial vestido. Com o "escolher o melhor" ligado, veste o que servir melhor da mochila.`}
@@ -297,6 +300,9 @@ function Detail(props: {
           </>
         )}
       </Show>
+      <Muted>
+        {t`Traço`} · {c().trait.name}: {traitText(props.cls)}
+      </Muted>
       <Notice error={props.error} ok={props.ok} />
       <Actions>
         <Show

@@ -7,7 +7,7 @@ import type {
   SkillDef,
 } from "../combat/types.ts";
 import { type ClassId, CLASSES, FAMILIES } from "../content.ts";
-import { heroFighter } from "../fighter.ts";
+import { heroFighter, traitManaGuard } from "../fighter.ts";
 import {
   type Balance,
   type Tier,
@@ -167,7 +167,8 @@ export function createEncounters(
       blockBonus: c.trait.blockBonus ?? 0,
       healBonus: (c.trait.healBonus ?? 0) + (fam.healBonus ?? 0),
       hotBonus: c.trait.hotBonus ?? 0,
-      magicAutoAttack: fam.magicAutoAttack ?? c.trait.magicAutoAttack ?? 0.6,
+      magicAutoAttack: fam.magicAutoAttack ?? 0.6,
+      ...traitManaGuard(cls),
       potions: { ...pot, stock: 100 },
     };
     if (o.source === "spec") {

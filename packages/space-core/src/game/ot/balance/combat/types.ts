@@ -330,11 +330,14 @@ export interface FighterInput {
   healBonus?: number;
   hotBonus?: number;
   poisonBonus?: number;
-  /**
-   * Auto-ataque mágico (fração do MATQ) de quem empunha arma mágica: o do traço da classe (mago,
-   * Canalização Arcana) ou, sem traço, o do cajado e do cetro. Hoje é 60% nos dois casos.
-   */
+  /** Auto-ataque mágico (fração do MATQ) de quem empunha arma mágica: o do cajado e do cetro, 60%. */
   magicAutoAttack?: number;
+  /**
+   * Traço do mago, Véu de Mana (D76): `pct` de cada golpe sofrido (já com as defesas) é pago com
+   * mana, 1 por ponto de dano, sem levar a mana abaixo de `floor` (fração da mana máxima). Com o
+   * Escudo de Mana ativo vale o maior dos dois, não a soma.
+   */
+  manaGuard?: { pct: number; floor: number };
   /** Especial do machado (§9.2): +x no dano das skills de área (sala inteira), golpe e DoT. */
   areaBonus?: number;
   /**

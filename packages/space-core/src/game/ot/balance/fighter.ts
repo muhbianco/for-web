@@ -1,12 +1,26 @@
 import { type AmmoStock, ammoOrder } from "./ammo.ts";
 import type { FighterInput } from "./combat/types.ts";
-import { type AffixId, type AmmoGrade, CLASSES, FAMILIES } from "./content.ts";
+import {
+  type AffixId,
+  type AmmoGrade,
+  type ClassId,
+  CLASSES,
+  FAMILIES,
+} from "./content.ts";
 import { type BalanceHero, UNARMED, heroDerived } from "./equipment.ts";
 import { type Balance, balance as gameBalance } from "./formulas.ts";
 import { legendaryMods } from "./items/legendary.ts";
 import { type Reference, createReference } from "./reference.ts";
 import { compileLoadout } from "./skills/compile.ts";
 import type { HeroSkills } from "./skills/tree.ts";
+
+/** O Véu de Mana do traço da classe (D76) no formato que a luta lê; sem o traço, nada. */
+export function traitManaGuard(cls: ClassId): Pick<FighterInput, "manaGuard"> {
+  const trait = CLASSES[cls].trait;
+  return trait.manaGuard
+    ? { manaGuard: { pct: trait.manaGuard, floor: trait.manaGuardFloor ?? 0 } }
+    : {};
+}
 
 /**
  * Do herói salvo ao lutador do motor: derivados (com o traço de Precisão do caçador), as skills dos
@@ -66,9 +80,10 @@ export function heroFighter(
       affixSum(hero, "healPct"),
     hotBonus: c.trait.hotBonus ?? 0,
     poisonBonus: c.trait.poisonBonus ?? 0,
-    // O traço manda no dele (mago); nas outras classes vale o da arma mágica. Até o motor 29 a arma
-    // vinha na frente e o número do traço do mago não era lido (D75). Hoje os dois são 60%.
-    magicAutoAttack: c.trait.magicAutoAttack ?? fam.magicAutoAttack ?? 0.6,
+    // O auto-ataque mágico é da arma (cajado e cetro, 60%). Desde a D76 o traço do mago não é mais
+    // um número de auto-ataque: é o Véu de Mana.
+    magicAutoAttack: fam.magicAutoAttack ?? 0.6,
+    ...traitManaGuard(hero.cls),
     // Os especiais de arma que agem na luta (§9.2). Até o motor 28 o machado e o martelo traziam o
     // número no conteúdo e ninguém lia.
     ...(fam.aoeBonus ? { areaBonus: fam.aoeBonus } : {}),

@@ -33,8 +33,11 @@ import { rewardsFor } from "./rewards.ts";
  * 30 (02/12/2026, D75): a munição entra na luta com estoque (1 por ataque básico de arco ou besta; sem
  * nenhuma, tiro improvisado); a "+% de cura causada" alcança as curas em % da vida; o acúmulo de cura
  * contínua é por quem lança e sai do traço do druida; Necrose 5/5 dura +3 s.
+ *
+ * 31 (02/12/2026, D76): o traço do mago passa a ser o Véu de Mana (10% de cada golpe sofrido sai da
+ * mana, enquanto ela estiver acima de 30%). O dano do mago e a tabela de monstros não mudam.
  */
-export const ENGINE_VERSION = 30;
+export const ENGINE_VERSION = 31;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

@@ -19,7 +19,8 @@
 //   node scripts/gen-monsters.ts && node scripts/gen-edge.ts --write
 // Sem --write, só mostra os pontos. Com --fresh, calcula os monstros na hora (sem a tabela gerada).
 // Com --only masmorra,regiao, só esses tipos são recalculados; os outros ficam como estão gravados
-// (D47: as Caçadas 40–90 não se regeram sem rever a jornada do mago solo).
+// (D47: as Caçadas 40–90 não se regeram sem rever a jornada do mago solo). Com --ids, só as DGs
+// nomeadas (combina com --hunt-parties).
 // D53 (26/11/2026, pedido do dono: "o jogo é difícil e precisa de grupo; farmar sozinho exige DG de
 // nível mais baixo"): o golpe solo de cada Caçada (`hit`) é o menor entre (a) o maior que o herói
 // sozinho no limite 10 níveis ACIMA dela vence em `winTarget` das corridas (farmar 10 abaixo é
@@ -64,6 +65,13 @@ const ONLY =
 const huntArg = process.argv.indexOf("--hunt-parties");
 const HUNT_SIZES =
   huntArg >= 0 ? process.argv[huntArg + 1]!.split(",").map(Number) : null;
+/**
+ * Com --ids cacada-220,cacada-230, só essas DGs são recalculadas; as outras ficam como estão gravadas.
+ * Serve para corrigir um ponto medido sem regerar o aperto inteiro (D76: o golpe do grupo de 5 de
+ * quatro Caçadas, com --hunt-parties 5).
+ */
+const idsArg = process.argv.indexOf("--ids");
+const IDS = idsArg >= 0 ? new Set(process.argv[idsArg + 1]!.split(",")) : null;
 const M = createMonsters(B, FRESH ? null : undefined);
 const NO_TIMER = 1e9;
 
@@ -144,7 +152,11 @@ const out: Record<string, DungeonEdge> = {};
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const short = (c: ClassId[]) => c.map((x) => x.slice(0, 3)).join("+");
 for (const d of DUNGEONS) {
-  if ((ONLY && !ONLY.has(d.kind)) || (HUNT_SIZES && d.kind !== "cacada")) {
+  if (
+    (ONLY && !ONLY.has(d.kind)) ||
+    (HUNT_SIZES && d.kind !== "cacada") ||
+    (IDS && !IDS.has(d.id))
+  ) {
     if (DUNGEON_EDGE[d.id]) out[d.id] = DUNGEON_EDGE[d.id]!;
     continue;
   }

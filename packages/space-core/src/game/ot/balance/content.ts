@@ -103,8 +103,13 @@ export const ClassSchema = z.object({
     hotBonus: z.number().optional(),
     /** Quantas vezes o mesmo HoT da classe acumula no mesmo alvo (sem o traço, o HoT renova). */
     hotStacks: z.number().int().optional(),
-    /** O auto-ataque mágico da classe, em fração do MATQ; passa na frente do da arma mágica. */
-    magicAutoAttack: z.number().optional(),
+    /**
+     * Véu de Mana (D76): esta fração de cada golpe que o herói sofre é paga com mana em vez de vida,
+     * 1 de mana por ponto de dano, só com a mana que estiver acima de `manaGuardFloor` (fração da
+     * mana máxima).
+     */
+    manaGuard: z.number().min(0).max(1).optional(),
+    manaGuardFloor: z.number().min(0).max(1).optional(),
     hitBonusPct: z.number().optional(),
     poisonBonus: z.number().optional(),
   }),
@@ -272,15 +277,21 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     referenceWeapon: "cajado",
     referenceOffhand: null,
     trait: {
-      id: "canalizacao-arcana",
-      name: "Canalização Arcana",
-      // É daqui que a luta lê o auto-ataque mágico do mago (D75; antes o número da arma vinha na
-      // frente e este não era lido). Continua 60%, igual ao do cajado e do cetro nas outras classes:
-      // subir para 70% foi medido em 02/12/2026 e NÃO entrou, porque o mago calibra os monstros.
-      // Com 70% a tabela gerada sobe a vida de todo monstro em 1,1% a 2,4% para todas as classes e o
-      // grupo guerreiro + paladino + padre + mago do limite perde a Região 8. Mexer aqui pede
-      // `gen-monsters`, o aperto das Regiões e o ok do dono.
-      magicAutoAttack: 0.6,
+      id: "veu-de-mana",
+      name: "Véu de Mana",
+      // D76 (02/12/2026, o dono: "um traço pra classe mago que não seja somente dano; no nosso grupo
+      // mago já é o que dá mais dano disparado"): 10% de cada golpe sofrido sai da mana, enquanto ela
+      // estiver acima de 30%. Não mexe no dano do mago, então não mexe na tabela de monstros (o mago
+      // calibra a vida deles). O auto-ataque mágico de 60% é do cajado e do cetro, igual nas outras
+      // classes; dar 70% ao mago foi medido e recusado (+1,1% a 2,4% na vida de todo monstro).
+      // Subir o 10% fecha a fraqueza do mago no solo: com 15% ele vence a Caçada do próprio nível
+      // em 71% das vezes no 140 e em 100% no 290 (hoje 3% e 24%; com 10%, 36% e 96%).
+      // Cuidado ao mexer no número: o mago que sobrevive muda a Caçada do grupo com cura e sem
+      // tanque (o padre cura o mago, ganha a ameaça da cura e os monstros viram para ele). O golpe do
+      // grupo de 5 das Caçadas 210 a 240 foi regerado com o véu em 10%; outro valor pede rodar
+      // `monsters.test.ts` e, se cair, `gen-edge.ts --hunt-parties 5 --ids <as Caçadas>`.
+      manaGuard: 0.1,
+      manaGuardFloor: 0.3,
     },
   },
   cacador: {

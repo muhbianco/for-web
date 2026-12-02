@@ -936,6 +936,10 @@ msgstr ""
 msgid "{v} no dano do crítico."
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "{veil}% de cada golpe sofrido sai da mana em vez da vida, enquanto a mana estiver acima de {floor}%."
+msgstr ""
+
 #: components/space/game/SkillsPanel.tsx
 msgid "+ condição"
 msgstr ""
@@ -983,6 +987,22 @@ msgstr ""
 #. placeholder {0}: Math.round(speech)
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "+{gain} dB (sua fala em {0} dBFS)"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "+{heal}% em toda cura de habilidade."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "+{hit}% de precisão."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "+{hot}% na cura contínua, que acumula {stacks} vezes no mesmo alvo."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "+{poison}% de dano de veneno."
 msgstr ""
 
 #: components/space/game/SkillsPanel.tsx
@@ -2832,6 +2852,10 @@ msgstr ""
 
 #: components/space/game/HeroSheet.tsx
 msgid "Com a ficha aberta, a próxima corrida do grupo espera você fechar."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "com escudo, +{block}% de chance de bloqueio."
 msgstr ""
 
 #: components/space/chat/ChatDock.tsx
@@ -8470,6 +8494,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "recupera {p} da vida máxima por segundo"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "recupera como vida {steal}% do dano que causa."
 msgstr ""
 
 #: components/space/game/StatusIcons.tsx

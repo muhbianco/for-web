@@ -936,6 +936,10 @@ msgstr "{v} de dano {when}."
 msgid "{v} no dano do crítico."
 msgstr "{v} no dano do crítico."
 
+#: components/space/game/gameText.ts
+msgid "{veil}% de cada golpe sofrido sai da mana em vez da vida, enquanto a mana estiver acima de {floor}%."
+msgstr "{veil}% de cada golpe sofrido sai da mana em vez da vida, enquanto a mana estiver acima de {floor}%."
+
 #: components/space/game/SkillsPanel.tsx
 msgid "+ condição"
 msgstr "+ condição"
@@ -984,6 +988,22 @@ msgstr "+{gain} dB (medindo a sua fala)"
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "+{gain} dB (sua fala em {0} dBFS)"
 msgstr "+{gain} dB (sua fala em {0} dBFS)"
+
+#: components/space/game/gameText.ts
+msgid "+{heal}% em toda cura de habilidade."
+msgstr "+{heal}% em toda cura de habilidade."
+
+#: components/space/game/gameText.ts
+msgid "+{hit}% de precisão."
+msgstr "+{hit}% de precisão."
+
+#: components/space/game/gameText.ts
+msgid "+{hot}% na cura contínua, que acumula {stacks} vezes no mesmo alvo."
+msgstr "+{hot}% na cura contínua, que acumula {stacks} vezes no mesmo alvo."
+
+#: components/space/game/gameText.ts
+msgid "+{poison}% de dano de veneno."
+msgstr "+{poison}% de dano de veneno."
 
 #: components/space/game/SkillsPanel.tsx
 msgid "+5% no número principal por ponto (na skill de apoio, −1% de recarga)."
@@ -2833,6 +2853,10 @@ msgstr "Com 4 atacantes em volta."
 #: components/space/game/HeroSheet.tsx
 msgid "Com a ficha aberta, a próxima corrida do grupo espera você fechar."
 msgstr "Com a ficha aberta, a próxima corrida do grupo espera você fechar."
+
+#: components/space/game/gameText.ts
+msgid "com escudo, +{block}% de chance de bloqueio."
+msgstr "com escudo, +{block}% de chance de bloqueio."
 
 #: components/space/chat/ChatDock.tsx
 msgid "Com o mouse em cima ou digitando, ele volta a ficar sólido."
@@ -8471,6 +8495,10 @@ msgstr "recupera {p} da mana máxima por segundo"
 #: components/space/game/skillText.ts
 msgid "recupera {p} da vida máxima por segundo"
 msgstr "recupera {p} da vida máxima por segundo"
+
+#: components/space/game/gameText.ts
+msgid "recupera como vida {steal}% do dano que causa."
+msgstr "recupera como vida {steal}% do dano que causa."
 
 #: components/space/game/StatusIcons.tsx
 msgid "recupera mana"

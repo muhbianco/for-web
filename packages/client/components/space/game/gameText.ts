@@ -15,7 +15,7 @@ import type {
   Stat,
 } from "@muchat/space-core/game/ot/balance";
 
-import { balance as B } from "@muchat/space-core/game/ot/balance";
+import { balance as B, CLASSES } from "@muchat/space-core/game/ot/balance";
 
 import type { AmmoState, DerivedKey } from "./heroModel";
 
@@ -50,6 +50,44 @@ export function classBlurb(cls: ClassId): string {
       return t`Ataca de longe sem parar; gasta flechas e ajuda com utilidades.`;
     case "assassino":
       return t`Corpo a corpo de crítico alto e veneno; precisa de sorte.`;
+  }
+}
+
+/** O que o traço da classe faz, com os números do conteúdo (a tela mostra depois do nome). */
+export function traitText(cls: ClassId): string {
+  const trait = CLASSES[cls].trait;
+  const pct = (x: number | undefined) => Math.round((x ?? 0) * 100);
+  switch (cls) {
+    case "guerreiro": {
+      const steal = pct(trait.lifesteal);
+      return t`recupera como vida ${steal}% do dano que causa.`;
+    }
+    case "paladino": {
+      const block = pct(trait.blockBonus);
+      return t`com escudo, +${block}% de chance de bloqueio.`;
+    }
+    case "padre": {
+      const heal = pct(trait.healBonus);
+      return t`+${heal}% em toda cura de habilidade.`;
+    }
+    case "druida": {
+      const hot = pct(trait.hotBonus);
+      const stacks = trait.hotStacks ?? 1;
+      return t`+${hot}% na cura contínua, que acumula ${stacks} vezes no mesmo alvo.`;
+    }
+    case "mago": {
+      const veil = pct(trait.manaGuard);
+      const floor = pct(trait.manaGuardFloor);
+      return t`${veil}% de cada golpe sofrido sai da mana em vez da vida, enquanto a mana estiver acima de ${floor}%.`;
+    }
+    case "cacador": {
+      const hit = pct(trait.hitBonusPct);
+      return t`+${hit}% de precisão.`;
+    }
+    case "assassino": {
+      const poison = pct(trait.poisonBonus);
+      return t`+${poison}% de dano de veneno.`;
+    }
   }
 }
 

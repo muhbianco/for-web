@@ -13,7 +13,13 @@ import {
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
-import { classBlurb, rarityName, roleName, weightName } from "./gameText";
+import {
+  classBlurb,
+  rarityName,
+  roleName,
+  traitText,
+  weightName,
+} from "./gameText";
 import {
   type GameLink,
   Btn,
@@ -116,13 +122,13 @@ export function ClassPicker(props: { link: GameLink; onDone?: () => void }) {
                   {t`Armadura`}: {weightName(c().armor)}
                 </span>
                 <span>
-                  {t`Traço`}: {c().trait.name}
-                </span>
-                <span>
                   {t`No nível 1`}:{" "}
                   {t`vida ${Math.round(k().d.hp)} · mana ${Math.round(k().d.mp)}`}
                 </span>
               </Facts>
+              <Muted>
+                {t`Traço`} · {c().trait.name}: {traitText(cls())}
+              </Muted>
               <Muted>
                 {t`Kit inicial`}: {kitText(k().h)}
               </Muted>

@@ -10,7 +10,7 @@ import {
   ammoTotal,
 } from "../ammo.ts";
 import { BALANCE } from "../config.ts";
-import { type ClassId, AMMO_GRADES, CLASSES } from "../content.ts";
+import { type ClassId, AMMO_GRADES, CLASSES, FAMILIES } from "../content.ts";
 import { ALL_DUNGEONS, DUNGEONS } from "../dungeons/catalog.ts";
 import { type BalanceHero, heroDerived } from "../equipment.ts";
 import { heroFighter } from "../fighter.ts";
@@ -35,7 +35,8 @@ import type { EnemyInput, FighterInput, SkillDef } from "./types.ts";
 /**
  * D75 (02/12/2026): a munição entra na luta com estoque; a "+% de cura causada" alcança as curas em %
  * da vida; o acúmulo da cura contínua sai do traço do druida e é por quem lança; a Necrose 5/5 dura
- * +3 s; o catálogo lê o tamanho do grupo do config; o traço do mago manda no auto-ataque mágico dele.
+ * +3 s; o catálogo lê o tamanho do grupo do config. O traço do mago mandou no auto-ataque mágico dele
+ * só entre a D75 e a D76: hoje o traço é o Véu de Mana e o auto-ataque mágico é da arma.
  */
 
 const L = 150;
@@ -474,20 +475,20 @@ test("Necrose 5/5: o veneno dura 9 s e acumula 2× com a recarga cheia", () => {
 
 // ------------------------------------------------------------------ constantes
 
-test("o catálogo lê o tamanho do grupo do config e o traço do mago manda no auto-ataque mágico dele", () => {
+test("o catálogo lê o tamanho do grupo do config e o auto-ataque mágico vem da arma", () => {
   for (const d of ALL_DUNGEONS)
     assert.equal(d.party.max, BALANCE.partyScale.maxParty, d.id);
+  // D76: o traço do mago não é mais um número de auto-ataque; o 60% é do cajado e do cetro.
   const mage = () => heroFighter(refHero("mago"), refSkills("mago"));
-  assert.equal(mage().magicAutoAttack, CLASSES.mago.trait.magicAutoAttack);
-  const trait = CLASSES.mago.trait as { magicAutoAttack?: number };
-  const was = trait.magicAutoAttack;
+  assert.equal(mage().magicAutoAttack, FAMILIES.cajado.magicAutoAttack);
+  const fam = FAMILIES.cajado as { magicAutoAttack?: number };
+  const was = fam.magicAutoAttack;
   try {
-    trait.magicAutoAttack = 0.7;
+    fam.magicAutoAttack = 0.7;
     assert.equal(mage().magicAutoAttack, 0.7);
   } finally {
-    trait.magicAutoAttack = was;
+    fam.magicAutoAttack = was;
   }
-  // As outras classes de arma mágica seguem com o da arma (60%).
   assert.equal(
     heroFighter(refHero("padre"), refSkills("padre")).magicAutoAttack,
     0.6,

@@ -291,7 +291,8 @@ test("guarda: todo traço de classe e todo afixo chega ao lutador", () => {
     for (const [field, value] of Object.entries(trait)) {
       if (typeof value !== "number") continue;
       // Desde a D75 não há exceção: o acúmulo do Ciclo da Vida entra nas skills compiladas (por isso
-      // a digital aqui é a do lutador inteiro) e o auto-ataque mágico do mago sai do traço dele.
+      // a digital aqui é a do lutador inteiro). O traço do mago é o Véu de Mana (D76): a fração e o
+      // piso de mana vão no lutador.
       const whole = () => JSON.stringify(wholeFighter(heroOf(cls)));
       const on = whole();
       try {
