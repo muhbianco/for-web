@@ -388,3 +388,17 @@ test("recurso: o quadro leva o recurso de cada herói, e −1 em quem não tem",
   assert.equal(frames[0]!.r![0]! <= frames.at(-1)!.r![0]!, true);
   near(frames.at(-1)!.r![0]!, res(r).end, 0.05, "o último quadro é o fim");
 });
+
+test("recurso: o multiplicador de ganho vale em tudo o que enche", () => {
+  const gain: ResourceInput["gain"] = [
+    { on: "golpe", value: 6 },
+    { on: "sofrido", value: 1 },
+    { on: "lancar", value: 2 },
+  ];
+  const f = fighterOf("guerreiro", [skill("golpe", { resourceGain: 5 })]);
+  const hitter = [foe({ autoRaw: 900 })];
+  const plain = run([withRes(f, { max: 1e9, gain })], hitter);
+  const more = run([withRes(f, { max: 1e9, gain, gainMult: 1.25 })], hitter);
+  assert.ok(res(plain).gained > 100, `ganho de base ${res(plain).gained}`);
+  near(res(more).gained, res(plain).gained * 1.25, 1e-6, "ganho com ×1,25");
+});

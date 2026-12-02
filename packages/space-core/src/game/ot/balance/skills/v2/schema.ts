@@ -1,0 +1,187 @@
+import type {
+  BuffStat,
+  Effect,
+  ResourceGain,
+  ResourceInput,
+  SkillDef,
+  Talents,
+} from "../../combat/types.ts";
+import type { ClassId } from "../../content.ts";
+import type { FieldPath, MechanicMod, SkillContent } from "../schema.ts";
+
+/**
+ * A build nova como conteúdo (Fase 3 do rework, GDD §8 e fichas 08): a skill no rank 1 com as duas
+ * bifurcações, e as três trilhas da classe com os nós. O que o jogador escolhe (rank, A ou B, nós)
+ * é aplicado por `compile.ts`, que entrega ao motor a skill e o lutador com tudo somado. O motor de
+ * luta não sabe o que é rank, bifurcação ou trilha.
+ */
+
+/** Os campos da skill (não de um efeito) que uma bifurcação ou um nó pode fixar. */
+export type SkillFields = Partial<
+  Pick<
+    SkillDef,
+    | "resourceCost"
+    | "resourceGain"
+    | "resourceDump"
+    | "impact"
+    | "autoCast"
+    | "threatMult"
+  >
+>;
+
+/**
+ * O que uma opção de bifurcação ou um nó de trilha faz numa skill. Os tipos do modelo antigo
+ * (`MechanicMod`) valem como estão, com 1 up na bifurcação e 1 up por rank no nó fundamental. Os
+ * índices de efeito são os da base: tirar um efeito não desloca os outros.
+ *
+ * - `troca`: o efeito da posição passa a ser outro (Hasteado, Muralha Viva, Ciclone);
+ * - `remove`: os efeitos somem (Golpe Brutal não provoca);
+ * - `escala`: × (1 + x por up) num campo dos efeitos (a duração dos gritos);
+ * - `junto`: acrescenta um efeito que dura o que o efeito da posição durar, aura inclusive
+ *   (as Bandeiras seguem o Estandarte);
+ * - `ajustaGancho`: fixa campos de um gancho da base (o contra-golpe que atordoa);
+ * - `skill`: fixa (`set`) ou soma (`add`) campos da skill (recurso, impacto, disparo sozinha);
+ * - `semProprio`: os buffs de grupo da skill valem `bonus` a mais e não valem para quem soltou; os
+ *   buffs próprios somem (General);
+ * - `recargaDaDuracao`: a recarga passa a ser a duração do efeito (Porta-Estandarte); com o efeito
+ *   em aura, nada.
+ */
+export type SkillMod =
+  | MechanicMod
+  | { kind: "troca"; effect: number; with: Effect }
+  | { kind: "remove"; effects: number[] }
+  | {
+      kind: "escala";
+      effects: number[] | "todos";
+      field: FieldPath;
+      perUp: number;
+    }
+  | { kind: "junto"; effect: number; add: Effect }
+  | {
+      kind: "ajustaGancho";
+      hook: number;
+      set: Record<string, number | boolean>;
+    }
+  | {
+      kind: "skill";
+      set?: SkillFields;
+      add?: { resourceCost?: number; resourceGain?: number; impact?: number };
+    }
+  | { kind: "semProprio"; bonus: number }
+  | { kind: "recargaDaDuracao"; effect: number };
+
+export interface ForkOption {
+  id: string;
+  name: string;
+  /** O texto da ficha, para a tela. */
+  text: string;
+  mods: SkillMod[];
+}
+
+/** Uma bifurcação: A ou B, exclusivas. */
+export interface Fork {
+  a: ForkOption;
+  b: ForkOption;
+}
+
+export type ForkPick = "a" | "b";
+
+/** As categorias de assinatura de grupo (GDD §5): na mesma categoria vale só a mais forte. */
+export type SignatureCategory = "exposicao" | "impeto" | "guarda";
+
+/** O grupo de buff (ou debuff) de cada categoria: é ele que faz valer só a mais forte. */
+export const SIGNATURE_GROUP: Record<SignatureCategory, string> = {
+  exposicao: "exposicao",
+  impeto: "impeto",
+  guarda: "guarda",
+};
+
+export interface SkillContentV2 extends Omit<SkillContent, "mechanics"> {
+  /** A skill no rank 1, em uma linha, para a tela. */
+  text: string;
+  /** Recurso de classe que a skill gasta para sair e que ela dá ao sair. */
+  resourceCost?: number;
+  resourceGain?: number;
+  /** Impacto na Postura do chefe (provisório até a Fase 4 dar o tamanho das barras). */
+  impact?: number;
+  /** A assinatura de grupo da classe e a categoria dela. */
+  signature?: SignatureCategory;
+  /** Bifurcação I (rank 4) e II (rank 8). */
+  forks: [Fork, Fork];
+}
+
+/** Os números do lutador que um nó soma. `block` e `lifesteal` somam pontos; os outros, fração. */
+export type FighterStat =
+  | "hp"
+  | "def"
+  | "threat"
+  | "attackSpeed"
+  | "block"
+  | "lifesteal"
+  /** Todo dano causado × (1 + x); negativo é preço (Fortaleza). */
+  | "damage"
+  /** Dano causado × (1 + x) só com arma de duas mãos. */
+  | "damage2h"
+  | "impact";
+
+/**
+ * O que um nó de trilha faz. Num nó fundamental os valores são por rank; nos outros, o valor inteiro.
+ *
+ * - `stat`: soma num número do lutador;
+ * - `talento`: liga uma regra que a luta lê (`Talents`);
+ * - `recurso`: mexe no recurso de classe (ganho por evento, multiplicador geral, estado por limiar);
+ * - `skill`: aplica mods em skills da classe (por id);
+ * - `alcance`: o golpe básico de duas mãos pega um segundo inimigo com esta fração (Golpes Largos);
+ * - `semEscudo`: o escudo deixa de contar na luta (o preço do Sem Escudo, Sem Medo).
+ */
+export type TalentMod =
+  | { kind: "stat"; stat: FighterStat; value: number }
+  | { kind: "talento"; set: Talents }
+  | {
+      kind: "recurso";
+      gainMult?: number;
+      gain?: { on: ResourceGain["on"]; add?: number; mult?: number };
+      state?: { id: string; min: number; stat: BuffStat; value: number };
+    }
+  | { kind: "skill"; skills: string[]; mods: SkillMod[] }
+  | { kind: "alcance"; reach: number }
+  | { kind: "semEscudo" };
+
+export interface NodeDef {
+  id: string;
+  name: string;
+  text: string;
+  mods: TalentMod[];
+}
+
+export interface TrackDef {
+  id: string;
+  name: string;
+  cls: ClassId;
+  /** O arquétipo em uma linha. */
+  text: string;
+  /** Quatro nós de número, 5 ranks cada (os valores dos mods são por rank). */
+  fundamentals: [NodeDef, NodeDef, NodeDef, NodeDef];
+  /** Quatro nós que mudam comportamento; o 4º é o de sinergia. */
+  notables: [NodeDef, NodeDef, NodeDef, NodeDef];
+  /** Muda uma regra e cobra. */
+  special: NodeDef;
+  /** A especialização final: o herói só tem uma. */
+  final: NodeDef;
+}
+
+/** Uma passiva exclusiva da classe, para a tela (o efeito está no recurso ou no traço). */
+export interface PassiveDef {
+  id: string;
+  name: string;
+  text: string;
+}
+
+/** O kit de uma classe na build nova: 8 skills, 3 trilhas, o recurso e as passivas. */
+export interface ClassKit {
+  cls: ClassId;
+  resource?: ResourceInput & { name: string; text: string };
+  passives: PassiveDef[];
+  skills: SkillContentV2[];
+  tracks: [TrackDef, TrackDef, TrackDef];
+}

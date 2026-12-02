@@ -80,7 +80,9 @@ export type BuffStat =
   /** Roubo de vida +x: a fração do dano causado que volta como vida (Bandeira de Sangue). */
   | "rouboVida"
   /** Bloqueio +x, com ou sem escudo (o Aparar do Contra-Golpe). */
-  | "bloqueio";
+  | "bloqueio"
+  /** Os golpes do herói ignoram +x da defesa do alvo (Quebra-Guarda): soma com a da arma. */
+  | "penetracao";
 
 /** Atributos que um debuff mexe no inimigo. */
 export type DebuffStat =
@@ -386,6 +388,8 @@ export interface ResourceInput {
   /** A fração que passa de uma sala para a seguinte. */
   carryPct: number;
   gain: ResourceGain[];
+  /** × em tudo o que o herói ganha de recurso (nó de trilha: +5% de Fúria ganha por rank). */
+  gainMult?: number;
   /**
    * Estados por limiar: com o recurso em `min` ou mais, o herói tem o atributo somado, como um
    * buff próprio (Enfurecido: Fúria a partir de 50, +10% de dano). Atributos lidos: `dano`,

@@ -10,11 +10,15 @@ import {
   FAMILIES,
 } from "./content.ts";
 import { type BalanceHero, UNARMED, heroDerived } from "./equipment.ts";
+import type { HeroStats } from "./formulas.ts";
 import { type Balance, balance as gameBalance } from "./formulas.ts";
 import { legendaryMods } from "./items/legendary.ts";
 import { type Reference, createReference } from "./reference.ts";
 import { compileLoadout } from "./skills/compile.ts";
 import type { HeroSkills } from "./skills/tree.ts";
+import { type AnyHeroSkills, isV2 } from "./skills/v2/build.ts";
+import { compileBuildV2 } from "./skills/v2/compile.ts";
+import { KITS_V2 } from "./skills/v2/index.ts";
 
 /** O Véu de Mana do traço da classe (D76) no formato que a luta lê; sem o traço, nada. */
 export function traitManaGuard(cls: ClassId): Pick<FighterInput, "manaGuard"> {
@@ -55,10 +59,13 @@ export function weaponIdentity(
  * Do herói salvo ao lutador do motor: derivados (com o traço de Precisão do caçador), as skills dos
  * slots compiladas com os lendários, os traços da classe e as poções da faixa. É o mesmo caminho do
  * simulador, do auto-equipar e (na virada) da corrida de verdade.
+ *
+ * Com a build nova (`HeroSkillsV2`, Fase 3 do rework) entram também o recurso de classe, as regras
+ * e os números dos nós de trilha; a build antiga segue como estava.
  */
 export function heroFighter(
   hero: BalanceHero,
-  skills: HeroSkills,
+  skills: AnyHeroSkills,
   opts: {
     potions?: FighterInput["potions"];
     potionAt?: { hp: number; mp: number };
@@ -74,11 +81,46 @@ export function heroFighter(
 ): FighterInput {
   const c = CLASSES[hero.cls];
   const fam = FAMILIES[hero.equipment.arma?.family ?? UNARMED];
-  // O traço de Precisão do caçador entra em todos os derivados que a luta pode usar.
-  const derived = (ammo: BalanceHero["ammo"]) => {
-    const d = heroDerived(ammo === hero.ammo ? hero : { ...hero, ammo }, B);
-    return { ...d, hit: d.hit * (1 + (c.trait.hitBonusPct ?? 0)) };
+  const perks = legendaryMods(hero.equipment);
+  // A build nova: as skills e o que os nós de trilha somam no lutador.
+  let patch: ReturnType<typeof compileBuildV2> | null = null;
+  if (isV2(skills)) {
+    const kit = KITS_V2[hero.cls];
+    if (!kit) throw new Error(`build nova sem kit para a classe ${hero.cls}`);
+    patch = compileBuildV2(kit, skills, { hands: fam.hands }, B, perks);
+  }
+  // Sem Escudo, Sem Medo: o escudo equipado não conta (os derivados saem sem ele).
+  let worn = hero;
+  if (patch?.noShield && hero.equipment.secundaria?.offhand === "escudo") {
+    const equipment = { ...hero.equipment };
+    delete equipment.secundaria;
+    worn = { ...hero, equipment };
+  }
+  // O traço de Precisão do caçador entra em todos os derivados que a luta pode usar; os nós
+  // fundamentais da trilha (vida, DEF, ameaça, velocidade de ataque) também.
+  const derived = (ammo: BalanceHero["ammo"]): HeroStats => {
+    const d = heroDerived(ammo === worn.ammo ? worn : { ...worn, ammo }, B);
+    const out = { ...d, hit: d.hit * (1 + (c.trait.hitBonusPct ?? 0)) };
+    if (!patch) return out;
+    return {
+      ...out,
+      hp: Math.round(out.hp * patch.mult.hp),
+      def: out.def * patch.mult.def,
+      threat: out.threat * patch.mult.threat,
+      attacksPerSecond: out.attacksPerSecond * patch.mult.attackSpeed,
+    };
   };
+  const identity = weaponIdentity(
+    fam,
+    worn.equipment.secundaria?.offhand ?? null,
+    B,
+  );
+  // Golpes Largos: o golpe básico de duas mãos pega um segundo inimigo (vale o maior alcance).
+  if (patch && patch.reach > 0)
+    identity.weapon = {
+      ...identity.weapon,
+      reach: Math.max(identity.weapon?.reach ?? 0, patch.reach),
+    };
   const stock = fam.kind === "ranged" ? opts.ammo : undefined;
   const ammo = stock
     ? {
@@ -99,10 +141,17 @@ export function heroFighter(
     role: c.role,
     stats: ammo ? (ammo.loads[0]?.stats ?? ammo.empty) : derived(hero.ammo),
     ...(ammo ? { ammo } : {}),
-    skills: compileLoadout(hero.cls, skills, B, legendaryMods(hero.equipment)),
+    skills:
+      patch?.skills ?? compileLoadout(hero.cls, skills as HeroSkills, B, perks),
     potencyRank: 1,
-    lifesteal: c.trait.lifesteal ?? 0,
-    blockBonus: c.trait.blockBonus ?? 0,
+    lifesteal: (c.trait.lifesteal ?? 0) + (patch?.lifesteal ?? 0),
+    blockBonus: (c.trait.blockBonus ?? 0) + (patch?.blockBonus ?? 0),
+    ...(patch?.resource ? { resource: patch.resource } : {}),
+    ...(patch?.talents ? { talents: patch.talents } : {}),
+    ...(patch && patch.damageMult !== 1
+      ? { damageMult: patch.damageMult }
+      : {}),
+    ...(patch ? { hands: fam.hands } : {}),
     healBonus:
       (c.trait.healBonus ?? 0) +
       (fam.healBonus ?? 0) +
@@ -124,7 +173,7 @@ export function heroFighter(
           },
         }
       : {}),
-    ...weaponIdentity(fam, hero.equipment.secundaria?.offhand ?? null, B),
+    ...identity,
     ...(effectRes > 0 ? { effectRes } : {}),
     potions: opts.potions ?? {
       hp: R.potionHp(hero.level),

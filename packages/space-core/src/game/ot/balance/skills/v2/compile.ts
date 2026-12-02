@@ -1,0 +1,438 @@
+import type {
+  Condition,
+  Effect,
+  ResourceInput,
+  SkillDef,
+  SkillHook,
+  Talents,
+} from "../../combat/types.ts";
+import { CLASSES } from "../../content.ts";
+import { type Balance, balance as gameBalance } from "../../formulas.ts";
+import {
+  type Acc,
+  type Bag,
+  applyMod,
+  scaleMain,
+  setPath,
+} from "../compile.ts";
+import type { MechanicMod } from "../schema.ts";
+import { type BuildV2, type HeroSkillsV2, trackBuild } from "./build.ts";
+import type {
+  ClassKit,
+  ForkPick,
+  SkillContentV2,
+  SkillFields,
+  SkillMod,
+  TalentMod,
+} from "./schema.ts";
+
+/**
+ * Da build nova ao motor (GDD §8). Uma skill sai assim, nesta ordem:
+ *
+ * 1. a base da ficha (rank 1);
+ * 2. as bifurcações escolhidas, I e depois II;
+ * 3. os nós de trilha que mexem nela: primeiro os que mudam a skill (notáveis, especial, final),
+ *    depois os fundamentais, que são número em cima do que a skill virou;
+ * 4. os efeitos de lendário, como na build antiga;
+ * 5. o fecho: os efeitos que seguem outro pegam a duração dele, o General tira o que é do próprio
+ *    guerreiro, o rank entra (+6% no número principal por rank; em skill de apoio puro, −2% de
+ *    recarga por rank) e o Porta-Estandarte iguala a recarga à duração.
+ *
+ * O lutador recebe, além das skills, o que os nós somam nele: números, regras que a luta lê
+ * (`Talents`), o recurso de classe e o alcance do golpe básico.
+ */
+
+interface AccV2 extends Acc {
+  /** Efeitos tirados (o índice continua valendo para os outros mods). */
+  removed: Set<number>;
+  /** Efeito acrescentado → o efeito que ele segue (duração e aura). */
+  follow: Map<number, number>;
+  fields: SkillFields;
+  /** General: o bônus dos buffs de grupo, que deixam de valer para quem soltou. */
+  selfless: number | null;
+  /** Porta-Estandarte: o efeito cuja duração vira a recarga. */
+  cooldownFrom: number | null;
+}
+
+function numberAt(o: Bag, path: string): number | null {
+  let cur: unknown = o;
+  for (const k of path.split(".")) cur = (cur as Bag | undefined)?.[k];
+  return typeof cur === "number" ? cur : null;
+}
+
+function applySkillMod(acc: AccV2, mod: SkillMod, ups: number): void {
+  switch (mod.kind) {
+    case "troca":
+      acc.effects[mod.effect] = structuredClone(mod.with);
+      acc.removed.delete(mod.effect);
+      return;
+    case "remove":
+      for (const i of mod.effects) acc.removed.add(i);
+      return;
+    case "escala": {
+      const list =
+        mod.effects === "todos" ? acc.effects.map((_, i) => i) : mod.effects;
+      for (const i of list) {
+        const e = acc.effects[i] as Bag | undefined;
+        if (!e) continue;
+        const v = numberAt(e, mod.field);
+        if (v !== null) setPath(e, mod.field, v * (1 + mod.perUp * ups));
+      }
+      return;
+    }
+    case "junto":
+      acc.effects.push(structuredClone(mod.add));
+      acc.follow.set(acc.effects.length - 1, mod.effect);
+      return;
+    case "ajustaGancho": {
+      const h = acc.hooks[mod.hook] as Bag | undefined;
+      if (h) Object.assign(h, mod.set);
+      return;
+    }
+    case "skill":
+      if (mod.set) Object.assign(acc.fields, structuredClone(mod.set));
+      for (const [k, v] of Object.entries(mod.add ?? {})) {
+        const key = k as "resourceCost" | "resourceGain" | "impact";
+        acc.fields[key] = (acc.fields[key] ?? 0) + v * ups;
+      }
+      return;
+    case "semProprio":
+      acc.selfless = Math.max(acc.selfless ?? 0, mod.bonus);
+      return;
+    case "recargaDaDuracao":
+      acc.cooldownFrom = mod.effect;
+      return;
+    default:
+      applyMod(acc, mod, ups);
+  }
+}
+
+/** A skill tem número principal (dano, cura, escudo, contra-golpe) ou é apoio puro? */
+function hasMainNumber(effects: Effect[], hooks: SkillHook[]): boolean {
+  const main = (e: Effect) =>
+    ["dano", "dot", "cura", "hot", "escudo", "reviver", "devocao"].includes(
+      e.type,
+    );
+  return (
+    effects.some(main) ||
+    hooks.some(
+      (h) =>
+        h.on === "contraGolpe" ||
+        ((h.on === "acerto" || h.on === "esquiva") && h.effects.some(main)),
+    )
+  );
+}
+
+export interface SkillPick {
+  rank: number;
+  /** [I, II]; `null` ou ausente = não escolhida. */
+  forks?: (ForkPick | null)[];
+}
+
+export interface SkillCompileOpts {
+  ai?: Condition[];
+  /** Os mods que os nós de trilha põem nesta skill, com os ups (o rank do nó fundamental). */
+  nodeMods?: { mod: SkillMod; ups: number }[];
+  /** Efeitos de lendário (items/legendary.ts). */
+  extra?: MechanicMod[];
+}
+
+export function compileSkillV2(
+  content: SkillContentV2,
+  pick: SkillPick,
+  opts: SkillCompileOpts = {},
+  B: Balance = gameBalance,
+): SkillDef {
+  const c = B.cfg.build;
+  const acc: AccV2 = {
+    effects: structuredClone(content.effects),
+    hooks: structuredClone(content.hooks ?? []),
+    flatCutMs: 0,
+    pctCut: 0,
+    removed: new Set(),
+    follow: new Map(),
+    fields: {
+      ...(content.resourceCost ? { resourceCost: content.resourceCost } : {}),
+      ...(content.resourceGain ? { resourceGain: content.resourceGain } : {}),
+      ...(content.impact ? { impact: content.impact } : {}),
+      ...(content.threatMult ? { threatMult: content.threatMult } : {}),
+    },
+    selfless: null,
+    cooldownFrom: null,
+  };
+  // O traço da classe diz quantas vezes o HoT dela acumula (druida: 2), como na build antiga.
+  const traitStacks = CLASSES[content.cls].trait.hotStacks;
+  const fillStacks = () => {
+    if (!traitStacks) return;
+    for (const e of acc.effects)
+      if (e.type === "hot" && e.stacks === undefined) e.stacks = traitStacks;
+  };
+  fillStacks();
+
+  const rank = Math.max(1, Math.min(c.rankMax, Math.floor(pick.rank)));
+  content.forks.forEach((f, i) => {
+    const p = pick.forks?.[i];
+    if (p !== "a" && p !== "b") return;
+    if (rank < (c.forkRanks[i] ?? Infinity)) return;
+    for (const mod of f[p].mods) applySkillMod(acc, mod, 1);
+  });
+  for (const { mod, ups } of opts.nodeMods ?? []) applySkillMod(acc, mod, ups);
+
+  // Apoio puro ou não: decide antes dos lendários (o perk que põe dano num grito não muda isso).
+  const live = () => acc.effects.filter((_, i) => !acc.removed.has(i));
+  const main = hasMainNumber(live(), acc.hooks);
+  for (const mod of opts.extra ?? []) applyMod(acc, mod, 1);
+  fillStacks();
+
+  // --- o fecho
+  for (const [i, ref] of acc.follow) {
+    const src = acc.effects[ref] as Bag | undefined;
+    const e = acc.effects[i] as Bag | undefined;
+    if (!src || !e || acc.removed.has(ref)) {
+      acc.removed.add(i);
+      continue;
+    }
+    if (typeof src.durationMs === "number") e.durationMs = src.durationMs;
+    if (src.aura === true) e.aura = true;
+    else delete e.aura;
+  }
+  if (acc.selfless !== null)
+    acc.effects.forEach((e, i) => {
+      if (e.type !== "buff") return;
+      if (e.target === "grupo") {
+        e.value *= 1 + acc.selfless!;
+        e.excludeCaster = true;
+      } else acc.removed.add(i);
+    });
+
+  let ownCut = acc.pctCut;
+  if (main) {
+    const m = 1 + c.rankPerPoint * (rank - 1);
+    acc.effects.forEach((e, i) => {
+      if (!acc.removed.has(i)) scaleMain(e, m);
+    });
+    for (const h of acc.hooks) {
+      if (h.on === "acerto" || h.on === "esquiva")
+        for (const e of h.effects) scaleMain(e, m);
+      else if (h.on === "contraGolpe") h.coef *= m;
+    }
+  } else ownCut += c.supportCooldownPerRank * (rank - 1);
+
+  let cooldownMs = Math.max(0, content.cooldownMs - acc.flatCutMs);
+  let baseCooldownMs = content.cooldownMs;
+  if (acc.cooldownFrom !== null && !acc.removed.has(acc.cooldownFrom)) {
+    const src = acc.effects[acc.cooldownFrom] as Bag | undefined;
+    if (src && src.aura !== true && typeof src.durationMs === "number") {
+      cooldownMs = src.durationMs;
+      baseCooldownMs = src.durationMs;
+      ownCut = 0;
+    }
+  }
+
+  const f = acc.fields;
+  const pos = (v: number | undefined) => (v !== undefined && v > 0 ? v : 0);
+  return {
+    id: content.id,
+    name: content.name,
+    cooldownMs,
+    ownCooldownCut: ownCut,
+    baseCooldownMs,
+    manaPct:
+      content.manaPct *
+      B.cfg.mana.costScale *
+      (B.cfg.mana.classCost[content.cls] ?? 1) *
+      (1 + c.manaPerRank * (rank - 1)),
+    ...(f.threatMult ? { threatMult: f.threatMult } : {}),
+    ...(content.castMs ? { castMs: content.castMs } : {}),
+    condition: opts.ai && opts.ai.length > 0 ? opts.ai : content.ai,
+    ...(pos(f.resourceCost) ? { resourceCost: f.resourceCost } : {}),
+    ...(pos(f.resourceGain) ? { resourceGain: f.resourceGain } : {}),
+    ...(f.resourceDump ? { resourceDump: f.resourceDump } : {}),
+    ...(pos(f.impact) ? { impact: f.impact } : {}),
+    ...(f.autoCast ? { autoCast: f.autoCast } : {}),
+    effects: live(),
+    ...(acc.hooks.length > 0 ? { hooks: acc.hooks } : {}),
+  };
+}
+
+/** O que a build soma no lutador, fora as skills. */
+export interface FighterPatch {
+  skills: SkillDef[];
+  resource?: ResourceInput;
+  talents?: Talents;
+  /** × em todo dano causado (1 = nada). */
+  damageMult: number;
+  /** Somam no traço da classe. */
+  lifesteal: number;
+  blockBonus: number;
+  /** × nos derivados. */
+  mult: { hp: number; def: number; threat: number; attackSpeed: number };
+  /** O golpe básico pega um segundo inimigo com esta fração (0 = não). */
+  reach: number;
+  /** O escudo não conta na luta. */
+  noShield: boolean;
+}
+
+interface ActiveNode {
+  mod: TalentMod;
+  ups: number;
+  /** Nó fundamental: entra depois dos que mudam a skill. */
+  fundamental: boolean;
+}
+
+/** Os nós comprados, com os ups de cada um. */
+function activeNodes(kit: ClassKit, hs: BuildV2, B: Balance): ActiveNode[] {
+  const out: ActiveNode[] = [];
+  const max = B.cfg.build.fundamentalRanks;
+  for (const track of kit.tracks) {
+    if (!hs.tree[track.id]) continue;
+    const tb = trackBuild(hs, track.id);
+    track.notables.forEach((n, i) => {
+      if (tb.n[i])
+        for (const mod of n.mods) out.push({ mod, ups: 1, fundamental: false });
+    });
+    if (tb.s)
+      for (const mod of track.special.mods)
+        out.push({ mod, ups: 1, fundamental: false });
+    if (tb.final)
+      for (const mod of track.final.mods)
+        out.push({ mod, ups: 1, fundamental: false });
+    track.fundamentals.forEach((n, i) => {
+      const ups = Math.max(0, Math.min(max, Math.floor(tb.f[i] ?? 0)));
+      if (ups > 0)
+        for (const mod of n.mods) out.push({ mod, ups, fundamental: true });
+    });
+  }
+  // Os que mudam a skill primeiro; os fundamentais (número) por cima.
+  return [
+    ...out.filter((n) => !n.fundamental),
+    ...out.filter((n) => n.fundamental),
+  ];
+}
+
+/**
+ * A build inteira para a luta: as skills dos slots compiladas e o que os nós somam no lutador.
+ * `hands` é a arma empunhada (os nós de duas mãos só contam com ela).
+ */
+export function compileBuildV2(
+  kit: ClassKit,
+  hs: HeroSkillsV2,
+  ctx: { hands: 1 | 2 },
+  B: Balance = gameBalance,
+  extra: Record<string, MechanicMod[]> = {},
+): FighterPatch {
+  const add = { hp: 0, def: 0, threat: 0, attackSpeed: 0, damage2h: 0 };
+  let damageMult = 1;
+  let lifesteal = 0;
+  let blockBonus = 0;
+  let impact = 0;
+  let reach = 0;
+  let noShield = false;
+  const talents: Talents = {};
+  const skillMods = new Map<string, { mod: SkillMod; ups: number }[]>();
+  let resource: ResourceInput | undefined;
+  if (kit.resource) {
+    // Só o que a luta lê: o nome e o texto são da tela.
+    const k = kit.resource;
+    resource = structuredClone({
+      id: k.id,
+      max: k.max,
+      start: k.start,
+      carryPct: k.carryPct,
+      gain: k.gain,
+      ...(k.states ? { states: k.states } : {}),
+    });
+  }
+
+  for (const { mod, ups } of activeNodes(kit, hs, B)) {
+    switch (mod.kind) {
+      case "stat": {
+        const v = mod.value * ups;
+        if (mod.stat === "block") blockBonus += v;
+        else if (mod.stat === "lifesteal") lifesteal += v;
+        else if (mod.stat === "damage") damageMult *= 1 + v;
+        else if (mod.stat === "impact") impact += v;
+        else add[mod.stat] += v;
+        break;
+      }
+      case "talento":
+        Object.assign(talents, structuredClone(mod.set));
+        break;
+      case "recurso": {
+        if (!resource) break;
+        if (mod.gainMult)
+          resource.gainMult = (resource.gainMult ?? 1) + mod.gainMult * ups;
+        if (mod.gain) {
+          const g = resource.gain.find((x) => x.on === mod.gain!.on);
+          if (g)
+            g.value =
+              g.value * (mod.gain.mult ?? 1) + (mod.gain.add ?? 0) * ups;
+          else if (mod.gain.add)
+            resource.gain.push({ on: mod.gain.on, value: mod.gain.add * ups });
+        }
+        if (mod.state) (resource.states ??= []).push({ ...mod.state });
+        break;
+      }
+      case "skill":
+        for (const id of mod.skills) {
+          const list = skillMods.get(id) ?? [];
+          for (const m of mod.mods) list.push({ mod: m, ups });
+          skillMods.set(id, list);
+        }
+        break;
+      case "alcance":
+        if (ctx.hands === 2) reach = Math.max(reach, mod.reach);
+        break;
+      case "semEscudo":
+        noShield = true;
+        break;
+    }
+  }
+  if (ctx.hands === 2) damageMult *= 1 + add.damage2h;
+  if (impact !== 0) talents.impact = (talents.impact ?? 0) + impact;
+
+  const skills: SkillDef[] = [];
+  for (const id of hs.slots) {
+    const content = kit.skills.find((s) => s.id === id);
+    const rank = hs.ranks[id];
+    if (!content || !rank || content.tier > hs.tier) continue;
+    skills.push(
+      compileSkillV2(
+        content,
+        { rank, forks: hs.forks[id] ?? [] },
+        {
+          ...(hs.ai[id] ? { ai: hs.ai[id] } : {}),
+          nodeMods: skillMods.get(id) ?? [],
+          extra: extra[id] ?? [],
+        },
+        B,
+      ),
+    );
+  }
+
+  return {
+    skills,
+    ...(resource ? { resource } : {}),
+    ...(Object.keys(talents).length > 0 ? { talents } : {}),
+    damageMult,
+    lifesteal,
+    blockBonus,
+    mult: {
+      hp: 1 + add.hp,
+      def: 1 + add.def,
+      threat: 1 + add.threat,
+      attackSpeed: 1 + add.attackSpeed,
+    },
+    reach,
+    noShield,
+  };
+}
+
+/** A skill como a tela mostra: compilada com as escolhas, sem lendário e sem trilha. */
+export function previewSkillV2(
+  content: SkillContentV2,
+  pick: SkillPick,
+  B: Balance = gameBalance,
+): SkillDef {
+  return compileSkillV2(content, pick, {}, B);
+}

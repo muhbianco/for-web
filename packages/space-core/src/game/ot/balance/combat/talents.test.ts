@@ -957,3 +957,34 @@ test("skill: a que dispara sozinha com a vida baixa não espera a vez nem gasta"
   ).length;
   between(seen, 7, 9, "segundos com a Muralha (sem mana e sem a IA pedir)");
 });
+
+test("efeito: o buff de penetração faz os golpes do herói ignorarem parte da defesa", () => {
+  const pen = (value: number) =>
+    idle("quebra-guarda", {
+      cooldownMs: ONCE,
+      effects: [
+        {
+          type: "buff",
+          target: "proprio",
+          stat: "penetracao",
+          value,
+          durationMs: ONCE,
+        },
+      ],
+    });
+  const base = fighterOf("guerreiro", [pen(0)]);
+  const buffed = fighterOf("guerreiro", [pen(0.15)]);
+  // A mesma penetração direto na arma, desde o primeiro golpe.
+  const native: FighterInput = {
+    ...base,
+    stats: { ...base.stats, penetration: base.stats.penetration + 0.15 },
+  };
+  const damage = (f: FighterInput) => hero(run([f])).damage;
+  assert.ok(
+    damage(buffed) > damage(base) * 1.01,
+    `com o buff ${damage(buffed)}, sem ${damage(base)}`,
+  );
+  // O buff sai depois do primeiro golpe básico: fica no máximo um golpe atrás.
+  const perHit = damage(native) / hero(run([native])).autos;
+  between(damage(native) - damage(buffed), 0, perHit, "um golpe de diferença");
+});

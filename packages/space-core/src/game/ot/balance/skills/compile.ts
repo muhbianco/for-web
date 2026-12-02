@@ -25,15 +25,15 @@ import type { HeroSkills, SkillBuild } from "./tree.ts";
  * - Eficiência: −4% de mana e −3% de recarga por up.
  */
 
-type Bag = Record<string, unknown>;
+export type Bag = Record<string, unknown>;
 
-function getPath(o: Bag, path: string): number {
+export function getPath(o: Bag, path: string): number {
   let cur: unknown = o;
   for (const k of path.split(".")) cur = (cur as Bag | undefined)?.[k];
   return typeof cur === "number" ? cur : 0;
 }
 
-function setPath(o: Bag, path: string, v: number): void {
+export function setPath(o: Bag, path: string, v: number): void {
   const keys = path.split(".");
   let cur: Bag = o;
   for (const k of keys.slice(0, -1)) {
@@ -44,7 +44,7 @@ function setPath(o: Bag, path: string, v: number): void {
 }
 
 /** × m no número principal do efeito. */
-function scaleMain(e: Effect, m: number): void {
+export function scaleMain(e: Effect, m: number): void {
   switch (e.type) {
     case "dano":
       for (const p of e.parts) p.coef *= m;
@@ -75,14 +75,14 @@ function scaleMain(e: Effect, m: number): void {
   }
 }
 
-interface Acc {
+export interface Acc {
   effects: Effect[];
   hooks: SkillHook[];
   flatCutMs: number;
   pctCut: number;
 }
 
-function applyMod(acc: Acc, mod: MechanicMod, ups: number): void {
+export function applyMod(acc: Acc, mod: MechanicMod, ups: number): void {
   switch (mod.kind) {
     case "duracao":
       for (const i of mod.effects) {

@@ -318,6 +318,37 @@ export const BALANCE = {
    * predomina"). T2 no job 20 (3ª skill), T3 no 40 (4ª e 5ª), T4 no 70 (6ª). Antes, T3 e T4 olhavam o
    * nível do herói (40 e 70).
    */
+  /**
+   * A build nova (Fase 3 do rework, GDD §8): 1 ponto por nível de job, gasto em rank de skill,
+   * bifurcações e nós de trilha. Vale para as classes que já têm kit em `skills/v2`; as outras
+   * seguem no bloco `skills` até a virada.
+   */
+  build: {
+    /** Rank da skill: 1 a 10, 1 ponto por rank. */
+    rankMax: 10,
+    /** +6% no número principal por rank acima do 1 (dano, cura, escudo, contra-golpe). */
+    rankPerPoint: 0.06,
+    /** Skill de apoio puro (buff, provocação): o valor não escala; cada rank tira 2% da recarga. */
+    supportCooldownPerRank: 0.02,
+    /** A skill custa +2% de mana por rank acima do 1. */
+    manaPerRank: 0.02,
+    /** Bifurcações I e II: o rank que abre cada uma e o custo (A ou B, exclusivas). */
+    forkRanks: [4, 8],
+    forkCost: 3,
+    /** Nó fundamental: 5 ranks de 1 ponto. */
+    fundamentalRanks: 5,
+    /** Nó notável: custo e os pontos na trilha que abrem cada um dos quatro. */
+    notableCost: 5,
+    notableGates: [0, 10, 20, 30],
+    /** Nó especial: custo e porta. */
+    specialCost: 10,
+    specialGate: 25,
+    /** Especialização final: custo, porta e job. O herói só tem uma. */
+    finalCost: 10,
+    finalGate: 40,
+    finalJob: 70,
+  },
+
   tiers: { t2Job: 20, t3Job: 40, t4Job: 70 },
 
   /**

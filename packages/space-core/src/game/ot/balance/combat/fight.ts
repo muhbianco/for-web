@@ -944,7 +944,7 @@ export function fight(
   const gainRes = (h: Hero, v: number): void => {
     const r = h.input.resource;
     if (!r || v <= 0 || !h.alive) return;
-    const next = Math.min(r.max, h.res + v);
+    const next = Math.min(r.max, h.res + v * (r.gainMult ?? 1));
     h.resGained += next - h.res;
     h.res = next;
     // Frenesi (Fúria Imortal): o recurso cheio abre a janela em que nada o gasta.
@@ -1084,7 +1084,13 @@ export function fight(
     const hit = ch.hit * (1 + buffOf(h, "precisao"));
     const miss = magic || o.sure ? 0 : B.heroMissChance(hit, mon.flee, false);
     const red =
-      1 - enemyReduction(e, ch.level, magic, (o.pen ?? 0) + ch.penetration);
+      1 -
+      enemyReduction(
+        e,
+        ch.level,
+        magic,
+        (o.pen ?? 0) + ch.penetration + buffOf(h, "penetracao"),
+      );
     if (expected || o.dot) {
       const expMult = (1 - c) * avgRoll + c * critMult;
       const landed = expected ? 1 - miss : 1;
