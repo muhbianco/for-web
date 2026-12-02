@@ -240,7 +240,11 @@ test("a dica do item diz o especial da arma e o que a Resistência a efeitos faz
   assert.match(weapon("cetro"), /−5% de recarga/);
   assert.match(weapon("maca"), /\+5% de cura causada/);
   assert.match(weapon("adaga"), /\+5% de multiplicador crítico/);
-  assert.equal(weapon("espada"), "Espada (1 mão, 0,90 ataques/s, escala FOR)");
+  // D79: toda família tem a sua identidade; a espada, que não tinha especial nenhum, ganhou o Aparar.
+  assert.match(
+    weapon("espada"),
+    /^Espada \(1 mão, 0,95 ataques\/s, escala FOR\) · Aparar: \+5% de bloqueio/,
+  );
   const ring = itemTooltip({
     ...heroOf("mago").equipment.anel!,
     affixes: [{ id: "effectResPct", value: 0.08 }],

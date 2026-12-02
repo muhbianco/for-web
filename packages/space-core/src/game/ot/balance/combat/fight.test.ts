@@ -606,8 +606,16 @@ test("D49: a Desafio leva a ameaça do guerreiro aos monstros que ele não acert
       efficiency: 0,
       mechanics: desafio ? { desafio } : {},
     });
+  // Sem a identidade da arma: o revide da espada (Aparar, D79) bate em quem acerta o guerreiro, e
+  // aqui se mede só o que a Desafio leva ao monstro em que ele não bate.
+  const unarmed = (f: FighterInput): FighterInput => {
+    const copy = { ...f };
+    delete copy.weapon;
+    return copy;
+  };
   const threat = (desafio: number) =>
-    run([bare("guerreiro", [golpe(desafio)])], [hitter(5), hitter(5)], 20).heroes[0]!.threat;
+    run([unarmed(bare("guerreiro", [golpe(desafio)]))], [hitter(5), hitter(5)], 20).heroes[0]!
+      .threat;
   // Sem a Desafio, o monstro que ele não acerta fica sem ameaça nenhuma dele.
   assert.equal(threat(0)[1], 0);
   // Com 5 ups, 20% do que ele gera no alvo vale no outro (a provocação do alvo não entra na conta).

@@ -3,6 +3,7 @@ import {
   type ArmorSlot,
   type ArmorWeight,
   type ClassDef,
+  type FamilyDef,
   type FamilyId,
   type OffhandId,
   type RarityId,
@@ -95,8 +96,20 @@ export interface HeroStats {
   mp: number;
   /** A mana-base da classe: os custos de skill são % dela. */
   manaBase: number;
+  /** O ATQ do golpe básico: o status mais o Golpe da família da arma. */
   atk: number;
+  /**
+   * O ATQ das skills físicas (D79): o mesmo status, com o fator da empunhadura no lugar do Golpe da
+   * família (`items.wield`). A velocidade da arma não muda a skill, e a arma lenta deixou de ganhar
+   * nela.
+   */
+  skillAtk: number;
   matk: number;
+  /**
+   * O que a cura lê (cura, cura contínua e escudo): o MATQ; com o bastão (Harmonia, D79), o maior
+   * entre ele e o ATQ de skill. A luta decide pelo mesmo critério (`weaponIdentity().hybridHeal`).
+   */
+  healAtk: number;
   def: number;
   mdef: number;
   block: number;
@@ -357,6 +370,29 @@ export function createBalance(cfg: BalanceConfig = BALANCE) {
     );
   }
 
+  /**
+   * O fator de skill da empunhadura (D79): o que a skill física lê da arma, sobre a base dela.
+   * `shots`: as skills da classe são tiros. Só para ela o arco e a besta têm o fator de distância (e
+   * a aljava e a munição valem na skill); na mão das outras a skill não é tiro, e a arma de
+   * distância vale o que vale uma arma de uma mão.
+   */
+  function wieldFactor(
+    fam: FamilyDef,
+    offhand: OffhandId | null,
+    shots: boolean,
+  ): number {
+    const w = cfg.items.wield;
+    if (fam.kind === "magic") return fam.atk;
+    if (fam.kind === "ranged") {
+      if (!shots) return w.oneHanded;
+      return w.ranged * (offhand === "aljava" ? 1 + cfg.items.quiverAtk : 1);
+    }
+    if (fam.hands === 2) return w.twoHanded;
+    return (
+      w.oneHanded * (offhand === "punhal" ? 1 + cfg.items.offDaggerAtk : 1)
+    );
+  }
+
   function heroStats(h: HeroLoadout): HeroStats {
     const d = cfg.derived;
     const A = h.attrs;
@@ -383,13 +419,20 @@ export function createBalance(cfg: BalanceConfig = BALANCE) {
     const mp =
       manaBase * (1 + d.mpPerInt * A.INT) * P.mp * (1 + (b.mpPct ?? 0));
 
+    // D79: o golpe básico usa o Golpe da família; a skill física, o fator da empunhadura. A aljava
+    // vale nos tiros (o básico de qualquer um e as skills de quem atira); o punhal, nas skills (no
+    // básico ele bate: `offDaggerHit`, na luta).
     let watk = h.weaponBase * fam.atk;
+    let wskill = h.weaponBase * wieldFactor(fam, h.offhand, cls.shots ?? false);
     let wmatk = h.weaponBase * fam.matk;
-    if (h.offhand === "aljava") watk *= 1 + cfg.items.quiverAtk;
-    if (h.offhand === "punhal") watk *= 1 + cfg.items.offDaggerAtk;
+    if (h.offhand === "aljava" && fam.kind === "ranged")
+      watk *= 1 + cfg.items.quiverAtk;
     if (h.offhand === "focus")
       wmatk += h.weaponBase * cfg.items.focusMatkOfBase;
-    if (fam.kind === "ranged") watk *= 1 + (h.ammoPct ?? 0);
+    if (fam.kind === "ranged") {
+      watk *= 1 + (h.ammoPct ?? 0);
+      if (cls.shots) wskill *= 1 + (h.ammoPct ?? 0);
+    }
     const scale = A[fam.scale];
     const statusMelee =
       d.statusPrimary * A.FOR +
@@ -409,6 +452,10 @@ export function createBalance(cfg: BalanceConfig = BALANCE) {
     const status = fam.kind === "ranged" ? statusRanged : statusMelee;
     const atk =
       (status + watk * (1 + d.weaponScalePerPoint * scale)) *
+      P.atk *
+      (1 + (b.atkPct ?? 0));
+    const skillAtk =
+      (status + wskill * (1 + d.weaponScalePerPoint * scale)) *
       P.atk *
       (1 + (b.atkPct ?? 0));
     const matk =
@@ -461,7 +508,9 @@ export function createBalance(cfg: BalanceConfig = BALANCE) {
       mp,
       manaBase,
       atk,
+      skillAtk,
       matk,
+      healAtk: fam.hybridHeal ? Math.max(matk, skillAtk) : matk,
       def,
       mdef,
       block,
@@ -813,6 +862,7 @@ export function createBalance(cfg: BalanceConfig = BALANCE) {
     attributeAffix,
     ratingAffix,
     canEquip,
+    wieldFactor,
     heroStats,
     reduction,
     heroPhysicalReduction,

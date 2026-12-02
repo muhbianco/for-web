@@ -49,7 +49,10 @@ test("Suprema: a base fica (afixos, 1º perk), ganha o poder e o 2º perk; as ou
   // Contra a base no mesmo refino (o da Suprema): só o poder muda.
   const same = { ...base, refine: got.refine } as OwnedItem;
   assert.ok(Math.abs(eq(got) / eq(same) - (1 + got.supreme!.power)) < 1e-9);
-  const atq = (w: ItemInstance) => itemTooltip(w).base.find((x) => x.label === "ATQ")!.value;
+  // D79: a espada mostra dois ATQ (golpe e skill); o poder entra nos dois.
+  const atq = (w: ItemInstance) => itemTooltip(w).base.find((x) => x.label === "ATQ (skill)")!.value;
+  const hit = (w: ItemInstance) => itemTooltip(w).base.find((x) => x.label === "ATQ (golpe)")!.value;
+  assert.ok(Math.abs(hit(got) / hit(same) - (1 + got.supreme!.power)) < 0.01);
   assert.ok(Math.abs(atq(got) / atq(same) - (1 + got.supreme!.power)) < 0.01);
   // O herói forjado passa no esquema; o 2º perk rola no Ferreiro como o 1º.
   const check = checkHero(r.hero);

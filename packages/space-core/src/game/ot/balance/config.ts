@@ -690,13 +690,43 @@ export const BALANCE = {
     /** Escudo: DEF 6 + 1,6·iL, bloqueio de 10%. */
     shieldDefBase: 6,
     shieldDefPerIlvl: 1.6,
-    /** Focus: +45% da base da arma como MATQ (só com arma mágica de 1 mão). */
-    focusMatkOfBase: 0.45,
     /**
-     * Aljava: +15% no ATQ da arma à distância. O "+100 de capacidade de munição" do §9.2 não existe:
-     * munição é contador da conta, sem limite, como a poção (D36), e o número saiu daqui (D75).
+     * Focus: +30% da base da arma como MATQ (só com arma mágica de 1 mão). Era 45% até o motor 32:
+     * cetro + focus igualava o cajado no número (1,60) e ainda levava a recarga do cetro e uma peça a
+     * mais de afixos; medido no herói do limite, dava de 10% a 14% a mais de dano que o cajado em toda
+     * classe de magia (D79). Com 30% os dois empatam no dano e cada um fica com o que é seu: o cajado
+     * com a Canalização, o cetro com a recarga, os afixos da segunda peça e a opção do escudo.
+     */
+    focusMatkOfBase: 0.3,
+    /**
+     * Aljava: +15% nos tiros. Vale no golpe básico de arco e besta de qualquer classe e nas skills de
+     * quem atira (`ClassDef.shots`: o Caçador); nas skills das outras classes, que não são tiros, não
+     * vale (D79; até o motor 32 valia em tudo, e o Assassino de arco passava o de katar em 15% a 18%).
+     * O "+100 de capacidade de munição" do §9.2 não existe: munição é contador da conta, sem limite,
+     * como a poção (D36), e o número saiu daqui (D75).
      */
     quiverAtk: 0.15,
+    /**
+     * Fase 2 do rework (D79): o que a skill física lê da arma. Até o motor 32 a skill lia o `atk` da
+     * família, o mesmo número do golpe básico; como a tabela de famílias empata o golpe básico por
+     * segundo (`atk × aps`), a arma lenta empatava no básico e ganhava até 81% na skill, e a adaga era
+     * a pior arma de toda classe que a usa (medido: scripts/weapon-table.ts). É a normalização que o
+     * World of Warcraft fez nos ataques instantâneos no patch 1.8. Agora a skill usa um fator por
+     * empunhadura, igual para todas as famílias da mesma empunhadura, e o `atk` da família vira o
+     * Golpe: vale só no golpe básico. Arma mágica (cajado, cetro) segue com o `atk` dela na skill
+     * física: o que ela dá é MATQ.
+     */
+    wield: {
+      /** Corpo a corpo de duas mãos (katar, lança, machado, martelo, bastão). */
+      twoHanded: 1.3,
+      /**
+       * Arco e besta na mão de quem atira nas skills (`ClassDef.shots`: o Caçador); com aljava,
+       * × (1 + `quiverAtk`). Na mão das outras classes a skill não é tiro e lê `oneHanded`.
+       */
+      ranged: 1.2,
+      /** Corpo a corpo de uma mão, sozinha ou com escudo; com punhal, × (1 + `offDaggerAtk`). */
+      oneHanded: 1,
+    },
     /**
      * Arco ou besta sem munição nenhuma (D75): o tiro improvisado perde esta fração do ATQ da arma.
      * No Tibia quem fica sem flecha bate de punho; aqui o herói continua atirando, bem mais fraco,
@@ -716,8 +746,16 @@ export const BALANCE = {
      * Colar e anel juntos chegam a ~24% (Lendário, rolagem no topo): o teto é só trava.
      */
     effectResCap: 0.5,
-    /** Punhal (mão esquerda do Assassino, 27/11/2026): +15% no ATQ da arma corpo a corpo de 1 mão. */
+    /**
+     * Punhal (mão esquerda do Assassino, 27/11/2026): +15% no fator de skill da arma corpo a corpo de
+     * 1 mão. Até o motor 32 eram +15% no ATQ da arma, golpe básico e skill; desde a D79 o punhal
+     * também bate: a cada `offDaggerEvery` golpes básicos que acertam, a segunda lâmina dá um golpe
+     * de `offDaggerHit` do básico (em média +20% no golpe básico, e mais golpes para o que conta
+     * golpe).
+     */
     offDaggerAtk: 0.15,
+    offDaggerEvery: 2,
+    offDaggerHit: 0.4,
     /**
      * Armadura um peso acima do da classe (27/11/2026): cada peça tira 4% da velocidade de ataque e
      * 4% do corte de recarga das habilidades (a armadura pesada atrapalha o golpe e a magia).

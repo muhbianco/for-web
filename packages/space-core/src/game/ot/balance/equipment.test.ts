@@ -200,14 +200,15 @@ test("punhal: a segunda lâmina do Assassino, com adaga ou espada (27/11/2026)",
     cannotEquip(withPunhal, { ...raro, slot: "arma", family: "katar" }),
     "punhal-sem-arma-de-uma-mao",
   );
-  // +15% no ATQ da arma.
+  // D79: +15% no ATQ de skill da arma; o ATQ do golpe básico não muda (no básico o punhal bate).
   const dagger = { ...raro, slot: "arma" as const, family: "adaga" as const };
   const bare = heroLoadout(hero({ cls: "assassino", equipment: { arma: dagger } }));
   const dual = heroLoadout(
     hero({ cls: "assassino", equipment: { arma: dagger, secundaria: punhal } }),
   );
-  const atk = (l: typeof bare) => B.heroStats(l).atk;
-  assert.ok(atk(dual) > atk(bare), "o punhal soma ATQ");
+  const st = (l: typeof bare) => B.heroStats(l);
+  assert.ok(st(dual).skillAtk > st(bare).skillAtk, "o punhal soma no ATQ de skill");
+  assert.equal(st(dual).atk, st(bare).atk, "o punhal não mexe no ATQ do golpe básico");
 });
 
 test("quem pode equipar o quê (classe, nível, mãos e mão secundária)", () => {

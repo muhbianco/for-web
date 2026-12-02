@@ -119,7 +119,46 @@ function affixText(id: AffixId, value: number): string {
 export function familySpecialText(f: FamilyDef): string | null {
   const pct = (v: number) =>
     `${String(Math.round(v * 1000) / 10).replace(".", ",")}%`;
+  const secsOf = (ms: number) => String(ms / 1000).replace(".", ",");
   const out: string[] = [];
+  // As identidades da Fase 2 (D79): o que só esta família faz, com o nome na frente.
+  if (f.parry)
+    out.push(
+      `Aparar: +${pct(f.parry.block)} de bloqueio, com ou sem escudo; ao bloquear, revida com ${pct(f.parry.riposte)} do golpe básico`,
+    );
+  if (f.critBleed)
+    out.push(
+      `Talho: o crítico do golpe básico deixa o alvo sangrando (${pct(f.critBleed.coefPerSec)} do golpe por segundo, ${secsOf(f.critBleed.durationMs)} s)`,
+    );
+  if (f.reach)
+    out.push(
+      `Alcance: o golpe básico pega um segundo inimigo com ${pct(f.reach)} do dano`,
+    );
+  if (f.dotRefresh)
+    out.push(
+      "Ferir: o golpe básico que acerta renova o Veneno e o Sangramento que você pôs no alvo",
+    );
+  if (f.doubleShot)
+    out.push(
+      `Cadência: ${pct(f.doubleShot)} de chance de o tiro básico sair em dobro`,
+    );
+  if (f.singleShot)
+    out.push(
+      `Virote: +${pct(f.singleShot)} no golpe físico da skill de um golpe só num alvo`,
+    );
+  if (f.channel)
+    out.push(
+      `Canalização: +${pct(f.channel.bonus)} no dano e na cura das magias com conjuração ou com recarga de ${secsOf(f.channel.cooldownMs)} s ou mais`,
+    );
+  if (f.hybridHeal)
+    out.push(
+      "Harmonia: suas curas e escudos usam o maior entre o MATQ e o ATQ de skill",
+    );
+  if (f.holyBonus) out.push(`+${pct(f.holyBonus)} de dano sagrado`);
+  if (f.kind === "ranged")
+    out.push(
+      "nas skills que não são tiro (as de quem não é Caçador), vale como arma de uma mão",
+    );
   if (f.penetration) out.push(`ignora ${pct(f.penetration)} da defesa do alvo`);
   if (f.aoeBonus) out.push(`+${pct(f.aoeBonus)} de dano nas skills de área`);
   if (f.stunChance) {
@@ -180,7 +219,17 @@ export function itemTooltip(
     kind = `${f.name} (${f.hands === 2 ? "2 mãos" : "1 mão"}, ${f.aps.toFixed(2).replace(".", ",")} ataques/s, escala ${f.scale})`;
     const special = familySpecialText(f);
     if (special) kind += ` · ${special}`;
-    if (f.atk > 0) base.push({ label: "ATQ", value: Math.round(wb * f.atk) });
+    // D79: a arma tem dois ataques. O do golpe básico é o Golpe da família; o da skill física é o
+    // fator da empunhadura (no arco e na besta, o de quem atira). Na arma mágica os dois são o mesmo
+    // número, e a dica segue com um ATQ só.
+    const skill = B.wieldFactor(f, null, true);
+    if (f.atk > 0 && Math.abs(skill - f.atk) < 1e-9)
+      base.push({ label: "ATQ", value: Math.round(wb * f.atk) });
+    else {
+      if (f.atk > 0)
+        base.push({ label: "ATQ (golpe)", value: Math.round(wb * f.atk) });
+      base.push({ label: "ATQ (skill)", value: Math.round(wb * skill) });
+    }
     if (f.matk > 0)
       base.push({ label: "MATQ", value: Math.round(wb * f.matk) });
   } else if (item.slot === "secundaria") {
@@ -203,16 +252,22 @@ export function itemTooltip(
         break;
       case "aljava":
         kind = "Aljava";
+        // D79: vale nos tiros — o golpe básico de qualquer classe e as skills do Caçador.
         base.push({
-          label: "ATQ à distância da arma",
+          label: "% no ATQ dos tiros (golpe básico; skills do Caçador)",
           value: Math.round(B.cfg.items.quiverAtk * 100),
         });
         break;
       case "punhal":
         kind = "Punhal (segunda lâmina)";
+        // D79: na skill, + no ATQ; no golpe básico, a segunda lâmina bate.
         base.push({
-          label: "ATQ corpo a corpo da arma",
+          label: "% no ATQ (skill) da arma",
           value: Math.round(B.cfg.items.offDaggerAtk * 100),
+        });
+        base.push({
+          label: `Golpe extra a cada ${B.cfg.items.offDaggerEvery} acertos do golpe básico (% do golpe)`,
+          value: Math.round(B.cfg.items.offDaggerHit * 100),
         });
         break;
     }

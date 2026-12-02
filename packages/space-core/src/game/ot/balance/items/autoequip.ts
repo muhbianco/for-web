@@ -73,7 +73,8 @@ export function scoreHero(
     dps,
     threatPerSecond: dps * d.threat,
     effectiveHp: d.hp / (1 - B.heroPhysicalReduction(d.def, hero.level)),
-    healPower: d.matk * (1 + (f.healBonus ?? 0)),
+    // Com o bastão (Harmonia, D79) a cura lê o maior entre o MATQ e o ATQ de skill: `healAtk`.
+    healPower: d.healAtk * (1 + (f.healBonus ?? 0)),
   };
 }
 

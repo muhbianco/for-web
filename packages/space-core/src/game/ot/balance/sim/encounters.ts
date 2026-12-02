@@ -8,7 +8,7 @@ import type {
 } from "../combat/types.ts";
 import { CALIBRATION_ANCHORS } from "../anchors.ts";
 import { type ClassId, CLASSES, FAMILIES } from "../content.ts";
-import { heroFighter, traitManaGuard } from "../fighter.ts";
+import { heroFighter, traitManaGuard, weaponIdentity } from "../fighter.ts";
 import {
   type Balance,
   type Tier,
@@ -170,6 +170,7 @@ export function createEncounters(
       hotBonus: c.trait.hotBonus ?? 0,
       magicAutoAttack: fam.magicAutoAttack ?? 0.6,
       ...traitManaGuard(cls),
+      ...weaponIdentity(fam, c.referenceOffhand, B),
       potions: { ...pot, stock: 100 },
     };
     if (o.source === "spec") {

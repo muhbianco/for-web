@@ -162,29 +162,40 @@ test("§17: HP de lacaio, elite, chefe menor e chefe de masmorra pelo DPS de ref
   }
 });
 
-/** §17, 2ª tabela: HP, MP, ATQ, MATQ, red. física %, red. mágica %, crítico vs chefe %, evasão vs chefe %, erro vs lacaio %, ataques/s. */
+/**
+ * §17, 2ª tabela: HP, MP, ATQ do golpe, ATQ de skill, MATQ, red. física %, red. mágica %, crítico vs
+ * chefe %, evasão vs chefe %, erro vs lacaio %, ataques/s.
+ *
+ * D79 (02/12/2026): a arma passou a ter dois ATQ. O de skill é o ATQ do gabarito para guerreiro,
+ * paladino, padre, mago e caçador (a arma de referência deles lê o mesmo fator de antes); o do golpe
+ * básico é o da família (espada 0,92; arco 1,09; katar 0,88). Fora do gabarito, de propósito: os
+ * ataques/s da espada (0,90 → 0,95: guerreiro e paladino), o katar (golpe 0,88 a 1,1/s e skill pelo
+ * fator de duas mãos: o assassino tinha 448 / 1124 / 9803 de ATQ e 1,35 / 1,47 / 1,65 ataques/s) e o
+ * ATQ de skill do bastão (duas mãos; o druida de referência não tem skill física, só a cura da Harmonia
+ * lê esse número). O dano por segundo de cada herói de referência ficou em ±2,1% (tabela de armas).
+ */
 const HEROES: ReadonlyArray<readonly [ClassId, number, ...number[]]> = [
-  ["guerreiro", 40, 1376, 151, 410, 28, 59, 22, 4, 11, 20, 1.06],
-  ["paladino", 40, 1284, 355, 406, 70, 59, 25, 4, 1, 20, 0.91],
-  ["padre", 40, 616, 893, 167, 629, 33, 42, 6, 1, 0, 0.71],
-  ["druida", 40, 670, 803, 169, 535, 42, 34, 6, 11, 15, 0.88],
-  ["mago", 40, 379, 1072, 177, 647, 31, 42, 9, 1, 0, 0.71],
-  ["cacador", 40, 523, 305, 570, 55, 40, 27, 20, 27, 9, 1.03],
-  ["assassino", 40, 579, 253, 448, 43, 40, 27, 34, 29, 20, 1.35],
-  ["guerreiro", 100, 4049, 343, 996, 68, 61, 24, 5, 15, 16, 1.21],
-  ["paladino", 100, 3726, 1036, 977, 174, 61, 27, 5, 1, 16, 0.91],
-  ["padre", 100, 1649, 2653, 446, 1625, 33, 42, 7, 1, 0, 0.71],
-  ["druida", 100, 1823, 2343, 394, 1344, 43, 34, 7, 15, 13, 1.01],
-  ["mago", 100, 1005, 3213, 461, 1672, 32, 42, 8, 1, 0, 0.71],
-  ["cacador", 100, 1451, 707, 1459, 107, 42, 29, 22, 28, 9, 1.13],
-  ["assassino", 100, 1645, 583, 1124, 84, 42, 29, 33, 29, 19, 1.47],
-  ["guerreiro", 500, 48032, 1851, 7799, 296, 68, 28, 5, 15, 13, 1.39],
-  ["paladino", 500, 42369, 8566, 7242, 651, 68, 34, 5, 0, 13, 0.91],
-  ["padre", 500, 14814, 30813, 3323, 15432, 35, 48, 6, 0, 0, 0.71],
-  ["druida", 500, 16842, 26360, 2023, 12086, 48, 38, 6, 14, 12, 1.16],
-  ["mago", 500, 7292, 37766, 3416, 16313, 34, 49, 8, 0, 0, 0.71],
-  ["cacador", 500, 11428, 4164, 13948, 383, 46, 34, 21, 27, 8, 1.29],
-  ["assassino", 500, 13357, 3342, 9803, 338, 46, 34, 34, 28, 15, 1.65],
+  ["guerreiro", 40, 1376, 151, 390, 410, 28, 59, 22, 4, 11, 20, 1.12],
+  ["paladino", 40, 1284, 355, 387, 406, 70, 59, 25, 4, 1, 20, 0.96],
+  ["padre", 40, 616, 893, 167, 167, 629, 33, 42, 6, 1, 0, 0.71],
+  ["druida", 40, 670, 803, 169, 228, 535, 42, 34, 6, 11, 15, 0.88],
+  ["mago", 40, 379, 1072, 177, 177, 647, 31, 42, 9, 1, 0, 0.71],
+  ["cacador", 40, 523, 305, 536, 570, 55, 40, 27, 20, 27, 9, 1.03],
+  ["assassino", 40, 579, 253, 383, 484, 43, 40, 27, 34, 29, 20, 1.48],
+  ["guerreiro", 100, 4049, 343, 939, 996, 68, 61, 24, 5, 15, 16, 1.28],
+  ["paladino", 100, 3726, 1036, 922, 977, 174, 61, 27, 5, 1, 16, 0.96],
+  ["padre", 100, 1649, 2653, 446, 446, 1625, 33, 42, 7, 1, 0, 0.71],
+  ["druida", 100, 1823, 2343, 394, 533, 1344, 43, 34, 7, 15, 13, 1.01],
+  ["mago", 100, 1005, 3213, 461, 461, 1672, 32, 42, 8, 1, 0, 0.71],
+  ["cacador", 100, 1451, 707, 1356, 1459, 107, 42, 29, 22, 28, 9, 1.13],
+  ["assassino", 100, 1645, 583, 930, 1231, 84, 42, 29, 33, 29, 19, 1.61],
+  ["guerreiro", 500, 48032, 1851, 7254, 7799, 296, 68, 28, 5, 15, 13, 1.47],
+  ["paladino", 500, 42369, 8566, 6735, 7242, 651, 68, 34, 5, 0, 13, 0.96],
+  ["padre", 500, 14814, 30813, 3323, 3323, 15432, 35, 48, 6, 0, 0, 0.71],
+  ["druida", 500, 16842, 26360, 2023, 2766, 12086, 48, 38, 6, 14, 12, 1.16],
+  ["mago", 500, 7292, 37766, 3416, 3416, 16313, 34, 49, 8, 0, 0, 0.71],
+  ["cacador", 500, 11428, 4164, 12787, 13948, 383, 46, 34, 21, 27, 8, 1.29],
+  ["assassino", 500, 13357, 3342, 7768, 10934, 338, 46, 34, 34, 28, 15, 1.82],
 ];
 
 test("§17: herói de referência (build e equipamento Raro +4 do nível, proficiência 10 × nível)", () => {
@@ -194,6 +205,7 @@ test("§17: herói de referência (build e equipamento Raro +4 do nível, profic
     hp,
     mp,
     atk,
+    skillAtk,
     matk,
     rf,
     rm,
@@ -207,7 +219,8 @@ test("§17: herói de referência (build e equipamento Raro +4 do nível, profic
     const at = `${cls} L${L}`;
     within(h.hp, hp!, `${at} HP`);
     within(h.mp, mp!, `${at} MP`);
-    within(h.atk, atk!, `${at} ATQ`);
+    within(h.atk, atk!, `${at} ATQ do golpe`);
+    within(h.skillAtk, skillAtk!, `${at} ATQ de skill`);
     within(h.matk, matk!, `${at} MATQ`);
     pct(v.physicalReduction, rf!, `${at} redução física`);
     pct(v.magicReduction, rm!, `${at} redução mágica`);

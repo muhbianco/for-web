@@ -1,9 +1,11 @@
 import { type AmmoStock, ammoOrder } from "./ammo.ts";
-import type { FighterInput } from "./combat/types.ts";
+import type { FighterInput, WeaponIdentity } from "./combat/types.ts";
 import {
   type AffixId,
   type AmmoGrade,
   type ClassId,
+  type FamilyDef,
+  type OffhandId,
   CLASSES,
   FAMILIES,
 } from "./content.ts";
@@ -20,6 +22,33 @@ export function traitManaGuard(cls: ClassId): Pick<FighterInput, "manaGuard"> {
   return trait.manaGuard
     ? { manaGuard: { pct: trait.manaGuard, floor: trait.manaGuardFloor ?? 0 } }
     : {};
+}
+
+/**
+ * As identidades de arma (D79) no formato que a luta lê: o que a família faz e, com punhal, a
+ * segunda lâmina. Sem nenhuma, nada (o campo não vai para o lutador).
+ */
+export function weaponIdentity(
+  fam: FamilyDef,
+  offhand: OffhandId | null,
+  B: Balance = gameBalance,
+): Pick<FighterInput, "weapon"> {
+  const items = B.cfg.items;
+  const w: WeaponIdentity = {
+    ...(fam.dotRefresh ? { dotRefresh: true } : {}),
+    ...(fam.parry ? { parry: fam.parry } : {}),
+    ...(fam.holyBonus ? { holyBonus: fam.holyBonus } : {}),
+    ...(fam.doubleShot ? { doubleShot: fam.doubleShot } : {}),
+    ...(fam.reach ? { reach: fam.reach } : {}),
+    ...(fam.hybridHeal ? { hybridHeal: true } : {}),
+    ...(fam.critBleed ? { critBleed: fam.critBleed } : {}),
+    ...(fam.singleShot ? { singleShot: fam.singleShot } : {}),
+    ...(fam.channel ? { channel: fam.channel } : {}),
+    ...(offhand === "punhal" && fam.kind === "melee" && fam.hands === 1
+      ? { offDagger: { every: items.offDaggerEvery, mult: items.offDaggerHit } }
+      : {}),
+  };
+  return Object.keys(w).length > 0 ? { weapon: w } : {};
 }
 
 /**
@@ -95,6 +124,7 @@ export function heroFighter(
           },
         }
       : {}),
+    ...weaponIdentity(fam, hero.equipment.secundaria?.offhand ?? null, B),
     ...(effectRes > 0 ? { effectRes } : {}),
     potions: opts.potions ?? {
       hp: R.potionHp(hero.level),

@@ -309,6 +309,36 @@ export interface SkillDef {
 }
 
 /** Um herói na luta: os derivados já calculados, o kit na ordem de prioridade e as poções. */
+/** O que só uma família de arma faz na luta (D79). Cada campo é de uma família. */
+export interface WeaponIdentity {
+  /** Adaga, Ferir: cada golpe básico que acerta renova a duração dos DoTs do herói no alvo. */
+  dotRefresh?: boolean;
+  /**
+   * Espada, Aparar: + na chance de bloqueio (com ou sem escudo) e, ao bloquear, o revide: um golpe
+   * de `riposte` do golpe básico em quem bateu.
+   */
+  parry?: { block: number; riposte: number };
+  /** Maça: + no dano sagrado. */
+  holyBonus?: number;
+  /** Arco, Cadência: chance de o tiro básico sair em dobro. */
+  doubleShot?: number;
+  /** Lança, Alcance: o golpe básico pega um segundo inimigo com esta fração do dano. */
+  reach?: number;
+  /**
+   * Bastão, Harmonia: a cura, a cura contínua e o escudo do herói usam o maior entre o MATQ e o ATQ
+   * de skill (como a skill de dano, que já é híbrida).
+   */
+  hybridHeal?: boolean;
+  /** Machado, Talho: crítico de golpe básico deixa Sangrando (fração do golpe básico por segundo). */
+  critBleed?: { coefPerSec: number; durationMs: number };
+  /** Besta, Virote: + no golpe físico da skill de um golpe só. */
+  singleShot?: number;
+  /** Cajado, Canalização: + na magia com conjuração ou com recarga base a partir de `cooldownMs`. */
+  channel?: { bonus: number; cooldownMs: number };
+  /** Punhal: a cada `every` golpes básicos que acertam, a segunda lâmina dá um golpe de `mult`. */
+  offDagger?: { every: number; mult: number };
+}
+
 export interface FighterInput {
   cls: ClassId;
   stats: HeroStats;
@@ -345,6 +375,11 @@ export interface FighterInput {
    * `chance` de atordoar o alvo por `durationMs`. Lacaio e elite; chefe nunca é atordoado.
    */
   weaponStun?: { chance: number; durationMs: number };
+  /**
+   * As identidades de arma da Fase 2 do rework (D79), como a luta as lê. Vêm da família da arma e
+   * da mão secundária (`weaponIdentity`, fighter.ts); sem o campo, o herói não tem nenhuma.
+   */
+  weapon?: WeaponIdentity;
   /**
    * Afixo "Resistência a efeitos" (§9.5), somado e já no teto: os efeitos negativos que o chefe põe
    * neste herói (Maldição, Sangramento, Veneno e Drenar Mana) duram esta fração a menos.

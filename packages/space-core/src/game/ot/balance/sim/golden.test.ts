@@ -26,9 +26,9 @@ import {
  * O hash só olha os campos listados aqui, com 10 algarismos: campo novo no resultado não o muda.
  */
 const GOLDEN = {
-  engine: 32,
-  runs: "a34d53bd7de97ec0",
-  frames: "1d40d4497da08cf9",
+  engine: 33,
+  runs: "d88c15f846ea0e59",
+  frames: "e3dd086db7a020c2",
 };
 
 const num = (x: number): number => Number(x.toPrecision(10));

@@ -88,8 +88,12 @@ interface Dot {
   kind: DotKind;
   perSec: number;
   until: number;
+  /** A duração de uma aplicação, em segundos: é o que a adaga renova (Ferir, D79). */
+  dur: number;
   enemy: number;
   nextPulse: number;
+  /** Veio do golpe básico (o Talho do machado): conta como dano de ataque básico. */
+  auto?: boolean;
   tickStun?: { chance: number; durationMs: number };
   /** Cura de quem conjurou, em fração do HP máximo por segundo, enquanto o inimigo queima. */
   selfHeal?: number;
@@ -200,6 +204,8 @@ interface Hero {
   blockedSince: Set<string>;
   /** Acumuladores de chance do modo esperado. */
   acc: Map<string, number>;
+  /** Golpes básicos que acertaram desde o último golpe do punhal (D79). */
+  offHits: number;
   damage: number;
   autoDamage: number;
   healed: number;
@@ -355,6 +361,7 @@ export function fight(
       casting: null,
       blockedSince: new Set(),
       acc: new Map(),
+      offHits: 0,
       damage: 0,
       autoDamage: 0,
       healed: 0,
@@ -826,6 +833,12 @@ export function fight(
    */
   const healMult = (h: Hero): number => 1 + (h.input.healBonus ?? 0);
   /**
+   * O ataque que a cura, a cura contínua e o escudo leem: o MATQ; com o bastão (Harmonia, D79), o
+   * maior entre o MATQ e o ATQ de skill, como a skill de dano já faz.
+   */
+  const healPower = (h: Hero): number =>
+    h.input.weapon?.hybridHeal ? Math.max(h.ch.matk, h.ch.skillAtk) : h.ch.matk;
+  /**
    * Quantas vezes o mesmo HoT de quem conjura fica no mesmo alvo. O número já vem na skill compilada
    * (o traço do druida, Ciclo da Vida, põe 2 nos HoTs dele); sem número, a aplicação nova renova a
    * anterior.
@@ -887,34 +900,54 @@ export function fight(
     dot?: boolean;
     forceCrit?: boolean;
     /**
+     * Golpe que segue outro que já acertou (o Alcance da lança, o punhal, o revide da espada): não
+     * rola erro. Crítico e rolagem seguem como em qualquer golpe.
+     */
+    sure?: boolean;
+    /**
      * Golpe de skill (não o ataque básico): híbrido, usa o maior ataque do herói, ATQ ou MATQ
      * (27/11/2026, o dono: "o druida pode escolher força em vez de INT; a ótica é a habilidade ser
      * híbrida"). O elemento segue decidindo defesa, crítico e erro. As 7 referências não mudam: o
      * elemento das skills de cada classe já é o do maior ataque da build de referência.
+     *
+     * D79: o ATQ da skill é o `skillAtk` (o fator de empunhadura), não o Golpe da família; o golpe
+     * básico segue no `atk`.
      */
     skill?: boolean;
   }
 
-  /** Dano de 1 golpe do herói no inimigo, antes dos bônus % (passo 6) e já com a defesa do alvo. */
+  /**
+   * Dano de 1 golpe do herói no inimigo, antes dos bônus % (passo 6) e já com a defesa do alvo.
+   * No modo esperado o valor já é a média (erro e crítico dentro) e `pHit`/`pCrit` dizem com que
+   * chance o golpe acerta e dá crítico: é o que as identidades de arma (D79) leem.
+   */
   const heroHit = (
     h: Hero,
     e: Enemy,
     mult: number,
     element: Element,
     o: HitOpts = {},
-  ): { value: number; landed: boolean; crit?: boolean } => {
+  ): {
+    value: number;
+    landed: boolean;
+    crit?: boolean;
+    pHit?: number;
+    pCrit?: number;
+  } => {
     const ch = h.ch;
     const arch = e.input.archetype;
     const m = e.input.level;
     const power = 1 + buffOf(h, "poder");
     const avgRoll = (ch.minRoll + 1) / 2;
     const roll = () => ch.minRoll + (1 - ch.minRoll) * rnd();
-    const best = Math.max(ch.atk, ch.matk);
+    const best = Math.max(ch.skillAtk, ch.matk);
     if (element === "sagrado") {
       const red = 1 - enemyReduction(e, ch.level, true, o.pen ?? 0);
       const r = expected || o.dot ? avgRoll : roll();
+      // A maça (D79): + no dano sagrado de quem a empunha.
+      const holy = 1 + (h.input.weapon?.holyBonus ?? 0);
       return {
-        value: (o.skill ? best : ch.atk) * power * mult * r * red,
+        value: (o.skill ? best : ch.atk) * power * mult * r * red * holy,
         landed: true,
       };
     }
@@ -928,13 +961,18 @@ export function fight(
     if (o.forceCrit && !magic) c = 1;
     const critMult = cfg.crit.multiplier + (o.critMult ?? 0);
     const hit = ch.hit * (1 + buffOf(h, "precisao"));
-    const miss = magic ? 0 : B.heroMissChance(hit, mon.flee, false);
+    const miss = magic || o.sure ? 0 : B.heroMissChance(hit, mon.flee, false);
     const red =
       1 - enemyReduction(e, ch.level, magic, (o.pen ?? 0) + ch.penetration);
     if (expected || o.dot) {
       const expMult = (1 - c) * avgRoll + c * critMult;
       const landed = expected ? 1 - miss : 1;
-      return { value: base * mult * expMult * landed * red, landed: true };
+      return {
+        value: base * mult * expMult * landed * red,
+        landed: true,
+        pHit: landed,
+        pCrit: c,
+      };
     }
     if (rnd() < miss) return { value: 0, landed: false };
     const crit = rnd() < c;
@@ -1011,6 +1049,116 @@ export function fight(
   /** O especial do machado (§9.2): × no dano de um efeito que cai na sala inteira. */
   const areaMult = (h: Hero, targets: Targeting | undefined): number =>
     targets === "area" ? 1 + (h.input.areaBonus ?? 0) : 1;
+
+  /**
+   * O cajado, Canalização (D79): × no dano e na cura da magia que tem conjuração ou recarga base
+   * longa (a partir de `cooldownMs`). A magia rápida não ganha nada: é a do cetro.
+   */
+  const channelMult = (h: Hero, s: SkillDef): number => {
+    const c = h.input.weapon?.channel;
+    if (!c) return 1;
+    const long = (s.baseCooldownMs ?? s.cooldownMs) >= c.cooldownMs;
+    return s.castMs || long ? 1 + c.bonus : 1;
+  };
+
+  /**
+   * O golpe básico e o que a arma faz nele (D79). No modo esperado `hitP` é a chance de acertar e
+   * `critP` a de dar crítico (o valor do golpe já é a média); no aleatório os dois são 0 ou 1. O
+   * mesmo código serve aos dois modos: o que depende de acertar acumula `hitP`.
+   */
+  const basicAttack = (h: Hero, e: Enemy, again = false): void => {
+    const ch = h.ch;
+    const w = h.input.weapon;
+    const magic = ch.kind === "magic";
+    const phys = {
+      critFlat: buffOf(h, "critico"),
+      critMult: buffOf(h, "multCritico") + ch.critMultBonus,
+    };
+    const r = magic
+      ? heroHit(h, e, h.input.magicAutoAttack ?? 0.6, "magico")
+      : heroHit(h, e, 1, "fisico", phys);
+    h.autos++;
+    spendAmmo(h);
+    // Errou (Precisão × Fuga): a tela mostra; antes o golpe sumia (26/11/2026).
+    if (!r.landed)
+      emit({
+        k: "golpe",
+        a: who(h),
+        b: FOE_BASE + e.i,
+        v: 0,
+        bl: "erro",
+      });
+    const hitP = r.pHit ?? (r.landed ? 1 : 0);
+    const critP = r.pCrit ?? (r.crit ? 1 : 0);
+    h.autoDamage += deal(h, e, r.value, { crit: r.crit ?? false });
+    if (r.landed && !magic) weaponStun(h, e);
+    if (!w) return;
+
+    // Arco, Cadência: o tiro sai em dobro (o segundo é um tiro inteiro e gasta a sua flecha).
+    if (w.doubleShot && !again && proc(h, "arma:cadencia", w.doubleShot)) {
+      const x = e.alive ? e : focus(h);
+      if (x) basicAttack(h, x, true);
+    }
+    if (hitP <= 0) return;
+
+    // Lança, Alcance: o golpe que acerta pega um segundo inimigo com uma fração do dano.
+    if (w.reach) {
+      const x = otherEnemy(e);
+      if (x) {
+        const y = heroHit(h, x, w.reach, "fisico", { ...phys, sure: true });
+        h.autoDamage += deal(h, x, y.value * (expected ? hitP : 1), {
+          crit: y.crit ?? false,
+        });
+      }
+    }
+    // Machado, Talho: o crítico do golpe básico deixa o alvo Sangrando. Um Talho por alvo: o novo
+    // renova o anterior. No esperado, o erro já vem dentro do valor do sangramento. Na tela a fonte
+    // é "talho" (o tique sai com a cor do sangramento); na conta, é dano de golpe básico.
+    if (w.critBleed && e.alive && proc(h, "arma:talho", critP)) {
+      const per = heroHit(h, e, w.critBleed.coefPerSec, "fisico", {
+        canCrit: false,
+        dot: true,
+      }).value;
+      const key = "talho:sangramento";
+      h.dots = h.dots.filter((d) => !(d.key === key && d.enemy === e.i));
+      h.dots.push({
+        key,
+        kind: "sangramento",
+        perSec: per,
+        until: t + w.critBleed.durationMs / 1000,
+        dur: w.critBleed.durationMs / 1000,
+        enemy: e.i,
+        nextPulse: t + 1,
+        auto: true,
+      });
+    }
+    // Punhal: a cada `every` golpes básicos que acertam, a segunda lâmina dá o golpe dela.
+    if (w.offDagger) {
+      h.offHits += hitP;
+      if (h.offHits >= w.offDagger.every - 1e-9) {
+        h.offHits -= w.offDagger.every;
+        const x = e.alive ? e : focus(h);
+        if (x) {
+          const y = heroHit(h, x, w.offDagger.mult, "fisico", {
+            ...phys,
+            sure: true,
+          });
+          h.autoDamage += deal(h, x, y.value, { crit: y.crit ?? false });
+        }
+      }
+    }
+    // Adaga, Ferir: o golpe que acerta mantém a ferida aberta: renova o Veneno e o Sangramento do
+    // herói naquele alvo. Queimadura, dano sagrado e magia contínua não são ferida e seguem o tempo
+    // deles (a Consagração do paladino de adaga ficava permanente: +27% de dano, medido).
+    if (w.dotRefresh && e.alive && proc(h, "arma:ferir", hitP))
+      for (const d of h.dots)
+        if (
+          d.enemy === e.i &&
+          d.until > t &&
+          (d.kind === "veneno" || d.kind === "sangramento")
+        )
+          d.until = Math.max(d.until, t + d.dur);
+  };
 
   // -------------------------------------------------------------- inimigo → herói
 
@@ -1092,7 +1240,13 @@ export function fight(
         fleeMult: 1 + buffOf(h, "fuga"),
         flat: buffOf(h, "esquiva"),
       });
-      const blk = ch.block + (ch.block > 0 ? (h.input.blockBonus ?? 0) : 0);
+      // A espada (Aparar, D79) bloqueia com ou sem escudo; o bônus de bloqueio do traço segue
+      // pedindo escudo.
+      const parry = h.input.weapon?.parry;
+      const blk =
+        ch.block +
+        (ch.block > 0 ? (h.input.blockBonus ?? 0) : 0) +
+        (parry?.block ?? 0);
       let dodged = false;
       let blocked = false;
       if (expected) {
@@ -1122,6 +1276,18 @@ export function fight(
             proc(h, `${s.id}:bloqueio`, hook.chance)
           )
             h.cds.delete(s.id);
+        // O revide da espada: quem bloqueou devolve uma fração do golpe básico em quem bateu.
+        if (parry && e.alive) {
+          const was = source;
+          source = "auto";
+          const y = heroHit(h, e, parry.riposte, "fisico", {
+            critFlat: buffOf(h, "critico"),
+            critMult: buffOf(h, "multCritico") + ch.critMultBonus,
+            sure: true,
+          });
+          h.autoDamage += deal(h, e, y.value, { crit: y.crit ?? false });
+          source = was;
+        }
       }
       if (!expected && dodged) {
         emit({ k: "golpe", a: FOE_BASE + e.i, b: who(h), v: 0, bl: "erro" });
@@ -1253,6 +1419,7 @@ export function fight(
     const hb = healMult(h);
     const power = 1 + buffOf(h, "poder");
     const pm = pmOf(h);
+    const chan = channelMult(h, s);
     const received =
       1 +
       sum(active(partyBuffs, "curaRecebida")) +
@@ -1262,19 +1429,19 @@ export function fight(
       if (eff.type === "cura" && eff.target !== "proprio") {
         const bonus = eff.noBonus ? 1 : hb;
         let amount =
-          (eff.coefMatk ?? 0) * h.ch.matk * power * pm * bonus +
+          (eff.coefMatk ?? 0) * healPower(h) * power * pm * bonus +
           (eff.pctMaxHp ?? 0) * maxHp(q) * bonus;
-        amount *= 1 + skillBonus(h, s, null, q);
+        amount *= (1 + skillBonus(h, s, null, q)) * chan;
         out += amount * received;
       } else if (eff.type === "hot") {
         const per =
           (eff.coefMatkPerSec ?? 0) *
-            h.ch.matk *
+            healPower(h) *
             power *
             pm *
             (hb + (h.input.hotBonus ?? 0)) +
           (eff.pctMaxHpPerSec ?? 0) * maxHp(q) * hb;
-        out += per * (eff.durationMs / 1000) * received;
+        out += per * chan * (eff.durationMs / 1000) * received;
       }
     }
     return out;
@@ -1598,6 +1765,14 @@ export function fight(
     const below = (s.hooks ?? []).find((x) => x.on === "criticoAbaixo");
     const area = areaMult(h, eff.targets);
     const physical = eff.parts.some((p) => p.element === "fisico");
+    // A besta, Virote (D79): + no golpe físico da skill de um golpe só num alvo só.
+    const single =
+      hits === 1 &&
+      (eff.targets === undefined ||
+        eff.targets === "alvo" ||
+        eff.targets === "primeiro");
+    const bolt = single ? 1 + (h.input.weapon?.singleShot ?? 0) : 1;
+    const channel = channelMult(h, s);
     let any = false;
     let enemiesHit = 0;
     for (const { x: target, scale } of damageTargets(eff, e)) {
@@ -1637,7 +1812,7 @@ export function fight(
             forceCrit,
             skill: true,
           });
-          d += r.value * n;
+          d += r.value * n * (p.element === "fisico" ? bolt : 1);
           landed ||= r.landed;
           crit ||= r.crit ?? false;
         }
@@ -1647,7 +1822,8 @@ export function fight(
           eff.vsFamilies.families.includes(x.input.family)
         )
           d *= eff.vsFamilies.mult;
-        d *= (1 + skillBonus(h, s, x)) * scale * (ctx.scale ?? 1) * area;
+        d *=
+          (1 + skillBonus(h, s, x)) * scale * (ctx.scale ?? 1) * area * channel;
         any ||= landed;
         if (d <= 0 && !landed) {
           // Errou (Precisão × Fuga): só para a tela, sem sorteio (26/11/2026).
@@ -1742,7 +1918,10 @@ export function fight(
             skill: true,
           }).value;
           if (eff.poison) per *= 1 + (h.input.poisonBonus ?? 0);
-          per *= (1 + skillBonus(h, s, x)) * areaMult(h, eff.targets);
+          per *=
+            (1 + skillBonus(h, s, x)) *
+            areaMult(h, eff.targets) *
+            channelMult(h, s);
           const key = `${s.id}:dot:${eff.element}:${eff.coefPerSec}`;
           const mine = h.dots.filter(
             (d) => d.key === key && d.enemy === x.i && d.until > t,
@@ -1756,6 +1935,7 @@ export function fight(
             kind: eff.poison ? "veneno" : (eff.kind ?? "dot"),
             perSec: per,
             until: dur(eff.durationMs),
+            dur: eff.durationMs / 1000,
             enemy: x.i,
             nextPulse: t + 1,
             ...(eff.tickStun && eff.tickStun.chance > 0
@@ -1775,10 +1955,10 @@ export function fight(
           let amount = 0;
           if (eff.coefMatk)
             amount +=
-              eff.coefMatk * h.ch.matk * power * pm * (eff.noBonus ? 1 : hb);
+              eff.coefMatk * healPower(h) * power * pm * (eff.noBonus ? 1 : hb);
           if (eff.pctMaxHp)
             amount += eff.pctMaxHp * maxHp(q) * (eff.noBonus ? 1 : hb);
-          amount *= 1 + skillBonus(h, s, null, q);
+          amount *= (1 + skillBonus(h, s, null, q)) * channelMult(h, s);
           const over = heal(q, amount, src);
           for (const hook of s.hooks ?? [])
             if (hook.on === "sobracura" && over > 0 && q.alive) {
@@ -1793,12 +1973,14 @@ export function fight(
       case "hot": {
         const targets =
           eff.target === "grupo" ? aliveHeroes() : ally ? [ally] : [];
+        const chan = channelMult(h, s);
         const per =
           (eff.coefMatkPerSec ?? 0) *
-          h.ch.matk *
+          healPower(h) *
           power *
           pm *
-          (hb + (h.input.hotBonus ?? 0));
+          (hb + (h.input.hotBonus ?? 0)) *
+          chan;
         const key = `${s.id}:hot:${eff.coefMatkPerSec ?? 0}:${eff.pctMaxHpPerSec ?? 0}`;
         for (const q of targets) {
           // O teto conta só os HoTs de quem conjura: dois heróis com a mesma skill não se atropelam.
@@ -1812,7 +1994,7 @@ export function fight(
           q.hots.push({
             key,
             perSec: per,
-            pctMaxHpPerSec: (eff.pctMaxHpPerSec ?? 0) * hb,
+            pctMaxHpPerSec: (eff.pctMaxHpPerSec ?? 0) * hb * chan,
             until: dur(eff.durationMs),
             src: h,
           });
@@ -1839,7 +2021,7 @@ export function fight(
       case "escudo": {
         const amountFor = (tt: Hero) =>
           (eff.pctMaxHp ?? 0) * maxHp(tt) +
-          (eff.coefMatk ?? 0) * h.ch.matk * power * pm;
+          (eff.coefMatk ?? 0) * healPower(h) * power * pm;
         let targets: Hero[];
         if (eff.target === "proprio") targets = [h];
         else if (eff.target === "grupo") targets = aliveHeroes();
@@ -2489,28 +2671,7 @@ export function fight(
         h.auto -= DT;
         if (h.auto <= 0) {
           const e = focus(h);
-          if (e) {
-            const r =
-              ch.kind === "magic"
-                ? heroHit(h, e, h.input.magicAutoAttack ?? 0.6, "magico")
-                : heroHit(h, e, 1, "fisico", {
-                    critFlat: buffOf(h, "critico"),
-                    critMult: buffOf(h, "multCritico") + ch.critMultBonus,
-                  });
-            h.autos++;
-            spendAmmo(h);
-            // Errou (Precisão × Fuga): a tela mostra; antes o golpe sumia (26/11/2026).
-            if (!r.landed)
-              emit({
-                k: "golpe",
-                a: who(h),
-                b: FOE_BASE + e.i,
-                v: 0,
-                bl: "erro",
-              });
-            h.autoDamage += deal(h, e, r.value, { crit: r.crit ?? false });
-            if (r.landed && ch.kind !== "magic") weaponStun(h, e);
-          }
+          if (e) basicAttack(h, e);
           h.auto += 1 / ch.attacksPerSecond;
         }
       }
@@ -2521,6 +2682,7 @@ export function fight(
         if (e && e.alive) {
           source = x.key.split(":")[0]!;
           const dealt = deal(h, e, x.perSec * DT, { dot: x.kind });
+          if (x.auto) h.autoDamage += dealt;
           if (x.threatMult)
             gainThreat(h, e, dealt * h.ch.threat * (x.threatMult - 1));
           if (x.selfHeal) {

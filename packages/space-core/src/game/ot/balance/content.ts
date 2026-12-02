@@ -93,6 +93,11 @@ export const ClassSchema = z.object({
   referenceBuild: z.array(z.tuple([stat, z.number().positive()])).min(1),
   referenceWeapon: z.enum(FAMILY_IDS),
   referenceOffhand: z.enum(OFFHAND_IDS).nullable(),
+  /**
+   * As skills físicas da classe são tiros (D79): com arco ou besta, a aljava vale também nelas
+   * (`items.quiverAtk`). Nas outras classes a aljava vale só no golpe básico.
+   */
+  shots: z.boolean().optional(),
   /** O traço da classe (§6). Os números ficam aqui; o efeito é interpretado pela engine. */
   trait: z.object({
     id: z.string(),
@@ -322,6 +327,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     ],
     referenceWeapon: "arco",
     referenceOffhand: "aljava",
+    shots: true,
     trait: { id: "olho-de-aguia", name: "Olho de Águia", hitBonusPct: 0.1 },
   },
   assassino: {
@@ -359,7 +365,11 @@ export const CLASSES: Record<ClassId, ClassDef> = {
 export const FamilySchema = z.object({
   id: z.enum(FAMILY_IDS),
   name: z.string(),
-  /** Multiplicadores sobre a base da arma (12 + 2,4·iL). */
+  /**
+   * Multiplicadores sobre a base da arma (12 + 2,4·iL). Desde a D79 o `atk` é o Golpe: vale no golpe
+   * básico. A skill física lê o fator da empunhadura (`items.wield`), igual para as famílias da
+   * mesma empunhadura; só a arma mágica segue com o `atk` dela na skill física.
+   */
   atk: z.number().min(0),
   matk: z.number().min(0),
   hands: z.union([z.literal(1), z.literal(2)]),
@@ -385,49 +395,96 @@ export const FamilySchema = z.object({
   cooldownCut: z.number().optional(),
   magicAutoAttack: z.number().optional(),
   ammo: z.enum(["flecha", "virote"]).optional(),
+  // ---- As identidades da Fase 2 do rework (D79): uma coisa que só a família faz. ----
+  /** Adaga, Ferir: cada golpe básico que acerta renova a duração dos DoTs do portador no alvo. */
+  dotRefresh: z.boolean().optional(),
+  /**
+   * Espada, Aparar: + na chance de bloqueio, com ou sem escudo, e, ao bloquear, o revide: um golpe
+   * de `riposte` do golpe básico em quem bateu.
+   */
+  parry: z
+    .object({ block: z.number().positive(), riposte: z.number().positive() })
+    .optional(),
+  /** Maça: + no dano sagrado. */
+  holyBonus: z.number().optional(),
+  /** Arco, Cadência: chance de o tiro básico sair em dobro. */
+  doubleShot: z.number().optional(),
+  /** Lança, Alcance: o golpe básico pega um segundo inimigo com esta fração do dano. */
+  reach: z.number().optional(),
+  /** Bastão, Harmonia: o golpe básico soma esta fração do MATQ em dano mágico. */
+  hybridHeal: z.boolean().optional(),
+  /**
+   * Machado, Talho: crítico de golpe básico deixa o alvo Sangrando: `coefPerSec` do golpe básico por
+   * segundo durante `durationMs` (o novo renova o anterior).
+   */
+  critBleed: z
+    .object({
+      coefPerSec: z.number().positive(),
+      durationMs: z.number().positive(),
+    })
+    .optional(),
+  /** Besta, Virote: + no golpe físico da skill de um golpe só. */
+  singleShot: z.number().optional(),
+  /**
+   * Cajado, Canalização: + no dano e na cura da magia com conjuração ou com recarga base a partir de
+   * `cooldownMs`.
+   */
+  channel: z
+    .object({ bonus: z.number().positive(), cooldownMs: z.number().positive() })
+    .optional(),
 });
 export type FamilyDef = z.infer<typeof FamilySchema>;
 
+/**
+ * A tabela de famílias (D79, Fase 2 do rework). Golpe × ataques por segundo dá o golpe básico por
+ * segundo: 0,90 nas armas de uma mão e de distância, 1,00 nas de corpo a corpo de duas mãos (a maça
+ * fica em 0,80: o que ela dá é cura e dano sagrado). A skill física não lê o Golpe (`items.wield`).
+ * Cada família tem uma coisa que só ela faz; o que conta golpe (Ferir, Talho, Cadência) é o que dá
+ * valor à arma rápida.
+ */
 export const FAMILIES: Record<FamilyId, FamilyDef> = {
   espada: {
     id: "espada",
     name: "Espada",
-    atk: 1,
+    atk: 0.92,
     matk: 0,
     hands: 1,
-    aps: 0.9,
+    aps: 0.95,
     scale: "FOR",
     kind: "melee",
+    parry: { block: 0.05, riposte: 0.35 },
   },
   machado: {
     id: "machado",
     name: "Machado",
-    atk: 1.4,
+    atk: 1.43,
     matk: 0,
     hands: 2,
     aps: 0.7,
     scale: "FOR",
     kind: "melee",
     aoeBonus: 0.1,
+    critBleed: { coefPerSec: 0.2, durationMs: 4000 },
   },
   lanca: {
     id: "lanca",
     name: "Lança",
-    atk: 1.25,
+    atk: 1.18,
     matk: 0,
     hands: 2,
-    aps: 0.8,
+    aps: 0.85,
     scale: "FOR",
     kind: "melee",
     penetration: 0.1,
+    reach: 0.3,
   },
   martelo: {
     id: "martelo",
     name: "Martelo de guerra",
-    atk: 1.45,
+    atk: 1.67,
     matk: 0,
     hands: 2,
-    aps: 0.65,
+    aps: 0.6,
     scale: "FOR",
     kind: "melee",
     stunChance: 0.05,
@@ -436,32 +493,34 @@ export const FAMILIES: Record<FamilyId, FamilyDef> = {
   maca: {
     id: "maca",
     name: "Maça",
-    atk: 0.95,
+    atk: 1,
     matk: 0.6,
     hands: 1,
-    aps: 0.8,
+    aps: 0.85,
     scale: "FOR",
     kind: "melee",
     healBonus: 0.05,
+    holyBonus: 0.1,
   },
   adaga: {
     id: "adaga",
     name: "Adaga",
-    atk: 0.8,
+    atk: 0.69,
     matk: 0,
     hands: 1,
-    aps: 1.1,
+    aps: 1.3,
     scale: "DES",
     kind: "melee",
     critMultBonus: 0.05,
+    dotRefresh: true,
   },
   katar: {
     id: "katar",
     name: "Katar",
-    atk: 1.15,
+    atk: 0.88,
     matk: 0,
     hands: 2,
-    aps: 1,
+    aps: 1.1,
     scale: "FOR",
     kind: "melee",
     critRatingMult: 2,
@@ -469,25 +528,27 @@ export const FAMILIES: Record<FamilyId, FamilyDef> = {
   arco: {
     id: "arco",
     name: "Arco",
-    atk: 1.2,
+    atk: 1.09,
     matk: 0,
     hands: 2,
     aps: 0.75,
     scale: "DES",
     kind: "ranged",
     ammo: "flecha",
+    doubleShot: 0.1,
   },
   besta: {
     id: "besta",
     name: "Besta",
-    atk: 1.4,
+    atk: 1.64,
     matk: 0,
     hands: 2,
-    aps: 0.6,
+    aps: 0.55,
     scale: "DES",
     kind: "ranged",
     penetration: 0.15,
     ammo: "virote",
+    singleShot: 0.15,
   },
   cajado: {
     id: "cajado",
@@ -499,6 +560,7 @@ export const FAMILIES: Record<FamilyId, FamilyDef> = {
     scale: "INT",
     kind: "magic",
     magicAutoAttack: 0.6,
+    channel: { bonus: 0.1, cooldownMs: 15000 },
   },
   cetro: {
     id: "cetro",
@@ -520,6 +582,7 @@ export const FAMILIES: Record<FamilyId, FamilyDef> = {
     aps: 0.75,
     scale: "FOR",
     kind: "melee",
+    hybridHeal: true,
   },
 };
 

@@ -40,7 +40,7 @@ import { rewardsFor } from "./rewards.ts";
  * 32 (02/12/2026, Fase 0 do rework): a exceção da cura (D26/D27) olha só a poção de vida, e o herói
  * revivido volta sem os debuffs do chefe. A tabela de monstros e o aperto não mudam.
  */
-export const ENGINE_VERSION = 32;
+export const ENGINE_VERSION = 33;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";
