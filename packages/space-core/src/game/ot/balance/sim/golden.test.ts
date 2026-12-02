@@ -1,0 +1,191 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import test from "node:test";
+
+import { Rng } from "../../../rng.ts";
+import { randomSource } from "../combat/fight.ts";
+import type { FighterInput } from "../combat/types.ts";
+import { type ClassId, CLASS_IDS } from "../content.ts";
+import { type DungeonDef, DUNGEONS } from "../dungeons/catalog.ts";
+import { ENGINE_VERSION, simulateRun } from "../run/simulate.ts";
+import {
+  FARM_TRIOS,
+  LIMIT_GROUP_PARTIES,
+  REGION_PARTIES,
+  belowLimitFighter,
+  limitFighter,
+} from "./calibration.ts";
+
+/**
+ * A trava de "mesma semente, mesmo resultado" (Fase 1 do rework): uma bateria fixa de corridas —
+ * sozinho, Masmorra, Região e farm; modo esperado e aleatório — resumida num hash. Refatoração,
+ * gravação nova ou campo novo no resultado não podem mexer nele.
+ *
+ * Mudou de propósito (regra de luta, conteúdo, tabela gerada)? Suba o `ENGINE_VERSION` e regrave os
+ * dois hashes: `GOLDEN_PRINT=1 node --test src/game/ot/balance/sim/golden.test.ts` imprime os novos.
+ * O hash só olha os campos listados aqui, com 10 algarismos: campo novo no resultado não o muda.
+ */
+const GOLDEN = {
+  engine: 32,
+  runs: "a34d53bd7de97ec0",
+  frames: "1d40d4497da08cf9",
+};
+
+const num = (x: number): number => Number(x.toPrecision(10));
+const nums = (xs: readonly number[]): number[] => xs.map(num);
+const counts = (o: Record<string, number>): [string, number][] =>
+  Object.entries(o)
+    .map(([k, v]) => [k, num(v)] as [string, number])
+    .sort((a, b) => (a[0] < b[0] ? -1 : 1));
+
+/** A DG do tipo mais perto do nível (os ids não seguem o nível um a um). */
+const dungeonAt = (kind: DungeonDef["kind"], level: number): DungeonDef =>
+  DUNGEONS.filter((d) => d.kind === kind).reduce((a, b) =>
+    Math.abs(b.level - level) < Math.abs(a.level - level) ? b : a,
+  );
+
+interface Case {
+  dungeon: DungeonDef;
+  party: FighterInput[];
+  label: string;
+}
+
+const limit = (classes: readonly ClassId[], level: number, solo = false) =>
+  classes.map((c) => limitFighter(c, level, { solo }));
+
+function battery(): Case[] {
+  const out: Case[] = [];
+  for (const level of [40, 150, 300, 490])
+    for (const cls of CLASS_IDS)
+      out.push({
+        dungeon: dungeonAt("cacada", level),
+        party: limit([cls], dungeonAt("cacada", level).level, true),
+        label: `solo ${cls}`,
+      });
+  for (const level of [70, 110, 290, 490])
+    for (const comp of LIMIT_GROUP_PARTIES)
+      out.push({
+        dungeon: dungeonAt("masmorra", level),
+        party: limit(comp, level),
+        label: comp.join("+"),
+      });
+  for (const level of [100, 300, 500])
+    for (const comp of REGION_PARTIES)
+      out.push({
+        dungeon: dungeonAt("regional", level),
+        party: limit(comp, level),
+        label: comp.join("+"),
+      });
+  for (const comp of FARM_TRIOS)
+    out.push({
+      dungeon: dungeonAt("masmorra", 70),
+      party: comp.map((c) => belowLimitFighter(c, 70)),
+      label: `farm ${comp.join("+")}`,
+    });
+  return out;
+}
+
+/** O que a corrida decidiu, campo a campo (nada de `JSON.stringify` do objeto inteiro). */
+function digest(c: Case, mode: "esperado" | "aleatorio", seed: number): unknown {
+  const r = simulateRun(
+    c.dungeon,
+    c.party,
+    mode === "esperado"
+      ? { mode }
+      : { mode, random: randomSource(new Rng(seed)) },
+  );
+  return [
+    c.dungeon.id,
+    c.label,
+    mode,
+    seed,
+    r.outcome,
+    r.seconds,
+    r.heroes.map((h) => [
+      num(h.hp),
+      num(h.mp),
+      h.alive,
+      h.pots,
+      h.hpPots ?? null,
+      h.mpPots ?? null,
+      h.ammo ?? null,
+      counts(h.cooldowns),
+      h.revived,
+      h.cheatedDeath,
+    ]),
+    r.rooms.map((room) => [
+      room.win,
+      room.seconds,
+      room.deaths,
+      num(room.damage),
+      nums(room.enemiesLeft),
+      room.kills.map((k) => [k.enemy, k.seconds, k.summoned, k.alive]),
+      room.firstDeath,
+      room.heroes.map((h) => [
+        num(h.damage),
+        num(h.autoDamage),
+        num(h.healed),
+        num(h.hpPct),
+        h.potionsUsed,
+        h.hpPotions,
+        h.mpPotions,
+        h.autos,
+        h.alive,
+        counts(h.casts),
+        nums(h.threat),
+      ]),
+    ]),
+  ];
+}
+
+const sha = (x: unknown): string =>
+  createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);
+
+test("trava: a bateria de corridas dá o mesmo resultado, campo a campo", () => {
+  const all: unknown[] = [];
+  for (const c of battery()) {
+    all.push(digest(c, "esperado", 0));
+    all.push(digest(c, "aleatorio", 20261202));
+    all.push(digest(c, "aleatorio", 977));
+  }
+  const hash = sha(all);
+  if (process.env.GOLDEN_PRINT) console.log(`runs: "${hash}" (${all.length})`);
+  assert.equal(
+    ENGINE_VERSION,
+    GOLDEN.engine,
+    "o motor mudou de versão: regrave os hashes desta trava (ver o comentário no topo)",
+  );
+  assert.equal(
+    hash,
+    GOLDEN.runs,
+    "o resultado de alguma corrida mudou sem o ENGINE_VERSION subir",
+  );
+});
+
+test("trava: os quadros gravados para a tela são os mesmos, byte a byte", () => {
+  const frames: unknown[] = [];
+  for (const [kind, comp, level, seed] of [
+    ["masmorra", LIMIT_GROUP_PARTIES[0]!, 110, 7],
+    ["regional", REGION_PARTIES[0]!, 300, 11],
+    ["cacada", ["cacador"], 150, 13],
+  ] as const) {
+    const d = dungeonAt(kind, level);
+    for (const mode of ["esperado", "aleatorio"] as const)
+      frames.push(
+        simulateRun(d, limit(comp, d.level, comp.length === 1), {
+          mode,
+          ...(mode === "aleatorio"
+            ? { random: randomSource(new Rng(seed)) }
+            : {}),
+          record: true,
+        }).frames,
+      );
+  }
+  const hash = sha(frames);
+  if (process.env.GOLDEN_PRINT) console.log(`frames: "${hash}"`);
+  assert.equal(
+    hash,
+    GOLDEN.frames,
+    "os quadros da tela mudaram sem o ENGINE_VERSION subir",
+  );
+});

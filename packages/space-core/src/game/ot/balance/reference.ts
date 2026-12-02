@@ -1,3 +1,4 @@
+import { CALIBRATION_ANCHORS } from "./anchors.ts";
 import {
   type AffixId,
   type ClassId,
@@ -215,22 +216,26 @@ export function createReference(
     };
   }
 
-  /** HP médio dos dois tanques de referência e a redução física média deles. */
+  /** HP médio dos tanques de referência (as âncoras) e a redução física média deles. */
   function tankReference(m: number): { hp: number; physicalReduction: number } {
-    const g = referenceHero("guerreiro", m);
-    const p = referenceHero("paladino", m);
+    const tanks = CALIBRATION_ANCHORS.bossHitTanks.map((c) =>
+      referenceHero(c, m),
+    );
+    let hp = 0;
+    let physicalReduction = 0;
+    for (const t of tanks) {
+      hp += t.hp;
+      physicalReduction += B.heroPhysicalReduction(t.def, m);
+    }
     return {
-      hp: (g.hp + p.hp) / 2,
-      physicalReduction:
-        (B.heroPhysicalReduction(g.def, m) +
-          B.heroPhysicalReduction(p.def, m)) /
-        2,
+      hp: hp / tanks.length,
+      physicalReduction: physicalReduction / tanks.length,
     };
   }
 
-  /** O caçador de referência: o alvo de pano que calibra lacaios, chefe menor e Pulso Sombrio. */
+  /** O alvo de pano (o caçador de referência): calibra lacaios, chefe menor e Pulso Sombrio. */
   function hunterReference(m: number) {
-    const c = referenceHero("cacador", m);
+    const c = referenceHero(CALIBRATION_ANCHORS.softTarget, m);
     return {
       hp: c.hp,
       physicalReduction: B.heroPhysicalReduction(c.def, m),
@@ -262,13 +267,16 @@ export function createReference(
     if (game) return game.potionHp(level);
     return Math.round(
       cfg.potions.hpPctOfReference *
-        referenceHero("cacador", B.potionTierLevel(level)).hp,
+        referenceHero(
+          CALIBRATION_ANCHORS.softTarget,
+          B.potionTierLevel(level),
+        ).hp,
     );
   }
 
   /** Poção de mana: 4% da mana-base do mago no nível do tier, arredondado. */
   function potionMp(level: number): number {
-    const mage = CLASSES.mago;
+    const mage = CLASSES[CALIBRATION_ANCHORS.manaPotion];
     const t = B.potionTierLevel(level);
     return Math.round(
       cfg.potions.mpPctOfMageBase * (mage.mp0 + mage.mpPerLevel * (t - 1)),

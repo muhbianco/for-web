@@ -6,6 +6,7 @@ import type {
   FightResult,
   SkillDef,
 } from "../combat/types.ts";
+import { CALIBRATION_ANCHORS } from "../anchors.ts";
 import { type ClassId, CLASSES, FAMILIES } from "../content.ts";
 import { heroFighter, traitManaGuard } from "../fighter.ts";
 import {
@@ -238,7 +239,7 @@ export function createEncounters(
       const secs = cfg.monsters.masmorraHpSeconds;
       v =
         run(
-          ["guerreiro", "padre", "mago", "cacador"],
+          [...CALIBRATION_ANCHORS.partyDps],
           [dummy(m)],
           secs,
           calibration(o),
@@ -253,10 +254,11 @@ export function createEncounters(
     const key = `${m}:${o.source ?? "gabarito"}:${o.referenceAi ?? ""}:${o.solo ? "solo" : ""}:${o.kits ? "k" : ""}:${o.potions ? "p" : ""}`;
     let v = soloDpsCache.get(key);
     if (v === undefined) {
+      const solo = CALIBRATION_ANCHORS.soloDps;
       let sum = 0;
-      for (const k of ["mago", "cacador", "assassino"] as const)
+      for (const k of solo)
         sum += run([k], [dummy(m)], 60, calibration(o)).damage / 60;
-      v = sum / 3;
+      v = sum / solo.length;
       soloDpsCache.set(key, v);
     }
     return v;

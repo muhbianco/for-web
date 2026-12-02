@@ -2,6 +2,7 @@
 // ligada ao servidor e às telas só na virada (Fase 8). Mapa e decisões: muchat docs/espaco/jogo/ot/balance.
 export { Rng } from "../../rng.ts";
 export * from "./ammo.ts";
+export * from "./anchors.ts";
 export * from "./attributes.ts";
 export * from "./combat/fight.ts";
 export * from "./combat/types.ts";
