@@ -75,6 +75,8 @@ interface Timed {
   by?: number;
   /** Não vale para quem soltou (`excludeCaster` do efeito). */
   selfless?: boolean;
+  /** Sem prazo: sai quando quem soltou cai. */
+  aura?: boolean;
 }
 
 /** O que a tela precisa saber de um dano (só gravação: não muda a luta). */
@@ -198,7 +200,7 @@ interface Hero {
   }[];
   dots: Dot[];
   /** Ganchos que valem por um tempo (Espinhos de Aço enquanto a Muralha dura). */
-  windows: { hook: SkillHook; until: number }[];
+  windows: { hook: SkillHook; until: number; src?: string }[];
   /** Conjuração em andamento (Meteoro). */
   casting: { skill: SkillDef; until: number; ally: Hero | undefined } | null;
   /** Bloqueou desde o último uso desta skill (Martelo da Justiça). */
@@ -211,6 +213,17 @@ interface Hero {
   res: number;
   resGained: number;
   resSpent: number;
+  /** Até quando nada gasta o recurso (o efeito `recurso` com duração e o Frenesi). */
+  resHoldUntil: number;
+  /** Frenesi (Fúria Imortal): até quando vale; depois, quantos golpes básicos não enchem o recurso. */
+  frenzyUntil: number;
+  resLockHits: number;
+  /** Recarga própria das skills que disparam sozinhas (`autoCast`): id → quando volta. */
+  autoCds: Map<string, number>;
+  /** A Muralha de Guerra já segurou um golpe nesta luta. */
+  lastWallUsed: boolean;
+  /** O bônus do golpe que gastou todo o recurso (`resourceDump`), enquanto a skill resolve. */
+  dumpBonus: number;
   damage: number;
   autoDamage: number;
   healed: number;
@@ -235,6 +248,10 @@ interface Enemy {
   forced: Hero | null;
   forcedUntil: number;
   stunnedUntil: number;
+  /** Postura: o que já encheu, o tamanho da barra agora e até quando está Vulnerável. */
+  posture: number;
+  postureMax: number;
+  vulnerableUntil: number;
   autoTimer: number;
   busterTimer: number;
   pulseTimer: number;
@@ -376,6 +393,12 @@ export function fight(
       ),
       resGained: 0,
       resSpent: 0,
+      resHoldUntil: 0,
+      frenzyUntil: 0,
+      resLockHits: 0,
+      autoCds: new Map(),
+      lastWallUsed: false,
+      dumpBonus: 0,
       damage: 0,
       autoDamage: 0,
       healed: 0,
@@ -407,6 +430,13 @@ export function fight(
     h.ammoLeft ? h.ammoLeft.reduce((a, b) => a + b, 0) : -1;
   const tracksAmmo = heroes.some((h) => h.ammoLeft);
   const tracksResource = heroes.some((h) => h.input.resource);
+  const tracksPosture = enemyInputs.some((x) => x.posture);
+  /** Quantas Posturas quebraram na luta. */
+  let breaks = 0;
+  /** Alguém pôs roubo de vida por buff ou por estado do recurso (só então o golpe consulta). */
+  let stealBuffs = heroes.some((h) =>
+    h.input.resource?.states?.some((s) => s.stat === "rouboVida"),
+  );
   const newEnemy = (input: EnemyInput, i: number): Enemy => ({
     i,
     input,
@@ -416,6 +446,9 @@ export function fight(
     forced: null,
     forcedUntil: 0,
     stunnedUntil: 0,
+    posture: 0,
+    postureMax: input.posture?.max ?? 0,
+    vulnerableUntil: 0,
     autoTimer: 0,
     busterTimer: input.buster?.everySeconds ?? Infinity,
     pulseTimer: input.pulse?.everySeconds ?? Infinity,
@@ -615,6 +648,15 @@ export function fight(
             ),
           }
         : {}),
+      ...(tracksPosture
+        ? {
+            pp: enemies.map((x) =>
+              x.input.posture && x.alive
+                ? Math.min(100, Math.round((100 * x.posture) / x.postureMax))
+                : -1,
+            ),
+          }
+        : {}),
       ...(ev ? { ev } : {}),
     });
   };
@@ -668,7 +710,8 @@ export function fight(
     });
   /** Os efeitos ativos no fim do segundo (só lê o estado; nada da luta muda). */
   const statusesAt = (now: number): FightFrame["u"] | null => {
-    const left = (until: number) => Math.max(1, Math.ceil(until - now - 1e-9));
+    const left = (until: number) =>
+      Math.min(999, Math.max(1, Math.ceil(until - now - 1e-9)));
     const srcOf = (key: string) => key.split(":")[0]!;
     let any = false;
     const push = (out: FrameStatus[], st: FrameStatus) => {
@@ -829,13 +872,25 @@ export function fight(
   };
   const isBoss = (e: Enemy) => BOSSES.has(e.input.archetype);
   /** Buff do próprio herói + o do grupo. */
+  /** Os buffs de grupo que valem para este herói: o que não vale para quem soltou fica de fora. */
+  const partyActive = (h: Hero, stat: BuffStat): Timed[] => {
+    const list: Timed[] = [];
+    for (const b of partyBuffs.values())
+      if (b.stat === stat && b.until > t && !(b.selfless && b.by === h.i))
+        list.push(b);
+    return list;
+  };
   const buffOf = (h: Hero, stat: BuffStat): number =>
-    sum(active(h.buffs, stat)) +
-    sum(active(partyBuffs, stat)) +
-    resState(h, stat);
+    sum(active(h.buffs, stat)) + sum(partyActive(h, stat)) + resState(h, stat);
   const maxHp = (h: Hero): number => h.ch.hp * (1 + buffOf(h, "hpMaxPct"));
   /** Ameaça no alvo e, com o bônus de ameaça em área (D49), a fração dela nos outros monstros vivos. */
   const gainThreat = (h: Hero, e: Enemy, v: number) => {
+    // Vanguarda: quem bate no alvo que outro herói provocou gera menos ameaça nele.
+    const guard =
+      e.forced && e.forced !== h && e.forcedUntil > t && e.forced.alive
+        ? (e.forced.input.talents?.tauntShield ?? 0)
+        : 0;
+    if (guard > 0) v *= 1 - guard;
     h.threat[e.i]! += v;
     const area = buffOf(h, "ameacaArea");
     if (area > 0)
@@ -892,6 +947,17 @@ export function fight(
     const next = Math.min(r.max, h.res + v);
     h.resGained += next - h.res;
     h.res = next;
+    // Frenesi (Fúria Imortal): o recurso cheio abre a janela em que nada o gasta.
+    const fz = h.input.talents?.frenzy;
+    if (
+      fz &&
+      h.res + 1e-9 >= r.max &&
+      h.frenzyUntil <= t &&
+      h.resLockHits <= 0
+    ) {
+      h.frenzyUntil = t + fz.seconds;
+      h.resHoldUntil = Math.max(h.resHoldUntil, h.frenzyUntil);
+    }
   };
   /** O ganho do recurso do herói para um evento (0 sem recurso ou sem a regra). */
   const resOn = (h: Hero, on: ResourceGain["on"]): number => {
@@ -915,6 +981,9 @@ export function fight(
     h.alive = false;
     h.hp = 0;
     h.casting = null;
+    for (const [key, b] of partyBuffs)
+      if (b.aura && b.by === h.i) partyBuffs.delete(key);
+    for (const [key, b] of h.buffs) if (b.aura) h.buffs.delete(key);
     deaths++;
     emit({ k: "queda", b: who(h) });
     if (!firstDeath)
@@ -1040,9 +1109,32 @@ export function fight(
     tag: HitTag = {},
   ): number => {
     let mult = 1;
-    for (const b of active(partyBuffs, "dano")) mult *= 1 + b.value;
+    for (const b of partyActive(h, "dano")) mult *= 1 + b.value;
     for (const b of active(e.debuffs, "danoRecebido")) mult *= 1 + b.value;
     mult *= 1 + resState(h, "dano");
+    if (h.input.damageMult !== undefined) mult *= h.input.damageMult;
+    const tl = h.input.talents;
+    if (tl) {
+      // Cheiro de Sangue: o alvo Sangrando (de qualquer herói) ou Vulnerável.
+      if (
+        tl.vsBleedOrVulnerable &&
+        (e.vulnerableUntil > t ||
+          heroes.some((q) =>
+            q.dots.some(
+              (d) => d.enemy === e.i && d.until > t && d.kind === "sangramento",
+            ),
+          ))
+      )
+        mult *= 1 + tl.vsBleedOrVulnerable;
+      // Sem Escudo, Sem Medo: mais dano quanto menos vida.
+      if (tl.missingHp)
+        mult *=
+          1 +
+          Math.min(
+            tl.missingHp.cap,
+            tl.missingHp.perPct * Math.max(0, 1 - ratio(h)) * 100,
+          );
+    }
     amount *= mult * (1 + B.levelDiffMod(h.ch.level - e.input.level));
     add(
       who(h),
@@ -1058,13 +1150,18 @@ export function fight(
     total += amount;
     h.damage += amount;
     gainThreat(h, e, amount * h.ch.threat);
-    if (h.input.lifesteal) heal(h, amount * h.input.lifesteal, null);
+    if (stealBuffs) {
+      const steal = (h.input.lifesteal ?? 0) + buffOf(h, "rouboVida");
+      if (steal > 0) heal(h, amount * steal, null);
+    } else if (h.input.lifesteal) heal(h, amount * h.input.lifesteal, null);
     return amount;
   };
 
   /** Cura (capada no HP máximo, com a cura recebida do alvo); devolve quanto sobrou. */
   const heal = (h: Hero, amount: number, src: Hero | null): number => {
     if (!h.alive) return 0;
+    const allyCut = h.input.talents?.allyHealCut;
+    if (allyCut && src && src !== h) amount *= 1 - allyCut;
     amount *=
       1 +
       sum(active(partyBuffs, "curaRecebida")) +
@@ -1088,6 +1185,56 @@ export function fight(
   };
 
   /**
+   * Postura: o impacto enche a barra do inimigo. Cheia, ele fica Vulnerável (não age, sofre mais e
+   * o que estava preparando é cancelado) e a barra volta maior. Vulnerável não acumula impacto.
+   */
+  const addImpact = (h: Hero, e: Enemy, v: number) => {
+    const p = e.input.posture;
+    if (!p || !e.alive || v <= 0 || e.vulnerableUntil > t) return;
+    e.posture += v * (1 + (h.input.talents?.impact ?? 0));
+    if (e.posture + 1e-9 < e.postureMax) return;
+    e.posture = 0;
+    e.postureMax *= 1 + (p.growth ?? cfg.posture.growth);
+    breaks++;
+    e.vulnerableUntil = t + cfg.posture.vulnerableSeconds;
+    e.debuffs.set("vulneravel", {
+      stat: "danoRecebido",
+      value: cfg.posture.vulnerableBonus,
+      until: e.vulnerableUntil,
+      src: "vulneravel",
+      by: who(h),
+    });
+    // O contador que já estava na janela de aviso recomeça: o golpe anunciado não sai.
+    const w = cfg.monsters.warningSeconds;
+    if (e.input.buster && e.busterTimer <= w)
+      e.busterTimer = e.input.buster.everySeconds;
+    if (e.input.pulse && e.pulseTimer <= w)
+      e.pulseTimer = e.input.pulse.everySeconds;
+    if (e.input.charge && e.chargeTimer <= w)
+      e.chargeTimer = e.input.charge.everySeconds;
+    e.warned.clear();
+    for (const q of heroes) {
+      const tl = q.input.talents;
+      if (!tl || !q.alive) continue;
+      // Ataque Coordenado: crítico para o grupo enquanto durar a janela.
+      if (tl.breakCrit)
+        partyBuffs.set("ataque-coordenado", {
+          stat: "critico",
+          value: tl.breakCrit,
+          until: e.vulnerableUntil,
+          src: "ataque-coordenado",
+          by: who(q),
+        });
+      // Carga!: cada aliado volta a ter a skill do primeiro slot.
+      if (tl.breakReset)
+        for (const a of heroes) {
+          const first = a.input.skills[0];
+          if (a !== q && a.alive && first) a.cds.delete(first.id);
+        }
+    }
+  };
+
+  /**
    * O especial do martelo (§9.2): `hits` golpes físicos acertaram o inimigo; cada um tem a chance da
    * arma de atordoá-lo. Golpe em chefe não conta (ele nunca é atordoado): não rola nem enche o
    * acumulador do modo esperado.
@@ -1101,7 +1248,9 @@ export function fight(
 
   /** O especial do machado (§9.2): × no dano de um efeito que cai na sala inteira. */
   const areaMult = (h: Hero, targets: Targeting | undefined): number =>
-    targets === "area" ? 1 + (h.input.areaBonus ?? 0) : 1;
+    targets === "area" || targets === "outros"
+      ? 1 + (h.input.areaBonus ?? 0)
+      : 1;
 
   /**
    * O cajado, Canalização (D79): × no dano e na cura da magia que tem conjuração ou recarga base
@@ -1145,7 +1294,8 @@ export function fight(
     const critP = r.pCrit ?? (r.crit ? 1 : 0);
     h.autoDamage += deal(h, e, r.value, { crit: r.crit ?? false });
     // Recurso de classe: o golpe básico que acerta enche (e o crítico dele, a mais).
-    gainRes(h, hitP * (resOn(h, "golpe") + critP * resOn(h, "critico")));
+    if (h.resLockHits > 0) h.resLockHits--;
+    else gainRes(h, hitP * (resOn(h, "golpe") + critP * resOn(h, "critico")));
     if (r.landed && !magic) weaponStun(h, e);
     if (!w) return;
 
@@ -1227,7 +1377,7 @@ export function fight(
   ): number => {
     let m = 1;
     for (const b of active(h.buffs, "reducao")) m *= 1 - b.value;
-    for (const b of active(partyBuffs, "reducao")) m *= 1 - b.value;
+    for (const b of partyActive(h, "reducao")) m *= 1 - b.value;
     m *= 1 - resState(h, "reducao");
     for (const b of active(e.debuffs, "danoCausado")) m *= 1 - b.value;
     for (const b of active(
@@ -1287,35 +1437,45 @@ export function fight(
     const ch = h.ch;
     const m = e.input.level;
     const magic = o.magic ?? false;
+    const tl = h.input.talents;
+    // Pilar: o golpe certeiro entra menor enquanto a skill está em recarga.
+    if (o.certeiro && tl?.heavyCut && (h.cds.get(tl.heavyCut.skill) ?? 0) > t)
+      raw *= 1 - tl.heavyCut.pct;
+    // Fortaleza: o bloqueio vale contra magia (a esquiva, não).
+    const magicBlock = magic && (tl?.blockMagic ?? false);
+    const blockCut = tl?.blockReduce ?? cfg.block.reduce;
     let blockedNow = false;
-    if (!o.certeiro && !magic && !o.dot) {
+    if (!o.certeiro && !o.dot && (!magic || magicBlock)) {
       const attackers = enemies.filter((x) => x.alive && x.target === h).length;
       const hitE =
         B.monsterStats(e.input.archetype, m).hit *
         prod(active(e.debuffs, "precisao"));
-      const av = B.avoidChance(ch.flee, ch.luck, hitE, m, {
-        attackers: Math.max(1, attackers),
-        fleeMult: 1 + buffOf(h, "fuga"),
-        flat: buffOf(h, "esquiva"),
-      });
+      const av = magicBlock
+        ? 0
+        : B.avoidChance(ch.flee, ch.luck, hitE, m, {
+            attackers: Math.max(1, attackers),
+            fleeMult: 1 + buffOf(h, "fuga"),
+            flat: buffOf(h, "esquiva"),
+          });
       // A espada (Aparar, D79) bloqueia com ou sem escudo; o bônus de bloqueio do traço segue
       // pedindo escudo.
       const parry = h.input.weapon?.parry;
       const blk =
         ch.block +
         (ch.block > 0 ? (h.input.blockBonus ?? 0) : 0) +
-        (parry?.block ?? 0);
+        (parry?.block ?? 0) +
+        buffOf(h, "bloqueio");
       let dodged = false;
       let blocked = false;
       if (expected) {
         raw *= 1 - av;
-        raw *= 1 - cfg.block.reduce * blk;
+        raw *= 1 - blockCut * blk;
         dodged = proc(h, "evento:esquiva", av);
         blocked = proc(h, "evento:bloqueio", blk);
       } else {
         if (rnd() < av) dodged = true;
         else if (rnd() < blk) {
-          raw *= 1 - cfg.block.reduce;
+          raw *= 1 - blockCut;
           blocked = true;
         }
       }
@@ -1351,6 +1511,31 @@ export function fight(
           });
           h.autoDamage += deal(h, e, y.value, { crit: y.crit ?? false });
           source = was;
+        }
+        // Contra-Golpe: enquanto a janela dura, o bloqueio devolve um golpe de skill.
+        for (const w of h.windows) {
+          if (w.until <= t || w.hook.on !== "contraGolpe") continue;
+          const hk = w.hook;
+          const foes = hk.all
+            ? enemies.filter((x) => x.alive && x.target === h)
+            : e.alive
+              ? [e]
+              : [];
+          const was = source;
+          source = w.src ?? "contra-golpe";
+          for (const x of foes) {
+            const y = heroHit(h, x, hk.coef, "fisico", {
+              critFlat: buffOf(h, "critico"),
+              critMult: buffOf(h, "multCritico") + ch.critMultBonus,
+              sure: true,
+              skill: true,
+            });
+            deal(h, x, y.value, { crit: y.crit ?? false });
+            if (hk.stunMs) stun(x, hk.stunMs);
+            if (hk.impact) addImpact(h, x, hk.impact);
+          }
+          source = was;
+          if (hk.resource) gainRes(h, hk.resource);
         }
       }
       if (!expected && dodged) {
@@ -1409,6 +1594,21 @@ export function fight(
         if (h.shield <= 0) breakShield(h, e);
       }
     }
+    // Muralha de Guerra: uma vez por luta, o golpe certeiro que mataria é bloqueado inteiro e o
+    // grupo recebe a proteção.
+    if (tl?.lastWall && o.certeiro && !h.lastWallUsed && d >= h.hp) {
+      h.lastWallUsed = true;
+      h.blocks++;
+      blockedNow = true;
+      d = 0;
+      partyBuffs.set("muralha-de-guerra", {
+        stat: "reducao",
+        value: tl.lastWall.value,
+        until: t + tl.lastWall.seconds,
+        src: "muralha-de-guerra",
+        by: who(h),
+      });
+    }
     add(
       FOE_BASE + e.i,
       who(h),
@@ -1423,9 +1623,26 @@ export function fight(
     h.hp -= d;
     // Recurso de classe: apanhar enche (por 1% da vida máxima perdida).
     if (lost > 0) gainRes(h, resOn(h, "sofrido") * (lost / maxHp(h)) * 100);
+    // Frenesi: a vida não desce de 1 por golpe.
+    if (h.frenzyUntil > t && h.hp < 1) h.hp = 1;
     if (h.hp <= 0 && h.alive) {
       if (!h.cheatedDeath && tryCheatDeath(h)) return;
       die(h, o.dot ? "mecanica" : "golpe");
+      return;
+    }
+    if (lost > 0) tryAutoCast(h);
+  };
+
+  /** As skills que disparam sozinhas com a vida baixa (Última Linha): sem custo e fora da vez. */
+  const tryAutoCast = (h: Hero) => {
+    for (const s of h.input.skills) {
+      const ac = s.autoCast;
+      if (!ac || !h.alive) continue;
+      if (ratio(h) >= ac.hpBelow || (h.autoCds.get(s.id) ?? 0) > t) continue;
+      h.autoCds.set(s.id, t + ac.cooldownMs / 1000);
+      h.casts[s.id] = (h.casts[s.id] ?? 0) + 1;
+      emit({ k: "lanca", a: who(h), s: s.id });
+      resolve(h, s, undefined);
     }
   };
 
@@ -1754,10 +1971,16 @@ export function fight(
     e: Enemy | null,
     healTarget?: Hero,
   ): number => {
-    let b = 0;
+    let b = h.dumpBonus;
     for (const hook of s.hooks ?? []) {
       if (hook.on !== "bonus") continue;
       switch (hook.when) {
+        case "alvoAbaixo": {
+          const p = hook.pct ?? 0;
+          if (healTarget ? ratio(healTarget) < p : e && e.hp / e.input.hp < p)
+            b += hook.value;
+          break;
+        }
         case "3+inimigos":
           if (aliveEnemies().length >= 3) b += hook.value;
           break;
@@ -1791,6 +2014,8 @@ export function fight(
     const alive = aliveEnemies();
     const tg = eff.targets ?? "alvo";
     if (tg === "area") return alive.map((x) => ({ x, scale: 1 }));
+    if (tg === "outros")
+      return alive.filter((x) => x !== e).map((x) => ({ x, scale: 1 }));
     if (tg === "alvo" || tg === "primeiro" || tg === "aleatorios")
       return e ? [{ x: e, scale: 1 }] : [];
     if (tg.kind === "linha")
@@ -1923,8 +2148,10 @@ export function fight(
     }
     ctx.landed = any;
     for (const hook of s.hooks ?? []) {
-      if (hook.on === "porInimigo")
+      if (hook.on === "porInimigo") {
         heal(h, enemiesHit * hook.healPctMaxHp * maxHp(h) * healMult(h), null);
+        if (hook.resource) gainRes(h, enemiesHit * hook.resource);
+      }
     }
   };
 
@@ -2147,21 +2374,46 @@ export function fight(
         return;
       }
       case "buff": {
+        if (eff.requires === "duasMaos" && h.input.hands !== 2) return;
         const map = eff.target === "grupo" ? partyBuffs : h.buffs;
-        map.set(eff.group ?? `${s.id}:${eff.stat}`, {
-          stat: eff.stat,
-          value: eff.value,
-          until: dur(eff.durationMs),
-          src: s.id,
-          by: who(h),
-          ...(eff.excludeCaster ? { selfless: true } : {}),
-        });
-        if (eff.stat === "hpMaxPct")
-          for (const q of eff.target === "grupo" ? aliveHeroes() : [h])
-            q.hp += q.ch.hp * eff.value;
+        const key = eff.group ?? `${s.id}:${eff.stat}`;
+        const until = eff.aura ? Infinity : dur(eff.durationMs);
+        // No mesmo grupo vale o mais forte: o de outro herói que ainda dura e é maior fica.
+        const cur = eff.group ? map.get(key) : undefined;
+        const kept =
+          cur !== undefined &&
+          cur.until > t &&
+          cur.by !== who(h) &&
+          cur.value > eff.value;
+        if (!kept) {
+          map.set(key, {
+            stat: eff.stat,
+            value: eff.value,
+            until,
+            src: s.id,
+            by: who(h),
+            ...(eff.excludeCaster ? { selfless: true } : {}),
+            ...(eff.aura ? { aura: true } : {}),
+          });
+          if (eff.stat === "rouboVida") stealBuffs = true;
+          if (eff.stat === "hpMaxPct")
+            for (const q of eff.target === "grupo" ? aliveHeroes() : [h])
+              q.hp += q.ch.hp * eff.value;
+        }
+        // A janela dos ganchos que valem enquanto o buff dura: uma por gancho (a skill com dois
+        // buffs não abre duas).
         for (const hook of s.hooks ?? [])
-          if (hook.on === "reflete")
-            h.windows.push({ hook, until: dur(eff.durationMs) });
+          if (hook.on === "reflete" || hook.on === "contraGolpe") {
+            const open = h.windows.find((w) => w.hook === hook && w.until > t);
+            if (open) open.until = Math.max(open.until, until);
+            else h.windows.push({ hook, until, src: s.id });
+          }
+        return;
+      }
+      case "recurso": {
+        gainRes(h, eff.value);
+        if (eff.durationMs && h.input.resource)
+          h.resHoldUntil = Math.max(h.resHoldUntil, dur(eff.durationMs));
         return;
       }
       case "debuff": {
@@ -2169,6 +2421,10 @@ export function fight(
         for (const x of targets) {
           const value = isBoss(x) ? (eff.bossValue ?? eff.value) : eff.value;
           if (value <= 0) continue;
+          // No mesmo grupo vale o mais forte (a Exposição de duas classes não soma nem se atropela).
+          const cur = eff.group ? x.debuffs.get(eff.group) : undefined;
+          if (cur && cur.until > t && cur.by !== who(h) && cur.value > value)
+            continue;
           x.debuffs.set(eff.group ?? `${s.id}:${eff.stat}`, {
             stat: eff.stat,
             value,
@@ -2294,6 +2550,15 @@ export function fight(
         );
       }
     }
+    if (s.impact && ctx.landed) {
+      const wide = s.effects.some(
+        (x) =>
+          (x.type === "dano" || x.type === "atordoar") && x.targets === "area",
+      );
+      for (const x of wide ? aliveEnemies() : e ? [e] : [])
+        addImpact(h, x, s.impact);
+    }
+    h.dumpBonus = 0;
     h.blockedSince.delete(s.id);
   };
 
@@ -2309,7 +2574,12 @@ export function fight(
       if (hook.on === "semCusto" && proc(h, `${s.id}:semCusto`, hook.chance))
         h.mp += cost;
     if (h.input.resource) {
-      const spent = Math.min(h.res, s.resourceCost ?? 0);
+      // O golpe que gasta tudo ganha por ponto acima do mínimo (com o recurso preso, pelo que tem).
+      h.dumpBonus = s.resourceDump
+        ? s.resourceDump.perPoint * Math.max(0, h.res - s.resourceDump.above)
+        : 0;
+      const want = s.resourceDump ? h.res : (s.resourceCost ?? 0);
+      const spent = h.resHoldUntil > t ? 0 : Math.min(h.res, want);
       h.res -= spent;
       h.resSpent += spent;
       gainRes(h, (s.resourceGain ?? 0) + resOn(h, "lancar"));
@@ -2337,6 +2607,17 @@ export function fight(
     s: SkillDef,
     ally: Hero | undefined,
   ): { ok: boolean; ally?: Hero } => {
+    const first = s.effects[0];
+    if (first && first.type === "buff" && first.aura) {
+      const on = (eff: Effect): boolean => {
+        if (eff.type !== "buff" || !eff.aura) return false;
+        const b = (eff.target === "grupo" ? partyBuffs : h.buffs).get(
+          eff.group ?? s.id + ":" + eff.stat,
+        );
+        return b !== undefined && b.aura === true && b.by === h.i;
+      };
+      if (s.effects.every(on)) return { ok: false };
+    }
     for (const eff of s.effects) {
       if (eff.type === "reviver" && !fallen()) return { ok: false };
       if (eff.type === "hot" && eff.target === "aliado") {
@@ -2414,7 +2695,7 @@ export function fight(
     // Ações dos inimigos (atordoado não age; lentidão atrasa os relógios).
     for (const e of [...enemies]) {
       if (!e.alive || !e.target) continue;
-      if (e.stunnedUntil > t) continue;
+      if (e.stunnedUntil > t || e.vulnerableUntil > t) continue;
       // Fase 2 (desde o 150): mais dano e intervalos menores abaixo do limiar.
       const ph = e.input.phase;
       if (ph && !e.inPhase && e.hp <= ph.at * e.input.hp) {
@@ -2590,6 +2871,13 @@ export function fight(
     for (const h of heroes) {
       if (!h.alive) continue;
       const ch = h.ch;
+      // Fim do Frenesi: o recurso zera e os golpes básicos seguintes não o enchem.
+      const fz = h.input.talents?.frenzy;
+      if (fz && h.frenzyUntil > 0 && h.frenzyUntil <= t) {
+        h.frenzyUntil = 0;
+        h.res = 0;
+        h.resLockHits = fz.lockHits;
+      }
       if (h.hp > maxHp(h)) h.hp = maxHp(h);
       // Maldição e Drenar Mana: por segundo, até acabar ou ser purificado.
       for (const d of h.debuffs.values()) {
@@ -2817,6 +3105,7 @@ export function fight(
     enemiesLeft: enemies.map((e) => Math.max(0, e.hp) / e.input.hp),
     kills,
     ...(rec ? { frames: rec.frames } : {}),
+    ...(tracksPosture ? { breaks } : {}),
     heroes: heroes.map((h) => ({
       cls: h.input.cls,
       damage: h.damage,

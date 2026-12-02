@@ -39,6 +39,8 @@ export interface DamagePart {
 export type Targeting =
   | "alvo"
   | "area"
+  /** Todos os vivos menos o alvo da vez (Tremor do Golpe Esmagador). */
+  | "outros"
   | "primeiro"
   | "aleatorios"
   | { kind: "cadeia"; hops: number; falloff: number }
@@ -74,7 +76,11 @@ export type BuffStat =
    * A ameaça que o herói gera no alvo vale x também em cada outro monstro vivo da luta (a Desafio do
    * Golpe Provocador; D49): os monstros que o tanque não acerta deixam de fugir para a área e a cura.
    */
-  | "ameacaArea";
+  | "ameacaArea"
+  /** Roubo de vida +x: a fração do dano causado que volta como vida (Bandeira de Sangue). */
+  | "rouboVida"
+  /** Bloqueio +x, com ou sem escudo (o Aparar do Contra-Golpe). */
+  | "bloqueio";
 
 /** Atributos que um debuff mexe no inimigo. */
 export type DebuffStat =
@@ -173,6 +179,13 @@ export type Effect =
       group?: string;
       /** Buff de grupo que não vale para quem soltou (o druida dá a mana às custas da própria). */
       excludeCaster?: boolean;
+      /**
+       * Sem prazo: vale enquanto quem soltou estiver vivo (o Hasteado do Estandarte). A IA não
+       * relança a skill cujos buffs são todos auras que já valem.
+       */
+      aura?: boolean;
+      /** Só entra se quem soltou empunha arma de duas mãos (o Aparar do Contra-Golpe). */
+      requires?: "duasMaos";
     }
   | {
       type: "debuff";
@@ -211,7 +224,12 @@ export type Effect =
       everyMs?: number;
       durationMs?: number;
       chance?: number;
-    };
+    }
+  /**
+   * Recurso de classe: soma `value` (o que passa do máximo se perde) e, com `durationMs`, segura
+   * o recurso por esse tempo: nada o gasta (Fúria Final). Sem recurso no herói, nada.
+   */
+  | { type: "recurso"; value: number; durationMs?: number };
 
 /** As condições da IA (spec §5): o herói só usa a skill quando a condição vale. */
 export type Condition =
@@ -258,16 +276,19 @@ export type SkillHook =
         | "alvoAbaixo35"
         | "alvoAcima70"
         | "aposBloqueio"
-        | "familia";
+        | "familia"
+        /** O alvo (ou o aliado curado) abaixo de `pct` da vida (Executar: 30%). */
+        | "alvoAbaixo";
       families?: Family[];
+      pct?: number;
       value: number;
     }
   /** Cada acerto tira x s da recarga das outras skills (Fluxo). */
   | { on: "fluxo"; seconds: number }
   /** x do dano causado cura quem bateu (Luz Purificadora) ou o aliado com menos HP (Penitência). */
   | { on: "danoCura"; pct: number; target: "proprio" | "menorHp" }
-  /** Cada inimigo atingido cura x do HP máximo (Fôlego). */
-  | { on: "porInimigo"; healPctMaxHp: number }
+  /** Cada inimigo atingido cura x do HP máximo (Fôlego) e dá `resource` do recurso de classe. */
+  | { on: "porInimigo"; healPctMaxHp: number; resource?: number }
   /** x da cura que sobra vira escudo no alvo (Luz Remanescente). */
   | { on: "sobracura"; shieldPct: number }
   /** O escudo, ao quebrar, causa x do absorvido como dano sagrado: em área ou em quem bateu. */
@@ -276,6 +297,19 @@ export type SkillHook =
   | { on: "escudoDivide"; pct: number }
   /** Reflete x do dano recebido enquanto o buff dura (Espinhos de Aço). */
   | { on: "reflete"; pct: number }
+  /**
+   * Enquanto o buff da skill dura, cada bloqueio devolve um golpe de `coef` × ATQ de skill em quem
+   * bateu (Contra-Golpe). `stunMs` atordoa lacaio e elite; `resource` enche o recurso de classe;
+   * `all` acerta todos os inimigos que têm o herói como alvo; `impact` bate na Postura.
+   */
+  | {
+      on: "contraGolpe";
+      coef: number;
+      stunMs?: number;
+      resource?: number;
+      all?: boolean;
+      impact?: number;
+    }
   /** x da mana gasta pelo escudo de mana volta no fim (Retorno Arcano). */
   | { on: "manaVolta"; pct: number }
   /** Uma vez por luta, um golpe fatal com a skill pronta deixa o herói com 1 HP e a dispara (5/5). */
@@ -312,6 +346,18 @@ export interface SkillDef {
    */
   resourceCost?: number;
   resourceGain?: number;
+  /**
+   * Gasta todo o recurso ao sair (o `resourceCost` segue sendo o mínimo para sair) e o golpe ganha
+   * `perPoint` de dano por ponto que o herói tinha acima de `above` (Golpe Contínuo).
+   */
+  resourceDump?: { above: number; perPoint: number };
+  /** Impacto na Postura do chefe. Sem Postura no inimigo, nada. */
+  impact?: number;
+  /**
+   * Dispara sozinha, sem custo e fora da vez, quando a vida do herói cai abaixo de `hpBelow`. Tem
+   * recarga própria (`cooldownMs`), separada da recarga da skill (Última Linha).
+   */
+  autoCast?: { hpBelow: number; cooldownMs: number };
   effects: Effect[];
   hooks?: SkillHook[];
 }
@@ -346,6 +392,43 @@ export interface ResourceInput {
    * `reducao` e os que `buffOf` soma (poder, crítico, fuga…).
    */
   states?: { id: string; min: number; stat: BuffStat; value: number }[];
+}
+
+/**
+ * Os nós de trilha que a luta precisa ler (Fase 3 do rework). O que é só número já chega somado nos
+ * derivados e nas skills; aqui fica o que muda uma regra. Cada campo é lido num lugar só do motor.
+ */
+export interface Talents {
+  /** O bloqueio corta esta fração do golpe no lugar da padrão (Guarda Alta: 75%). */
+  blockReduce?: number;
+  /** O bloqueio vale contra golpe mágico (Fortaleza). Magia continua sem esquiva. */
+  blockMagic?: boolean;
+  /** O golpe certeiro (Golpe Pesado) entra com −`pct` enquanto a skill está em recarga (Pilar). */
+  heavyCut?: { skill: string; pct: number };
+  /** Quem bate no alvo provocado por este herói gera −x de ameaça nele (Vanguarda). */
+  tauntShield?: number;
+  /**
+   * Uma vez por luta, o golpe certeiro que mataria o herói é bloqueado inteiro e o grupo recebe
+   * −`value` de dano por `seconds` (Muralha de Guerra).
+   */
+  lastWall?: { value: number; seconds: number };
+  /** +x de dano em alvo Sangrando ou Vulnerável (Cheiro de Sangue). */
+  vsBleedOrVulnerable?: number;
+  /** +`perPct` de dano a cada 1% de vida que falta ao herói, até `cap` (Sem Escudo, Sem Medo). */
+  missingHp?: { perPct: number; cap: number };
+  /** A cura que vem de aliados entra com −x (o preço do Sem Escudo, Sem Medo). */
+  allyHealCut?: number;
+  /**
+   * Frenesi (Fúria Imortal): o recurso cheio abre `seconds` em que nada o gasta e a vida não desce
+   * de 1 por golpe. No fim o recurso zera e os `lockHits` golpes básicos seguintes não o enchem.
+   */
+  frenzy?: { seconds: number; lockHits: number };
+  /** O impacto do herói na Postura × (1 + x). */
+  impact?: number;
+  /** Na quebra da Postura, o grupo ganha +x de crítico enquanto o inimigo está Vulnerável. */
+  breakCrit?: number;
+  /** Na quebra da Postura, cada aliado zera a recarga da skill do primeiro slot (Carga!). */
+  breakReset?: boolean;
 }
 
 /** Um herói na luta: os derivados já calculados, o kit na ordem de prioridade e as poções. */
@@ -417,6 +500,12 @@ export interface FighterInput {
   weaponStun?: { chance: number; durationMs: number };
   /** O recurso de classe (Fase 3 do rework); sem o campo, o herói não tem e nada muda. */
   resource?: ResourceInput;
+  /** Os nós de trilha que a luta lê (Fase 3 do rework); sem o campo, nenhum. */
+  talents?: Talents;
+  /** Mãos da arma: só para o efeito que pede arma de duas mãos (`requires`). */
+  hands?: 1 | 2;
+  /** × em todo dano que o herói causa (nós de trilha: o preço da Fortaleza, o F do Berserker). */
+  damageMult?: number;
   /**
    * As identidades de arma da Fase 2 do rework (D79), como a luta as lê. Vêm da família da arma e
    * da mão secundária (`weaponIdentity`, fighter.ts); sem o campo, o herói não tem nenhuma.
@@ -473,6 +562,11 @@ export interface EnemyInput {
   /** Golpe bruto (antes da defesa do herói) e ataques por segundo. */
   autoRaw: number;
   attacksPerSecond: number;
+  /**
+   * Postura: o impacto das skills enche a barra e, cheia, o inimigo fica Vulnerável e a barra volta
+   * `growth` maior (padrão: o da configuração). Sem o campo, o inimigo não tem Postura.
+   */
+  posture?: { max: number; growth?: number };
   /** Auto-ataque mágico (lacaios mágicos a partir da região 2). */
   magicAuto?: boolean;
   /** Golpe Pesado: múltiplo do golpe, certeiro, no alvo. */
@@ -773,6 +867,11 @@ export interface FightFrame {
    * do grupo tem; é o terceiro medidor da tela.
    */
   r?: number[];
+  /**
+   * A Postura de cada inimigo no fim do segundo, de 0 a 100 (−1: não tem ou caiu). Só vem quando
+   * algum inimigo tem.
+   */
+  pp?: number[];
   /** A linha do tempo do segundo, em ordem (só com `FightOptions.timeline`). */
   ev?: TimelineEvent[];
 }
@@ -806,5 +905,7 @@ export interface FightResult {
   kills: KillEvent[];
   /** Com `record`: um quadro por segundo. */
   frames?: FightFrame[];
+  /** Quantas vezes uma Postura quebrou (só quando algum inimigo tem Postura). */
+  breaks?: number;
   heroes: FighterResult[];
 }

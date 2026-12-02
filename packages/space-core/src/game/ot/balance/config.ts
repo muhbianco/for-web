@@ -119,6 +119,13 @@ export const BALANCE = {
   /** §5: bloqueio de escudo. */
   block: { chance: 0.1, reduce: 0.6 },
 
+  /**
+   * Postura do chefe (Fase 4 do rework; o núcleo entra na Fase 3). A barra cheia deixa o inimigo
+   * Vulnerável por `vulnerableSeconds` (não age e sofre +`vulnerableBonus`) e volta `growth` maior.
+   * O tamanho da barra de cada chefe é do conteúdo das Masmorras (Fase 4): hoje nenhum tem.
+   */
+  posture: { growth: 0.3, vulnerableSeconds: 6, vulnerableBonus: 0.25 },
+
   /** §5: regeneração. HP em combate só pela VIT (`vit`) e pelos buffs. */
   regen: {
     mpPctPerSecond: 0.004,
