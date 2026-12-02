@@ -1117,8 +1117,14 @@ export function fight(
     let mult = 1;
     for (const b of partyActive(h, "dano")) mult *= 1 + b.value;
     for (const b of active(e.debuffs, "danoRecebido")) mult *= 1 + b.value;
-    mult *= 1 + resState(h, "dano");
     if (h.input.damageMult !== undefined) mult *= h.input.damageMult;
+    // Os aumentos do próprio herói somam entre si num balde só (o buff próprio de dano, o estado do
+    // recurso, os nós de trilha): a pilha de nós cresce em linha, não em produto. O buff de grupo,
+    // o que o alvo sofre a mais e o preço ficam fora, cada um multiplicando.
+    let inc =
+      sum(active(h.buffs, "dano")) +
+      resState(h, "dano") +
+      (h.input.damageBonus ?? 0);
     const tl = h.input.talents;
     if (tl) {
       // Cheiro de Sangue: o alvo Sangrando (de qualquer herói) ou Vulnerável.
@@ -1131,16 +1137,15 @@ export function fight(
             ),
           ))
       )
-        mult *= 1 + tl.vsBleedOrVulnerable;
+        inc += tl.vsBleedOrVulnerable;
       // Sem Escudo, Sem Medo: mais dano quanto menos vida.
       if (tl.missingHp)
-        mult *=
-          1 +
-          Math.min(
-            tl.missingHp.cap,
-            tl.missingHp.perPct * Math.max(0, 1 - ratio(h)) * 100,
-          );
+        inc += Math.min(
+          tl.missingHp.cap,
+          tl.missingHp.perPct * Math.max(0, 1 - ratio(h)) * 100,
+        );
     }
+    mult *= 1 + inc;
     amount *= mult * (1 + B.levelDiffMod(h.ch.level - e.input.level));
     add(
       who(h),
@@ -1199,8 +1204,11 @@ export function fight(
     if (!p || !e.alive || v <= 0 || e.vulnerableUntil > t) return;
     e.posture += v * (1 + (h.input.talents?.impact ?? 0));
     if (e.posture + 1e-9 < e.postureMax) return;
-    e.posture = 0;
+    // O que passou da barra fica para a próxima (até metade dela): todo ponto de impacto conta, e
+    // um bônus pequeno de impacto não some no degrau.
+    const over = Math.max(0, e.posture - e.postureMax);
     e.postureMax *= 1 + (p.growth ?? cfg.posture.growth);
+    e.posture = Math.min(over, e.postureMax / 2);
     breaks++;
     e.vulnerableUntil = t + cfg.posture.vulnerableSeconds;
     e.debuffs.set("vulneravel", {

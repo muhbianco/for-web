@@ -328,8 +328,12 @@ export const BALANCE = {
     rankMax: 10,
     /** +6% no número principal por rank acima do 1 (dano, cura, escudo, contra-golpe). */
     rankPerPoint: 0.06,
-    /** Skill de apoio puro (buff, provocação): o valor não escala; cada rank tira 2% da recarga. */
-    supportCooldownPerRank: 0.02,
+    /**
+     * Skill de apoio puro (só buff, debuff, provocação): +3% por rank no valor dos buffs e debuffs
+     * dela. Metade do número de dano de propósito: o buff vale para o grupo inteiro. A duração e a
+     * recarga não mudam com o rank (são as bifurcações e os nós que mexem nelas).
+     */
+    supportPerPoint: 0.03,
     /** A skill custa +2% de mana por rank acima do 1. */
     manaPerRank: 0.02,
     /** Bifurcações I e II: o rank que abre cada uma e o custo (A ou B, exclusivas). */

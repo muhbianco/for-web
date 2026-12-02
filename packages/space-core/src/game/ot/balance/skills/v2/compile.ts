@@ -35,8 +35,8 @@ import type {
  *    depois os fundamentais, que são número em cima do que a skill virou;
  * 4. os efeitos de lendário, como na build antiga;
  * 5. o fecho: os efeitos que seguem outro pegam a duração dele, o General tira o que é do próprio
- *    guerreiro, o rank entra (+6% no número principal por rank; em skill de apoio puro, −2% de
- *    recarga por rank) e o Porta-Estandarte iguala a recarga à duração.
+ *    guerreiro, o rank entra (+6% no número principal por rank; em skill de apoio puro, +3% no
+ *    valor dos buffs e debuffs) e o Porta-Estandarte iguala a recarga à duração.
  *
  * O lutador recebe, além das skills, o que os nós somam nele: números, regras que a luta lê
  * (`Talents`), o recurso de classe e o alcance do golpe básico.
@@ -216,7 +216,17 @@ export function compileSkillV2(
         for (const e of h.effects) scaleMain(e, m);
       else if (h.on === "contraGolpe") h.coef *= m;
     }
-  } else ownCut += c.supportCooldownPerRank * (rank - 1);
+  } else {
+    const m = 1 + c.supportPerPoint * (rank - 1);
+    acc.effects.forEach((e, i) => {
+      if (acc.removed.has(i)) return;
+      if (e.type === "buff") e.value *= m;
+      else if (e.type === "debuff") {
+        e.value *= m;
+        if (e.bossValue !== undefined) e.bossValue *= m;
+      }
+    });
+  }
 
   let cooldownMs = Math.max(0, content.cooldownMs - acc.flatCutMs);
   let baseCooldownMs = content.cooldownMs;
@@ -260,7 +270,9 @@ export interface FighterPatch {
   skills: SkillDef[];
   resource?: ResourceInput;
   talents?: Talents;
-  /** × em todo dano causado (1 = nada). */
+  /** + no balde dos aumentos de dano do herói (0 = nada). */
+  damageBonus: number;
+  /** × em todo dano causado, fora do balde: o preço (1 = nada). */
   damageMult: number;
   /** Somam no traço da classe. */
   lifesteal: number;
@@ -388,7 +400,7 @@ export function compileBuildV2(
         break;
     }
   }
-  if (ctx.hands === 2) damageMult *= 1 + add.damage2h;
+  const damageBonus = ctx.hands === 2 ? add.damage2h : 0;
   if (impact !== 0) talents.impact = (talents.impact ?? 0) + impact;
 
   const skills: SkillDef[] = [];
@@ -414,6 +426,7 @@ export function compileBuildV2(
     skills,
     ...(resource ? { resource } : {}),
     ...(Object.keys(talents).length > 0 ? { talents } : {}),
+    damageBonus,
     damageMult,
     lifesteal,
     blockBonus,

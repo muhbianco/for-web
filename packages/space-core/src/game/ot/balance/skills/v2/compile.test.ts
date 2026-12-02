@@ -35,6 +35,8 @@ const CLS = "guerreiro";
 const kit = KITS_V2[CLS]!;
 const L = 150;
 const RANK_MULT = 1 + B.cfg.build.rankPerPoint * (B.cfg.build.rankMax - 1);
+/** O que o rank dá a uma skill de apoio puro: × no valor dos buffs e debuffs dela. */
+const support = (rank: number) => 1 + B.cfg.build.supportPerPoint * (rank - 1);
 
 const content = (id: string): SkillContentV2 => {
   const s = kit.skills.find((x) => x.id === id);
@@ -195,22 +197,39 @@ test("rank: +6% por rank no número principal; a mana sobe 2% por rank", () => {
   near(hook.coef, 1.2 * RANK_MULT, "contra-golpe");
 });
 
-test("rank em skill de apoio puro: o valor fica e a recarga cai 2% por rank", () => {
+test("rank em skill de apoio puro: +3% por rank no valor; duração e recarga ficam", () => {
+  assert.equal(support(10), 1.27);
+  const wall = (rank: number) => compiled("muralha-de-ferro", rank);
+  near(effect(wall(10), "buff").value, 0.3 * support(10), "Muralha");
+  assert.equal(effect(wall(10), "buff").durationMs, 8000);
+  const banner = compiled("estandarte-de-guerra", 10);
+  near(effect(banner, "buff").value, 0.08 * support(10), "Estandarte");
+  // O Grito: a redução escala, a provocação (duração) não.
+  const shout = compiled("grito-de-guerra", 10, ["a", null]);
+  near(effect(shout, "buff").value, 0.1 * support(10), "Grito");
+  near(effect(shout, "debuff").value, 0.1 * support(10), "Intimidar");
+  near(
+    effect(shout, "debuff").bossValue!,
+    0.1 * support(10),
+    "Intimidar no chefe",
+  );
+  assert.equal(effect(shout, "provocar").durationMs, 3000);
   for (const id of [
     "muralha-de-ferro",
     "grito-de-guerra",
     "estandarte-de-guerra",
   ]) {
-    const r1 = compiled(id, 1);
-    const r10 = compiled(id, 10);
-    assert.equal(r1.ownCooldownCut, 0, id);
-    near(r10.ownCooldownCut!, 0.18, id);
-    assert.deepEqual(r10.effects, r1.effects, `${id}: o efeito não escala`);
+    const [r1, r10] = [compiled(id, 1), compiled(id, 10)];
+    assert.equal(r10.ownCooldownCut, 0, id);
+    assert.equal(r10.cooldownMs, r1.cooldownMs, id);
   }
-  // Tudo ou Nada tira a cura: a Última Resistência vira apoio puro.
+  // Em skill com número principal, o buff não escala (a vida máxima da Última Resistência).
+  assert.equal(effect(compiled("ultima-resistencia", 10), "buff").value, 0.2);
+  // Tudo ou Nada tira a cura: a Última Resistência vira apoio puro e os buffs dela escalam.
   const ton = compiled("ultima-resistencia", 10, [null, "b"]);
   assert.ok(!ton.effects.some((e) => e.type === "cura"));
-  near(ton.ownCooldownCut!, 0.18, "Tudo ou Nada");
+  near(effect(ton, "buff", 0).value, 0.2 * support(10), "vida máxima");
+  near(effect(ton, "buff", 1).value, 0.3 * support(10), "Tudo ou Nada");
 });
 
 // ------------------------------------------------------------------ as bifurcações, por regra
@@ -260,7 +279,7 @@ test("Muralha: Muralha Viva vai para o grupo; Última Linha liga sozinha", () =>
   const viva = compiled("muralha-de-ferro", 8, ["b", "a"]);
   const buff = effect(viva, "buff");
   assert.equal(buff.target, "grupo");
-  assert.equal(buff.value, 0.15);
+  near(buff.value, 0.15 * support(8), "Muralha Viva");
   assert.equal(buff.durationMs, 11000);
   const linha = compiled("muralha-de-ferro", 8, ["a", "b"]);
   assert.deepEqual(linha.autoCast, { hpBelow: 0.3, cooldownMs: 60000 });
@@ -273,14 +292,14 @@ test("Estandarte: a Bandeira dura o que o estandarte dura, aura inclusive", () =
   assert.equal(effect(base, "buff").stat, "dano");
   // Hasteado + Bandeira de Sangue: os dois sem prazo.
   const hasteado = compiled("estandarte-de-guerra", 8, ["a", "a"]);
-  assert.equal(effect(hasteado, "buff", 0).value, 0.06);
+  near(effect(hasteado, "buff", 0).value, 0.06 * support(8), "Hasteado");
   assert.equal(effect(hasteado, "buff", 0).aura, true);
   assert.equal(effect(hasteado, "buff", 1).stat, "rouboVida");
   assert.equal(effect(hasteado, "buff", 1).aura, true);
   assert.equal(effect(hasteado, "buff", 1).excludeCaster, true);
   // Toque de Carga + Bandeira de Ferro: os dois por 8 s.
   const toque = compiled("estandarte-de-guerra", 8, ["b", "b"]);
-  assert.equal(effect(toque, "buff", 0).value, 0.12);
+  near(effect(toque, "buff", 0).value, 0.12 * support(8), "Toque de Carga");
   assert.equal(effect(toque, "buff", 0).durationMs, 8000);
   assert.equal(effect(toque, "buff", 1).stat, "reducao");
   assert.equal(effect(toque, "buff", 1).durationMs, 8000);
@@ -401,7 +420,8 @@ test("Berserker: duas mãos, Fúria e o preço do Sem Escudo, Sem Medo", () => {
     },
   };
   const two = compileBuildV2(kit, build(FIRST, { tree }), { hands: 2 }, B);
-  near(two.damageMult, 1.1, "dano com duas mãos");
+  near(two.damageBonus, 0.1, "dano com duas mãos");
+  assert.equal(two.damageMult, 1);
   near(two.lifesteal, 0.03, "roubo de vida");
   near(two.mult.attackSpeed, 1.1, "velocidade de ataque");
   near(two.resource!.gainMult!, 1.25, "Fúria ganha");
@@ -420,7 +440,7 @@ test("Berserker: duas mãos, Fúria e o preço do Sem Escudo, Sem Medo", () => {
   });
   // Com arma de uma mão, o que é de duas mãos não entra.
   const one = compileBuildV2(kit, build(FIRST, { tree }), { hands: 1 }, B);
-  assert.equal(one.damageMult, 1);
+  assert.equal(one.damageBonus, 0);
   assert.equal(one.reach, 0);
   // O conteúdo não é tocado: a Fúria da ficha segue com o ganho da base.
   assert.equal(kit.resource!.gain.find((g) => g.on === "sofrido")!.value, 1);
@@ -477,9 +497,13 @@ test("Senhor da Guerra: os nós mexem no Grito e no Estandarte", () => {
     effect(g.banner, "buff", 0),
     effect(g.banner, "buff", 1),
   ];
-  near(imp.value, 0.12, "Ímpeto com o General");
+  near(imp.value, 0.08 * 1.5 * support(8), "Ímpeto com o General");
   assert.equal(imp.excludeCaster, true);
-  near(steal.value, 0.045, "Bandeira de Sangue com o General");
+  near(
+    steal.value,
+    0.03 * 1.5 * support(8),
+    "Bandeira de Sangue com o General",
+  );
   assert.ok(
     !g.grito.effects.some((e) => e.type === "buff" && e.target === "proprio"),
     "o Grito deixa de proteger o guerreiro",
@@ -587,7 +611,13 @@ test("a build antiga segue igual: o lutador de referência não ganha campo novo
     heroWith("espada", true),
     referenceSkills(CLS, ref.tier, ref.job, false),
   );
-  for (const k of ["resource", "talents", "hands", "damageMult"] as const)
+  for (const k of [
+    "resource",
+    "talents",
+    "hands",
+    "damageMult",
+    "damageBonus",
+  ] as const)
     assert.equal(f[k], undefined, k);
 });
 

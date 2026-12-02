@@ -508,7 +508,12 @@ export interface FighterInput {
   talents?: Talents;
   /** Mãos da arma: só para o efeito que pede arma de duas mãos (`requires`). */
   hands?: 1 | 2;
-  /** × em todo dano que o herói causa (nós de trilha: o preço da Fortaleza, o F do Berserker). */
+  /**
+   * + no dano que o herói causa, somado no balde dos aumentos dele (com o buff próprio de dano, o
+   * estado do recurso e os nós condicionais): os aumentos somam entre si, não multiplicam.
+   */
+  damageBonus?: number;
+  /** × em todo dano que o herói causa, fora do balde: é preço (a Fortaleza cobra −20%). */
   damageMult?: number;
   /**
    * As identidades de arma da Fase 2 do rework (D79), como a luta as lê. Vêm da família da arma e

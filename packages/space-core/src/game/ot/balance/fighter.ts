@@ -148,6 +148,9 @@ export function heroFighter(
     blockBonus: (c.trait.blockBonus ?? 0) + (patch?.blockBonus ?? 0),
     ...(patch?.resource ? { resource: patch.resource } : {}),
     ...(patch?.talents ? { talents: patch.talents } : {}),
+    ...(patch && patch.damageBonus > 0
+      ? { damageBonus: patch.damageBonus }
+      : {}),
     ...(patch && patch.damageMult !== 1
       ? { damageMult: patch.damageMult }
       : {}),

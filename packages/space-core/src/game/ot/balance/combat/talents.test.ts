@@ -988,3 +988,71 @@ test("efeito: o buff de penetração faz os golpes do herói ignorarem parte da 
   const perHit = damage(native) / hero(run([native])).autos;
   between(damage(native) - damage(buffed), 0, perHit, "um golpe de diferença");
 });
+
+test("dano: o buff próprio vale, e os aumentos do herói somam num balde só", () => {
+  // O buff sai no primeiro segundo e dura a luta toda; `poder` com valor zero é o controle.
+  const own = (value: number) =>
+    idle("tudo-ou-nada", {
+      cooldownMs: ONCE,
+      effects: [
+        {
+          type: "buff",
+          target: "proprio",
+          stat: value > 0 ? "dano" : "poder",
+          value,
+          durationMs: ONCE,
+        },
+      ],
+    });
+  const base = fighterOf("guerreiro", [own(0)]);
+  const buffed = fighterOf("guerreiro", [own(0.3)]);
+  const damage = (f: FighterInput) => hero(run([f])).damage;
+  // +30% em tudo o que vem depois do primeiro golpe básico (que sai antes do buff).
+  between(damage(buffed) / damage(base), 1.29, 1.3, "buff próprio de +30%");
+
+  // Estado do recurso (+10%), nó de duas mãos (+10%) e Sem Escudo, Sem Medo no teto (+40%): somam
+  // 60%, não 1,1 × 1,1 × 1,4. O preço (×0,8) fica fora do balde.
+  // Sem roubo de vida nem regeneração: a vida fica onde o teste a pôs.
+  const still: FighterInput = {
+    ...dry(base),
+    lifesteal: 0,
+    stats: { ...base.stats, hpRegenPct: 0 },
+  };
+  const stacked: FighterInput = {
+    ...withRes(still, {
+      start: 100,
+      states: [{ id: "enfurecido", min: 50, stat: "dano", value: 0.1 }],
+    }),
+    damageBonus: 0.1,
+    damageMult: 0.8,
+    talents: { missingHp: { perPct: 1, cap: 0.4 } },
+  };
+  const hurt = { carry: [startAt(base, 0.5)] };
+  const plain = hero(run([still], [foe()], hurt)).damage;
+  near(
+    hero(run([stacked], [foe()], hurt)).damage / plain,
+    (1 + 0.1 + 0.1 + 0.4) * 0.8,
+    1e-9,
+    "aumentos somados e o preço por fora",
+  );
+});
+
+test("Postura: o que passa da barra fica para a próxima, até metade dela", () => {
+  // 70 + 70 = 140 numa barra de 100: sobram 40 na barra seguinte (de 130).
+  const f = fighterOf("guerreiro", [skill("golpe", { impact: 70 })]);
+  const r = run([f], [foe({ posture: { max: 100 } })], { maxSeconds: 6 });
+  const pp = r.frames!.map((x) => x.pp![0]!);
+  assert.equal(r.breaks, 1);
+  near(
+    pp[pp.length - 1]!,
+    (40 / 130) * 100,
+    1,
+    "o que sobrou da primeira barra",
+  );
+  // Um golpe só que passa muito da barra não leva mais que metade da seguinte.
+  const huge = fighterOf("guerreiro", [skill("golpe", { impact: 1000 })]);
+  const one = run([huge], [foe({ posture: { max: 100 } })], { maxSeconds: 3 });
+  const last = one.frames!.map((x) => x.pp![0]!).pop()!;
+  assert.equal(one.breaks, 1);
+  near(last, 50, 1, "metade da barra nova");
+});

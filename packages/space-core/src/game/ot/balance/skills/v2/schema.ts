@@ -118,9 +118,9 @@ export type FighterStat =
   | "attackSpeed"
   | "block"
   | "lifesteal"
-  /** Todo dano causado × (1 + x); negativo é preço (Fortaleza). */
+  /** Todo dano causado × (1 + x), fora do balde dos aumentos: é preço (Fortaleza, −20%). */
   | "damage"
-  /** Dano causado × (1 + x) só com arma de duas mãos. */
+  /** + no balde dos aumentos de dano do herói (somam entre si), só com arma de duas mãos. */
   | "damage2h"
   | "impact";
 
