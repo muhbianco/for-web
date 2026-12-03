@@ -208,6 +208,7 @@ export function createMonsters(
         // D53: a Caçada solo tem o tempo dela (o da classe mais lenta no limite); sem aperto, o do config.
         atSeconds: o.edge?.cataclysmAt ?? mon.menorCataclysmAtSeconds,
         pct: mon.cataclysmPct,
+        growth: mon.cataclysmGrowthPct,
         everySeconds: mon.cataclysmEverySeconds,
       },
     };
@@ -299,6 +300,7 @@ export function createMonsters(
       cataclysm: {
         atSeconds: o.edge?.cataclysmAt ?? mon.cataclysmAtSeconds,
         pct: mon.cataclysmPct,
+        growth: mon.cataclysmGrowthPct,
         everySeconds: mon.cataclysmEverySeconds,
       },
       ...bandMechanics(m, o),

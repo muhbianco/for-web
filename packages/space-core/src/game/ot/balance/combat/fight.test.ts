@@ -129,6 +129,46 @@ test("Cataclismo: dano verdadeiro, 40% do HP máximo a cada 2 s, passa por cima 
   assert.ok(r.seconds <= 4.2, `morreu aos ${r.seconds} s`);
 });
 
+test("D89: o Cataclismo cresce a cada pulso e quem cura por cima dele cai no sétimo", () => {
+  // Cura a vida inteira a cada segundo: nenhum pulso fixo de 40% derruba.
+  const fullHeal: SkillDef = {
+    id: "cura-cheia",
+    name: "Cura cheia",
+    cooldownMs: 1000,
+    manaPct: 0,
+    condition: { kind: "sempre" },
+    effects: [{ type: "cura", target: "proprio", pctMaxHp: 100 }],
+  };
+  const cataclysm = { atSeconds: 0, pct: 0.4, everySeconds: 2 };
+  const fixo = run([bare("padre", [fullHeal])], [hitter(0, { cataclysm })], 60);
+  assert.equal(fixo.deaths, 0, "sem crescer, quem cura 100% por segundo não cai");
+  const cresce = run(
+    [bare("padre", [fullHeal])],
+    [hitter(0, { cataclysm: { ...cataclysm, growth: 0.1 } })],
+    60,
+    { record: true },
+  );
+  assert.equal(cresce.deaths, 1);
+  assert.equal(cresce.firstDeath?.cause, "cataclismo");
+  // 40, 50, 60, 70, 80, 90 e 100%: o sétimo pulso, 12 s depois do primeiro, tira a vida inteira.
+  const marks = cresce.frames!.flatMap((f) =>
+    f.e.flatMap((e) => (e.k === "cataclismo" ? [e.n] : [])),
+  );
+  assert.deepEqual(marks, [1, 2, 3, 4, 5, 6, 7]);
+  assert.ok(
+    cresce.firstDeath!.seconds >= 12 && cresce.firstDeath!.seconds <= 14.2,
+    `caiu aos ${cresce.firstDeath!.seconds} s`,
+  );
+  // O Cataclismo dos chefes do jogo cresce 10 pontos por pulso.
+  const mon = BALANCE.monsters;
+  for (const boss of [E.dungeonBoss(L, 4), E.huntBoss(L)])
+    assert.equal(boss.cataclysm?.growth, mon.cataclysmGrowthPct);
+  assert.ok(
+    Math.abs(mon.cataclysmPct + 6 * mon.cataclysmGrowthPct - 1) < 1e-9,
+    "o sétimo pulso tira a vida inteira",
+  );
+});
+
 test("escudo absorve antes do HP", () => {
   const shield: SkillDef = {
     id: "escudo",

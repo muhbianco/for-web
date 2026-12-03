@@ -346,7 +346,7 @@ export default function RunPanel(props: {
         <Buff
           data-kind="cataclismo"
           style={{ "--n": String(Math.min(10, st().cataclysm)) }}
-          title={t`Cataclismo: a cada pulso o chefe tira 40% da vida máxima de cada herói, até o fim.`}
+          title={t`Cataclismo: o primeiro pulso tira 40% da vida máxima de cada herói e cada pulso seguinte tira 10 pontos a mais, até ninguém ficar de pé.`}
         >
           ☠ {t`Cataclismo`} ×{st().cataclysm}
         </Buff>

@@ -632,10 +632,17 @@ export const BALANCE = {
      * e as medições mostram até onde os heróis chegam.
      */
     endgameGrowth: 1,
-    /** Cataclismo: 40% do HP máx. de cada herói a cada 2 s, dano verdadeiro. */
+    /**
+     * Cataclismo: dano verdadeiro em cada herói a cada 2 s, em fração do HP máx. O primeiro pulso tira
+     * 40% e cada pulso seguinte `cataclysmGrowthPct` a mais (D89, 03/12/2026, o dono: "corrida de uma
+     * hora? o boss não tem mais cataclisma?"): com 0,1 o sétimo pulso tira 100%, 12 s depois do
+     * primeiro, e ninguém cura por cima. Fixo em 40%, quem curava 20% da própria vida por segundo no
+     * equipamento do topo vivia dentro dele: o Padre vencia a Caçada 930 em 87 minutos, com 970 pulsos.
+     */
     cataclysmAtSeconds: 150,
     menorCataclysmAtSeconds: 120,
     cataclysmPct: 0.4,
+    cataclysmGrowthPct: 0.1,
     cataclysmEverySeconds: 2,
     /**
      * D41: o aperto do limite, por tipo de DG, sobre a vida e o golpe (lacaio, elite, chefe e pulso)

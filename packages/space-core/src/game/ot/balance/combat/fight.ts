@@ -414,6 +414,8 @@ interface Enemy {
   drainTimer: number;
   chargeTimer: number;
   finalTimer: number;
+  /** Quantos pulsos de Cataclismo este chefe já soltou (D89: cada um tira mais que o anterior). */
+  cataclysms: number;
   /** Já passou do limiar da fase 2. */
   inPhase: boolean;
   /** Rodízio de quem a mecânica escolhe no modo esperado. */
@@ -709,6 +711,7 @@ export function fight(
     drainTimer: input.manaDrain?.everySeconds ?? Infinity,
     chargeTimer: input.charge?.everySeconds ?? Infinity,
     finalTimer: 0,
+    cataclysms: 0,
     inPhase: false,
     pick: 0,
     debuffs: new Map(),
@@ -740,7 +743,6 @@ export function fight(
             dot: DotKind | null;
           }
         >(),
-        cataclysm: new Map<number, number>(),
         /** A linha do tempo (`opts.timeline`): os acontecimentos em ordem; null = desligada. */
         line: opts.timeline ? ([] as TimelineEvent[]) : null,
         /** O que é contínuo (tiques), somado no segundo para a linha do tempo. */
@@ -4907,21 +4909,20 @@ export function fight(
       }
     }
 
-    // Cataclismo: fração do HP máximo de cada herói, dano verdadeiro, a cada N s.
+    // Cataclismo: fração do HP máximo de cada herói, dano verdadeiro, a cada N s. D89: cada pulso tira
+    // `growth` a mais que o anterior (a marca na tela é a mesma conta), até ninguém ficar de pé.
     let wiped = false;
     for (const e of enemies) {
       const c = e.input.cataclysm;
       if (!e.alive || !c || t < c.atSeconds) continue;
       if (Math.trunc(t / DT) % Math.trunc(c.everySeconds / DT) !== 0) continue;
-      if (rec) {
-        const n = (rec.cataclysm.get(e.i) ?? 0) + 1;
-        rec.cataclysm.set(e.i, n);
-        emit({ k: "cataclismo", a: FOE_BASE + e.i, n });
-      }
+      const n = ++e.cataclysms;
+      if (rec) emit({ k: "cataclismo", a: FOE_BASE + e.i, n });
+      const pct = c.pct + (c.growth ?? 0) * (n - 1);
       for (const q of heroes) {
         if (!q.alive) continue;
-        q.taken += Math.max(0, Math.min(c.pct * maxHp(q), q.hp));
-        q.hp -= c.pct * maxHp(q);
+        q.taken += Math.max(0, Math.min(pct * maxHp(q), q.hp));
+        q.hp -= pct * maxHp(q);
         if (q.hp <= 0) die(q, "cataclismo");
       }
       if (!heroes.some((q) => q.alive)) wiped = true;

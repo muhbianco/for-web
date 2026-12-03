@@ -1334,8 +1334,16 @@ export interface EnemyInput {
   buster?: { everySeconds: number; mult: number };
   /** Pulso Sombrio: mágico, em todos. D71: `magic: false` é o Talho do chefe físico (DEF, esquiva e bloqueio). */
   pulse?: { everySeconds: number; raw: number; magic?: boolean };
-  /** Cataclismo: fração do HP máximo de cada herói, dano verdadeiro. */
-  cataclysm?: { atSeconds: number; pct: number; everySeconds: number };
+  /**
+   * Cataclismo: fração do HP máximo de cada herói, dano verdadeiro. `pct` é o primeiro pulso; cada
+   * pulso seguinte tira `growth` a mais (D89; sem o campo, todo pulso é igual).
+   */
+  cataclysm?: {
+    atSeconds: number;
+    pct: number;
+    everySeconds: number;
+    growth?: number;
+  };
   /**
    * Maldição (§12.3, desde o 40) e, desde a D71, o DoT do chefe em geral: a cada N s, `targets` não
    * tanques (ou o grupo todo) ganham um DoT por até `maxSeconds`, que a purificação tira.

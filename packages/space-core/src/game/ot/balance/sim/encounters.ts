@@ -287,6 +287,7 @@ export function createEncounters(
       cataclysm: {
         atSeconds: mon.cataclysmAtSeconds,
         pct: mon.cataclysmPct,
+        growth: mon.cataclysmGrowthPct,
         everySeconds: mon.cataclysmEverySeconds,
       },
     };
@@ -304,6 +305,7 @@ export function createEncounters(
       cataclysm: {
         atSeconds: mon.menorCataclysmAtSeconds,
         pct: mon.cataclysmPct,
+        growth: mon.cataclysmGrowthPct,
         everySeconds: mon.cataclysmEverySeconds,
       },
     };
