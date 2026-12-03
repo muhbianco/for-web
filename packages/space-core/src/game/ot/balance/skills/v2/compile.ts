@@ -53,10 +53,14 @@ interface AccV2 extends Acc {
   fields: SkillFields;
   /** A IA padrão trocada por uma bifurcação ou um nó. */
   ai: Condition[] | null;
+  /** A IA da ficha, para a troca de uma condição só. */
+  baseAi: Condition[];
   /** General: o bônus dos buffs de grupo, que deixam de valer para quem soltou. */
   selfless: number | null;
   /** Porta-Estandarte: o efeito cuja duração vira a recarga. */
   cooldownFrom: number | null;
+  /** O que os nós tiram do custo de mana (fração). */
+  manaCut: number;
 }
 
 function numberAt(o: Bag, path: string): number | null {
@@ -104,6 +108,19 @@ function applySkillMod(acc: AccV2, mod: SkillMod, ups: number): void {
           setPath(h as unknown as Bag, mod.field, v * (1 + mod.perUp * ups));
       }
       return;
+    case "ajusta": {
+      const e = acc.effects[mod.effect] as Bag | undefined;
+      if (e) Object.assign(e, structuredClone(mod.set));
+      return;
+    }
+    case "iaTroca":
+      acc.ai = (acc.ai ?? acc.baseAi).map((c) =>
+        c.kind === mod.from ? structuredClone(mod.to) : structuredClone(c),
+      );
+      return;
+    case "custo":
+      acc.manaCut += mod.pct * ups;
+      return;
     case "ia":
       acc.ai = structuredClone(mod.ai);
       return;
@@ -131,7 +148,9 @@ function applySkillMod(acc: AccV2, mod: SkillMod, ups: number): void {
  */
 function hasMainNumber(effects: Effect[], hooks: SkillHook[]): boolean {
   const main = (e: Effect) =>
-    ["dano", "dot", "cura", "hot", "escudo", "reviver"].includes(e.type);
+    ["dano", "dot", "cura", "hot", "escudo", "reviver", "anjo"].includes(
+      e.type,
+    );
   return (
     effects.some(main) ||
     hooks.some(
@@ -174,17 +193,22 @@ export function compileSkillV2(
     follow: new Map(),
     followValue: new Map(),
     ai: null,
+    baseAi: content.ai,
     fields: {
       ...(content.resourceCost ? { resourceCost: content.resourceCost } : {}),
       ...(content.resourceGain ? { resourceGain: content.resourceGain } : {}),
       ...(content.resourceSpend
         ? { resourceSpend: { ...content.resourceSpend } }
         : {}),
+      ...(content.resourceEmpower
+        ? { resourceEmpower: { ...content.resourceEmpower } }
+        : {}),
       ...(content.impact ? { impact: content.impact } : {}),
       ...(content.threatMult ? { threatMult: content.threatMult } : {}),
     },
     selfless: null,
     cooldownFrom: null,
+    manaCut: 0,
   };
   // O traço da classe diz quantas vezes o HoT dela acumula (druida: 2), como na build antiga.
   const traitStacks = CLASSES[content.cls].trait.hotStacks;
@@ -263,8 +287,11 @@ export function compileSkillV2(
     if (!acc.removed.has(i) && e.type === "devocao") e.pct *= support;
   });
 
-  let cooldownMs = Math.max(0, content.cooldownMs - acc.flatCutMs);
-  let baseCooldownMs = content.cooldownMs;
+  // A bifurcação pode trocar a recarga base (Purificar em Massa) e pôr conjuração (Cura Maior).
+  const baseCd = acc.fields.cooldownMs ?? content.cooldownMs;
+  const castMs = acc.fields.castMs ?? content.castMs;
+  let cooldownMs = Math.max(0, baseCd - acc.flatCutMs);
+  let baseCooldownMs = baseCd;
   if (acc.cooldownFrom !== null && !acc.removed.has(acc.cooldownFrom)) {
     const src = acc.effects[acc.cooldownFrom] as Bag | undefined;
     if (src && src.aura !== true && typeof src.durationMs === "number") {
@@ -286,15 +313,17 @@ export function compileSkillV2(
       content.manaPct *
       B.cfg.mana.costScale *
       (B.cfg.mana.classCost[content.cls] ?? 1) *
-      (1 + c.manaPerRank * (rank - 1)),
+      (1 + c.manaPerRank * (rank - 1)) *
+      Math.max(0, 1 - acc.manaCut),
     ...(f.threatMult ? { threatMult: f.threatMult } : {}),
-    ...(content.castMs ? { castMs: content.castMs } : {}),
+    ...(castMs ? { castMs } : {}),
     condition: opts.ai && opts.ai.length > 0 ? opts.ai : (acc.ai ?? content.ai),
     ...(pos(f.resourceCost) ? { resourceCost: f.resourceCost } : {}),
     ...(pos(f.resourceGain) ? { resourceGain: f.resourceGain } : {}),
     ...(f.resourceDump ? { resourceDump: f.resourceDump } : {}),
     ...(f.resourceSpend ? { resourceSpend: f.resourceSpend } : {}),
     ...(pos(f.resourceRefresh) ? { resourceRefresh: f.resourceRefresh } : {}),
+    ...(f.resourceEmpower ? { resourceEmpower: f.resourceEmpower } : {}),
     ...(f.charges && f.charges > 1 ? { charges: f.charges } : {}),
     ...(pos(f.impact) ? { impact: f.impact } : {}),
     ...(f.autoCast ? { autoCast: f.autoCast } : {}),
@@ -319,6 +348,8 @@ export interface FighterPatch {
   healBonus: number;
   holyBonus: number;
   shieldBonus: number;
+  /** + na resistência a efeitos (soma com a do afixo, até o teto). */
+  effectRes: number;
   /** × nos derivados. */
   mult: {
     hp: number;
@@ -328,6 +359,7 @@ export interface FighterPatch {
     mdef: number;
     atk: number;
     mp: number;
+    matk: number;
   };
   /** O golpe básico pega um segundo inimigo com esta fração (0 = não). */
   reach: number;
@@ -395,7 +427,11 @@ export function compileBuildV2(
     heal: 0,
     holy: 0,
     shield: 0,
+    matk: 0,
+    shieldTime: 0,
+    effectRes: 0,
   };
+  let conjure: Extract<TalentMod, { kind: "conjura" }> | null = null;
   let damageMult = 1;
   let lifesteal = 0;
   let blockBonus = 0;
@@ -486,10 +522,15 @@ export function compileBuildV2(
       case "semEscudo":
         noShield = true;
         break;
+      case "conjura":
+        conjure = mod;
+        break;
     }
   }
   const damageBonus = ctx.hands === 2 ? add.damage2h : 0;
   if (impact !== 0) talents.impact = (talents.impact ?? 0) + impact;
+  if (add.shieldTime !== 0)
+    talents.shieldTime = (talents.shieldTime ?? 0) + add.shieldTime;
 
   const skills: SkillDef[] = [];
   for (const id of hs.slots) {
@@ -513,6 +554,29 @@ export function compileBuildV2(
   // Cruzado: o bloqueio sem escudo leva junto o que as trilhas dão de bloqueio "com escudo".
   if (talents.oathNoShield) talents.oathNoShield += blockBonus;
 
+  // Ira Divina: a skill que sai no lugar é a do herói, com o rank, as bifurcações e os nós dele.
+  const swap = conjure as Extract<TalentMod, { kind: "conjura" }> | null;
+  const swapContent = swap
+    ? kit.skills.find((s) => s.id === swap.cast)
+    : undefined;
+  if (swap && swapContent)
+    talents.nthCast = {
+      skill: swap.skill,
+      every: swap.every,
+      cast: compileSkillV2(
+        swapContent,
+        {
+          rank: hs.ranks[swap.cast] ?? 1,
+          forks: hs.forks[swap.cast] ?? [],
+        },
+        {
+          nodeMods: skillMods.get(swap.cast) ?? [],
+          extra: extra[swap.cast] ?? [],
+        },
+        B,
+      ),
+    };
+
   return {
     skills,
     ...(resource ? { resource } : {}),
@@ -524,6 +588,7 @@ export function compileBuildV2(
     healBonus: add.heal,
     holyBonus: add.holy,
     shieldBonus: add.shield,
+    effectRes: add.effectRes,
     mult: {
       hp: 1 + add.hp,
       def: 1 + add.def,
@@ -532,6 +597,7 @@ export function compileBuildV2(
       mdef: 1 + add.mdef,
       atk: 1 + add.atk,
       mp: 1 + add.mp,
+      matk: 1 + add.matk,
     },
     reach,
     noShield,

@@ -89,7 +89,9 @@ export type BuffStat =
    */
   | "golpeSagrado"
   /** Cada golpe básico que acerta tem x de chance de dar 1 do recurso de classe (Cruzada). */
-  | "recursoGolpe";
+  | "recursoGolpe"
+  /** Dano recebido −x só para quem está abaixo de 30% da vida (Bênção do Mártir). */
+  | "reducaoFerido";
 
 /**
  * Estado: um efeito com nome que outra skill pode ler (GDD §6). Julgado (Paladino): quem pôs cura
@@ -190,6 +192,16 @@ export type Effect =
       pctMaxHp?: number;
       coefMatk?: number;
       durationMs: number;
+      /**
+       * Contra o golpe certeiro (o Golpe Pesado anunciado), cada ponto do escudo segura este tanto
+       * (Escudo Antecipado: 2).
+       */
+      heavyMult?: number;
+      /**
+       * Só no `alvo-do-chefe`: fora do aviso do Golpe Pesado, o escudo vai no aliado que a
+       * condição da IA escolheu, quando ela escolhe um (Palavra de Proteção).
+       */
+      follow?: boolean;
     }
   | { type: "escudoDeMana"; pct: number; durationMs: number }
   | {
@@ -265,7 +277,28 @@ export type Effect =
   /** Quem conjura perde esta fração da própria vida máxima; não mata (Sacrifício). */
   | { type: "sacrificio"; pctMaxHp: number }
   | { type: "cortaAmeaca"; pct: number }
-  | { type: "reviver"; hpPct: number }
+  | {
+      type: "reviver";
+      hpPct: number;
+      /** Quem volta ganha um escudo desta fração da própria vida por `shieldMs` (Volta Limpa). */
+      shieldPct?: number;
+      shieldMs?: number;
+      /** Quem volta tem as recargas zeradas (Segunda Chance). */
+      resetCooldowns?: boolean;
+    }
+  /**
+   * Anjo da Guarda: marca um aliado (o da condição da IA, ou o de menos vida) por `durationMs`; o
+   * golpe que o mataria nesse tempo o deixa com `hpPct` da vida e gasta a marca. O escudo e as
+   * recargas zeradas são os do reviver.
+   */
+  | {
+      type: "anjo";
+      hpPct: number;
+      durationMs: number;
+      shieldPct?: number;
+      shieldMs?: number;
+      resetCooldowns?: boolean;
+    }
   | {
       type: "purificar";
       target: "aliado" | "grupo";
@@ -274,6 +307,20 @@ export type Effect =
       everyMs?: number;
       durationMs?: number;
       chance?: number;
+      /**
+       * Com a condição "aliado amaldiçoado", a skill inteira vai no aliado que tem o efeito (entre
+       * eles, o de menos vida) e não no de menos vida do grupo (Purificar).
+       */
+      seek?: boolean;
+      /** Cada efeito tirado dá isto do recurso de classe a quem purificou (Luz que Limpa). */
+      resource?: number;
+      /** O purificado fica imune ao efeito que saiu por este tempo (Imunizar). */
+      immuneMs?: number;
+      /**
+       * Cada efeito tirado volta como dano sagrado por segundo no inimigo que o pôs (ou no alvo da
+       * vez, se ele já caiu), por `durationMs` (Devolver o Mal).
+       */
+      returns?: { coefPerSec: number; durationMs: number };
     }
   /**
    * Recurso de classe: soma `value` (o que passa do máximo se perde) e, com `durationMs`, segura
@@ -338,8 +385,11 @@ export type SkillHook =
     }
   /** Cada acerto tira x s da recarga das outras skills (Fluxo). */
   | { on: "fluxo"; seconds: number }
-  /** x do dano causado cura quem bateu (Luz Purificadora) ou o aliado com menos HP (Penitência). */
-  | { on: "danoCura"; pct: number; target: "proprio" | "menorHp" }
+  /**
+   * x do dano causado cura quem bateu (Luz Purificadora), o aliado com menos HP (Penitência) ou o
+   * grupo vivo, em partes iguais (Luz que Cura).
+   */
+  | { on: "danoCura"; pct: number; target: "proprio" | "menorHp" | "grupo" }
   /** Cada inimigo atingido cura x do HP máximo (Fôlego) e dá `resource` do recurso de classe. */
   | { on: "porInimigo"; healPctMaxHp: number; resource?: number }
   /** x da cura que sobra vira escudo no alvo (Luz Remanescente). */
@@ -436,6 +486,11 @@ export interface SkillDef {
    * Rápidas). Sem o bastante, vale a recarga normal.
    */
   resourceRefresh?: number;
+  /**
+   * Com `cost` ou mais do recurso, a skill o gasta, a cura e o escudo dela valem +`bonus` e ela
+   * sai fora da recarga global (a Graça do Padre). Sem o bastante, sai normal.
+   */
+  resourceEmpower?: { cost: number; bonus: number };
   /** Cargas: a skill guarda até N usos; cada um recarrega no tempo da recarga, um depois do outro. */
   charges?: number;
   /** Impacto na Postura do chefe. Sem Postura no inimigo, nada. */
@@ -456,7 +511,9 @@ export interface SkillDef {
  * vida máxima que o herói perde. No modo esperado o ganho entra na proporção da chance do evento.
  * `escudo`: um escudo que uma skill do herói pôs foi gasto inteiro absorvendo dano (nele ou num
  * aliado). Com `chance`, o evento dá `value` só nessa proporção, sempre em pontos inteiros (o Zelo
- * do Paladino: 20% de dar 1 de Fé por golpe básico).
+ * do Paladino: 20% de dar 1 de Fé por golpe básico). `cura`: a cura direta de uma skill do herói
+ * em que menos de `over` do valor passou da vida cheia (uma vez por skill lançada).
+ * `escudoPosto`: uma skill do herói pôs um escudo (uma vez por skill lançada).
  */
 export interface ResourceGain {
   on:
@@ -466,9 +523,13 @@ export interface ResourceGain {
     | "esquiva"
     | "lancar"
     | "sofrido"
-    | "escudo";
+    | "escudo"
+    | "cura"
+    | "escudoPosto";
   value: number;
   chance?: number;
+  /** Só em `cura`: a fração máxima da cura que pode sobrar (sem o campo, qualquer cura conta). */
+  over?: number;
 }
 
 /**
@@ -583,6 +644,71 @@ export interface Talents {
    * `hpPct` da vida (Ressurgir).
    */
   revive?: { cost: number; hpPct: number };
+  /**
+   * A cura direta de skill em quem está abaixo de `below` da vida deixa nele um escudo de `pct`
+   * do valor da cura por `seconds` (Amparo). Não substitui um escudo maior.
+   */
+  rescueShield?: { below: number; pct: number; seconds: number };
+  /**
+   * A cura num aliado que sai com o recurso cheio (`resourceEmpower`) repete esta fração no
+   * outro aliado com menos vida (Fluxo de Graça).
+   */
+  empowerSplash?: number;
+  /**
+   * A cura num aliado vai primeiro em quem fica com menos vida depois do golpe anunciado: o Golpe
+   * Pesado no alvo do chefe e o Pulso em todos, já com as defesas de cada um (Triagem).
+   */
+  triage?: boolean;
+  /**
+   * A cura direta de skill num aliado estende por estes segundos as curas contínuas que outros
+   * heróis puseram nele (Luz Compartilhada).
+   */
+  hotExtend?: number;
+  /**
+   * Uma vez por luta, com todos os heróis vivos abaixo de `below` da vida, cura cada um em `pct`
+   * da própria vida máxima, sem custo (Milagre).
+   */
+  miracle?: { below: number; pct: number };
+  /**
+   * O escudo de skill do herói que acaba sem ter sido gasto devolve esta fração da mana da skill,
+   * na proporção do que sobrou do escudo (Escudo Residual).
+   */
+  shieldRefund?: number;
+  /**
+   * Cada herói de quem a purificação do herói tira um efeito ganha um escudo de `coef` × MATQ por
+   * `seconds` (Véu de Luz). Não substitui um escudo maior.
+   */
+  purifyShield?: { coef: number; seconds: number };
+  /**
+   * No primeiro Golpe Pesado anunciado da luta, o alvo do chefe recebe um escudo de `coef` × MATQ
+   * por `seconds`, sem custo e sem a skill nos slots (Previdência).
+   */
+  foresight?: { coef: number; seconds: number };
+  /**
+   * A cura que outro herói faz em quem está sob um escudo deste herói renova a duração do escudo
+   * (Luz sobre Escudo).
+   */
+  shieldRenew?: boolean;
+  /**
+   * A cada Pulso (ou Talho) anunciado, o grupo vivo recebe um escudo de `coef` × MATQ por
+   * `seconds`; recarga própria de `cooldown` segundos (Barreira Divina). Não substitui um escudo
+   * maior e não conta para o recurso.
+   */
+  barrier?: { coef: number; seconds: number; cooldown: number };
+  /** +`per` de ATQ e MATQ por inimigo vivo com o estado, até `max` inimigos (Ardor). */
+  statePower?: { state: EnemyState; per: number; max: number };
+  /** O alvo com o estado posto por este herói sofre +x de dano sagrado de qualquer herói (Juízo Coletivo). */
+  stateHoly?: number;
+  /**
+   * `pct` do dano das skills do herói (não o do golpe básico) vira cura dividida entre os heróis
+   * vivos; o preço: as curas diretas dele valem −`healCut` (Flagelo).
+   */
+  scourge?: { pct: number; healCut: number };
+  /**
+   * Depois de `every` usos da skill `skill`, o uso seguinte dela sai como `cast`, sem custo de
+   * mana (Ira Divina: a cada 3 Luz Sagrada, a seguinte é um Castigo Divino).
+   */
+  nthCast?: { skill: string; every: number; cast: SkillDef };
 }
 
 /** Um herói na luta: os derivados já calculados, o kit na ordem de prioridade e as poções. */

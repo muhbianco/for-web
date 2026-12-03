@@ -67,6 +67,11 @@ export const escalaGancho = (
   perUp: number,
 ): SkillMod => ({ kind: "escalaGancho", on, field, perUp });
 export const ia = (...ai: Condition[]): SkillMod => ({ kind: "ia", ai });
+export const iaTroca = (from: Condition["kind"], to: Condition): SkillMod => ({
+  kind: "iaTroca",
+  from,
+  to,
+});
 export const ajustaGancho = (
   hook: number,
   set: Record<string, number | boolean>,
@@ -86,6 +91,11 @@ export const recargaDaDuracao = (effect: number): SkillMod => ({
   effect,
 });
 export const corte = (pct: number): SkillMod => ({ kind: "corte", pct });
+export const custo = (pct: number): SkillMod => ({ kind: "custo", pct });
+export const ajusta = (
+  effect: number,
+  set: Record<string, number | boolean | Record<string, number>>,
+): SkillMod => ({ kind: "ajusta", effect, set });
 
 // ------------------------------------------------------------------ no nó
 
@@ -127,3 +137,8 @@ export const alcance = (reach: number): TalentMod => ({
   reach,
 });
 export const SEM_ESCUDO: TalentMod = { kind: "semEscudo" };
+export const conjura = (
+  skill: string,
+  every: number,
+  cast: string,
+): TalentMod => ({ kind: "conjura", skill, every, cast });

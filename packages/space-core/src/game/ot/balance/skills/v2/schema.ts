@@ -33,6 +33,9 @@ export type SkillFields = Partial<
     | "impact"
     | "autoCast"
     | "threatMult"
+    | "castMs"
+    | "cooldownMs"
+    | "resourceEmpower"
   >
 >;
 
@@ -49,8 +52,14 @@ export type SkillFields = Partial<
  *   (Luz que Guarda: a mesma redução, de novo, contra magia);
  * - `ajustaGancho`: fixa campos de um gancho da base (o contra-golpe que atordoa);
  * - `escalaGancho`: × (1 + x por up) num campo dos ganchos de um tipo (Luz Constante);
+ * - `ajusta`: fixa campos do efeito da posição, seja ele qual for depois das trocas (o escudo de
+ *   quem volta vale no reviver e no Anjo da Guarda);
+ * - `custo`: −x por up no custo de mana da skill;
  * - `ia`: troca a IA padrão da skill (a Absolvição cura quem precisa em vez de esperar 3 de Fé);
- * - `skill`: fixa (`set`) ou soma (`add`) campos da skill (recurso, impacto, disparo sozinha);
+ * - `iaTroca`: troca só as condições de um tipo e deixa as outras como a base ou a bifurcação
+ *   anterior deixou (o Escudo Antecipado troca "em chefe" por "no aviso do chefe");
+ * - `skill`: fixa (`set`) ou soma (`add`) campos da skill (recurso, impacto, disparo sozinha, a
+ *   conjuração e a recarga base);
  * - `semProprio`: os buffs de grupo da skill valem `bonus` a mais e não valem para quem soltou; os
  *   buffs próprios somem (General);
  * - `recargaDaDuracao`: a recarga passa a ser a duração do efeito (Porta-Estandarte); com o efeito
@@ -73,7 +82,14 @@ export type SkillMod =
       set: Record<string, number | boolean>;
     }
   | { kind: "escalaGancho"; on: HookKind; field: FieldPath; perUp: number }
+  | {
+      kind: "ajusta";
+      effect: number;
+      set: Record<string, number | boolean | Record<string, number>>;
+    }
+  | { kind: "custo"; pct: number }
   | { kind: "ia"; ai: Condition[] }
+  | { kind: "iaTroca"; from: Condition["kind"]; to: Condition }
   | {
       kind: "skill";
       set?: SkillFields;
@@ -116,6 +132,8 @@ export interface SkillContentV2 extends Omit<SkillContent, "mechanics"> {
   resourceGain?: number;
   /** Gasto variável: gasta os pontos que o herói tem, até `max`, e vale por ponto (Julgamento). */
   resourceSpend?: { max: number };
+  /** Com o recurso cheio, a skill o gasta, vale mais e sai fora da recarga global (a Graça). */
+  resourceEmpower?: { cost: number; bonus: number };
   /**
    * Os buffs e debuffs da skill crescem com o rank na taxa de apoio mesmo quando um gancho dela tem
    * número principal (Ira Sagrada: o +20% sobe com o rank, com ou sem o Vingador).
@@ -149,7 +167,11 @@ export type FighterStat =
   /** + na cura causada, + no dano sagrado e + na potência dos escudos que o herói põe. */
   | "heal"
   | "holy"
-  | "shield";
+  | "shield"
+  /** MATQ; a duração dos escudos que o herói põe; a resistência a efeitos (soma com a do afixo). */
+  | "matk"
+  | "shieldTime"
+  | "effectRes";
 
 /**
  * O que um nó de trilha faz. Num nó fundamental os valores são por rank; nos outros, o valor inteiro.
@@ -161,7 +183,9 @@ export type FighterStat =
  * - `contraFamilia`: + de dano contra famílias de monstro;
  * - `skill`: aplica mods em skills da classe (por id);
  * - `alcance`: o golpe básico de duas mãos pega um segundo inimigo com esta fração (Golpes Largos);
- * - `semEscudo`: o escudo deixa de contar na luta (o preço do Sem Escudo, Sem Medo).
+ * - `semEscudo`: o escudo deixa de contar na luta (o preço do Sem Escudo, Sem Medo);
+ * - `conjura`: depois de `every` usos de `skill`, o uso seguinte sai como a skill `cast` do herói
+ *   (com o rank, as bifurcações e os nós dele), sem custo de mana (Ira Divina).
  */
 export type TalentMod =
   | { kind: "stat"; stat: FighterStat; value: number }
@@ -181,7 +205,8 @@ export type TalentMod =
   | { kind: "contraFamilia"; families: Family[]; value: number }
   | { kind: "skill"; skills: string[]; mods: SkillMod[] }
   | { kind: "alcance"; reach: number }
-  | { kind: "semEscudo" };
+  | { kind: "semEscudo" }
+  | { kind: "conjura"; skill: string; every: number; cast: string };
 
 export interface NodeDef {
   id: string;

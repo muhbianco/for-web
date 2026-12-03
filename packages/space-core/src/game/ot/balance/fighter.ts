@@ -107,6 +107,7 @@ function withTracks(d: HeroStats, patch: Patch | null): HeroStats {
       ? { atk: d.atk * m.atk, skillAtk: d.skillAtk * m.atk }
       : {}),
     ...(m.mp !== 1 ? { mp: Math.round(d.mp * m.mp) } : {}),
+    ...(m.matk !== 1 ? { matk: d.matk * m.matk } : {}),
   };
 }
 
@@ -210,7 +211,7 @@ export function heroFighter(
     : null;
   const effectRes = Math.min(
     B.cfg.items.effectResCap,
-    affixSum(hero, "effectResPct"),
+    affixSum(hero, "effectResPct") + (patch?.effectRes ?? 0),
   );
   return {
     cls: hero.cls,

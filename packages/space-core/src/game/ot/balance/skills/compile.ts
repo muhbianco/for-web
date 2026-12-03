@@ -66,6 +66,7 @@ export function scaleMain(e: Effect, m: number): void {
       if (e.coefMatk) e.coefMatk *= m;
       return;
     case "reviver":
+    case "anjo":
       e.hpPct *= m;
       return;
     case "devocao":
