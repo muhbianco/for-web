@@ -598,12 +598,12 @@ export interface SkillDef {
    */
   autoCast?: { hpBelow: number; cooldownMs: number };
   /**
-   * A primeira vez que a skill sai em cada sala. Com `ready`, a recarga (e as cargas) que vinha da
-   * sala anterior zera: a armadilha já está armada. `effects` entram depois dos efeitos da skill e
-   * `impact` soma ao impacto dela, só nessa primeira (Emboscada Perfeita); eles não crescem com o
-   * rank.
+   * A primeira vez que a skill sai em cada sala. Com `auto`, ela nasce armada: sai sozinha no
+   * começo da sala, sem custo de mana e fora da vez, e a recarga dela começa dali (a que vinha da
+   * sala anterior não conta). `effects` entram depois dos efeitos da skill e `impact` soma ao
+   * impacto dela, só nessa primeira (Emboscada Perfeita); eles não crescem com o rank.
    */
-  opener?: { ready?: boolean; effects?: Effect[]; impact?: number };
+  opener?: { auto?: boolean; effects?: Effect[]; impact?: number };
   effects: Effect[];
   hooks?: SkillHook[];
 }
@@ -898,14 +898,18 @@ export interface Talents {
     seconds: number;
     max: number;
   };
-  /** Depois de lançar uma skill, o próximo golpe básico sai na hora (Passo de Caça). */
-  swingReset?: boolean;
+  /**
+   * Depois de lançar uma skill, o que falta para o próximo golpe básico cai esta fração: com 1,
+   * ele sai na hora (Passo de Caça).
+   */
+  swingReset?: number;
   /**
    * Com o recurso cheio começa a rajada: cada golpe básico gasta 1/`shots` do teto do recurso, sai
    * em dobro e não enche o recurso; o segundo não gasta munição. Acaba quando o recurso não paga o
    * próximo golpe (Tempestade de Flechas). Com o recurso preso (`resHoldUntil`), a rajada não gasta.
+   * `pct` é quanto do dano de um golpe o segundo causa (1 se faltar).
    */
-  volley?: { shots: number };
+  volley?: { shots: number; pct?: number };
   /**
    * Na quebra da Postura, a janela de Vulnerável dura +`seconds` e cada herói vivo cura
    * `healPct` da própria vida por segundo enquanto ela dura (Fúria da Floresta).

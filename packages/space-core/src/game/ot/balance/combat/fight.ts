@@ -322,6 +322,8 @@ interface Hero {
   }[];
   /** As skills com `opener` que já saíram nesta luta. */
   opened: Set<string>;
+  /** Tem skill que nasce armada (`opener.auto`) e ela ainda não saiu nesta luta. */
+  arming: boolean;
   /** A rajada (`volley`) está correndo: os golpes básicos saem em dobro e gastam o recurso. */
   volleying: boolean;
   /** Até quando o herói não sofre golpes (Intervenção Divina). */
@@ -536,6 +538,7 @@ export function fight(
       ),
       vsBuffs: [],
       opened: new Set(),
+      arming: input.skills.some((s) => s.opener?.auto === true),
       volleying: false,
       immuneUntil: 0,
       intervened: opts.carry?.[i]?.intervened ?? false,
@@ -617,13 +620,6 @@ export function fight(
   /** Alguém pôs velocidade de ataque ou proteção contra a Investida: só então a luta consulta. */
   let hasteBuffs = false;
   let chargeGuards = false;
-  // A skill que já vem armada (`opener.ready`): a recarga que vinha da sala anterior zera.
-  for (const h of heroes)
-    for (const s of h.input.skills)
-      if (s.opener?.ready) {
-        h.cds.delete(s.id);
-        h.charges.delete(s.id);
-      }
   /** As Sementes plantadas (uma leva por vez). */
   let seeds: {
     by: Hero;
@@ -2043,13 +2039,15 @@ export function fight(
     e: Enemy,
     again = false,
     free = false,
+    scale = 1,
   ): void => {
     const ch = h.ch;
     const w = h.input.weapon;
     const tl = h.input.talents;
     const magic = ch.kind === "magic";
-    // Os nós do golpe básico (Chuva Constante; o preço do Um Tiro, Uma Morte) e a rajada.
-    const basic = 1 + (tl?.basic ?? 0);
+    // Os nós do golpe básico (Chuva Constante; o preço do Um Tiro, Uma Morte) e a rajada, que
+    // pode trazer o segundo golpe mais fraco (`scale`).
+    const basic = (1 + (tl?.basic ?? 0)) * scale;
     const volley =
       !again && tl?.volley ? volleyShot(h, tl.volley.shots) : false;
     const vs = h.vsBuffs.length > 0;
@@ -2101,7 +2099,8 @@ export function fight(
       const twice = (w?.doubleShot ?? 0) + (tl?.doubleShot ?? 0);
       if (volley || (twice > 0 && proc(h, "arma:cadencia", twice))) {
         const x = e.alive ? e : focus(h);
-        if (x) basicAttack(h, x, true, volley);
+        if (x)
+          basicAttack(h, x, true, volley, volley ? (tl?.volley?.pct ?? 1) : 1);
       }
     }
     if (r.landed && !magic) weaponStun(h, e);
@@ -2634,6 +2633,21 @@ export function fight(
       h.casts[s.id] = (h.casts[s.id] ?? 0) + 1;
       emit({ k: "lanca", a: who(h), s: s.id });
       resolve(h, s, undefined);
+    }
+  };
+
+  /**
+   * As skills que nascem armadas (`opener.auto`): no começo da sala saem sozinhas, sem custo de
+   * mana e fora da vez. A recarga (e as cargas) que vinha da sala anterior não conta: começa dali.
+   */
+  const fireOpeners = (h: Hero) => {
+    for (const s of h.input.skills) {
+      if (!s.opener?.auto || !h.alive || !focus(h)) continue;
+      h.cds.delete(s.id);
+      h.charges.delete(s.id);
+      const gcd = h.gcd;
+      doCast(h, s, undefined, 0);
+      h.gcd = gcd;
     }
   };
 
@@ -4175,8 +4189,9 @@ export function fight(
       h.cds.set(s.id, Math.min(...list));
     } else h.cds.set(s.id, t + cd);
     h.gcd = emp ? 0 : cfg.skills.gcdMs / 1000;
-    // Passo de Caça: depois de uma skill, o próximo golpe básico sai na hora.
-    if (h.input.talents?.swingReset) h.auto = Math.min(h.auto, 0);
+    // Passo de Caça: depois de uma skill, o que falta para o próximo golpe básico cai uma fração.
+    const sr = h.input.talents?.swingReset;
+    if (sr && h.auto > 0) h.auto *= 1 - Math.min(1, sr);
     // Ira Divina: depois de N usos, o uso seguinte sai como a outra skill, sem custo de mana.
     const nc = h.input.talents?.nthCast;
     let out = s;
@@ -4822,6 +4837,10 @@ export function fight(
         return true;
       });
 
+      if (h.arming) {
+        h.arming = false;
+        fireOpeners(h);
+      }
       h.gcd -= DT;
       if (h.gcd > 0 || h.casting) continue;
       for (const s of h.input.skills) {

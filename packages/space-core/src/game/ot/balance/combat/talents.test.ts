@@ -4043,25 +4043,45 @@ test("buff: Olho do Predador — o buff com `vsState` só conta contra o alvo co
   assert.ok(skillDamage(marked) > skillDamage(plain) * 1.1);
 });
 
-test("skill: `opener` — a primeira vez na sala vem armada, com os efeitos e o impacto a mais", () => {
-  // Pronta: a recarga (e as cargas) que vinha da sala anterior zera.
+test("skill: `opener` — a que nasce armada sai sozinha no começo da sala; os efeitos e o impacto a mais, só na primeira", () => {
   const trap = (extra: Partial<SkillDef> = {}) =>
-    skill("armadilha", { cooldownMs: 20000, ...extra });
-  const casts = (s: SkillDef, carry: Partial<HeroCarry>) => {
-    const f = fighterOf("cacador", [s]);
+    skill("armadilha", { cooldownMs: 20000, manaPct: 0.2, ...extra });
+  const out = (
+    s: SkillDef,
+    seconds: number,
+    carry: Partial<HeroCarry> = {},
+  ) => {
+    const f = fighterOf("cacador", [s, skill("tiro")]);
     return hero(
       run([f], [foe()], {
-        maxSeconds: 10,
+        maxSeconds: seconds,
         carry: [{ ...startAt(f, 1), ...carry }],
       }),
-    ).casts.armadilha;
+    );
   };
+  const auto = { opener: { auto: true } };
+  // A recarga (e as cargas) que vinha da sala anterior não conta: a armada sai, e a recarga dela
+  // começa dali.
   const late = { cooldowns: { armadilha: 15 } };
-  assert.equal(casts(trap(), late), undefined);
-  assert.equal(casts(trap({ opener: { ready: true } }), late), 1);
+  assert.equal(out(trap(), 10, late).casts.armadilha, undefined);
+  assert.equal(out(trap(auto), 10, late).casts.armadilha, 1);
   const spent = { ...late, charges: { armadilha: [15, 15] } };
-  assert.equal(casts(trap({ charges: 2 }), spent), undefined);
-  assert.equal(casts(trap({ charges: 2, opener: { ready: true } }), spent), 2);
+  assert.equal(out(trap({ charges: 2 }), 10, spent).casts.armadilha, undefined);
+  assert.equal(
+    out(trap({ charges: 2, ...auto }), 10, spent).casts.armadilha,
+    2,
+  );
+  // Sem custo de mana e fora da vez: a outra skill sai no mesmo instante.
+  const plain = out(trap(), 0.5);
+  const armed = out(trap(auto), 0.5);
+  assert.deepEqual(plain.casts, { armadilha: 1 });
+  assert.deepEqual(armed.casts, { armadilha: 1, tiro: 1 });
+  assert.ok(plain.carry.mp < armed.carry.mp, "a armada não gasta mana");
+  // Uma vez por sala: depois da primeira, a skill segue a recarga dela.
+  assert.equal(
+    out(trap(auto), 45).casts.armadilha,
+    out(trap(), 45).casts.armadilha,
+  );
 
   // Os efeitos e o impacto a mais entram só na primeira. A recarga é longa de propósito: a janela
   // de Vulnerável da quebra fecha antes do segundo uso.
@@ -4202,7 +4222,7 @@ test("talento: Sangue na Trilha — o golpe básico deixa o alvo com o estado Sa
   );
 });
 
-test("talento: Passo de Caça — depois de uma skill, o próximo golpe básico sai na hora", () => {
+test("talento: Passo de Caça — depois de uma skill, o próximo golpe básico sai mais cedo", () => {
   // De besta: sem a Cadência do arco, cada tiro é um golpe do relógio.
   const f = fighterOf(
     "cacador",
@@ -4210,11 +4230,18 @@ test("talento: Passo de Caça — depois de uma skill, o próximo golpe básico 
     "besta",
   );
   const base = hero(run([f]));
-  const quick = hero(run([withTalents(f, { swingReset: true })]));
+  // Com 1, o golpe sai na hora.
+  const quick = hero(run([withTalents(f, { swingReset: 1 })]));
   assert.equal(quick.casts.passo, base.casts.passo);
   assert.ok(quick.autos > base.autos, `${quick.autos} contra ${base.autos}`);
   // No máximo um golpe a mais por skill lançada.
   assert.ok(quick.autos <= base.autos + quick.casts.passo!);
+  // Com uma fração, corta só essa parte da espera: fica entre os dois.
+  const part = hero(run([withTalents(f, { swingReset: 0.5 })]));
+  assert.ok(
+    part.autos > base.autos && part.autos < quick.autos,
+    `${base.autos} < ${part.autos} < ${quick.autos}`,
+  );
 });
 
 test("talento: Tempestade de Flechas — com o recurso cheio, os golpes básicos saem em dobro e gastam o recurso", () => {
@@ -4233,6 +4260,18 @@ test("talento: Tempestade de Flechas — com o recurso cheio, os golpes básicos
     once.autos / base.autos,
     1e-6,
     "dano",
+  );
+
+  // Com `pct`, o segundo golpe de cada um causa só essa parte do dano de um golpe.
+  const weak = hero(
+    run([withTalents(full, { volley: { shots: 5, pct: 0.4 } })]),
+  );
+  assert.equal(weak.autos, once.autos);
+  near(
+    (weak.autoDamage - base.autoDamage) / (once.autoDamage - base.autoDamage),
+    0.4,
+    1e-6,
+    "o segundo golpe mais fraco",
   );
 
   // Com o ganho por golpe, ela volta: enche, gasta em dobro, enche de novo. O golpe da rajada não
