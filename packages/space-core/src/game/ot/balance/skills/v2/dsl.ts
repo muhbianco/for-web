@@ -4,7 +4,9 @@ import type {
   Effect,
   Family,
   ResourceGain,
+  School,
   SkillDef,
+  StreakExtra,
   Talents,
 } from "../../combat/types.ts";
 import type {
@@ -50,7 +52,14 @@ export const escala = (
   effects: number[] | "todos",
   field: string,
   perUp: number,
-): SkillMod => ({ kind: "escala", effects, field, perUp });
+  only?: Effect["type"],
+): SkillMod => ({
+  kind: "escala",
+  effects,
+  field,
+  perUp,
+  ...(only ? { only } : {}),
+});
 export const junto = (
   effect: number,
   add: Effect,
@@ -146,3 +155,24 @@ export const conjura = (
   every: number,
   cast: string,
 ): TalentMod => ({ kind: "conjura", skill, every, cast });
+export const soma = (set: Talents): TalentMod => ({ kind: "soma", set });
+export const semEscola = (...schools: School[]): TalentMod => ({
+  kind: "semEscola",
+  schools,
+});
+export const conjuraEscola = (
+  school: School,
+  every: number,
+  cast: string,
+  posture?: number,
+): TalentMod => ({
+  kind: "conjuraEscola",
+  school,
+  every,
+  cast,
+  ...(posture !== undefined ? { posture } : {}),
+});
+export const sequencia = (streak: {
+  free?: boolean;
+  extras?: Partial<Record<School, StreakExtra>>;
+}): TalentMod => ({ kind: "recurso", streak });

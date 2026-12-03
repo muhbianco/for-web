@@ -5,7 +5,9 @@ import type {
   Family,
   ResourceGain,
   ResourceInput,
+  School,
   SkillDef,
+  StreakExtra,
   Talents,
 } from "../../combat/types.ts";
 import type { ClassId, FamilyId } from "../../content.ts";
@@ -36,6 +38,8 @@ export type SkillFields = Partial<
     | "castMs"
     | "cooldownMs"
     | "resourceEmpower"
+    | "school"
+    | "vulnerable"
   >
 >;
 
@@ -46,7 +50,8 @@ export type SkillFields = Partial<
  *
  * - `troca`: o efeito da posição passa a ser outro (Hasteado, Muralha Viva, Ciclone);
  * - `remove`: os efeitos somem (Golpe Brutal não provoca);
- * - `escala`: × (1 + x por up) num campo dos efeitos (a duração dos gritos);
+ * - `escala`: × (1 + x por up) num campo dos efeitos (a duração dos gritos); com `only`, só nos
+ *   efeitos desse tipo (a duração de Queimando);
  * - `junto`: acrescenta um efeito que dura o que o efeito da posição durar, aura inclusive
  *   (as Bandeiras seguem o Estandarte); com `value`, o valor dele é o do efeito seguido × isso
  *   (Luz que Guarda: a mesma redução, de novo, contra magia);
@@ -74,6 +79,7 @@ export type SkillMod =
       effects: number[] | "todos";
       field: FieldPath;
       perUp: number;
+      only?: Effect["type"];
     }
   | { kind: "junto"; effect: number; add: Effect; value?: number }
   | {
@@ -141,6 +147,8 @@ export interface SkillContentV2 extends Omit<SkillContent, "mechanics"> {
   supportRank?: boolean;
   /** Impacto na Postura do chefe (provisório até a Fase 4 dar o tamanho das barras). */
   impact?: number;
+  /** A escola da skill (fogo, gelo, arcano): a sequência do recurso e os nós por escola leem. */
+  school?: School;
   /** A assinatura de grupo da classe e a categoria dela. */
   signature?: SignatureCategory;
   /** Bifurcação I (rank 4) e II (rank 8). */
@@ -192,7 +200,15 @@ export type FighterStat =
  * - `semEscudo`: o escudo deixa de contar na luta (o preço do Sem Escudo, Sem Medo);
  * - `conjura`: depois de `every` usos de `skill`, o uso seguinte sai como a skill `cast` do herói
  *   (com o rank, as bifurcações e os nós dele), sem custo de mana (Ira Divina);
- * - `semSkill`: estas skills não saem na luta, mesmo num slot (o preço do Ancião).
+ * - `semSkill`: estas skills não saem na luta, mesmo num slot (o preço do Ancião);
+ * - `soma`: soma os números de `Talents` (o campo que já existe cresce; num nó fundamental, por
+ *   rank): as regras que a luta lê e que têm tamanho (+ por escola, + em área, ± no Véu);
+ * - `semEscola`: as skills que saem compiladas com uma destas escolas não vão para a luta, mesmo
+ *   num slot (os preços do Inverno Eterno e da Mente em Chamas);
+ * - `conjuraEscola`: a cada `every` skills da escola, a skill `cast` do herói (com o rank, as
+ *   bifurcações e os nós dele) sai de graça e tira `posture` da barra de Postura (Era do Gelo).
+ *
+ * No `recurso`, `streak` mexe na sequência (`ResourceInput.streak`): `free` e os extras por escola.
  */
 export type TalentMod =
   | { kind: "stat"; stat: FighterStat; value: number }
@@ -208,13 +224,26 @@ export type TalentMod =
         hands?: 1 | 2;
       };
       state?: { id: string; min: number; stat: BuffStat; value: number };
+      streak?: {
+        free?: boolean;
+        extras?: Partial<Record<School, StreakExtra>>;
+      };
     }
   | { kind: "contraFamilia"; families: Family[]; value: number }
   | { kind: "skill"; skills: string[]; mods: SkillMod[] }
   | { kind: "alcance"; reach: number }
   | { kind: "semEscudo" }
   | { kind: "conjura"; skill: string; every: number; cast: string }
-  | { kind: "semSkill"; skills: string[] };
+  | { kind: "semSkill"; skills: string[] }
+  | { kind: "soma"; set: Talents }
+  | { kind: "semEscola"; schools: School[] }
+  | {
+      kind: "conjuraEscola";
+      school: School;
+      every: number;
+      cast: string;
+      posture?: number;
+    };
 
 export interface NodeDef {
   id: string;

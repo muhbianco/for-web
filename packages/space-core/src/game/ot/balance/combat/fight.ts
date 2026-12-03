@@ -11,6 +11,7 @@ import type {
   Effect,
   Element,
   EnemyInput,
+  EnemyScope,
   EnemyState,
   FighterInput,
   FightEvent,
@@ -22,8 +23,11 @@ import type {
   KillEvent,
   MechanicEvent,
   ResourceGain,
+  School,
   SkillDef,
   SkillHook,
+  StreakExtra,
+  Talents,
   Targeting,
   TimelineBody,
   TimelineEvent,
@@ -107,6 +111,11 @@ interface Dot {
   leech?: number;
   /** O teto de camadas com que foi posto, quando passa de 1: o que a Praga Viva respeita ao pular. */
   cap?: number;
+  /**
+   * O que o DoT causa ao acabar num inimigo vivo: `coef` × o ataque de quem pôs, com os
+   * multiplicadores da skill na hora em que ela saiu (Zero Absoluto).
+   */
+  end?: { coef: number; mult: number; element: Element; state?: EnemyState };
 }
 
 /** Uma cura contínua num herói. */
@@ -256,6 +265,10 @@ interface Hero {
     spent: number;
     refund: number;
     src?: string;
+    /** A fração do golpe no aliado com menos vida que sai desta mana (Escudo Prismático). */
+    ally?: number;
+    /** No fim, a mana gasta × isto vira dano em todos os inimigos (Implosão). */
+    burst?: number;
   } | null;
   /** D66 Devoção: quem protege este herói (parte do dano dos monstros vai para ele). */
   devotion: {
@@ -330,6 +343,18 @@ interface Hero {
   barrierAt: number;
   /** Quantas vezes a skill do `nthCast` saiu desde a última troca (Ira Divina). */
   nthCount: number;
+  /**
+   * A sequência do recurso (`streak`): a escola da última skill com escola. A conta é o `res`.
+   * `schoolCount`: as skills da escola do `schoolCast` desde a última que saiu de graça.
+   */
+  school: School | null;
+  schoolCount: number;
+  /** + no dano da skill em andamento (a Sobrecarregada, a Singularidade), enquanto ela resolve. */
+  castBonus: number;
+  /** A escola da skill Sobrecarregada em andamento: o extra dela entra quando a skill resolve. */
+  surge: School | null;
+  /** Quantas vezes cada skill já resolveu nesta luta (o gancho `bonus` `repetido`). */
+  repeats: Map<string, number>;
   damage: number;
   autoDamage: number;
   healed: number;
@@ -532,6 +557,11 @@ export function fight(
       foresightUsed: false,
       barrierAt: 0,
       nthCount: 0,
+      school: null,
+      schoolCount: 0,
+      castBonus: 0,
+      surge: null,
+      repeats: new Map(),
       thorns: null,
       bank: 0,
       bankBy: null,
@@ -600,6 +630,20 @@ export function fight(
   /** Alguém pôs velocidade de ataque ou proteção contra a Investida: só então a luta consulta. */
   let hasteBuffs = false;
   let chargeGuards = false;
+  /** Os nós do Mago que a luta consulta em lugares quentes: só quem os tem entra na conta. */
+  const chillers = heroes.filter((h) => h.input.talents?.stateWeak);
+  const conductors = heroes.filter((h) => h.input.talents?.castMana);
+  /** Alguma skill fica pronta na quebra da Postura (`vulnerable.ready`). */
+  const breakReady = heroes.some((h) =>
+    h.input.skills.some((s) => s.vulnerable?.ready),
+  );
+  /**
+   * Alguém pôs o buff que barateia as skills, o que solta a escola da sequência, ou o escudo de
+   * mana que cobre um aliado: só então a luta consulta.
+   */
+  let manaEases = false;
+  let freeSchools = false;
+  let manaLends = false;
   /** As Sementes plantadas (uma leva por vez). */
   let seeds: {
     by: Hero;
@@ -940,6 +984,15 @@ export function fight(
           s: q.manaShield.src ?? "escudo-de-mana",
           k: "mana",
           t: left(q.manaShield.until),
+        });
+      // A sequência do recurso (a Sintonia): a escola e quantas seguidas já saíram.
+      if (q.school && q.res > 0 && q.input.resource?.streak)
+        push(out, {
+          s: q.school,
+          k: "buff",
+          st: "escola",
+          t: 999,
+          n: Math.round(q.res),
         });
       if (q.ward && q.ward.until > now)
         push(out, {
@@ -1521,6 +1574,11 @@ export function fight(
     skill?: boolean;
     /** Somado ao ataque antes dos multiplicadores (a DEF do escudo no Golpe de Escudo). */
     flat?: number;
+    /**
+     * A magia crita com esta fração da chance de crítico do herói (Mente Afiada). Sem o campo,
+     * magia não crita.
+     */
+    magicCrit?: number;
   }
 
   /**
@@ -1571,9 +1629,11 @@ export function fight(
     const magic = element === "magico";
     const base = ((o.skill ? best : magic ? ch.matk : ch.atk) + flat) * power;
     const mon = B.monsterStats(arch, m);
+    // Magia não crita; com a Mente Afiada, a da escola crita com parte da chance do herói.
+    const share = magic ? (o.magicCrit ?? 0) : 1;
     let c =
-      (o.canCrit ?? true) && !magic
-        ? B.critChance(ch.critRating, mon.critRes, o.critFlat ?? 0)
+      (o.canCrit ?? true) && share > 0
+        ? B.critChance(ch.critRating, mon.critRes, o.critFlat ?? 0) * share
         : 0;
     if (o.forceCrit && !magic) c = 1;
     const critMult = cfg.crit.multiplier + (o.critMult ?? 0);
@@ -1706,6 +1766,10 @@ export function fight(
       )
         inc += tl.vsFamilies.value;
       if (tl.vsState && hasState(e, tl.vsState.state)) inc += tl.vsState.value;
+      // Reserva de Poder: mais dano quanto mais mana acima do limiar.
+      if (tl.manaPower)
+        inc +=
+          tl.manaPower.per * Math.max(0, h.mp / h.ch.mp - tl.manaPower.above);
     }
     mult *= 1 + inc;
     amount *= mult * (1 + B.levelDiffMod(h.ch.level - e.input.level));
@@ -1861,6 +1925,12 @@ export function fight(
     if (e.input.charge && e.chargeTimer <= w)
       e.chargeTimer = e.input.charge.everySeconds;
     e.warned.clear();
+    // Impacto Certo: a skill que espera a janela fica pronta na quebra.
+    if (breakReady)
+      for (const q of heroes)
+        if (q.alive)
+          for (const s of q.input.skills)
+            if (s.vulnerable?.ready) q.cds.delete(s.id);
     for (const q of heroes) {
       const tl = q.input.talents;
       if (!tl || !q.alive) continue;
@@ -1910,7 +1980,7 @@ export function fight(
   /** O especial do machado (§9.2): × no dano de um efeito que cai na sala inteira. */
   const areaMult = (h: Hero, targets: Targeting | undefined): number =>
     targets === "area" || targets === "outros"
-      ? 1 + (h.input.areaBonus ?? 0)
+      ? 1 + (h.input.areaBonus ?? 0) + (h.input.talents?.areaBonus ?? 0)
       : 1;
 
   /**
@@ -2053,6 +2123,15 @@ export function fight(
     const th = h.thorns;
     if (th && th.guard > 0 && th.until > t && th.by.alive) m *= 1 - th.guard;
     for (const b of active(e.debuffs, "danoCausado")) m *= 1 - b.value;
+    // Geada: o inimigo com o estado causa menos.
+    if (chillers.length > 0 && tracksStates)
+      for (const p of chillers) {
+        const sw = p.input.talents!.stateWeak!;
+        if (p.alive && hasState(e, sw.state)) {
+          m *= 1 - sw.value;
+          break;
+        }
+      }
     for (const b of active(
       partyBuffs,
       magic ? "reducaoMagica" : "reducaoFisica",
@@ -2283,6 +2362,24 @@ export function fight(
       }
       if (blocked) blockedNow = true;
     }
+    // Armadura de Gelo: o golpe básico físico que acerta deixa quem bateu no estado, e lento.
+    const ss = tl?.struckState;
+    if (
+      ss &&
+      !magic &&
+      !o.dot &&
+      !o.devoted &&
+      !o.certeiro &&
+      foeSource === "golpe" &&
+      e.alive
+    )
+      chill(
+        h,
+        e,
+        ss.state,
+        ss.seconds,
+        isBoss(e) && !tl?.slowBoss ? ss.bossSlow : ss.slow,
+      );
     const red = magic
       ? B.magicReduction(ch.mdef, m)
       : B.heroPhysicalReduction(ch.def, m);
@@ -2319,21 +2416,37 @@ export function fight(
     // A mana paga parte do golpe: o Escudo de Mana (skill, sem piso) ou o Véu de Mana (traço do
     // mago, D76, só com a mana acima do piso). Com os dois vale o maior, não a soma.
     const veil = h.input.manaGuard;
+    // Os nós mexem na fração do Véu, para cima e para baixo; ela não desce de zero.
+    const veilPct = veil ? Math.max(0, veil.pct + (tl?.veil ?? 0)) : 0;
     const shieldPct =
       h.manaShield && h.manaShield.until > t ? h.manaShield.pct : 0;
-    if (h.manaShield && shieldPct > 0 && shieldPct >= (veil?.pct ?? 0)) {
+    if (h.manaShield && shieldPct > 0 && shieldPct >= veilPct) {
       const take = Math.min(d * shieldPct, h.mp);
       h.mp -= take;
       h.manaShield.spent += take;
       d -= take;
-    } else if (veil && veil.pct > 0) {
+    } else if (veil && veilPct > 0) {
       const take = Math.min(
-        d * veil.pct,
+        d * veilPct,
         Math.max(0, h.mp - veil.floor * ch.mp),
       );
       h.mp -= take;
       d -= take;
     }
+    // Escudo Prismático: parte do golpe no aliado com menos vida sai da mana de quem tem o escudo.
+    if (manaLends && d > 0)
+      for (const p of heroes) {
+        const ms = p.manaShield;
+        if (p === h || !p.alive || !ms || !ms.ally || ms.until <= t) continue;
+        let low: Hero | null = null;
+        for (const q of heroes)
+          if (q !== p && q.alive && (!low || ratio(q) < ratio(low))) low = q;
+        if (low !== h) continue;
+        const take = Math.min(d * ms.ally, p.mp);
+        p.mp -= take;
+        ms.spent += take;
+        d -= take;
+      }
     if (h.shield > 0 && h.shieldUntil > t) {
       // Escudo Antecipado: contra o golpe certeiro, cada ponto do escudo segura mais.
       const k = o.certeiro && h.shieldHeavy > 1 ? h.shieldHeavy : 1;
@@ -2412,6 +2525,10 @@ export function fight(
     if (h.hp <= 0 && h.alive) {
       if (h.ward && wardSaves(h)) return;
       if (!h.cheatedDeath && tryCheatDeath(h)) return;
+      if (!h.cheatedDeath && tl?.rebirth) {
+        rebirth(h, tl.rebirth);
+        return;
+      }
       die(h, o.dot ? "mecanica" : "golpe");
       return;
     }
@@ -2435,6 +2552,27 @@ export function fight(
     if (h.hp < 1) h.hp = 1;
     blessBack(w.by, h, w, w.src);
     return true;
+  };
+
+  /**
+   * Fênix: uma vez por corrida, o golpe que mataria vira uma explosão em todos os inimigos e o
+   * herói fica de pé com parte da vida e da mana.
+   */
+  const rebirth = (h: Hero, rb: NonNullable<Talents["rebirth"]>): void => {
+    h.cheatedDeath = true;
+    h.hp = Math.max(1, rb.hpPct * maxHp(h));
+    h.mp = Math.max(h.mp, rb.mpPct * h.ch.mp);
+    const was = source;
+    source = "fenix";
+    for (const x of aliveEnemies()) {
+      const y = heroHit(h, x, rb.coef * pmOf(h), "magico", {
+        canCrit: false,
+        sure: true,
+        skill: true,
+      });
+      deal(h, x, y.value);
+    }
+    source = was;
   };
 
   /**
@@ -2914,7 +3052,9 @@ export function fight(
     e: Enemy | null,
     healTarget?: Hero,
   ): number => {
-    let b = h.dumpBonus;
+    let b = h.dumpBonus + h.castBonus;
+    // Os nós por escola: + no dano das skills da escola.
+    if (s.school) b += h.input.talents?.school?.[s.school] ?? 0;
     for (const hook of s.hooks ?? []) {
       if (hook.on !== "bonus") continue;
       switch (hook.when) {
@@ -2948,6 +3088,11 @@ export function fight(
         case "estado":
           if (e && hook.state && hasState(e, hook.state)) b += hook.value;
           break;
+        case "repetido":
+          b +=
+            hook.value *
+            Math.min(hook.max ?? Infinity, h.repeats.get(s.id) ?? 0);
+          break;
       }
     }
     return b;
@@ -2978,9 +3123,14 @@ export function fight(
     // Cadeia: o alvo e mais `hops` saltos, perdendo `falloff` a cada salto.
     const start = e ? alive.indexOf(e) : 0;
     const order = [...alive.slice(start), ...alive.slice(0, start)];
-    return order
+    const list = order
       .slice(0, tg.hops + 1)
       .map((x, k) => ({ x, scale: Math.pow(1 - tg.falloff, k) }));
+    // Sobretensão: sem inimigo para um salto, parte dele volta ao alvo principal.
+    if (eff.back && list.length > 0)
+      for (let k = list.length; k <= tg.hops; k++)
+        list[0]!.scale += eff.back * Math.pow(1 - tg.falloff, k);
+    return list;
   };
 
   const pickRandomEnemy = (): Enemy | null => {
@@ -3024,6 +3174,9 @@ export function fight(
         eff.targets === "primeiro");
     const bolt = single ? 1 + (h.input.weapon?.singleShot ?? 0) : 1;
     const channel = channelMult(h, s);
+    // Mente Afiada: a magia da escola crita com parte da chance do herói.
+    const sharp = h.input.talents?.schoolCrit;
+    const magicCrit = sharp && s.school === sharp.school ? sharp.pct : 0;
     const shieldFlat = eff.shieldAtk
       ? eff.shieldAtk * (h.input.shieldDef ?? 0)
       : 0;
@@ -3073,6 +3226,7 @@ export function fight(
             forceCrit,
             skill: true,
             flat: p.element === "fisico" ? shieldFlat : 0,
+            ...(magicCrit > 0 ? { magicCrit } : {}),
           });
           d += r.value * n * (p.element === "fisico" ? bolt : 1);
           landed ||= r.landed;
@@ -3129,6 +3283,12 @@ export function fight(
 
   /** Ganchos de acerto: procs (Seta Dupla, Julgamento, Clarão, Espinheiro) e Fluxo. */
   const onHit = (h: Hero, s: SkillDef, x: Enemy) => {
+    // Combustível: o acerto de uma skill da escola renova os DoTs do tipo que o herói tem no alvo.
+    const fd = h.input.talents?.feedDots;
+    if (fd && s.school === fd.school)
+      for (const d of h.dots)
+        if (d.enemy === x.i && d.kind === fd.kind && d.until > t)
+          d.until = t + d.dur;
     for (const hook of s.hooks ?? []) {
       if (hook.on === "fluxo") {
         for (const [id, until] of h.cds)
@@ -3160,6 +3320,19 @@ export function fight(
     if (target === "proprio") return [h];
     const a = ally ?? lowest(Infinity);
     return a ? [a] : [];
+  };
+
+  /** Os inimigos de um efeito: o alvo; a sala; ou a sala até `max`, o alvo primeiro. */
+  const scoped = (
+    targets: EnemyScope | undefined,
+    max: number | undefined,
+    e: Enemy | null,
+  ): Enemy[] => {
+    if (targets !== "area") return e ? [e] : [];
+    const alive = aliveEnemies();
+    if (max === undefined) return alive;
+    const at = e ? Math.max(0, alive.indexOf(e)) : 0;
+    return [...alive.slice(at), ...alive.slice(0, at)].slice(0, max);
   };
 
   const applyEffect = (
@@ -3207,10 +3380,11 @@ export function fight(
             skill: true,
           }).value;
           if (eff.poison) per *= 1 + (h.input.poisonBonus ?? 0);
-          per *=
+          const cast =
             (1 + skillBonus(h, s, x)) *
             areaMult(h, eff.targets) *
             channelMult(h, s);
+          per *= cast;
           // Os nós do druida: + no dano contínuo; o Veneno Verde.
           if (h.input.dotBonus) per *= 1 + h.input.dotBonus;
           if (green) per *= 1 + green.bonus;
@@ -3239,7 +3413,22 @@ export function fight(
             ...(s.threatMult ? { threatMult: s.threatMult } : {}),
             ...(leech > 0 ? { leech } : {}),
             ...(cap > 1 ? { cap } : {}),
+            ...(eff.end
+              ? {
+                  end: {
+                    coef: eff.end.coef,
+                    mult: cast,
+                    element: eff.element,
+                    ...(eff.end.state ? { state: eff.end.state } : {}),
+                  },
+                }
+              : {}),
           });
+          // Ignição: parte do total do DoT sai na hora, como dano contínuo.
+          if (eff.upfront)
+            deal(h, x, per * (eff.durationMs / 1000) * eff.upfront, {
+              dot: eff.poison || green ? "veneno" : (eff.kind ?? "dot"),
+            });
         }
         return;
       }
@@ -3497,7 +3686,10 @@ export function fight(
           spent: 0,
           refund: ret && ret.on === "manaVolta" ? ret.pct : 0,
           src: s.id,
+          ...(eff.ally ? { ally: eff.ally } : {}),
+          ...(eff.burst ? { burst: eff.burst } : {}),
         };
+        if (eff.ally) manaLends = true;
         return;
       }
       case "buff": {
@@ -3533,6 +3725,8 @@ export function fight(
           if (eff.stat === "reducaoFerido") woundGuards = true;
           if (eff.stat === "velocidadeAtaque") hasteBuffs = true;
           if (eff.stat === "reducaoInvestida") chargeGuards = true;
+          if (eff.stat === "custoMana") manaEases = true;
+          if (eff.stat === "escolaLivre") freeSchools = true;
           if (eff.stat === "hpMaxPct")
             for (const q of eff.target === "grupo" ? aliveHeroes() : [one])
               q.hp += q.ch.hp * eff.value;
@@ -3558,9 +3752,13 @@ export function fight(
         return;
       }
       case "debuff": {
-        const targets = eff.targets === "area" ? aliveEnemies() : e ? [e] : [];
+        const targets = scoped(eff.targets, eff.max, e);
+        // Inverno Eterno: a lentidão de quem tem o nó vale inteira no chefe.
+        const whole =
+          eff.stat === "velocidade" && h.input.talents?.slowBoss === true;
         for (const x of targets) {
-          const value = isBoss(x) ? (eff.bossValue ?? eff.value) : eff.value;
+          const value =
+            isBoss(x) && !whole ? (eff.bossValue ?? eff.value) : eff.value;
           if (value <= 0) continue;
           // No mesmo grupo vale o mais forte (a Exposição de duas classes não soma nem se atropela).
           const cur = eff.group ? x.debuffs.get(eff.group) : undefined;
@@ -3656,7 +3854,7 @@ export function fight(
       }
       case "estado": {
         if (!ctx.landed) return;
-        const targets = eff.targets === "area" ? aliveEnemies() : e ? [e] : [];
+        const targets = scoped(eff.targets, eff.max, e);
         for (const x of targets)
           mark_(h, x, eff.state, eff.durationMs / 1000, eff.healPct ?? 0);
         return;
@@ -3795,6 +3993,125 @@ export function fight(
     tracksStates = true;
   };
 
+  /**
+   * Põe o estado com a lentidão dele, no grupo de debuff que tem o nome do estado (Armadura de
+   * Gelo). A lentidão mais forte que já está no alvo fica.
+   */
+  const chill = (
+    h: Hero,
+    x: Enemy,
+    state: EnemyState,
+    seconds: number,
+    slow: number,
+  ) => {
+    mark_(h, x, state, seconds, 0);
+    if (slow <= 0) return;
+    const cur = x.debuffs.get(state);
+    if (cur && cur.until > t && cur.value > slow) return;
+    x.debuffs.set(state, {
+      stat: "velocidade",
+      value: slow,
+      until: t + seconds,
+      src: state,
+      by: who(h),
+    });
+  };
+
+  /** Zero Absoluto: o DoT que acaba num inimigo vivo (com o estado, quando pede) causa o golpe do fim. */
+  const dotEnd = (h: Hero, x: Dot): void => {
+    const e = enemies[x.enemy];
+    const end = x.end;
+    if (!end || !e || !e.alive) return;
+    if (end.state && !hasState(e, end.state)) return;
+    const was = source;
+    source = x.key.split(":")[0]!;
+    const y = heroHit(h, e, end.coef * pmOf(h), end.element, {
+      canCrit: false,
+      sure: true,
+      skill: true,
+    });
+    deal(h, e, y.value * end.mult);
+    source = was;
+  };
+
+  /** Os inimigos que a skill atinge: os do primeiro golpe dela; no DoT de área, a sala. */
+  const reached = (s: SkillDef, e: Enemy | null): Enemy[] => {
+    for (const eff of s.effects) {
+      if (eff.type === "dano") return damageTargets(eff, e).map((y) => y.x);
+      if (eff.type === "dot" && eff.targets === "area") return aliveEnemies();
+    }
+    return e ? [e] : [];
+  };
+
+  /** Sintonia: a conta da sequência se o herói lançar agora uma skill desta escola. */
+  const streakNext = (h: Hero, school: School): number =>
+    h.school === school || (freeSchools && buffOf(h, "escolaLivre") > 0)
+      ? h.res + 1
+      : 1;
+
+  /** O extra da escola na skill Sobrecarregada (`ResourceInput.streak.extras`). */
+  const surgeExtra = (
+    h: Hero,
+    s: SkillDef,
+    e: Enemy | null,
+    ex: StreakExtra,
+  ): void => {
+    if (ex.manaPct) h.mp = Math.min(h.ch.mp, h.mp + ex.manaPct * h.ch.mp);
+    if (ex.stunMs) for (const x of reached(s, e)) stun(x, ex.stunMs);
+    if (ex.impact && e) addImpact(h, e, ex.impact);
+    if (ex.spread && e) {
+      const others = aliveEnemies().filter((x) => x !== e);
+      for (const d of [...h.dots]) {
+        if (d.enemy !== e.i || d.kind !== ex.spread || d.until <= t) continue;
+        for (const x of others)
+          if (
+            !h.dots.some(
+              (y) => y.key === d.key && y.enemy === x.i && y.until > t,
+            )
+          )
+            h.dots.push({ ...d, enemy: x.i, nextPulse: t + 1 });
+      }
+    }
+  };
+
+  /**
+   * Uma skill que sai de graça e fora da vez (Era do Gelo): sem custo e sem recarga, e sem mexer
+   * no que a skill em andamento guardou. `posture`: a fração da barra de Postura que ela tira.
+   */
+  const freeCast = (h: Hero, s: SkillDef, posture: number): void => {
+    if (!h.alive) return;
+    const keep = {
+      bonus: h.castBonus,
+      surge: h.surge,
+      dump: h.dumpBonus,
+      points: h.spendPoints,
+      wide: h.spendWide,
+      empower: h.empower,
+    };
+    h.castBonus = 0;
+    h.surge = null;
+    h.dumpBonus = 0;
+    h.spendPoints = 0;
+    h.spendWide = false;
+    h.empower = 0;
+    h.casts[s.id] = (h.casts[s.id] ?? 0) + 1;
+    emit({ k: "lanca", a: who(h), s: s.id });
+    resolve(h, s, undefined);
+    const e = focus(h);
+    if (posture > 0 && e)
+      addImpact(
+        h,
+        e,
+        (posture * e.postureMax) / (1 + (h.input.talents?.impact ?? 0)),
+      );
+    h.castBonus = keep.bonus;
+    h.surge = keep.surge;
+    h.dumpBonus = keep.dump;
+    h.spendPoints = keep.points;
+    h.spendWide = keep.wide;
+    h.empower = keep.empower;
+  };
+
   /** Tira até `count` efeitos negativos do herói e devolve os que saíram. */
   const purge = (q: Hero, count: number): HeroDebuff[] => {
     const out: HeroDebuff[] = [];
@@ -3911,10 +4228,19 @@ export function fight(
       for (const x of wide ? aliveEnemies() : e ? [e] : [])
         addImpact(h, x, s.impact);
     }
+    // Sintonia: o extra da escola da skill Sobrecarregada.
+    if (h.surge) {
+      const ex = h.input.resource?.streak?.extras?.[h.surge];
+      if (ex) surgeExtra(h, s, e, ex);
+    }
+    if (s.hooks?.some((k) => k.on === "bonus" && k.when === "repetido"))
+      h.repeats.set(s.id, (h.repeats.get(s.id) ?? 0) + 1);
     h.dumpBonus = 0;
     h.spendPoints = 0;
     h.spendWide = false;
     h.empower = 0;
+    h.castBonus = 0;
+    h.surge = null;
     h.blockedSince.delete(s.id);
   };
 
@@ -3925,8 +4251,34 @@ export function fight(
     ally: Hero | undefined,
     cost: number,
   ) => {
+    // Singularidade: com a mana cheia, a skill de escola e recarga longa gasta mais e sai mais forte.
+    const of = h.input.talents?.overflow;
+    const flood =
+      of !== undefined &&
+      s.school !== undefined &&
+      (s.baseCooldownMs ?? s.cooldownMs) >= of.minCooldownMs &&
+      h.mp + 1e-9 >= of.above * h.ch.mp;
     h.mp -= cost;
     h.castCost = cost;
+    h.castBonus = 0;
+    h.surge = null;
+    if (of && flood) {
+      h.mp = Math.max(0, h.mp - of.spend * h.ch.mp);
+      h.castBonus += of.bonus;
+    }
+    // Sintonia: a sequência da mesma escola; a que completa a conta sai Sobrecarregada.
+    const st = h.input.resource?.streak;
+    if (st && s.school) {
+      const n = streakNext(h, s.school);
+      h.school = s.school;
+      h.resGained += 1;
+      if (n >= st.at) {
+        h.res = 0;
+        h.resSpent += st.at;
+        h.castBonus += st.bonus;
+        h.surge = s.school;
+      } else h.res = n;
+    }
     for (const hook of s.hooks ?? [])
       if (hook.on === "semCusto" && proc(h, `${s.id}:semCusto`, hook.chance))
         h.mp += cost;
@@ -4009,13 +4361,33 @@ export function fight(
         out = nc.cast;
       } else h.nthCount++;
     }
+    // Impacto Certo: em alvo Vulnerável a skill sai sem conjuração.
+    const instant =
+      out.vulnerable?.instant === true && (focus(h)?.vulnerableUntil ?? 0) > t;
+    const castMs = instant ? 0 : (out.castMs ?? 0);
     h.casts[out.id] = (h.casts[out.id] ?? 0) + 1;
     emit({ k: "lanca", a: who(h), s: out.id });
-    if (out.castMs && rec?.line && rec.line.length > 0)
-      rec.line[rec.line.length - 1]!.c = Math.round(out.castMs / 100);
-    if (out.castMs)
-      h.casting = { skill: out, until: t + out.castMs / 1000, ally };
+    if (castMs && rec?.line && rec.line.length > 0)
+      rec.line[rec.line.length - 1]!.c = Math.round(castMs / 100);
+    if (castMs) h.casting = { skill: out, until: t + castMs / 1000, ally };
     else resolve(h, out, ally);
+    // Condutor Vivo: a skill de recarga longa de um aliado devolve mana a quem mantém o buff de grupo.
+    if (conductors.length > 0) {
+      const long = s.baseCooldownMs ?? s.cooldownMs;
+      for (const p of conductors) {
+        const cm = p.input.talents!.castMana!;
+        if (p === h || !p.alive || long < cm.minCooldownMs) continue;
+        const b = partyBuffs.get(cm.group);
+        if (b && b.until > t && b.by === p.i)
+          p.mp = Math.min(p.ch.mp, p.mp + cm.pct * p.ch.mp);
+      }
+    }
+    // Era do Gelo: a cada tantas skills da escola, a outra skill sai de graça.
+    const sc = h.input.talents?.schoolCast;
+    if (sc && s.school === sc.school && ++h.schoolCount >= sc.every) {
+      h.schoolCount = 0;
+      freeCast(h, sc.cast, sc.posture ?? 0);
+    }
   };
 
   /** A skill tem o que fazer? (HoT que já acumulou o máximo em todos; ninguém para reviver.) */
@@ -4445,13 +4817,30 @@ export function fight(
             ),
           );
       h.mp = Math.min(ch.mp, h.mp + regen * DT);
+      // Calor: cada inimigo vivo com um DoT do tipo, deste herói, devolve mana.
+      const dm = h.input.talents?.dotMana;
+      if (dm) {
+        const lit = new Set<number>();
+        for (const d of h.dots)
+          if (d.kind === dm.kind && d.until > t && enemies[d.enemy]?.alive)
+            lit.add(d.enemy);
+        if (lit.size > 0)
+          h.mp = Math.min(ch.mp, h.mp + lit.size * dm.pct * ch.mp * DT);
+      }
       // A regeneração da VIT (27/11/2026) soma com a dos buffs.
       const hpRegen = buffOf(h, "regenVidaPct") + (ch.hpRegenPct ?? 0);
       if (hpRegen > 0) heal(h, maxHp(h) * hpRegen * DT, null);
 
       if (h.manaShield && h.manaShield.until <= t) {
-        h.mp = Math.min(ch.mp, h.mp + h.manaShield.spent * h.manaShield.refund);
+        const ms = h.manaShield;
+        h.mp = Math.min(ch.mp, h.mp + ms.spent * ms.refund);
         h.manaShield = null;
+        // Implosão: a mana que o escudo gastou volta como dano em todos os inimigos.
+        if (ms.burst && ms.spent > 0) {
+          source = ms.src ?? "escudo-de-mana";
+          for (const x of aliveEnemies()) deal(h, x, ms.spent * ms.burst);
+          source = "auto";
+        }
       }
 
       const sown: Hot[] = [];
@@ -4615,7 +5004,11 @@ export function fight(
       }
 
       h.dots = h.dots.filter((x) => {
-        if (x.until <= t) return false;
+        if (x.until <= t) {
+          // O `until` zerado é o DoT que a Praga Viva tirou do lugar: não acabou, não dispara.
+          if (x.end && x.until > 0) dotEnd(h, x);
+          return false;
+        }
         const e = enemies[x.enemy];
         if (e && e.alive) {
           source = x.key.split(":")[0]!;
@@ -4655,7 +5048,18 @@ export function fight(
         if (!quick && (h.cds.get(s.id) ?? 0) > t) continue;
         // Estações: cada cura contínua do herói de pé barateia as skills dele.
         const ease = h.input.talents?.hotMana;
-        const full = s.manaPct * ch.manaBase * intCut(h);
+        // Economia: a Sobrecarregada não gasta mana. Mente Clara: o buff que barateia as skills.
+        const st = h.input.resource?.streak;
+        const free =
+          st?.free === true &&
+          s.school !== undefined &&
+          streakNext(h, s.school) >= st.at;
+        const full = free
+          ? 0
+          : s.manaPct *
+            ch.manaBase *
+            intCut(h) *
+            (manaEases ? Math.max(0, 1 - buffOf(h, "custoMana")) : 1);
         const cost = ease
           ? full * Math.max(0, 1 - ease * Math.min(10, ownHots(h)))
           : full;

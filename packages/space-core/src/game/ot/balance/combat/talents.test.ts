@@ -3877,3 +3877,889 @@ test("IA: a Colheita não gasta a recarga num efeito que já está acabando", ()
   assert.equal(go(3), 1);
   assert.equal(go(5), undefined);
 });
+
+// ------------------------------------------------------------------ Fase 3, peça 9: o que a ficha do Mago pede
+
+type Sch = NonNullable<SkillDef["school"]>;
+type Streak = NonNullable<ResourceInput["streak"]>;
+/** Uma magia: dano mágico de alvo único, com escola (ou sem). */
+const spell = (
+  id: string,
+  school?: Sch,
+  extra: Partial<SkillDef> = {},
+): SkillDef =>
+  skill(id, {
+    ...(school ? { school } : {}),
+    effects: [{ type: "dano", parts: [{ element: "magico", coef: 1 }] }],
+    ...extra,
+  });
+/** O mago com a sequência do recurso ligada (a Sintonia): a terceira seguida sai com +40%. */
+const tuned = (f: FighterInput, streak: Partial<Streak> = {}): FighterInput =>
+  withRes(f, {
+    id: "sintonia",
+    max: 3,
+    carryPct: 0,
+    streak: { at: 3, bonus: 0.4, ...streak },
+  });
+/** O mago de referência no cajado, sem poções. */
+const mage = (skills: SkillDef[] = []): FighterInput =>
+  calm(fighterOf("mago", skills));
+/** A luta começa com esta fração da mana (sem poções), para a regeneração não bater no teto. */
+const manaAt = (f: FighterInput, pct: number): HeroCarry => ({
+  ...startAt(f, 1),
+  mp: f.stats.mp * pct,
+});
+const endMp = (r: Run, i = 0) => hero(r, i).carry.mp;
+const burn = (ms: number, extra: Partial<Extract<Fx, { type: "dot" }>> = {}) =>
+  ({
+    type: "dot",
+    element: "magico",
+    coefPerSec: 0.2,
+    durationMs: ms,
+    kind: "queimadura",
+    ...extra,
+  }) satisfies Fx;
+const frozen = (
+  ms: number,
+  extra: Partial<Extract<Fx, { type: "estado" }>> = {},
+): Fx => ({ type: "estado", state: "gelado", durationMs: ms, ...extra });
+
+test("sequência: a terceira skill seguida da mesma escola sai mais forte; outra escola recomeça e a skill sem escola não mexe", () => {
+  const bolt = spell("seta", "arcano");
+  const plain = run([mage([bolt])]);
+  const r = run([tuned(mage([bolt]))]);
+  const n = hero(r).casts.seta!;
+  assert.ok(n >= 9, "a magia sai muitas vezes");
+  near(
+    skillDamage(r) / skillDamage(plain),
+    (n + 0.4 * Math.floor(n / 3)) / n,
+    1e-9,
+    "uma em cada três com +40%",
+  );
+  // A conta aparece no recurso: 1, 2 e volta a zero na Sobrecarregada.
+  const seen = new Set(r.frames!.map((x) => x.r![0]!));
+  assert.deepEqual([...seen].sort(), [0, 1, 2]);
+  // Duas escolas alternadas nunca completam três.
+  const mixed = [spell("seta", "arcano"), spell("brasa", "fogo")];
+  assert.equal(
+    hero(run([tuned(mage(mixed))])).damage,
+    hero(run([mage(mixed)])).damage,
+  );
+  // A skill sem escola no meio não quebra a sequência.
+  const paused = [spell("seta", "arcano"), idle("pausa")];
+  const p = run([tuned(mage(paused))]);
+  const k = hero(p).casts.seta!;
+  assert.ok(hero(p).casts.pausa! >= 9);
+  near(
+    skillDamage(p) / skillDamage(run([mage(paused)])),
+    (k + 0.4 * Math.floor(k / 3)) / k,
+    1e-9,
+    "a pausa não zera a conta",
+  );
+});
+
+test("sequência: o bônus vale no dano contínuo da skill Sobrecarregada", () => {
+  // Três aplicações de 5 s, uma depois da outra: a terceira queima com +40%.
+  const fire = skill("brasa", {
+    school: "fogo",
+    cooldownMs: 5000,
+    baseCooldownMs: 2500,
+    effects: [burn(5000)],
+  });
+  const go = (f: FighterInput) =>
+    eventSum(run([f], [foe()], { maxSeconds: 15 }), "brasa");
+  const flat = (f: FighterInput): FighterInput => ({
+    ...f,
+    stats: { ...f.stats, cooldownCut: 0 },
+  });
+  near(
+    go(tuned(flat(mage([fire])))) / go(flat(mage([fire]))),
+    (5 + 5 + 5 * 1.4) / 15,
+    0.01,
+    "a terceira queimadura com +40%",
+  );
+});
+
+test("sequência: o extra de cada escola (mana de volta, lacaio atordoado, impacto, o DoT que se espalha)", () => {
+  // Arcano: devolve mana.
+  const bolt = spell("seta", "arcano");
+  const a = mage([bolt]);
+  const mp = (f: FighterInput) =>
+    endMp(run([f], [foe()], { maxSeconds: 20, carry: [manaAt(f, 0.5)] }));
+  const back = run(
+    [tuned(a, { extras: { arcano: { manaPct: 0.05 } } })],
+    [foe()],
+    {
+      maxSeconds: 20,
+      carry: [manaAt(a, 0.5)],
+    },
+  );
+  near(
+    endMp(back) - mp(tuned(a)),
+    Math.floor(hero(back).casts.seta! / 3) * 0.05 * a.stats.mp,
+    1e-6,
+    "5% da mana por Sobrecarregada",
+  );
+  // Gelo: atordoa o lacaio atingido e bate na Postura do alvo.
+  const lance = spell("lanca", "gelo");
+  const ice = (extras: Streak["extras"]) =>
+    tuned(mage([lance]), extras ? { extras } : {});
+  const cold = run([ice({ gelo: { stunMs: 1000 } })], [minion()]);
+  assert.ok(statusOn(cold, "x", 0, "atordoado") >= 5, "o lacaio congela");
+  assert.equal(
+    statusOn(run([ice(undefined)], [minion()]), "x", 0, "atordoado"),
+    0,
+  );
+  const boss = [foe({ posture: { max: 30 } })];
+  assert.ok(run([ice({ gelo: { impact: 10 } })], boss).breaks! >= 2);
+  assert.equal(run([ice(undefined)], boss).breaks, 0);
+  // Fogo: a queimadura do alvo passa para os outros inimigos.
+  const ball = skill("bola", {
+    school: "fogo",
+    effects: [
+      { type: "dano", parts: [{ element: "magico", coef: 1 }] },
+      burn(4000),
+    ],
+  });
+  const two = [minion(), minion()];
+  const fire = (extras: Streak["extras"]) =>
+    run([tuned(mage([ball]), extras ? { extras } : {})], two);
+  assert.equal(eventSum(fire(undefined), "bola", 0, FOE_BASE + 1), 0);
+  assert.ok(
+    eventSum(
+      fire({ fogo: { spread: "queimadura" } }),
+      "bola",
+      0,
+      FOE_BASE + 1,
+    ) > 0,
+    "o segundo lacaio queima",
+  );
+});
+
+test("sequência: com `free`, a skill Sobrecarregada não gasta mana", () => {
+  const bolt = spell("seta", "arcano", { manaPct: 0.05 });
+  const f = mage([bolt]);
+  const rest = mage();
+  const go = (x: FighterInput) =>
+    run([x], [foe()], { maxSeconds: 20, carry: [manaAt(x, 0.5)] });
+  // O que a mana andou sem lançar nada (só a regeneração) é a base das duas contas.
+  const base = endMp(go(rest));
+  const paid = go(tuned(f));
+  const free = go(tuned(f, { free: true }));
+  const n = hero(paid).casts.seta!;
+  assert.equal(hero(free).casts.seta, n);
+  near(
+    (base - endMp(free)) / (base - endMp(paid)),
+    (n - Math.floor(n / 3)) / n,
+    1e-9,
+    "uma em cada três sai de graça",
+  );
+});
+
+test("buff: `escolaLivre` — enquanto vale, toda skill com escola continua a sequência", () => {
+  const open = idle("ressonancia", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "buff",
+        target: "proprio",
+        stat: "escolaLivre",
+        value: 1,
+        durationMs: 600000,
+      },
+    ],
+  });
+  const mixed = [spell("seta", "arcano"), spell("brasa", "fogo")];
+  const plain = run([
+    mage([idle("ressonancia", { cooldownMs: ONCE }), ...mixed]),
+  ]);
+  const r = run([tuned(mage([open, ...mixed]))]);
+  const n = hero(r).casts.seta! + hero(r).casts.brasa!;
+  near(
+    skillDamage(r) / skillDamage(plain),
+    (n + 0.4 * Math.floor(n / 3)) / n,
+    1e-9,
+    "as duas escolas contam juntas",
+  );
+});
+
+test("buff: `custoMana` — as skills de quem tem o buff custam menos mana", () => {
+  const clear = (value: number) =>
+    idle("convergencia", {
+      cooldownMs: ONCE,
+      effects: [
+        {
+          type: "buff",
+          target: "grupo",
+          stat: "custoMana",
+          value,
+          durationMs: 600000,
+        },
+      ],
+    });
+  const b = mage([spell("seta", "arcano", { manaPct: 0.05 })]);
+  const go = (value: number, second: FighterInput) => {
+    const a = mage([clear(value)]);
+    return run([a, second], [foe()], {
+      maxSeconds: 20,
+      carry: [manaAt(a, 0.5), manaAt(second, 0.5)],
+    });
+  };
+  const base = endMp(go(0, mage()), 1);
+  near(
+    (base - endMp(go(0.4, b), 1)) / (base - endMp(go(0, b), 1)),
+    0.6,
+    1e-9,
+    "40% a menos",
+  );
+});
+
+test("efeito: `estado.max` e `debuff.max` — o estado Gelado e a lentidão pegam até N inimigos, o alvo primeiro", () => {
+  const lance = skill("lanca", {
+    school: "gelo",
+    effects: [
+      { type: "dano", parts: [{ element: "magico", coef: 1 }], jumps: 2 },
+      frozen(5000, { targets: "area", max: 3 }),
+      {
+        type: "debuff",
+        stat: "velocidade",
+        value: 0.2,
+        durationMs: 5000,
+        targets: "area",
+        max: 3,
+        group: "gelado",
+      },
+    ],
+  });
+  const r = run([mage([lance])], [minion(), minion(), minion(), minion()], {
+    maxSeconds: 10,
+  });
+  for (const i of [0, 1, 2]) {
+    assert.ok(statusOn(r, "x", i, "gelado") >= 9, `o ${i} fica Gelado`);
+    assert.ok(statusOn(r, "x", i, "lanca") >= 9, `o ${i} fica lento`);
+  }
+  assert.equal(statusOn(r, "x", 3, "gelado"), 0);
+  assert.equal(statusOn(r, "x", 3, "lanca"), 0);
+  // O gancho que cobra o estado lê o Gelado como lê o Julgado.
+  const shatter = (hooks: SkillDef["hooks"]) =>
+    skillDamage(
+      run([
+        mage([
+          skill("lanca", {
+            effects: [
+              { type: "dano", parts: [{ element: "magico", coef: 1 }] },
+              frozen(5000),
+            ],
+            ...(hooks ? { hooks } : {}),
+          }),
+        ]),
+      ]),
+    );
+  const hooked = shatter([
+    { on: "bonus", when: "estado", state: "gelado", value: 0.6 },
+  ]);
+  between(
+    hooked / shatter(undefined),
+    1.5,
+    1.6,
+    "+60% do segundo golpe em diante",
+  );
+});
+
+test("efeito: `dot.upfront` — ao pôr o DoT, o alvo sofre na hora a fração do total dele", () => {
+  const fire = (upfront?: number) =>
+    skill("brasa", {
+      cooldownMs: ONCE,
+      effects: [burn(4000, upfront ? { upfront } : {})],
+    });
+  const go = (s: SkillDef) =>
+    eventSum(run([mage([s])], [foe()], { maxSeconds: 10 }), "brasa");
+  near(
+    go(fire(1)) / go(fire()),
+    2,
+    0.03,
+    "a queimadura inteira, de novo, na hora",
+  );
+  near(go(fire(0.5)) / go(fire()), 1.5, 0.03, "metade dela na hora");
+});
+
+test("efeito: `dot.end` — o DoT que acaba num inimigo vivo causa o golpe do fim; com estado, só em quem o tem", () => {
+  const storm = (end?: { coef: number; state?: "gelado" }, cooldownMs = ONCE) =>
+    skill("nevasca", {
+      cooldownMs,
+      effects: [burn(3000, { kind: undefined, ...(end ? { end } : {}) })],
+    });
+  const go = (skills: SkillDef[], seconds = 10) =>
+    eventSum(run([mage(skills)], [foe()], { maxSeconds: seconds }), "nevasca");
+  const blast = skillDamage(
+    run(
+      [
+        mage([
+          spell("golpe", undefined, {
+            cooldownMs: ONCE,
+            effects: [
+              { type: "dano", parts: [{ element: "magico", coef: 0.8 }] },
+            ],
+          }),
+        ]),
+      ],
+      [foe()],
+      { maxSeconds: 10 },
+    ),
+  );
+  // A soma por skill vem dos eventos, arredondados por golpe.
+  near(go([storm({ coef: 0.8 })]) - go([storm()]), blast, 1, "um golpe de 80%");
+  // Com estado: sem ele no alvo, nada; com ele, o golpe.
+  const frost = idle("geada", { cooldownMs: ONCE, effects: [frozen(600000)] });
+  near(
+    go([storm({ coef: 0.8, state: "gelado" })]),
+    go([storm()]),
+    1e-6,
+    "sem Gelado, o fim não estilhaça",
+  );
+  near(
+    go([frost, storm({ coef: 0.8, state: "gelado" })]) - go([frost, storm()]),
+    blast,
+    1,
+    "com Gelado, estilhaça",
+  );
+  // O DoT renovado antes do fim não dispara o fim do que foi substituído.
+  near(
+    go([storm({ coef: 0.8 }, 2000)], 9),
+    go([storm(undefined, 2000)], 9),
+    1e-6,
+    "renovado, não dispara",
+  );
+});
+
+test("efeito: `escudoDeMana.ally` — parte do golpe no aliado com menos vida sai da mana de quem conjurou", () => {
+  const ward = (ally?: number) =>
+    idle("escudo-de-mana", {
+      cooldownMs: ONCE,
+      effects: [
+        {
+          type: "escudoDeMana",
+          pct: 0.2,
+          durationMs: 600000,
+          ...(ally ? { ally } : {}),
+        },
+      ],
+    });
+  const friend = calm(fighterOf("cacador"));
+  // A mana começa na metade: no teto, a regeneração esconderia o gasto.
+  const go = (s: SkillDef) => {
+    const m = mage([s]);
+    return run(
+      [m, friend],
+      [foe({ pulse: { everySeconds: 3, raw: 300, magic: false } })],
+      { maxSeconds: 20, carry: [manaAt(m, 0.5)] },
+    );
+  };
+  const plain = go(ward());
+  const prism = go(ward(0.2));
+  near(
+    hero(prism, 1).taken / hero(plain, 1).taken,
+    0.8,
+    1e-6,
+    "20% do golpe do aliado",
+  );
+  near(
+    endMp(plain) - endMp(prism),
+    hero(plain, 1).taken - hero(prism, 1).taken,
+    1e-6,
+    "o que o aliado deixou de sofrer saiu da mana do mago",
+  );
+  assert.equal(hero(prism).taken, hero(plain).taken);
+});
+
+test("efeito: `escudoDeMana.burst` — ao acabar, a mana que o escudo gastou vira dano em todos os inimigos", () => {
+  const ward = (burst?: number) =>
+    idle("escudo-de-mana", {
+      cooldownMs: ONCE,
+      effects: [
+        {
+          type: "escudoDeMana",
+          pct: 0.5,
+          durationMs: 5000,
+          ...(burst ? { burst } : {}),
+        },
+      ],
+    });
+  // Sem o Véu e com a mana na metade: a mana que falta no fim é a que o escudo gastou.
+  const go = (s: SkillDef) => {
+    const m = withTalents(mage([s]), { veil: -1 });
+    return run([m], [foe({ autoRaw: 60 }), minion()], {
+      maxSeconds: 8,
+      carry: [manaAt(m, 0.5)],
+    });
+  };
+  const none = go(idle("escudo-de-mana", { cooldownMs: ONCE }));
+  const plain = go(ward());
+  const one = go(ward(1));
+  assert.equal(eventSum(plain, "escudo-de-mana"), 0);
+  const spent = endMp(none) - endMp(plain);
+  assert.ok(spent > 0, "o escudo gastou mana");
+  const first = eventSum(one, "escudo-de-mana", 0, FOE_BASE);
+  near(first, spent, spent * 0.01 + 1, "a mana gasta, de volta como dano");
+  near(
+    eventSum(one, "escudo-de-mana", 0, FOE_BASE + 1),
+    first,
+    first * 0.01 + 1,
+    "e o lacaio",
+  );
+  near(
+    eventSum(go(ward(2)), "escudo-de-mana", 0, FOE_BASE) / first,
+    2,
+    0.01,
+    "o dobro com o dobro da fração",
+  );
+});
+
+test("efeito: `dano.back` — na cadeia, o salto sem alvo volta em parte ao alvo principal", () => {
+  const chain = (back?: number) =>
+    skill("raio", {
+      effects: [
+        {
+          type: "dano",
+          parts: [{ element: "magico", coef: 1 }],
+          targets: { kind: "cadeia", hops: 3, falloff: 0.2 },
+          ...(back ? { back } : {}),
+        },
+      ],
+    });
+  const go = (s: SkillDef, foes: EnemyInput[]) =>
+    skillDamage(run([mage([s])], foes));
+  near(
+    go(chain(0.5), [foe()]) / go(chain(), [foe()]),
+    1 + 0.5 * (0.8 + 0.64 + 0.512),
+    1e-9,
+    "os três saltos que faltaram, pela metade",
+  );
+  const four = [foe(), foe(), foe(), foe()];
+  assert.equal(go(chain(0.5), four), go(chain(), four));
+});
+
+test("gancho: bônus `repetido` — cada uso anterior da skill na luta soma, até o teto", () => {
+  const charged = spell("raio", "arcano", {
+    hooks: [{ on: "bonus", when: "repetido", value: 0.1, max: 3 }],
+  });
+  const r = run([mage([charged])]);
+  const n = hero(r).casts.raio!;
+  near(
+    skillDamage(r) / skillDamage(run([mage([spell("raio", "arcano")])])),
+    (1 + 1.1 + 1.2 + 1.3 * (n - 3)) / n,
+    1e-9,
+    "+10% por raio anterior, até +30%",
+  );
+});
+
+test("skill: `vulnerable` — pronta na quebra da Postura e sem conjuração em alvo Vulnerável", () => {
+  const hammer = skill("golpe", { impact: 50 });
+  const boss = [foe({ posture: { max: 100 } })];
+  const meteor = (vulnerable?: SkillDef["vulnerable"]) =>
+    spell("meteoro", "fogo", {
+      cooldownMs: ONCE,
+      ...(vulnerable ? { vulnerable } : {}),
+    });
+  const casts = (s: SkillDef) =>
+    hero(run([mage([s, hammer])], boss)).casts.meteoro!;
+  assert.equal(casts(meteor()), 1);
+  const ready = run([mage([meteor({ ready: true }), hammer])], boss);
+  assert.equal(
+    hero(ready).casts.meteoro,
+    1 + ready.breaks!,
+    "uma a mais por quebra",
+  );
+  // Sem conjuração na janela: o golpe que quebra sai antes e o meteoro cai na hora.
+  const slow = (vulnerable?: SkillDef["vulnerable"]) =>
+    eventSum(
+      run(
+        [
+          mage([
+            skill("golpe", { impact: 200, cooldownMs: ONCE }),
+            spell("meteoro", "fogo", {
+              cooldownMs: ONCE,
+              castMs: 3000,
+              ...(vulnerable ? { vulnerable } : {}),
+            }),
+          ]),
+        ],
+        boss,
+        { maxSeconds: 3 },
+      ),
+      "meteoro",
+    );
+  assert.equal(slow(), 0, "conjurando, ainda não caiu");
+  assert.ok(slow({ instant: true }) > 0, "na janela, cai na hora");
+});
+
+test("talento: `school` e `areaBonus` — + no dano das skills da escola e das skills de área", () => {
+  const both = [spell("lanca", "gelo"), spell("seta", "arcano")];
+  const split = (f: FighterInput) => {
+    const r = run([f]);
+    return [eventSum(r, "lanca"), eventSum(r, "seta")] as const;
+  };
+  const [ice0, arc0] = split(mage(both));
+  const [ice1, arc1] = split(
+    withTalents(mage(both), { school: { gelo: 0.3 } }),
+  );
+  // A soma por skill vem dos eventos, arredondados por golpe.
+  near(ice1 / ice0, 1.3, 0.002, "+30% no gelo");
+  near(arc1 / arc0, 1, 0.002, "o arcano não muda");
+  const wide = spell("explosao", "fogo", {
+    effects: [
+      {
+        type: "dano",
+        parts: [{ element: "magico", coef: 1 }],
+        targets: "area",
+      },
+    ],
+  });
+  const area = (f: FighterInput) => skillDamage(run([f], [foe(), foe()]));
+  near(
+    area(withTalents(mage([wide]), { areaBonus: 0.1 })) / area(mage([wide])),
+    1.1,
+    1e-9,
+    "+10% em área",
+  );
+  const single = (f: FighterInput) => skillDamage(run([f], [foe(), foe()]));
+  near(
+    single(withTalents(mage([spell("seta", "arcano")]), { areaBonus: 0.1 })) /
+      single(mage([spell("seta", "arcano")])),
+    1,
+    1e-9,
+    "alvo único não ganha",
+  );
+});
+
+test("talento: `veil` — ± na fração do Véu de Mana, sem descer de zero", () => {
+  const taken = (talents: Talents) =>
+    hero(
+      run([withTalents(mage(), talents)], [foe({ autoRaw: 30 })], {
+        maxSeconds: 20,
+      }),
+    ).taken;
+  const base = taken({});
+  near(taken({ veil: 0.05 }) / base, 0.85 / 0.9, 1e-9, "15% no lugar de 10%");
+  near(taken({ veil: -0.05 }) / base, 0.95 / 0.9, 1e-9, "5%");
+  near(taken({ veil: -1 }) / base, 1 / 0.9, 1e-9, "sem Véu");
+});
+
+test("talento: `schoolCrit` — a magia da escola crita com parte da chance do herói", () => {
+  const both = [spell("seta", "arcano"), spell("brasa", "fogo")];
+  const f = mage(both);
+  const split = (x: FighterInput) => {
+    const r = run([x]);
+    return [eventSum(r, "seta"), eventSum(r, "brasa")] as const;
+  };
+  const [arc0, fire0] = split(f);
+  const [arc1, fire1] = split(
+    withTalents(f, { schoolCrit: { school: "arcano", pct: 0.5 } }),
+  );
+  const c =
+    0.5 *
+    B.critChance(f.stats.critRating, B.monsterStats("chefe", L).critRes, 0);
+  const avg = (f.stats.minRoll + 1) / 2;
+  assert.ok(c > 0.02, "o mago de referência tem crítico");
+  near(
+    arc1 / arc0,
+    ((1 - c) * avg + c * B.cfg.crit.multiplier) / avg,
+    0.002,
+    "metade da chance de crítico",
+  );
+  near(fire1 / fire0, 1, 0.002, "a outra escola segue sem crítico");
+});
+
+test("talento: `manaPower` — + dano pela mana acima do limiar", () => {
+  const f = mage([spell("seta", "arcano")]);
+  const talents: Talents = { manaPower: { above: 0.5, per: 0.2 } };
+  near(
+    skillDamage(run([withTalents(f, talents)])) / skillDamage(run([f])),
+    1.1,
+    1e-9,
+    "+10% com a mana cheia",
+  );
+  const low = (x: FighterInput) =>
+    skillDamage(run([x], [foe()], { maxSeconds: 10, carry: [manaAt(x, 0.3)] }));
+  assert.equal(low(withTalents(f, talents)), low(f), "abaixo do limiar, nada");
+});
+
+test("talento: `castMana` — a skill de recarga longa de um aliado devolve mana a quem mantém o buff de grupo", () => {
+  const tide = idle("convergencia", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "buff",
+        target: "grupo",
+        stat: "dano",
+        value: 0.06,
+        durationMs: 0,
+        aura: true,
+        group: "impeto",
+      },
+    ],
+  });
+  const talents: Talents = {
+    castMana: { group: "impeto", minCooldownMs: 20000, pct: 0.03 },
+  };
+  const a = mage([tide, idle("longa", { cooldownMs: 20000 })]);
+  const go = (x: FighterInput, ally: SkillDef) => {
+    const b = calm(fighterOf("cacador", [ally]));
+    return run([x, b], [foe()], {
+      maxSeconds: 30,
+      carry: [manaAt(x, 0.3), undefined],
+    });
+  };
+  const long = idle("rajada", { cooldownMs: 20000 });
+  const plain = go(a, long);
+  const fed = go(withTalents(a, talents), long);
+  const n = hero(fed, 1).casts.rajada!;
+  assert.ok(n >= 2);
+  // Só as skills do aliado contam: a de recarga longa do próprio herói não devolve nada.
+  near(endMp(fed) - endMp(plain), n * 0.03 * a.stats.mp, 1e-6, "3% por skill");
+  const short = idle("rajada", { cooldownMs: 19000 });
+  assert.equal(endMp(go(withTalents(a, talents), short)), endMp(go(a, short)));
+});
+
+test("talento: `overflow` — com a mana cheia, a skill de escola e recarga longa gasta mais e sai mais forte", () => {
+  const talents: Talents = {
+    overflow: { above: 0.9, minCooldownMs: 10000, spend: 0.3, bonus: 1 },
+  };
+  const big = spell("meteoro", "fogo", { cooldownMs: 10000 });
+  const f = mage([big]);
+  const go = (x: FighterInput) => run([x], [foe()], { maxSeconds: 5 });
+  near(
+    skillDamage(go(withTalents(f, talents))) / skillDamage(go(f)),
+    2,
+    1e-9,
+    "o primeiro sai em dobro",
+  );
+  near(
+    endMp(go(f)) - endMp(go(withTalents(f, talents))),
+    0.3 * f.stats.mp,
+    f.stats.mp * 0.03,
+    "e gasta 30% da mana",
+  );
+  // A magia rápida e a skill sem escola não entram.
+  const quick = mage([spell("seta", "arcano", { cooldownMs: 3000 })]);
+  assert.equal(
+    skillDamage(go(withTalents(quick, talents))),
+    skillDamage(go(quick)),
+  );
+  const plainSkill = mage([spell("golpe", undefined, { cooldownMs: 10000 })]);
+  assert.equal(
+    skillDamage(go(withTalents(plainSkill, talents))),
+    skillDamage(go(plainSkill)),
+  );
+});
+
+test("talento: `stateWeak` — o inimigo com o estado causa menos dano", () => {
+  const frost = idle("geada", { cooldownMs: ONCE, effects: [frozen(600000)] });
+  const taken = (talents: Talents, skills: SkillDef[]) =>
+    hero(
+      run([withTalents(mage(skills), talents)], [foe({ autoRaw: 30 })], {
+        maxSeconds: 20,
+      }),
+    ).taken;
+  const weak: Talents = { stateWeak: { state: "gelado", value: 0.08 } };
+  // O primeiro golpe do chefe sai no mesmo tique, antes de o estado entrar.
+  between(taken(weak, [frost]) / taken({}, [frost]), 0.92, 0.93, "8% a menos");
+  assert.equal(taken(weak, []), taken({}, []), "sem o estado, nada");
+});
+
+test("talento: `struckState` — o golpe básico físico que acerta o herói deixa quem bateu no estado, e lento", () => {
+  const talents: Talents = {
+    struckState: { state: "gelado", seconds: 4, slow: 0.2, bossSlow: 0.1 },
+  };
+  const go = (t: Talents, extra: Partial<EnemyInput> = {}) =>
+    run([withTalents(mage(), t)], [foe({ autoRaw: 30, ...extra })], {
+      maxSeconds: 20,
+    });
+  const cold = go(talents);
+  assert.ok(statusOn(cold, "x", 0, "gelado") >= 18, "o chefe fica Gelado");
+  between(
+    hero(cold).taken / hero(go({})).taken,
+    0.88,
+    0.96,
+    "e bate 10% mais devagar",
+  );
+  // O golpe mágico não é corpo a corpo.
+  assert.equal(statusOn(go(talents, { magicAuto: true }), "x", 0, "gelado"), 0);
+});
+
+test("talento: `slowBoss` — a lentidão do herói vale inteira no chefe", () => {
+  const slow = idle("gelo", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "debuff",
+        stat: "velocidade",
+        value: 0.3,
+        bossValue: 0.1,
+        durationMs: 600000,
+        group: "gelado",
+      },
+    ],
+  });
+  const taken = (talents: Talents, skills: SkillDef[] = [slow]) =>
+    hero(
+      run([withTalents(mage(skills), talents)], [foe({ autoRaw: 30 })], {
+        maxSeconds: 30,
+      }),
+    ).taken;
+  const none = taken({}, []);
+  between(taken({}) / none, 0.88, 0.94, "no chefe, a lentidão menor");
+  between(taken({ slowBoss: true }) / none, 0.66, 0.76, "com o nó, a inteira");
+  // Outro debuff segue com o valor de chefe.
+  const weak = idle("fraqueza", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "debuff",
+        stat: "danoCausado",
+        value: 0.3,
+        bossValue: 0.1,
+        durationMs: 600000,
+      },
+    ],
+  });
+  assert.equal(taken({ slowBoss: true }, [weak]), taken({}, [weak]));
+});
+
+test("talento: `schoolCast` — a cada N skills da escola, a outra skill sai de graça e tira parte da Postura", () => {
+  const storm = spell("nevasca", "gelo", {
+    effects: [
+      {
+        type: "dano",
+        parts: [{ element: "magico", coef: 5 }],
+        targets: "area",
+      },
+    ],
+  });
+  const f = mage([spell("lanca", "gelo", { manaPct: 0.02 })]);
+  const boss = [foe({ posture: { max: 100 } })];
+  const r = run(
+    [
+      withTalents(f, {
+        schoolCast: { school: "gelo", every: 3, cast: storm, posture: 0.5 },
+      }),
+    ],
+    boss,
+  );
+  const n = hero(r).casts.lanca!;
+  assert.equal(hero(r).casts.nevasca, Math.floor(n / 3));
+  assert.ok(eventSum(r, "nevasca") > 0);
+  // Metade da barra por vez: a segunda quebra a Postura (na janela de Vulnerável, a barra não apanha).
+  assert.ok((r.breaks ?? 0) >= 2, "quebra a Postura mais de uma vez");
+  const soft = run(
+    [withTalents(f, { schoolCast: { school: "gelo", every: 3, cast: storm } })],
+    boss,
+  );
+  assert.equal(soft.breaks, 0);
+  // De graça: a mana gasta é a das lanças.
+  assert.equal(endMp(r), endMp(run([f], boss)));
+  // A outra escola não conta.
+  const arcane = mage([spell("seta", "arcano")]);
+  assert.equal(
+    hero(
+      run([
+        withTalents(arcane, {
+          schoolCast: { school: "gelo", every: 3, cast: storm },
+        }),
+      ]),
+    ).casts.nevasca,
+    undefined,
+  );
+});
+
+test("talento: `feedDots` — o acerto de uma skill da escola renova os DoTs do tipo no alvo", () => {
+  const skills = [
+    skill("brasa", { cooldownMs: ONCE, school: "fogo", effects: [burn(3000)] }),
+    spell("seta", "arcano"),
+  ];
+  const go = (talents: Talents) =>
+    eventSum(
+      run([withTalents(mage(skills), talents)], [foe()], { maxSeconds: 30 }),
+      "brasa",
+    );
+  const plain = go({});
+  const fed = go({ feedDots: { school: "arcano", kind: "queimadura" } });
+  between(fed / plain, 9, 10.5, "queima a luta inteira");
+  // Outro tipo de DoT não é renovado.
+  near(
+    go({ feedDots: { school: "arcano", kind: "veneno" } }),
+    plain,
+    1e-6,
+    "só o tipo pedido",
+  );
+});
+
+test("talento: `dotMana` — cada inimigo vivo com o DoT do herói devolve mana por segundo", () => {
+  const fire = skill("brasa", {
+    cooldownMs: ONCE,
+    effects: [burn(600000, { targets: "area" })],
+  });
+  const f = mage([fire]);
+  const go = (talents: Talents, foes: EnemyInput[]) => {
+    const x = withTalents(f, talents);
+    return endMp(run([x], foes, { maxSeconds: 20, carry: [manaAt(x, 0.3)] }));
+  };
+  const heat: Talents = { dotMana: { kind: "queimadura", pct: 0.003 } };
+  const two = [foe(), foe()];
+  near(
+    go(heat, two) - go({}, two),
+    2 * 0.003 * f.stats.mp * 20,
+    2 * 0.003 * f.stats.mp * 0.3,
+    "0,3% por inimigo por segundo",
+  );
+  near(
+    (go(heat, [foe()]) - go({}, [foe()])) / (go(heat, two) - go({}, two)),
+    0.5,
+    0.01,
+    "metade com um inimigo só",
+  );
+});
+
+test("talento: `rebirth` — uma vez por corrida, o golpe que mataria vira explosão e o herói fica de pé", () => {
+  const talents: Talents = { rebirth: { coef: 4, hpPct: 0.3, mpPct: 0.3 } };
+  const f = withTalents(mage(), talents);
+  const lethal = [foe({ autoRaw: 1e6 }), minion()];
+  const one = run([f], lethal, { maxSeconds: 0.5 });
+  assert.equal(hero(one).alive, true);
+  assert.equal(hero(one).carry.cheatedDeath, true);
+  near(hero(one).hpPct, 0.3, 1e-9, "volta com 30% da vida");
+  const blast = skillDamage(
+    run(
+      [
+        mage([
+          // Recarga abaixo de 15 s: sem o bônus de canalização do cajado.
+          spell("golpe", undefined, {
+            cooldownMs: 14000,
+            effects: [
+              {
+                type: "dano",
+                parts: [{ element: "magico", coef: 4 }],
+                targets: "area",
+              },
+            ],
+          }),
+        ]),
+      ],
+      [foe(), minion()],
+      { maxSeconds: 0.5 },
+    ),
+  );
+  near(eventSum(one, "fenix"), blast, 2, "400% em todos");
+  // Só uma vez: o golpe seguinte mata, e quem já usou na corrida não tem outra.
+  assert.equal(hero(run([f], lethal, { maxSeconds: 10 })).alive, false);
+  assert.equal(
+    hero(
+      run([f], lethal, {
+        maxSeconds: 0.5,
+        carry: [{ ...startAt(f, 1), cheatedDeath: true }],
+      }),
+    ).alive,
+    false,
+  );
+  assert.equal(hero(run([mage()], lethal, { maxSeconds: 0.5 })).alive, false);
+});

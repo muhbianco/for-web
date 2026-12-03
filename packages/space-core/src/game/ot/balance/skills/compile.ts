@@ -51,6 +51,8 @@ export function scaleMain(e: Effect, m: number): void {
       return;
     case "dot":
       e.coefPerSec *= m;
+      // O golpe do fim do DoT (Zero Absoluto) cresce com ele.
+      if (e.end) e.end.coef *= m;
       return;
     case "cura":
       if (e.coefMatk) e.coefMatk *= m;

@@ -69,6 +69,16 @@ function numberAt(o: Bag, path: string): number | null {
   return typeof cur === "number" ? cur : null;
 }
 
+/** Soma em `to` os números de `from` × `ups`, campo a campo (o `soma` dos nós). */
+function addInto(to: Bag, from: Bag, ups: number): void {
+  for (const [k, v] of Object.entries(from)) {
+    if (typeof v === "number")
+      to[k] = (typeof to[k] === "number" ? (to[k] as number) : 0) + v * ups;
+    else if (v && typeof v === "object")
+      addInto((to[k] ??= {}) as Bag, v as Bag, ups);
+  }
+}
+
 function applySkillMod(acc: AccV2, mod: SkillMod, ups: number): void {
   switch (mod.kind) {
     case "troca":
@@ -83,7 +93,7 @@ function applySkillMod(acc: AccV2, mod: SkillMod, ups: number): void {
         mod.effects === "todos" ? acc.effects.map((_, i) => i) : mod.effects;
       for (const i of list) {
         const e = acc.effects[i] as Bag | undefined;
-        if (!e) continue;
+        if (!e || (mod.only && e.type !== mod.only)) continue;
         const v = numberAt(e, mod.field);
         if (v !== null) setPath(e, mod.field, v * (1 + mod.perUp * ups));
       }
@@ -214,6 +224,7 @@ export function compileSkillV2(
         : {}),
       ...(content.impact ? { impact: content.impact } : {}),
       ...(content.threatMult ? { threatMult: content.threatMult } : {}),
+      ...(content.school ? { school: content.school } : {}),
     },
     selfless: null,
     cooldownFrom: null,
@@ -297,6 +308,12 @@ export function compileSkillV2(
   acc.effects.forEach((e, i) => {
     if (!acc.removed.has(i) && e.type === "devocao") e.pct *= support;
   });
+  // O Escudo de Mana: a fração do golpe que a mana paga (a do herói e a do aliado), também.
+  acc.effects.forEach((e, i) => {
+    if (acc.removed.has(i) || e.type !== "escudoDeMana") return;
+    e.pct *= support;
+    if (e.ally) e.ally *= support;
+  });
 
   // A bifurcação pode trocar a recarga base (Purificar em Massa) e pôr conjuração (Cura Maior).
   const baseCd = acc.fields.cooldownMs ?? content.cooldownMs;
@@ -338,6 +355,8 @@ export function compileSkillV2(
     ...(f.charges && f.charges > 1 ? { charges: f.charges } : {}),
     ...(pos(f.impact) ? { impact: f.impact } : {}),
     ...(f.autoCast ? { autoCast: f.autoCast } : {}),
+    ...(f.school ? { school: f.school } : {}),
+    ...(f.vulnerable ? { vulnerable: f.vulnerable } : {}),
     effects: live(),
     ...(acc.hooks.length > 0 ? { hooks: acc.hooks } : {}),
   };
@@ -450,9 +469,12 @@ export function compileBuildV2(
     dot: 0,
     leech: 0,
   };
-  /** As skills que um nó tira da luta (Ancião). */
+  /** As skills que um nó tira da luta (Ancião) e as escolas que um nó proíbe. */
   const banned = new Set<string>();
+  const bannedSchools = new Set<string>();
   let conjure: Extract<TalentMod, { kind: "conjura" }> | null = null;
+  let schoolConjure: Extract<TalentMod, { kind: "conjuraEscola" }> | null =
+    null;
   let damageMult = 1;
   let lifesteal = 0;
   let blockBonus = 0;
@@ -474,6 +496,7 @@ export function compileBuildV2(
       ...(k.states ? { states: k.states } : {}),
       ...(k.counts ? { counts: k.counts } : {}),
       ...(k.perPoint ? { perPoint: k.perPoint } : {}),
+      ...(k.streak ? { streak: k.streak } : {}),
     });
   }
 
@@ -519,6 +542,16 @@ export function compileBuildV2(
           }
         }
         if (mod.state) (resource.states ??= []).push({ ...mod.state });
+        // A sequência: o nó liga o "sem custo" e troca o extra de uma escola (o que ele diz vale).
+        if (mod.streak && resource.streak) {
+          if (mod.streak.free) resource.streak.free = true;
+          const extras = (resource.streak.extras ??= {});
+          for (const [school, ex] of Object.entries(mod.streak.extras ?? {}))
+            extras[school as keyof typeof extras] = {
+              ...extras[school as keyof typeof extras],
+              ...ex,
+            };
+        }
         break;
       }
       case "skill":
@@ -551,6 +584,15 @@ export function compileBuildV2(
       case "semSkill":
         for (const id of mod.skills) banned.add(id);
         break;
+      case "soma":
+        addInto(talents as Bag, mod.set as Bag, ups);
+        break;
+      case "semEscola":
+        for (const school of mod.schools) bannedSchools.add(school);
+        break;
+      case "conjuraEscola":
+        schoolConjure = mod;
+        break;
     }
   }
   const damageBonus = ctx.hands === 2 ? add.damage2h : 0;
@@ -565,18 +607,19 @@ export function compileBuildV2(
     const rank = hs.ranks[id];
     if (!content || !rank || content.tier > hs.tier) continue;
     if (banned.has(id)) continue;
-    skills.push(
-      compileSkillV2(
-        content,
-        { rank, forks: hs.forks[id] ?? [] },
-        {
-          ...(hs.ai[id] ? { ai: hs.ai[id] } : {}),
-          nodeMods: skillMods.get(id) ?? [],
-          extra: extra[id] ?? [],
-        },
-        B,
-      ),
+    const skill = compileSkillV2(
+      content,
+      { rank, forks: hs.forks[id] ?? [] },
+      {
+        ...(hs.ai[id] ? { ai: hs.ai[id] } : {}),
+        nodeMods: skillMods.get(id) ?? [],
+        extra: extra[id] ?? [],
+      },
+      B,
     );
+    // A escola é a da skill como ela sai: a bifurcação pode trocá-la (o Cometa é gelo).
+    if (skill.school && bannedSchools.has(skill.school)) continue;
+    skills.push(skill);
   }
 
   // Cruzado: o bloqueio sem escudo leva junto o que as trilhas dão de bloqueio "com escudo".
@@ -604,6 +647,37 @@ export function compileBuildV2(
         B,
       ),
     };
+
+  // Era do Gelo: a skill que sai de graça é a do herói, como na Ira Divina; se o preço de outro nó
+  // proíbe a escola dela, não sai.
+  const frost = schoolConjure as Extract<
+    TalentMod,
+    { kind: "conjuraEscola" }
+  > | null;
+  const frostContent = frost
+    ? kit.skills.find((s) => s.id === frost.cast)
+    : undefined;
+  if (frost && frostContent) {
+    const cast = compileSkillV2(
+      frostContent,
+      {
+        rank: hs.ranks[frost.cast] ?? 1,
+        forks: hs.forks[frost.cast] ?? [],
+      },
+      {
+        nodeMods: skillMods.get(frost.cast) ?? [],
+        extra: extra[frost.cast] ?? [],
+      },
+      B,
+    );
+    if (!(cast.school && bannedSchools.has(cast.school)))
+      talents.schoolCast = {
+        school: frost.school,
+        every: frost.every,
+        cast,
+        ...(frost.posture !== undefined ? { posture: frost.posture } : {}),
+      };
+  }
 
   return {
     skills,
