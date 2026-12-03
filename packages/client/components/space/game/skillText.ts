@@ -113,6 +113,8 @@ function buffText(stat: BuffStat, v: number, res?: string): string {
     case "poder":
       return t`${up} de ATQ e MATQ`;
     case "critico":
+      // Um bônus de 100% ou mais é "crítico garantido" (a chance para no teto do motor).
+      if (v >= 1) return t`chance de crítico no teto`;
       return t`${up} de chance de crítico`;
     case "multCritico":
       return t`${up} no dano do crítico`;
@@ -299,6 +301,8 @@ export function effectLines(
             : t`Pega também em mais ${n} inimigos.`,
         );
       }
+      if (e.perSpend)
+        out.push(t`Este dano contínuo também vale por ponto gasto.`);
       return out;
     }
     case "cura": {
@@ -675,6 +679,23 @@ export function effectLines(
       );
       return out;
     }
+    case "estendeDots": {
+      const more = secs(e.ms);
+      out.push(
+        e.kind === "veneno"
+          ? t`Estica em ${more} os seus venenos que estão no alvo (por ponto gasto, na skill de gasto variável).`
+          : t`Estica em ${more} o seu dano contínuo que está no alvo (por ponto gasto, na skill de gasto variável).`,
+      );
+      return out;
+    }
+    case "copiaDots": {
+      out.push(
+        e.kind === "veneno"
+          ? t`Copia nos outros inimigos os seus venenos que estão no alvo, com o tempo que falta.`
+          : t`Copia nos outros inimigos o seu dano contínuo que está no alvo, com o tempo que falta.`,
+      );
+      return out;
+    }
   }
 }
 
@@ -696,6 +717,7 @@ export function hookLine(
     case "acerto": {
       if (h.chance <= 0) return null;
       const s = sub(h.effects);
+      if (h.perHit && h.chance >= 1) return t`A cada golpe: ${s}`;
       if (h.chance >= 1)
         return h.spread
           ? t`Ao acertar, em outro inimigo: ${s}`
@@ -738,10 +760,12 @@ export function hookLine(
                         const name = stateName(h.state ?? "julgado");
                         return t`em alvo com a marca ${name}`;
                       })()
-                    : (() => {
-                        const fs = families(h.families ?? []);
-                        return t`contra ${fs}`;
-                      })();
+                    : h.when === "vulneravel"
+                      ? t`em alvo Vulnerável (a Postura do chefe quebrada)`
+                      : (() => {
+                          const fs = families(h.families ?? []);
+                          return t`contra ${fs}`;
+                        })();
       return healing ? t`${v} de cura ${when}.` : t`${v} de dano ${when}.`;
     }
     case "fluxo": {
@@ -868,6 +892,20 @@ export function hookLine(
       const name = stateName(h.state);
       return t`Enquanto dura, o inimigo com a marca ${name} que morre explode: ${a} de dano ${kind} nos outros.`;
     }
+    case "critico": {
+      if (h.resource <= 0) return null;
+      const v = num(h.resource);
+      const r = resName(res);
+      return t`Cada crítico desta skill dá ${v} de ${r}.`;
+    }
+    case "abate": {
+      const r = resName(res);
+      if (h.reset && h.refund)
+        return t`Se matar o alvo, zera a recarga e devolve o que gastou de ${r}.`;
+      if (h.reset) return t`Se matar o alvo, zera a recarga.`;
+      if (h.refund) return t`Se matar o alvo, devolve o que gastou de ${r}.`;
+      return null;
+    }
   }
 }
 
@@ -894,7 +932,9 @@ export function skillLines(
     const above = num(def.resourceDump.above);
     const min = num(def.resourceCost ?? 0);
     out.push(
-      t`Zera ${r} ao sair (pede ${min}): ${p} de dano a mais por ponto acima de ${above}.`,
+      def.resourceDump.above <= 0 && !def.resourceCost
+        ? t`Zera ${r} ao sair: ${p} de dano a mais por ponto gasto.`
+        : t`Zera ${r} ao sair (pede ${min}): ${p} de dano a mais por ponto acima de ${above}.`,
     );
   } else if (def.resourceSpend) {
     const min = num(def.resourceCost ?? 1);
