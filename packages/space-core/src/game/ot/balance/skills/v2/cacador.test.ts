@@ -641,8 +641,8 @@ test("Batedor: os fundamentais, os notáveis, a Chuva Constante sem os tiros de 
   near(f.talents!.basic!, 0.03, "o tiro básico");
   near(f.dotBonus, 0.15, "o dano contínuo");
   // O Tiro em Sequência: só a Rajada e a Chuva.
-  near(coef(skillOf(f, "rajada-dupla")), 0.5 * 1.06, "a Rajada");
-  near(coef(skillOf(f, "chuva-de-flechas")), 0.35 * 1.06, "a Chuva");
+  near(coef(skillOf(f, "rajada-dupla")), 0.5 * 1.05, "a Rajada");
+  near(coef(skillOf(f, "chuva-de-flechas")), 0.35 * 1.05, "a Chuva");
   assert.equal(coef(skillOf(f, "tiro-carregado")), 1);
   const n = patch(build(FIRST, { tree: { batedor: NOTABLES } }));
   assert.equal(n.talents?.doubleShot, 0.03);
@@ -672,7 +672,7 @@ test("Batedor: os fundamentais, os notáveis, a Chuva Constante sem os tiros de 
   assert.equal(patch(build(SHOTS)).skills.length, 4);
   assert.equal(patch(build(SHOTS)).reach, 0);
   const final = patch(build(FIRST, { tree: { batedor: { final: true } } }));
-  assert.deepEqual(final.talents?.volley, { shots: 4, pct: 0.65 });
+  assert.deepEqual(final.talents?.volley, { shots: 4, pct: 0.45 });
 });
 
 test("Armadilheiro: os fundamentais, as armadilhas que saem sozinhas, a Rede, a Zona de Abate, o preço e a Emboscada Perfeita", () => {

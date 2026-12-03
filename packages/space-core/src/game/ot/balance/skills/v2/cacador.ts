@@ -708,11 +708,11 @@ const BATEDOR: TrackDef = {
     node(
       "batedor-sequencia",
       "Tiro em Sequência",
-      "+1,2% no dano da Rajada Dupla e da Chuva de Flechas.",
+      "+1% no dano da Rajada Dupla e da Chuva de Flechas.",
       [
         nasSkills(
           ["rajada-dupla", "chuva-de-flechas"],
-          [potencia([0, 1], 0.012)],
+          [potencia([0, 1], 0.01)],
         ),
       ],
     ),
@@ -775,8 +775,8 @@ const BATEDOR: TrackDef = {
   final: node(
     "tempestade-de-flechas",
     "Tempestade de Flechas",
-    "Com o Foco cheio começa a tempestade: cada tiro básico gasta 25 de Foco e leva uma flecha a mais, com 65% do dano, até o Foco acabar. A flecha a mais não gasta munição, e na tempestade o tiro não enche o Foco.",
-    [talento({ volley: { shots: 4, pct: 0.65 } })],
+    "Com o Foco cheio começa a tempestade: cada tiro básico gasta 25 de Foco e leva uma flecha a mais, com 45% do dano, até o Foco acabar. A flecha a mais não gasta munição, e na tempestade o tiro não enche o Foco.",
+    [talento({ volley: { shots: 4, pct: 0.45 } })],
   ),
 };
 
