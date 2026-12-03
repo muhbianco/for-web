@@ -185,7 +185,10 @@ export type FighterStat =
   | "hotTime"
   /** + no dano contínuo das skills e + na cura que vem do dano. */
   | "dot"
-  | "leech";
+  | "leech"
+  /** + chance de crítico (pontos planos) e + no multiplicador de crítico (soma). */
+  | "crit"
+  | "critMult";
 
 /**
  * O que um nó de trilha faz. Num nó fundamental os valores são por rank; nos outros, o valor inteiro.

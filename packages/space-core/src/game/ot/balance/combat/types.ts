@@ -538,7 +538,9 @@ export type SkillHook =
   /** Uma 2ª conjuração com x do dano, logo depois (Chuva de Meteoros 5/5; Katar Bicéfalo). */
   | { on: "repete"; pct: number }
   /** Chance de a skill não gastar mana (Cajado da Aurora). */
-  | { on: "semCusto"; chance: number };
+  | { on: "semCusto"; chance: number }
+  /** Se a skill mata o alvo dela, `reset` zera a recarga da skill (Um Tiro; o Assassinato). */
+  | { on: "abate"; reset?: boolean };
 
 export interface SkillDef {
   id: string;
@@ -968,6 +970,8 @@ export interface FighterInput {
   healBonus?: number;
   hotBonus?: number;
   poisonBonus?: number;
+  /** + chance de crítico plana, no golpe básico e nas skills (soma com o buff de crítico). */
+  critBonus?: number;
   /** + no dano contínuo que as skills do herói põem. */
   dotBonus?: number;
   /** + na cura que vem do dano do herói (o gancho de cura por dano e o DoT que cura). */

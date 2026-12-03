@@ -4286,3 +4286,71 @@ test("talento: Rede — mais dano no alvo atordoado ou lento", () => {
   // Sem lentidão nem atordoamento (o chefe não é atordoado), nada.
   assert.equal(dmg(freeze, net, foe()), dmg(freeze, {}, foe()));
 });
+
+// ------------------------------------------------------------------ Fase 3, peça 10: o que o Caçador divide com o Assassino (na integração vale o motor dele)
+
+test("herói: o crítico plano dos nós (`critBonus`) vale como o buff de crítico, no golpe básico e na skill", () => {
+  const aim = skill("mira", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "buff",
+        target: "grupo",
+        stat: "critico",
+        value: 0.1,
+        durationMs: 600000,
+      },
+    ],
+  });
+  // O buff vem de outro herói, que age antes: o caçador luta os 60 s inteiros com ele.
+  const go = (first: SkillDef, critBonus?: number) =>
+    run([
+      fighterOf("guerreiro", [first], "martelo"),
+      {
+        ...fighterOf("cacador", [skill("tiro")]),
+        ...(critBonus ? { critBonus } : {}),
+      },
+    ]);
+  const nothing = idle("mira", { cooldownMs: ONCE });
+  const plain = go(nothing);
+  const flat = go(nothing, 0.1);
+  const buffed = go(aim);
+  near(
+    hero(flat, 1).autoDamage / hero(buffed, 1).autoDamage,
+    1,
+    1e-9,
+    "básico",
+  );
+  near(skillDamage(flat, 1) / skillDamage(buffed, 1), 1, 1e-9, "skill");
+  assert.ok(hero(flat, 1).autoDamage > hero(plain, 1).autoDamage * 1.02);
+  assert.ok(skillDamage(flat, 1) > skillDamage(plain, 1) * 1.02);
+  // É só de quem tem: o aliado segue igual.
+  assert.equal(hero(flat).damage, hero(plain).damage);
+});
+
+test("gancho: `abate` — a skill que mata o alvo dela volta pronta", () => {
+  const shot = (reset: boolean) =>
+    skill("tiro", {
+      cooldownMs: 30000,
+      effects: [{ type: "dano", parts: [{ element: "fisico", coef: 200 }] }],
+      ...(reset ? { hooks: [{ on: "abate" as const, reset: true }] } : {}),
+    });
+  const one = (s: SkillDef) => fighterOf("cacador", [s]);
+  // Quanto um tiro causa: os lacaios têm metade disso de vida (o golpe básico não chega perto).
+  const solo = run([one(shot(false))], [foe()], { maxSeconds: 5 });
+  const dmg = skillDamage(solo);
+  assert.equal(hero(solo).casts["tiro"], 1);
+  assert.ok(hero(solo).autoDamage * 20 < dmg, "o básico é pouco perto do tiro");
+  const pack = () => [1, 2, 3, 4].map(() => minion({ hp: dmg / 2 }));
+  const go = (s: SkillDef, enemies: EnemyInput[]) =>
+    run([one(s)], enemies, { maxSeconds: 20 });
+  // Sem o gancho: um tiro, um lacaio, e a recarga de 30 s segura o resto.
+  assert.equal(hero(go(shot(false), pack())).casts["tiro"], 1);
+  // Com ele: cada morte devolve a skill, e os quatro caem um por recarga global.
+  const chain = go(shot(true), pack());
+  assert.equal(hero(chain).casts["tiro"], 4);
+  assert.ok(chain.win, "os quatro caem");
+  assert.equal(chain.kills.length, 4);
+  // Sem matar, não volta.
+  assert.equal(hero(go(shot(true), [foe()])).casts["tiro"], 1);
+});

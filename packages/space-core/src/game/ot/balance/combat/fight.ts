@@ -1119,8 +1119,14 @@ export function fight(
         list.push(b);
     return list;
   };
+  /** O que os nós de trilha dão sempre no mesmo atributo de um buff: o crítico plano. */
+  const innate = (h: Hero, stat: BuffStat): number =>
+    stat === "critico" ? (h.input.critBonus ?? 0) : 0;
   const buffOf = (h: Hero, stat: BuffStat): number =>
-    sum(active(h.buffs, stat)) + sum(partyActive(h, stat)) + resState(h, stat);
+    sum(active(h.buffs, stat)) +
+    sum(partyActive(h, stat)) +
+    resState(h, stat) +
+    innate(h, stat);
   const maxHp = (h: Hero): number => h.ch.hp * (1 + buffOf(h, "hpMaxPct"));
   /** Ardor: + no ATQ e no MATQ por inimigo vivo com o estado, até o teto. */
   const statePower = (h: Hero): number => {
@@ -4059,6 +4065,9 @@ export function fight(
       } else if (hook.on === "gasto" && h.spendPoints + 1e-9 >= hook.min) {
         for (const eff of hook.effects) applyEffect(h, s, eff, e, ally, ctx);
         if (hook.impact && ctx.landed && e) addImpact(h, e, hook.impact);
+      } else if (hook.on === "abate" && e && !e.alive) {
+        // A skill matou o alvo dela.
+        if (hook.reset) h.cds.delete(s.id);
       }
     }
     if (s.impact && ctx.landed) {

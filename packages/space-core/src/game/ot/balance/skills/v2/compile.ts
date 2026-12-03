@@ -374,6 +374,9 @@ export interface FighterPatch {
   hotBonus: number;
   dotBonus: number;
   leechBonus: number;
+  /** + chance de crítico plana; + no multiplicador de crítico. */
+  critBonus: number;
+  critMultBonus: number;
   /** × nos derivados. */
   mult: {
     hp: number;
@@ -462,6 +465,8 @@ export function compileBuildV2(
     hotTime: 0,
     dot: 0,
     leech: 0,
+    crit: 0,
+    critMult: 0,
   };
   /** As skills que um nó tira da luta (Ancião). */
   const banned = new Set<string>();
@@ -645,6 +650,8 @@ export function compileBuildV2(
     hotBonus: add.hot,
     dotBonus: add.dot,
     leechBonus: add.leech,
+    critBonus: add.crit,
+    critMultBonus: add.critMult,
     mult: {
       hp: 1 + add.hp,
       def: 1 + add.def,
