@@ -639,6 +639,12 @@ function Up(props: {
   );
 }
 
+/** A regra de partida do editor: só o que o jogador pode escrever; sem nada disso, "sempre". */
+function writableRule(rule: Condition[], kinds: ConditionKind[]): Condition[] {
+  const own = rule.filter((c) => kinds.includes(c.kind)).map((c) => ({ ...c }));
+  return own.length > 0 ? own : [{ kind: "sempre" }];
+}
+
 /** Até 3 condições (vale se qualquer uma valer), com os números de cada uma. */
 function AiEditor(props: {
   start: Condition[];
@@ -648,15 +654,23 @@ function AiEditor(props: {
   onCancel: () => void;
 }) {
   const { t } = useLingui();
-  const [list, setList] = createSignal<Condition[]>(
-    props.start.map((c) => ({ ...c })),
-  );
-  const set = (i: number, c: Condition) =>
-    setList(list().map((x, j) => (j === i ? c : x)));
   // A condição do recurso só existe para a classe que tem um; o número de partida é o que a skill
   // já usa, ou a metade do teto.
   const kinds = (): ConditionKind[] =>
     props.resource ? [...CONDITION_KINDS, "recurso"] : CONDITION_KINDS;
+  // O que só a skill sabe pedir (o alvo quase morto, o efeito para colher) não entra numa regra do
+  // jogador: o servidor só aceita as condições da lista (`conditionSchema`). O editor parte do
+  // resto, e diz o que fica só na padrão.
+  const special = () =>
+    props.fallback
+      .filter((c) => !kinds().includes(c.kind))
+      .map((c) => conditionText(c, props.resource?.name))
+      .join(" ou ");
+  const [list, setList] = createSignal<Condition[]>(
+    writableRule(props.start, kinds()),
+  );
+  const set = (i: number, c: Condition) =>
+    setList(list().map((x, j) => (j === i ? c : x)));
   const fresh = (k: ConditionKind): Condition => {
     if (k !== "recurso" || !props.resource) return defaultCondition(k);
     const own = props.fallback.find((c) => c.kind === "recurso");
@@ -787,6 +801,11 @@ function AiEditor(props: {
           .map((c) => conditionText(c, props.resource?.name))
           .join(" ou ")}
       </Muted>
+      <Show when={special()}>
+        <Muted>
+          {t`Só a padrão inclui: ${special()}. Uma regra sua fica sem esse caso.`}
+        </Muted>
+      </Show>
     </EditBox>
   );
 }

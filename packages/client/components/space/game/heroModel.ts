@@ -3,6 +3,7 @@ import {
   type ArchetypeKey,
   type BuildPlan,
   type ClassId,
+  type Condition,
   type Effect,
   type EnemyInput,
   type ForkPick,
@@ -729,6 +730,8 @@ export interface BuildSkillRow {
   /** 0–3 nos slots, ou −1. */
   slot: number;
   numbers: SkillNumbers;
+  /** A regra de IA que a build dá à skill (`buildSkillAi`); a que o jogador escreveu fica à parte. */
+  ai: Condition[];
 }
 
 /**
@@ -748,18 +751,43 @@ export function buildSkillNumbers(
   return numbersOf(def, d);
 }
 
+/** A regra de IA de uma skill compilada, sempre em lista (o motor aceita a condição solta). */
+export const skillConditions = (def: SkillDef): Condition[] =>
+  Array.isArray(def.condition) ? def.condition : [def.condition];
+
+/**
+ * A regra de IA que a build dá à skill enquanto o jogador não escreve a dele: a de base com o que as
+ * bifurcações e os nós de trilha trocam (o Garrote, a Sentença de Morte). É a que a corrida usa
+ * (compile.ts); com a de base, a ficha dizia uma regra que a luta não seguia.
+ */
+export function buildSkillAi(
+  h: HeroV5,
+  skills: HeroSkillsV2,
+  s: SkillContentV2,
+): Condition[] {
+  const def = heroSkillDef(balanceHero(h), { ...skills, ai: {} }, s.id, B);
+  return def ? skillConditions(def) : s.ai;
+}
+
 export function buildRows(h: NewBuildHero, skills = h.skills): BuildSkillRow[] {
   const kit = KITS_V2[h.cls];
   if (!kit) return [];
   const d = heroBuildStats(balanceHero(h), skills);
-  return kit.skills.map((s) => ({
-    content: s,
-    learned: s.tier <= skills.tier && !!skills.ranks[s.id],
-    rank: skills.ranks[s.id] ?? 1,
-    picks: [0, 1].map((i) => skills.forks[s.id]?.[i] ?? null),
-    slot: skills.slots.indexOf(s.id),
-    numbers: buildSkillNumbers(h, skills, s, d),
-  }));
+  return kit.skills.map((s) => {
+    const numbers = buildSkillNumbers(h, skills, s, d);
+    return {
+      content: s,
+      learned: s.tier <= skills.tier && !!skills.ranks[s.id],
+      rank: skills.ranks[s.id] ?? 1,
+      picks: [0, 1].map((i) => skills.forks[s.id]?.[i] ?? null),
+      slot: skills.slots.indexOf(s.id),
+      numbers,
+      // Sem regra do jogador, a skill compilada já traz a da build: não compila de novo.
+      ai: skills.ai[s.id]
+        ? buildSkillAi(h, skills, s)
+        : skillConditions(numbers.def),
+    };
+  });
 }
 
 export interface BuildTrackRow {

@@ -34,6 +34,7 @@ import {
   derivedOf,
   num,
   resourceName,
+  skillConditions,
   skillNumbers,
   skillPerkSources,
 } from "./heroModel";
@@ -157,7 +158,7 @@ export function heroBuildSkillInfo(
     stats: derivedOf({ ...h, skills }),
     mana: row.numbers.mana,
     cooldownS: row.numbers.cooldownS,
-    ai: h.skills.ai[id] ?? row.content.ai,
+    ai: h.skills.ai[id] ?? row.ai,
     customAi: !!h.skills.ai[id],
     learned: row.learned,
     slot: row.slot,
@@ -212,7 +213,8 @@ export function runSkillInfo(
       ...perksDelta(mine, cmp),
       def: mine.def,
       stats: derivedOf(hero),
-      ai: skills.ai[s.id] ?? v2.ai,
+      // A da build (bifurcações e nós), que é a que a corrida usa; a de base só sem nada escolhido.
+      ai: skills.ai[s.id] ?? skillConditions(mine.def),
       customAi: !!skills.ai[s.id],
       slot: skills.slots.indexOf(s.id),
       rank: skills.ranks[s.id] ?? 1,
