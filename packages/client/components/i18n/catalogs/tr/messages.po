@@ -529,6 +529,11 @@ msgstr "{0} kanalın adını değiştirdi"
 msgid "{0} s"
 msgstr ""
 
+#. placeholder {0}: st.n
+#: components/space/game/StatusIcons.tsx
+msgid "{0} seguidas"
+msgstr ""
+
 #. placeholder {0}: (message.systemMessage as MessagePinnedSystemMessage).by?.username
 #: components/client/NotificationsWorker.tsx
 msgid "{0} unpinned a message"
@@ -1884,6 +1889,14 @@ msgstr ""
 msgid "Ao esquivar, {c} de chance de contra-atacar: {s}"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Ao pegar, o alvo sofre na hora {p} do total do efeito; depois ele corre inteiro."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Ao pegar, o alvo sofre na hora o total do efeito; depois ele corre inteiro."
+msgstr ""
+
 #: components/space/SpacePage.tsx
 msgid "ao vivo"
 msgstr ""
@@ -1920,6 +1933,10 @@ msgstr ""
 
 #: components/space/game/TvMenu.tsx
 msgid "Apps da TV"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "arcano"
 msgstr ""
 
 #: components/space/game/ArsenalView.tsx
@@ -2014,6 +2031,14 @@ msgid "As regras mudaram (atributos, habilidades, itens e dungeons novas) e todo
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "as skills custam {p} menos mana"
+msgstr ""
+
+#: components/space/game/StatusIcons.tsx
+msgid "as skills custam menos mana"
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "As suas curas contínuas e os seus DoTs entregam de uma vez {p} do que ainda faltava, e acabam."
 msgstr ""
 
@@ -2073,6 +2098,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "até {max} inimigos"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "até {most} inimigos"
 msgstr ""
 
 #: components/space/game/SmithPanel.tsx
@@ -4451,6 +4480,10 @@ msgstr ""
 msgid "elemental"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Elemento: {el}."
+msgstr ""
+
 #: components/space/game/AttributesPanel.tsx
 #: components/space/game/gameText.ts
 msgid "Elite"
@@ -4462,6 +4495,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "em alvo com a marca {name}"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Em alvo Vulnerável, sai sem conjuração."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -4580,6 +4617,10 @@ msgstr "Gelişmiş (RNNoise)"
 
 #: components/space/game/HeroSheet.tsx
 msgid "Enquanto a ficha estiver aberta, a próxima corrida do seu grupo espera por você."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Enquanto dura, {a} de cada golpe no aliado com menos vida também sai da sua mana."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -5274,6 +5315,10 @@ msgstr ""
 msgid "Focus"
 msgstr "Odaklanmış"
 
+#: components/space/game/skillText.ts
+msgid "fogo"
+msgstr ""
+
 #: components/app/menus/ServerContextMenu.tsx
 #: components/app/menus/shared/NotificationContextMenu.tsx
 msgid "For 1 hour"
@@ -5407,6 +5452,16 @@ msgstr ""
 #. placeholder {1}: m.potions_used.mp
 #: components/space/game/RunPanel.tsx
 msgid "Gastou {0} poções de vida e {1} de mana"
+msgstr ""
+
+#: components/space/game/gameText.ts
+#: components/space/game/skillText.ts
+msgid "Gelado"
+msgstr ""
+
+#: components/space/game/skillText.ts
+#: components/space/game/StatusIcons.tsx
+msgid "gelo"
 msgstr ""
 
 #: components/app/interface/settings/user/bots/ViewBot.tsx
@@ -6306,6 +6361,10 @@ msgstr ""
 msgid "Magia em área e golpes de explosão; nunca erra."
 msgstr ""
 
+#: components/space/game/StatusIcons.tsx
+msgid "magias seguidas do mesmo elemento"
+msgstr ""
+
 #: components/space/game/ArsenalView.tsx
 msgid "mágica"
 msgstr ""
@@ -6419,6 +6478,10 @@ msgstr ""
 
 #: components/space/game/StatusIcons.tsx
 msgid "marca"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Marca até {most} inimigos por {dur}: {name}."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -7772,6 +7835,10 @@ msgstr ""
 msgid "O retorno pega todos os inimigos que miram o protegido."
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "O salto que não acha outro inimigo volta ao alvo principal com {p} da força."
+msgstr ""
+
 #: components/modal/modals/CreateServer.tsx
 msgid "O servidor foi criado como Espaço: não deu para deixá-lo convencional agora. Troque em Configurações → Visão geral."
 msgstr ""
@@ -8202,6 +8269,14 @@ msgid "Pedras de Proteção: {0}"
 msgstr ""
 
 #: components/space/game/skillText.ts
+#~ msgid "Pega em até {n} inimigos, o alvo primeiro."
+#~ msgstr ""
+
+#: components/space/game/skillText.ts
+#~ msgid "Pega só no alvo."
+#~ msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "Pega também em mais {n} inimigos."
 msgstr ""
 
@@ -8532,6 +8607,10 @@ msgstr ""
 msgid "Por segundo"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "por uso anterior desta skill na luta, até {n} usos"
+msgstr ""
+
 #: components/space/game/SkillsPanel.tsx
 msgid "Porcentagem"
 msgstr ""
@@ -8728,6 +8807,26 @@ msgstr ""
 msgid "Quando a cura rende"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Quando a Postura de um inimigo quebra, a recarga desta skill zera."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Quando acaba, {b} da mana que o escudo gastou vira dano em todos os inimigos."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Quando acaba, a mana que o escudo gastou vira dano em todos os inimigos."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Quando acaba, cada inimigo atingido sofre {a} de dano {el}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Quando acaba, cada inimigo com a marca {name} sofre {a} de dano {el}."
+msgstr ""
+
 #: components/space/game/ArsenalView.tsx
 #~ msgid "Quando cai um Lendário: {shared}% é a Coroa do Mentor; {named}% é um dos {namedCount} lendários com nome, de qualquer classe; o resto é qualquer item do jogo, inclusive os que a sua classe não usa (passe para outro jogador pelo Banqueiro). O perk vem sempre numa habilidade da classe de quem dropou; no Ferreiro, ele rola de novo."
 #~ msgstr ""
@@ -8794,6 +8893,10 @@ msgstr ""
 
 #: components/space/game/StatusIcons.tsx
 msgid "queimadura"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Queimando por {dur}: {per} de dano {el} por segundo {where}."
 msgstr ""
 
 #: components/space/game/StatusIcons.tsx
@@ -9866,6 +9969,18 @@ msgstr "Bir eklenti gönderildi"
 msgid "Sent multiple attachments"
 msgstr "Birden fazla eklenti gönderildi"
 
+#: components/space/game/gameText.ts
+msgid "Sequência arcana"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Sequência de fogo"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Sequência de gelo"
+msgstr ""
+
 #: components/space/game/BuildPanel.tsx
 msgid "serve à sua arma"
 msgstr ""
@@ -10880,6 +10995,14 @@ msgstr ""
 
 #: components/space/SmartTv.tsx
 msgid "Tocar para todos"
+msgstr ""
+
+#: components/space/game/StatusIcons.tsx
+msgid "toda magia continua a sequência"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "toda magia continua a sequência, seja qual for o elemento"
 msgstr ""
 
 #: components/space/game/ArsenalView.tsx

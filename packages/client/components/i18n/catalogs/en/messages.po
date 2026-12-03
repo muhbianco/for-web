@@ -529,6 +529,11 @@ msgstr "{0} renamed the channel"
 msgid "{0} s"
 msgstr "{0} s"
 
+#. placeholder {0}: st.n
+#: components/space/game/StatusIcons.tsx
+msgid "{0} seguidas"
+msgstr "{0} seguidas"
+
 #. placeholder {0}: (message.systemMessage as MessagePinnedSystemMessage).by?.username
 #: components/client/NotificationsWorker.tsx
 msgid "{0} unpinned a message"
@@ -1883,6 +1888,14 @@ msgstr "Ao bloquear, {c} de chance de zerar a recarga desta skill."
 msgid "Ao esquivar, {c} de chance de contra-atacar: {s}"
 msgstr "Ao esquivar, {c} de chance de contra-atacar: {s}"
 
+#: components/space/game/skillText.ts
+msgid "Ao pegar, o alvo sofre na hora {p} do total do efeito; depois ele corre inteiro."
+msgstr "Ao pegar, o alvo sofre na hora {p} do total do efeito; depois ele corre inteiro."
+
+#: components/space/game/skillText.ts
+msgid "Ao pegar, o alvo sofre na hora o total do efeito; depois ele corre inteiro."
+msgstr "Ao pegar, o alvo sofre na hora o total do efeito; depois ele corre inteiro."
+
 #: components/space/SpacePage.tsx
 msgid "ao vivo"
 msgstr "ao vivo"
@@ -1920,6 +1933,10 @@ msgstr "Apps"
 #: components/space/game/TvMenu.tsx
 msgid "Apps da TV"
 msgstr "Apps da TV"
+
+#: components/space/game/skillText.ts
+msgid "arcano"
+msgstr "arcano"
 
 #: components/space/game/ArsenalView.tsx
 msgid "Arcano"
@@ -2013,6 +2030,14 @@ msgid "As regras mudaram (atributos, habilidades, itens e dungeons novas) e todo
 msgstr "As regras mudaram (atributos, habilidades, itens e dungeons novas) e todo mundo começa do zero: nível 1, o mesmo kit inicial e nenhum ouro. Escolha a classe para começar."
 
 #: components/space/game/skillText.ts
+msgid "as skills custam {p} menos mana"
+msgstr "as skills custam {p} menos mana"
+
+#: components/space/game/StatusIcons.tsx
+msgid "as skills custam menos mana"
+msgstr "as skills custam menos mana"
+
+#: components/space/game/skillText.ts
 msgid "As suas curas contínuas e os seus DoTs entregam de uma vez {p} do que ainda faltava, e acabam."
 msgstr "As suas curas contínuas e os seus DoTs entregam de uma vez {p} do que ainda faltava, e acabam."
 
@@ -2073,6 +2098,10 @@ msgstr "Ataques/s"
 #: components/space/game/skillText.ts
 msgid "até {max} inimigos"
 msgstr "até {max} inimigos"
+
+#: components/space/game/skillText.ts
+msgid "até {most} inimigos"
+msgstr "até {most} inimigos"
 
 #: components/space/game/SmithPanel.tsx
 msgid "Até o +4 é certo."
@@ -4449,6 +4478,10 @@ msgstr "Eficiência"
 msgid "elemental"
 msgstr "elemental"
 
+#: components/space/game/skillText.ts
+msgid "Elemento: {el}."
+msgstr "Elemento: {el}."
+
 #: components/space/game/AttributesPanel.tsx
 #: components/space/game/gameText.ts
 msgid "Elite"
@@ -4461,6 +4494,10 @@ msgstr "Elmo"
 #: components/space/game/skillText.ts
 msgid "em alvo com a marca {name}"
 msgstr "em alvo com a marca {name}"
+
+#: components/space/game/skillText.ts
+msgid "Em alvo Vulnerável, sai sem conjuração."
+msgstr "Em alvo Vulnerável, sai sem conjuração."
 
 #: components/space/game/skillText.ts
 msgid "em até {max} inimigos em linha"
@@ -4578,6 +4615,10 @@ msgstr "Enhanced (RNNoise)"
 #: components/space/game/HeroSheet.tsx
 msgid "Enquanto a ficha estiver aberta, a próxima corrida do seu grupo espera por você."
 msgstr "Enquanto a ficha estiver aberta, a próxima corrida do seu grupo espera por você."
+
+#: components/space/game/skillText.ts
+msgid "Enquanto dura, {a} de cada golpe no aliado com menos vida também sai da sua mana."
+msgstr "Enquanto dura, {a} de cada golpe no aliado com menos vida também sai da sua mana."
 
 #: components/space/game/skillText.ts
 msgid "Enquanto dura, cada bloqueio devolve {a} de dano {kind} em quem bateu"
@@ -5271,6 +5312,10 @@ msgstr "físico"
 msgid "Focus"
 msgstr "Focus"
 
+#: components/space/game/skillText.ts
+msgid "fogo"
+msgstr "fogo"
+
 #: components/app/menus/ServerContextMenu.tsx
 #: components/app/menus/shared/NotificationContextMenu.tsx
 msgid "For 1 hour"
@@ -5405,6 +5450,16 @@ msgstr "Gaste os pontos de habilidade que ainda cabem na árvore antes de evolui
 #: components/space/game/RunPanel.tsx
 msgid "Gastou {0} poções de vida e {1} de mana"
 msgstr "Gastou {0} poções de vida e {1} de mana"
+
+#: components/space/game/gameText.ts
+#: components/space/game/skillText.ts
+msgid "Gelado"
+msgstr "Gelado"
+
+#: components/space/game/skillText.ts
+#: components/space/game/StatusIcons.tsx
+msgid "gelo"
+msgstr "gelo"
 
 #: components/app/interface/settings/user/bots/ViewBot.tsx
 msgid "Generate a new token if it gets lost or compromised"
@@ -6303,6 +6358,10 @@ msgstr "Magia e dano sagrado nunca erram."
 msgid "Magia em área e golpes de explosão; nunca erra."
 msgstr "Magia em área e golpes de explosão; nunca erra."
 
+#: components/space/game/StatusIcons.tsx
+msgid "magias seguidas do mesmo elemento"
+msgstr "magias seguidas do mesmo elemento"
+
 #: components/space/game/ArsenalView.tsx
 msgid "mágica"
 msgstr "mágica"
@@ -6417,6 +6476,10 @@ msgstr "Mapa do espaço. Setas ou W A S D para andar, clique para ir até um pon
 #: components/space/game/StatusIcons.tsx
 msgid "marca"
 msgstr "marca"
+
+#: components/space/game/skillText.ts
+msgid "Marca até {most} inimigos por {dur}: {name}."
+msgstr "Marca até {most} inimigos por {dur}: {name}."
 
 #: components/space/game/skillText.ts
 msgid "Marca o alvo por {dur}: {name}."
@@ -7769,6 +7832,10 @@ msgstr "O relógio de áudio deste computador está atrasando o seu microfone"
 msgid "O retorno pega todos os inimigos que miram o protegido."
 msgstr "O retorno pega todos os inimigos que miram o protegido."
 
+#: components/space/game/skillText.ts
+msgid "O salto que não acha outro inimigo volta ao alvo principal com {p} da força."
+msgstr "O salto que não acha outro inimigo volta ao alvo principal com {p} da força."
+
 #: components/modal/modals/CreateServer.tsx
 msgid "O servidor foi criado como Espaço: não deu para deixá-lo convencional agora. Troque em Configurações → Visão geral."
 msgstr "O servidor foi criado como Espaço: não deu para deixá-lo convencional agora. Troque em Configurações → Visão geral."
@@ -8199,6 +8266,14 @@ msgid "Pedras de Proteção: {0}"
 msgstr "Pedras de Proteção: {0}"
 
 #: components/space/game/skillText.ts
+#~ msgid "Pega em até {n} inimigos, o alvo primeiro."
+#~ msgstr "Pega em até {n} inimigos, o alvo primeiro."
+
+#: components/space/game/skillText.ts
+#~ msgid "Pega só no alvo."
+#~ msgstr "Pega só no alvo."
+
+#: components/space/game/skillText.ts
 msgid "Pega também em mais {n} inimigos."
 msgstr "Pega também em mais {n} inimigos."
 
@@ -8529,6 +8604,10 @@ msgstr "Por raridade"
 msgid "Por segundo"
 msgstr "Por segundo"
 
+#: components/space/game/skillText.ts
+msgid "por uso anterior desta skill na luta, até {n} usos"
+msgstr "por uso anterior desta skill na luta, até {n} usos"
+
 #: components/space/game/SkillsPanel.tsx
 msgid "Porcentagem"
 msgstr "Porcentagem"
@@ -8725,6 +8804,26 @@ msgstr "qualquer peça"
 msgid "Quando a cura rende"
 msgstr "Quando a cura rende"
 
+#: components/space/game/skillText.ts
+msgid "Quando a Postura de um inimigo quebra, a recarga desta skill zera."
+msgstr "Quando a Postura de um inimigo quebra, a recarga desta skill zera."
+
+#: components/space/game/skillText.ts
+msgid "Quando acaba, {b} da mana que o escudo gastou vira dano em todos os inimigos."
+msgstr "Quando acaba, {b} da mana que o escudo gastou vira dano em todos os inimigos."
+
+#: components/space/game/skillText.ts
+msgid "Quando acaba, a mana que o escudo gastou vira dano em todos os inimigos."
+msgstr "Quando acaba, a mana que o escudo gastou vira dano em todos os inimigos."
+
+#: components/space/game/skillText.ts
+msgid "Quando acaba, cada inimigo atingido sofre {a} de dano {el}."
+msgstr "Quando acaba, cada inimigo atingido sofre {a} de dano {el}."
+
+#: components/space/game/skillText.ts
+msgid "Quando acaba, cada inimigo com a marca {name} sofre {a} de dano {el}."
+msgstr "Quando acaba, cada inimigo com a marca {name} sofre {a} de dano {el}."
+
 #: components/space/game/ArsenalView.tsx
 #~ msgid "Quando cai um Lendário: {shared}% é a Coroa do Mentor; {named}% é um dos {namedCount} lendários com nome, de qualquer classe; o resto é qualquer item do jogo, inclusive os que a sua classe não usa (passe para outro jogador pelo Banqueiro). O perk vem sempre numa habilidade da classe de quem dropou; no Ferreiro, ele rola de novo."
 #~ msgstr "Quando cai um Lendário: {shared}% é a Coroa do Mentor; {named}% é um dos {namedCount} lendários com nome, de qualquer classe; o resto é qualquer item do jogo, inclusive os que a sua classe não usa (passe para outro jogador pelo Banqueiro). O perk vem sempre numa habilidade da classe de quem dropou; no Ferreiro, ele rola de novo."
@@ -8792,6 +8891,10 @@ msgstr "Quantos no mínimo"
 #: components/space/game/StatusIcons.tsx
 msgid "queimadura"
 msgstr "queimadura"
+
+#: components/space/game/skillText.ts
+msgid "Queimando por {dur}: {per} de dano {el} por segundo {where}."
+msgstr "Queimando por {dur}: {per} de dano {el} por segundo {where}."
 
 #: components/space/game/StatusIcons.tsx
 msgid "quem bate leva dano de volta"
@@ -9863,6 +9966,18 @@ msgstr "Sent an attachment"
 msgid "Sent multiple attachments"
 msgstr "Sent multiple attachments"
 
+#: components/space/game/gameText.ts
+msgid "Sequência arcana"
+msgstr "Sequência arcana"
+
+#: components/space/game/gameText.ts
+msgid "Sequência de fogo"
+msgstr "Sequência de fogo"
+
+#: components/space/game/gameText.ts
+msgid "Sequência de gelo"
+msgstr "Sequência de gelo"
+
 #: components/space/game/BuildPanel.tsx
 msgid "serve à sua arma"
 msgstr "serve à sua arma"
@@ -10877,6 +10992,14 @@ msgstr "tocando"
 #: components/space/SmartTv.tsx
 msgid "Tocar para todos"
 msgstr "Tocar para todos"
+
+#: components/space/game/StatusIcons.tsx
+msgid "toda magia continua a sequência"
+msgstr "toda magia continua a sequência"
+
+#: components/space/game/skillText.ts
+msgid "toda magia continua a sequência, seja qual for o elemento"
+msgstr "toda magia continua a sequência, seja qual for o elemento"
 
 #: components/space/game/ArsenalView.tsx
 #: components/space/game/DungeonPicker.tsx
