@@ -140,6 +140,23 @@ function scenarios(f: FighterInput): Record<string, EnemyInput[]> {
         },
       },
     ],
+    // Uma fila de monstros fracos com o chefe atrás, e ninguém ali bate de verdade (quem luta
+    // sozinho dura a luta toda): o golpe que mata o alvo dele, e o que isso devolve, aparecem
+    // aqui.
+    abate: [
+      ...Array.from({ length: 12 }, () => ({
+        ...minion,
+        hp: f.stats.atk * 3,
+        autoRaw: 1,
+      })),
+      {
+        archetype: "chefe",
+        level: L,
+        hp: 1e12,
+        autoRaw: 1,
+        attacksPerSecond: 1,
+      },
+    ],
   };
 }
 
@@ -196,10 +213,17 @@ const TRIO: Partial<Record<ClassId, [ClassId, ClassId]>> = {
   druida: ["paladino", "padre"],
   // Um tanque no trio: a Distração do Duelista lê o tanque que cai.
   assassino: ["guerreiro", "padre"],
+  // O trio do Caçador tem um tanque no lugar do outro caçador: a Isca vira os lacaios para ele.
+  cacador: ["guerreiro", "padre"],
 };
 
 /** As empunhaduras da classe na bateria: a primeira arma de uma mão (com escudo) e a de duas. */
 type WieldCase = { family: FamilyId; shield: boolean };
+
+/** As que entram a mais: a besta do Caçador, a arma lenta que o Peso do Tiro pede. */
+const EXTRA_WIELDS: Partial<Record<ClassId, WieldCase[]>> = {
+  cacador: [{ family: "besta", shield: false }],
+};
 
 function wields(cls: ClassId): WieldCase[] {
   const weapons = CLASSES[cls].weapons as readonly FamilyId[];
@@ -211,6 +235,7 @@ function wields(cls: ClassId): WieldCase[] {
   return [
     ...(one ? [{ family: one, shield: canShield }] : []),
     ...(two ? [{ family: two, shield: false }] : []),
+    ...(EXTRA_WIELDS[cls] ?? []),
   ];
 }
 

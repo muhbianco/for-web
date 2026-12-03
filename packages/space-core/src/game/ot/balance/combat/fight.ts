@@ -312,6 +312,20 @@ interface Hero {
   spendWide: boolean;
   /** As cargas das skills com cargas: id → quando cada uma volta. */
   charges: Map<string, number[]>;
+  /** Os buffs dele que só contam contra alvo com um estado (`buff.vsState`). */
+  vsBuffs: {
+    key: string;
+    stat: BuffStat;
+    value: number;
+    until: number;
+    vs: EnemyState;
+  }[];
+  /** As skills com `opener` que já saíram nesta luta. */
+  opened: Set<string>;
+  /** Tem skill que nasce armada (`opener.auto`) e ela ainda não saiu nesta luta. */
+  arming: boolean;
+  /** A rajada (`volley`) está correndo: os golpes básicos saem em dobro e gastam o recurso. */
+  volleying: boolean;
   /** Até quando o herói não sofre golpes (Intervenção Divina). */
   immuneUntil: number;
   /** A Intervenção Divina dele já saiu nesta corrida. */
@@ -531,6 +545,10 @@ export function fight(
           [...list],
         ]),
       ),
+      vsBuffs: [],
+      opened: new Set(),
+      arming: input.skills.some((s) => s.opener?.auto === true),
+      volleying: false,
       immuneUntil: 0,
       intervened: opts.carry?.[i]?.intervened ?? false,
       reviveUsed: false,
@@ -590,6 +608,8 @@ export function fight(
   );
   /** Alguém pôs um estado num inimigo (só então o golpe e a morte consultam). */
   let tracksStates = false;
+  /** Alguém pôs chance de crítico a mais num inimigo (Ponto Fraco): só então o golpe consulta. */
+  let critDebuffs = false;
   /** Alguém ligou o golpe sagrado (Ira Sagrada): só então o golpe físico consulta o buff. */
   let holyStrikes = false;
   /** Alguma Devoção no ar cura o protegido pelo bloqueio de quem protege (Laço de Luz). */
@@ -1479,13 +1499,15 @@ export function fight(
   };
   /** Presa Fácil: o inimigo lento ou preso sofre mais crítico de todo herói. */
   const preyCrit = (e: Enemy): number => {
-    if (hunters.length === 0) return 0;
+    // Ponto Fraco: o que o alvo sofre a mais de chance de crítico, de todo herói.
+    const weak = critDebuffs ? sum(active(e.debuffs, "criticoRecebido")) : 0;
+    if (hunters.length === 0) return weak;
     if (!(e.stunnedUntil > t) && active(e.debuffs, "velocidade").length === 0)
-      return 0;
+      return weak;
     let v = 0;
     for (const p of hunters)
       if (p.alive) v = Math.max(v, p.input.talents!.slowCrit!);
-    return v;
+    return v + weak;
   };
   /** O retorno da Casca de Espinhos em quem bateu no protegido (`d`: o golpe, já com as defesas). */
   const thornsBack = (h: Hero, th: Thorns, e: Enemy, d: number): void => {
@@ -1685,6 +1707,20 @@ export function fight(
 
   const hasState = (e: Enemy, st: EnemyState): boolean =>
     (e.states.get(st)?.until ?? 0) > t;
+  /** O inimigo tem um DoT vivo de um destes tipos, de qualquer herói? */
+  const hasDot = (e: Enemy, kinds: readonly DotKind[]): boolean =>
+    heroes.some((q) =>
+      q.dots.some(
+        (d) => d.enemy === e.i && d.until > t && kinds.includes(d.kind),
+      ),
+    );
+  /** Os buffs do herói que só contam contra alvo com um estado (`buff.vsState`), no atributo. */
+  const buffVs = (h: Hero, stat: BuffStat, e: Enemy): number => {
+    let n = 0;
+    for (const b of h.vsBuffs)
+      if (b.stat === stat && b.until > t && hasState(e, b.vs)) n += b.value;
+    return n;
+  };
   /** Julgado: quem pôs (com a Marca do Juízo, qualquer herói) cura ao bater, uma vez por segundo. */
   const stateHeal = (h: Hero, e: Enemy) => {
     const m = e.states.get("julgado");
@@ -1778,6 +1814,12 @@ export function fight(
           tl.missingHp.cap,
           tl.missingHp.perPct * Math.max(0, 1 - ratio(h)) * 100,
         );
+      // Rede: o alvo atordoado ou lento.
+      if (
+        tl.vsSlowed &&
+        (e.stunnedUntil > t || active(e.debuffs, "velocidade").length > 0)
+      )
+        inc += tl.vsSlowed;
       // Os nós contra família de monstro e contra alvo com estado (Castigar os Ímpios).
       if (
         tl.vsFamilies &&
@@ -2055,17 +2097,91 @@ export function fight(
   };
 
   /**
+   * Sangue na Trilha: o golpe básico que acertou deixa o alvo Sangrando, até o teto de camadas (a
+   * nova toma o lugar da mais velha). No modo esperado o erro já vem dentro do valor, como no Talho
+   * do machado. É dano de golpe básico.
+   */
+  const hitBleed = (h: Hero, e: Enemy): void => {
+    const hb = h.input.talents?.hitBleed;
+    if (!hb || !e.alive || (hb.state && !hasState(e, hb.state))) return;
+    const per =
+      heroHit(h, e, hb.coefPerSec, "fisico", { canCrit: false, dot: true })
+        .value *
+      (1 + (h.input.dotBonus ?? 0));
+    const key = `${hb.src}:sangramento`;
+    const mine = h.dots.filter(
+      (d) => d.key === key && d.enemy === e.i && d.until > t,
+    );
+    if (mine.length >= hb.max) {
+      const oldest = mine.reduce((a, b) => (a.until <= b.until ? a : b));
+      h.dots.splice(h.dots.indexOf(oldest), 1);
+    }
+    h.dots.push({
+      key,
+      kind: "sangramento",
+      perSec: per,
+      until: t + hb.seconds,
+      dur: hb.seconds,
+      enemy: e.i,
+      nextPulse: t + 1,
+      auto: true,
+      ...(hb.max > 1 ? { cap: hb.max } : {}),
+    });
+  };
+
+  /**
+   * Tempestade de Flechas: com o recurso cheio começa a rajada; nela cada golpe básico gasta
+   * 1/`shots` do teto do recurso, leva uma flecha a mais e não enche o recurso. Acaba quando o
+   * recurso não paga o próximo golpe. Com o recurso preso (`resHoldUntil`), a rajada não gasta.
+   * Devolve se o golpe de agora é da rajada.
+   */
+  const volleyShot = (h: Hero, shots: number): boolean => {
+    const r = h.input.resource;
+    if (!r) return false;
+    if (!h.volleying && h.res + 1e-9 >= r.max) h.volleying = true;
+    if (!h.volleying) return false;
+    const per = r.max / shots;
+    if (h.res + 1e-9 < per) {
+      h.volleying = false;
+      return false;
+    }
+    if (!(h.resHoldUntil > t)) {
+      const spent = Math.min(h.res, per);
+      h.res -= spent;
+      h.resSpent += spent;
+    }
+    return true;
+  };
+
+  /**
    * O golpe básico e o que a arma faz nele (D79). No modo esperado `hitP` é a chance de acertar e
    * `critP` a de dar crítico (o valor do golpe já é a média); no aleatório os dois são 0 ou 1. O
    * mesmo código serve aos dois modos: o que depende de acertar acumula `hitP`.
    */
-  const basicAttack = (h: Hero, e: Enemy, again = false): void => {
+  const basicAttack = (
+    h: Hero,
+    e: Enemy,
+    again = false,
+    free = false,
+    scale = 1,
+  ): void => {
     const ch = h.ch;
     const w = h.input.weapon;
+    const tl = h.input.talents;
     const magic = ch.kind === "magic";
+    // Os nós do golpe básico (Chuva Constante; o preço do Um Tiro, Uma Morte) e a rajada, que
+    // pode trazer o segundo golpe mais fraco (`scale`).
+    const basic = (1 + (tl?.basic ?? 0)) * scale;
+    const volley =
+      !again && tl?.volley ? volleyShot(h, tl.volley.shots) : false;
+    const vs = h.vsBuffs.length > 0;
     const phys = {
-      critFlat: buffOf(h, "critico") + preyCrit(e),
-      critMult: buffOf(h, "multCritico") + ch.critMultBonus,
+      critFlat:
+        buffOf(h, "critico") + preyCrit(e) + (vs ? buffVs(h, "critico", e) : 0),
+      critMult:
+        buffOf(h, "multCritico") +
+        ch.critMultBonus +
+        (vs ? buffVs(h, "multCritico", e) : 0),
     };
     // Primeiro Sangue: o primeiro golpe do herói em cada inimigo é crítico.
     const first = h.input.talents?.firstBlood === true && !h.struck.has(e.i);
@@ -2074,7 +2190,7 @@ export function fight(
       : heroHit(h, e, 1, "fisico", first ? { ...phys, forceCrit: true } : phys);
     if (first && r.landed) h.struck.add(e.i);
     h.autos++;
-    spendAmmo(h);
+    if (!free) spendAmmo(h);
     // Errou (Precisão × Fuga): a tela mostra; antes o golpe sumia (26/11/2026).
     if (!r.landed)
       emit({
@@ -2086,10 +2202,12 @@ export function fight(
       });
     const hitP = r.pHit ?? (r.landed ? 1 : 0);
     const critP = r.pCrit ?? (r.crit ? 1 : 0);
-    h.autoDamage += deal(h, e, r.value, { crit: r.crit ?? false });
-    // Recurso de classe: o golpe básico que acerta enche (e o crítico dele, a mais).
-    if (h.resLockHits > 0) h.resLockHits--;
-    else {
+    h.autoDamage += deal(h, e, r.value * basic, { crit: r.crit ?? false });
+    // Recurso de classe: o golpe básico que acerta enche (e o crítico dele, a mais). Na rajada
+    // nenhum tiro enche: nem o golpe dela, nem a flecha a mais, nem o tiro em dobro da Cadência.
+    const fills = !free && !volley && !(again && h.volleying);
+    if (fills && h.resLockHits > 0) h.resLockHits--;
+    else if (fills) {
       gainRes(h, hitP * (resOn(h, "golpe") + critP * resOn(h, "critico")));
       if (h.input.resource) {
         procRes(h, "golpe", hitP);
@@ -2099,15 +2217,26 @@ export function fight(
           gainRes(h, 1);
       }
     }
+    // Sangue na Trilha: o golpe que acerta deixa o alvo Sangrando.
+    if (tl?.hitBleed && hitP > 0) hitBleed(h, e);
+    // O golpe em dobro. Na rajada (Tempestade de Flechas), todo golpe leva uma flecha a mais, que
+    // não gasta munição. Dentro e fora dela, a Cadência do arco (D79) e o que os nós somam: o
+    // segundo é um tiro inteiro e gasta a sua flecha.
+    if (!again) {
+      if (volley) {
+        const x = e.alive ? e : focus(h);
+        if (x) basicAttack(h, x, true, true, tl?.volley?.pct ?? 1);
+      }
+      const twice = (w?.doubleShot ?? 0) + (tl?.doubleShot ?? 0);
+      if (twice > 0 && proc(h, "arma:cadencia", twice)) {
+        const x = e.alive ? e : focus(h);
+        if (x) basicAttack(h, x, true);
+      }
+    }
     if (r.landed && !magic) weaponStun(h, e);
     if (hitP > 0) hitPoison(h, e);
     if (!w) return;
 
-    // Arco, Cadência: o tiro sai em dobro (o segundo é um tiro inteiro e gasta a sua flecha).
-    if (w.doubleShot && !again && proc(h, "arma:cadencia", w.doubleShot)) {
-      const x = e.alive ? e : focus(h);
-      if (x) basicAttack(h, x, true);
-    }
     if (hitP <= 0) return;
 
     // Lança, Alcance: o golpe que acerta pega um segundo inimigo com uma fração do dano.
@@ -2115,7 +2244,7 @@ export function fight(
       const x = otherEnemy(e);
       if (x) {
         const y = heroHit(h, x, w.reach, "fisico", { ...phys, sure: true });
-        h.autoDamage += deal(h, x, y.value * (expected ? hitP : 1), {
+        h.autoDamage += deal(h, x, y.value * basic * (expected ? hitP : 1), {
           crit: y.crit ?? false,
         });
       }
@@ -2652,6 +2781,21 @@ export function fight(
     }
   };
 
+  /**
+   * As skills que nascem armadas (`opener.auto`): no começo da sala saem sozinhas, sem custo de
+   * mana e fora da vez. A recarga (e as cargas) que vinha da sala anterior não conta: começa dali.
+   */
+  const fireOpeners = (h: Hero) => {
+    for (const s of h.input.skills) {
+      if (!s.opener?.auto || !h.alive || !focus(h)) continue;
+      h.cds.delete(s.id);
+      h.charges.delete(s.id);
+      const gcd = h.gcd;
+      doCast(h, s, undefined, 0);
+      h.gcd = gcd;
+    }
+  };
+
   const breakShield = (h: Hero, attacker: Enemy) => {
     const sb = h.shieldBreak;
     h.shieldBreak = null;
@@ -3067,6 +3211,10 @@ export function fight(
     healTarget?: Hero,
   ): number => {
     let b = h.dumpBonus;
+    // Calibre: as skills listadas ganham com a penetração do herói.
+    const ps = h.input.talents?.penScale;
+    if (ps && ps.skills.includes(s.id))
+      b += ps.per * 100 * (h.ch.penetration + buffOf(h, "penetracao"));
     for (const hook of s.hooks ?? []) {
       if (hook.on !== "bonus") continue;
       switch (hook.when) {
@@ -3098,7 +3246,12 @@ export function fight(
           if (h.blockedSince.has(s.id)) b += hook.value;
           break;
         case "estado":
-          if (e && hook.state && hasState(e, hook.state)) b += hook.value;
+          if (
+            e &&
+            ((hook.state && hasState(e, hook.state)) ||
+              (hook.dots && hasDot(e, hook.dots)))
+          )
+            b += hook.value;
           break;
         case "vulneravel":
           if (e && e.vulnerableUntil > t) b += hook.value;
@@ -3166,6 +3319,7 @@ export function fight(
   ) => {
     const hits = eff.hits ?? 1;
     const pm = pmOf(h);
+    const vs = h.vsBuffs.length > 0;
     const critMult =
       buffOf(h, "multCritico") + h.ch.critMultBonus + (eff.critMult ?? 0);
     const below = (s.hooks ?? []).find((x) => x.on === "criticoAbaixo");
@@ -3216,6 +3370,7 @@ export function fight(
         let critFlat =
           (eff.critFlat ?? 0) + buffOf(h, "critico") + preyCrit(x) + spendCrit;
         if (k === hits - 1) critFlat += eff.lastHitCritFlat ?? 0;
+        if (vs) critFlat += buffVs(h, "critico", x);
         if (eff.ambush && x.target !== h) critFlat = 1;
         const firstNow = tl?.firstBlood === true && !h.struck.has(x.i);
         const forceCrit =
@@ -3240,7 +3395,7 @@ export function fight(
           if (n === 0) continue;
           const r = heroHit(h, x, p.coef * pm, p.element, {
             critFlat,
-            critMult,
+            critMult: vs ? critMult + buffVs(h, "multCritico", x) : critMult,
             pen: p.element === "sagrado" ? 0 : eff.penetration,
             forceCrit,
             skill: true,
@@ -3729,6 +3884,19 @@ export function fight(
       }
       case "buff": {
         if (eff.requires === "duasMaos" && h.input.hands !== 2) return;
+        // Olho do Predador: o buff próprio que só conta contra alvo com o estado fica à parte.
+        if (eff.vsState) {
+          const key = `${s.id}:${eff.stat}`;
+          h.vsBuffs = h.vsBuffs.filter((b) => b.key !== key);
+          h.vsBuffs.push({
+            key,
+            stat: eff.stat,
+            value: eff.value,
+            until: eff.aura ? Infinity : dur(eff.durationMs),
+            vs: eff.vsState,
+          });
+          return;
+        }
         // O buff de um aliado só vai em quem a IA escolheu ou em quem mais inimigos miram.
         const one = eff.target === "aliado" ? (ally ?? mostTargeted() ?? h) : h;
         const map = eff.target === "grupo" ? partyBuffs : one.buffs;
@@ -3793,6 +3961,7 @@ export function fight(
           const cur = eff.group ? x.debuffs.get(eff.group) : undefined;
           if (cur && cur.until > t && cur.by !== who(h) && cur.value > value)
             continue;
+          if (eff.stat === "criticoRecebido") critDebuffs = true;
           x.debuffs.set(eff.group ?? `${s.id}:${eff.stat}`, {
             stat: eff.stat,
             value,
@@ -4098,6 +4267,12 @@ export function fight(
     const e = tauntFoe(h, s) ?? focus(h);
     const ctx: Ctx = { landed: true };
     for (const eff of s.effects) applyEffect(h, s, eff, e, ally, ctx);
+    // A primeira vez da skill na sala (`opener`): os efeitos a mais.
+    const op = s.opener && !h.opened.has(s.id) ? s.opener : null;
+    if (op) {
+      h.opened.add(s.id);
+      for (const eff of op.effects ?? []) applyEffect(h, s, eff, e, ally, ctx);
+    }
     // Dia do Juízo: a skill de gasto variável que saiu com o recurso cheio deixa todos com o estado.
     const fs = h.input.talents?.fullSpend;
     if (fs && h.spendWide && s.resourceSpend)
@@ -4145,6 +4320,15 @@ export function fight(
       );
       for (const x of wide ? aliveEnemies() : e ? [e] : [])
         addImpact(h, x, s.impact);
+    }
+    // O impacto a mais da primeira vez da skill na sala (`opener.impact`).
+    if (op?.impact && ctx.landed) {
+      const wide = [...s.effects, ...(op.effects ?? [])].some(
+        (x) =>
+          (x.type === "dano" || x.type === "atordoar") && x.targets === "area",
+      );
+      for (const x of wide ? aliveEnemies() : e ? [e] : [])
+        addImpact(h, x, op.impact);
     }
     h.dumpBonus = 0;
     h.spendPoints = 0;
@@ -4239,6 +4423,9 @@ export function fight(
       h.cds.set(s.id, Math.min(...list));
     } else h.cds.set(s.id, t + cd);
     h.gcd = emp ? 0 : cfg.skills.gcdMs / 1000;
+    // Passo de Caça: depois de uma skill, o que falta para o próximo golpe básico cai uma fração.
+    const sr = h.input.talents?.swingReset;
+    if (sr && h.auto > 0) h.auto *= 1 - Math.min(1, sr);
     // Ira Divina: depois de N usos, o uso seguinte sai como a outra skill, sem custo de mana.
     const nc = h.input.talents?.nthCast;
     let out = s;
@@ -4919,6 +5106,10 @@ export function fight(
         }
       }
 
+      if (h.arming) {
+        h.arming = false;
+        fireOpeners(h);
+      }
       h.gcd -= DT;
       if (h.gcd > 0 || h.casting) continue;
       for (const s of h.input.skills) {

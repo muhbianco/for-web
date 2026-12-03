@@ -115,7 +115,13 @@ export const talento = (set: Talents, hands?: 1 | 2): TalentMod => ({
 });
 export const ganho = (
   on: ResourceGain["on"],
-  o: { add?: number; mult?: number; chance?: number; hands?: 1 | 2 },
+  o: {
+    add?: number;
+    mult?: number;
+    chance?: number;
+    hands?: 1 | 2;
+    maxAps?: number;
+  },
 ): TalentMod => ({ kind: "recurso", gain: { on, ...o } });
 export const contraFamilia = (
   families: Family[],
@@ -151,4 +157,11 @@ export const conjura = (
   skill: string,
   every: number,
   cast: string,
-): TalentMod => ({ kind: "conjura", skill, every, cast });
+  mods?: SkillMod[],
+): TalentMod => ({
+  kind: "conjura",
+  skill,
+  every,
+  cast,
+  ...(mods ? { mods } : {}),
+});

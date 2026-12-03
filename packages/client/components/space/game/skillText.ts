@@ -92,6 +92,8 @@ export function stateName(s: EnemyState): string {
   switch (s) {
     case "julgado":
       return t`Julgado`;
+    case "marcado":
+      return t`Marcado`;
   }
 }
 
@@ -191,6 +193,8 @@ function debuffText(stat: DebuffStat, v: number): string {
       return t`${down} de precisão`;
     case "defesa":
       return t`${down} de DEF`;
+    case "criticoRecebido":
+      return t`${up} de chance de levar crítico`;
   }
 }
 
@@ -434,6 +438,10 @@ export function effectLines(
               : t`Bônus em você por ${dur}: ${what}.`,
         );
       if (e.requires === "duasMaos") out.push(t`Só com arma de duas mãos.`);
+      if (e.vsState) {
+        const name = stateName(e.vsState);
+        out.push(t`Só vale contra alvo com a marca ${name}.`);
+      }
       return out;
     }
     case "debuff": {
@@ -758,7 +766,9 @@ export function hookLine(
                   : h.when === "estado"
                     ? (() => {
                         const name = stateName(h.state ?? "julgado");
-                        return t`em alvo com a marca ${name}`;
+                        return h.dots?.includes("sangramento")
+                          ? t`em alvo sangrando ou com a marca ${name}`
+                          : t`em alvo com a marca ${name}`;
                       })()
                     : h.when === "vulneravel"
                       ? t`em alvo Vulnerável (a Postura do chefe quebrada)`
@@ -859,6 +869,7 @@ export function hookLine(
     case "recusaMorte":
       return t`Uma vez por luta, um golpe fatal deixa você com 1 de vida e solta esta skill, se ela estiver pronta.`;
     case "criticoAbaixo": {
+      if (h.pct >= 1) return t`Sempre crítico.`;
       const p = pct(h.pct);
       return t`Sempre crítico em alvos abaixo de ${p} da vida.`;
     }
@@ -980,6 +991,25 @@ export function skillLines(
       t`Sai sozinha, sem custo e fora da vez, quando a sua vida cai abaixo de ${p} (no máximo uma vez a cada ${cd}).`,
     );
   }
+  if (def.opener) {
+    if (def.opener.auto)
+      out.push(
+        t`No começo de cada sala sai sozinha, sem custo de mana e fora da vez.`,
+      );
+    // O que só a primeira de cada sala faz: a frase principal de cada efeito, emendadas.
+    const first = (def.opener.effects ?? [])
+      .map((e) => effectLines(e, d, res)[0])
+      .filter((l): l is string => !!l)
+      .map((l) => lowerFirst(l.replace(/.$/, "")));
+    if (def.opener.impact) {
+      const v = num(def.opener.impact);
+      first.push(t`tira ${v} da Postura do chefe`);
+    }
+    if (first.length > 0) {
+      const what = first.join("; ");
+      out.push(t`Na primeira vez em cada sala, também: ${what}.`);
+    }
+  }
   if (def.threatMult && def.threatMult !== 1) {
     const m = times(def.threatMult);
     out.push(t`Gera ${m} de ameaça: o monstro tende a mirar você.`);
@@ -1003,7 +1033,8 @@ export function skillLines(
     (def.hooks ?? []).some((h) => h.on === "contraGolpe" && !!h.stunMs) ||
     (def.hooks ?? []).some(
       (h) => h.on === "gasto" && h.effects.some((e) => e.type === "atordoar"),
-    );
+    ) ||
+    (def.opener?.effects ?? []).some((e) => e.type === "atordoar");
   if (stuns) out.push(t`O chefe nunca é atordoado.`);
   return out;
 }
