@@ -177,6 +177,15 @@ const partyPaladin = () =>
     { id: "u-bia", name: "Bia", cls: "mago", level: 44 },
   ]);
 
+/** Fase 3: eu de padre na build nova (a Graça no HUD, o Escudo e a Bênção no grupo). */
+const partyPriest = () =>
+  lobbyOf("masmorra-40", [
+    { id: "u-ana", name: "Ana", cls: "padre", level: 45 },
+    { id: "u-bia", name: "Bia", cls: "guerreiro", level: 44 },
+    { id: "u-duda", name: "Duda", cls: "cacador", level: 44 },
+    { id: "u-caio", name: "Caio", cls: "mago", level: 43 },
+  ]);
+
 /** D75: eu de arco (a aljava no HUD) e outra caçadora no grupo (as flechas no cartão dela). */
 const partyHunter = (extra: Parameters<typeof lobbyOf>[2] = {}) =>
   lobbyOf(
@@ -265,6 +274,27 @@ const SCENARIOS: Scenario[] = [
     label: "Ficha (paladino 300 de duas mãos: Juiz solo cheio)",
     screen: "hero",
     build: () => world(stateOf(planHero("paladino", 300, 150, "juiz-solo"))),
+  },
+  {
+    id: "ficha-padre",
+    label: "Ficha (padre 120: Luz de Masmorra, 30 pontos livres)",
+    screen: "hero",
+    // Fase 3, peça 7: a Graça, as oito skills e as três trilhas.
+    build: () =>
+      world(stateOf(planHero("padre", 120, 90, "luz-de-masmorra", 30))),
+  },
+  {
+    id: "ficha-resguardo",
+    label: "Ficha (padre 300: Resguardo cheio)",
+    screen: "hero",
+    build: () => world(stateOf(planHero("padre", 300, 150, "resguardo"))),
+  },
+  {
+    id: "ficha-inquisidor",
+    label: "Ficha (padre 300: Inquisidor solo cheio)",
+    screen: "hero",
+    build: () =>
+      world(stateOf(planHero("padre", 300, 150, "inquisidor-solo"))),
   },
   {
     id: "mercador",
@@ -600,6 +630,16 @@ const SCENARIOS: Scenario[] = [
     build: () =>
       world(stateOf(planHero("paladino", 45, 40, "juiz-de-escudo")), {
         lobbies: { x: partyPaladin() },
+      }),
+    run: { dungeon: "masmorra-40", seek: 12 },
+  },
+  {
+    id: "corrida-padre",
+    label: "Corrida de padre (build nova, Graça)",
+    screen: "run",
+    build: () =>
+      world(stateOf(planHero("padre", 45, 40, "luz-de-masmorra")), {
+        lobbies: { x: partyPriest() },
       }),
     run: { dungeon: "masmorra-40", seek: 12 },
   },

@@ -745,6 +745,10 @@ msgid "{down} de dano recebido"
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "{down} de dano recebido, de novo, em quem está abaixo de 30% da vida"
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "{down} de DEF"
 msgstr ""
 
@@ -855,6 +859,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "{p} do dano causado cura você."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "{p} do dano causado vira cura, dividida entre os heróis vivos."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -2458,6 +2466,14 @@ msgid "Cada classe veste o peso dela e os mais leves; um peso acima (◐), com {
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "Cada efeito tirado dá {v} de {r}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Cada efeito tirado volta para quem o pôs: {per} de dano sagrado por segundo, por {dur}."
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "cada golpe básico que acerta tem {p} de chance de dar 1 de {r}"
 msgstr ""
 
@@ -2999,6 +3015,10 @@ msgid "Com {0} ou mais do recurso da classe"
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "Com {v} de {r}, gasta e sai fora da recarga global: a cura e o escudo desta skill valem {b}."
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "Com {v} de {r}, gasta e sai na hora: não espera a recarga nem entra nela."
 msgstr ""
 
@@ -3292,6 +3312,10 @@ msgstr ""
 #. placeholder {0}: h().level
 #: components/space/game/MasterPanel.tsx
 msgid "Contra o chefe do nível {0}:"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Contra o Golpe Pesado do chefe, o escudo vale {m}."
 msgstr ""
 
 #: components/app/interface/settings/user/Language.tsx
@@ -4530,6 +4554,10 @@ msgstr ""
 msgid "Enquanto dura, o inimigo com a marca {name} que morre explode: {a} de dano {kind} nos outros."
 msgstr ""
 
+#: components/space/game/StatusIcons.tsx
+msgid "enquanto durar"
+msgstr ""
+
 #: components/space/game/NpcDialog.tsx
 msgid "Enquanto esta janela estiver aberta, a próxima corrida do seu grupo espera por você."
 msgstr ""
@@ -5205,6 +5233,10 @@ msgstr ""
 
 #: components/space/SpacePage.tsx
 msgid "fora da chamada"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Fora do aviso do Golpe Pesado, vai no aliado que a regra de uso escolher."
 msgstr ""
 
 #: components/space/game/SkillTip.tsx
@@ -6319,6 +6351,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Marca todos os inimigos por {dur}: {name}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Marca um aliado por {dur}: o golpe que o mataria nesse tempo o deixa com {p} da vida e gasta a marca."
 msgstr ""
 
 #. placeholder {0}: planPoints(p)
@@ -7497,6 +7533,10 @@ msgstr ""
 msgid "O focus só vai com arma mágica de uma mão."
 msgstr ""
 
+#: components/space/game/StatusIcons.tsx
+msgid "o golpe que mataria deixa de pé"
+msgstr ""
+
 #: components/space/game/RunPanel.tsx
 msgid "O grupo caiu"
 msgstr ""
@@ -8673,6 +8713,10 @@ msgstr ""
 msgid "Quem foi mais longe, sozinho e em grupo"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Quem foi purificado fica imune ao mesmo efeito por {dur}."
+msgstr ""
+
 #: components/space/SmartTv.tsx
 msgid "Quem pode controlar a TV escolhe um vídeo."
 msgstr ""
@@ -8687,6 +8731,14 @@ msgstr ""
 
 #: components/space/game/ArsenalView.tsx
 msgid "Quem usa o quê"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Quem volta ganha um escudo de {p} da própria vida por {dur}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Quem volta tem as recargas zeradas."
 msgstr ""
 
 #: components/space/ServerTypePicker.tsx
@@ -8826,6 +8878,10 @@ msgstr ""
 
 #: components/space/game/StatusIcons.tsx
 msgid "recebe menos dano"
+msgstr ""
+
+#: components/space/game/StatusIcons.tsx
+msgid "recebe menos dano com a vida baixa"
 msgstr ""
 
 #: components/space/game/RunMeter.tsx
@@ -9696,6 +9752,10 @@ msgstr "上傳多個附件"
 
 #: components/space/game/BuildPanel.tsx
 msgid "serve à sua arma"
+msgstr ""
+
+#: components/space/game/BuildPanel.tsx
+msgid "serve às skills dos seus slots"
 msgstr ""
 
 #: components/space/game/BankPanel.tsx

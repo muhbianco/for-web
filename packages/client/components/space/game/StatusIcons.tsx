@@ -119,6 +119,10 @@ function statText(stat: string | undefined): string | null {
       return t`defesa menor`;
     case "devocao":
       return t`parte do dano vai para o paladino`;
+    case "reducaoFerido":
+      return t`recebe menos dano com a vida baixa`;
+    case "anjo":
+      return t`o golpe que mataria deixa de pé`;
     default:
       return null;
   }
@@ -172,7 +176,8 @@ export function statusViews(
       statText(st.st),
       st.k === "escudo" && st.v ? t`segura ${num(st.v)}` : null,
       st.n && st.n > 1 ? t`${st.n} camadas` : null,
-      t`${st.t} s`,
+      // 999 é o teto do quadro: o efeito que não tem prazo (aura, proteção contínua).
+      st.t >= 999 ? t`enquanto durar` : t`${st.t} s`,
       by && st.k !== "provocado" ? t`de ${by}` : null,
       by && st.k === "provocado" ? t`preso em ${by}` : null,
     ].filter(Boolean);
@@ -211,7 +216,7 @@ export function StatusIcons(props: {
               <Show when={(v.st.n ?? 1) > 1}>
                 <Stacks aria-hidden="true">{v.st.n}</Stacks>
               </Show>
-              <Time aria-hidden="true">{v.st.t}</Time>
+              <Time aria-hidden="true">{v.st.t >= 999 ? "∞" : v.st.t}</Time>
             </Tile>
           )}
         </For>

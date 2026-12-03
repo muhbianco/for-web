@@ -267,7 +267,11 @@ export function BuildPanel(props: {
                     </Badge>
                   </Show>
                   <Show when={plans().fit?.id === p.id}>
-                    <Muted>{t`serve à sua arma`}</Muted>
+                    <Muted>
+                      {p.wield
+                        ? t`serve à sua arma`
+                        : t`serve às skills dos seus slots`}
+                    </Muted>
                   </Show>
                 </Row>
                 <small>{p.text}</small>

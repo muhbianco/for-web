@@ -169,7 +169,8 @@ test("belt: the three sizes heal the same per second (D35)", () => {
 });
 
 test("evolution: the milestone and the points that still fit", () => {
-  const h = at("padre", 15, 20);
+  // Uma classe da build antiga: na nova, a evolução não espera os pontos (pointsLeft: null).
+  const h = at("mago", 15, 20);
   const c = evolveCheck(h);
   assert.equal(c.next, 2);
   assert.equal(c.milestone?.ok, true);

@@ -144,7 +144,25 @@ function buffText(stat: BuffStat, v: number, res?: string): string {
       const r = resName(res);
       return t`cada golpe básico que acerta tem ${p} de chance de dar 1 de ${r}`;
     }
+    case "reducaoFerido":
+      return t`${down} de dano recebido, de novo, em quem está abaixo de 30% da vida`;
   }
+}
+
+/** O que ganha quem volta à luta: levantado ou salvo pelo Anjo da Guarda. */
+function comebackLines(e: {
+  shieldPct?: number;
+  shieldMs?: number;
+  resetCooldowns?: boolean;
+}): string[] {
+  const out: string[] = [];
+  if (e.shieldPct) {
+    const p = pct(e.shieldPct);
+    const dur = secs(e.shieldMs ?? 0);
+    out.push(t`Quem volta ganha um escudo de ${p} da própria vida por ${dur}.`);
+  }
+  if (e.resetCooldowns) out.push(t`Quem volta tem as recargas zeradas.`);
+  return out;
 }
 
 /** O recurso da classe pelo nome (Fúria); sem nome, "recurso da classe". */
@@ -344,6 +362,14 @@ export function effectLines(
               ? t`Escudo de ${amount} em quem o chefe estiver atacando, por ${dur}.`
               : t`Escudo de ${amount} em um aliado por ${dur}.`,
       );
+      if (e.follow)
+        out.push(
+          t`Fora do aviso do Golpe Pesado, vai no aliado que a regra de uso escolher.`,
+        );
+      if (e.heavyMult && e.heavyMult !== 1) {
+        const m = times(e.heavyMult);
+        out.push(t`Contra o Golpe Pesado do chefe, o escudo vale ${m}.`);
+      }
       return out;
     }
     case "escudoDeMana": {
@@ -483,6 +509,16 @@ export function effectLines(
     case "reviver": {
       const p = pct(e.hpPct);
       out.push(t`Revive um aliado caído com ${p} da vida.`);
+      out.push(...comebackLines(e));
+      return out;
+    }
+    case "anjo": {
+      const p = pct(e.hpPct);
+      const dur = secs(e.durationMs);
+      out.push(
+        t`Marca um aliado por ${dur}: o golpe que o mataria nesse tempo o deixa com ${p} da vida e gasta a marca.`,
+      );
+      out.push(...comebackLines(e));
       return out;
     }
     case "purificar": {
@@ -503,6 +539,22 @@ export function effectLines(
       if (e.chance !== undefined && e.chance < 1) {
         const c = pct(e.chance);
         out.push(t`${c} de chance de funcionar.`);
+      }
+      if (e.resource) {
+        const v = num(e.resource);
+        const r = resName(res);
+        out.push(t`Cada efeito tirado dá ${v} de ${r}.`);
+      }
+      if (e.immuneMs) {
+        const dur = secs(e.immuneMs);
+        out.push(t`Quem foi purificado fica imune ao mesmo efeito por ${dur}.`);
+      }
+      if (e.returns) {
+        const per = scaled(e.returns.coefPerSec, "sagrado", d);
+        const dur = secs(e.returns.durationMs);
+        out.push(
+          t`Cada efeito tirado volta para quem o pôs: ${per} de dano sagrado por segundo, por ${dur}.`,
+        );
       }
       return out;
     }
@@ -597,7 +649,9 @@ export function hookLine(
       const p = pct(h.pct);
       return h.target === "menorHp"
         ? t`${p} do dano causado cura o aliado com menos vida.`
-        : t`${p} do dano causado cura você.`;
+        : h.target === "grupo"
+          ? t`${p} do dano causado vira cura, dividida entre os heróis vivos.`
+          : t`${p} do dano causado cura você.`;
     }
     case "porInimigo": {
       const r = resName(res);
@@ -751,6 +805,13 @@ export function skillLines(
     const v = num(def.resourceRefresh);
     out.push(
       t`Com ${v} de ${r}, gasta e sai na hora: não espera a recarga nem entra nela.`,
+    );
+  }
+  if (def.resourceEmpower) {
+    const v = num(def.resourceEmpower.cost);
+    const b = plus(def.resourceEmpower.bonus);
+    out.push(
+      t`Com ${v} de ${r}, gasta e sai fora da recarga global: a cura e o escudo desta skill valem ${b}.`,
     );
   }
   if (def.charges && def.charges > 1) {
