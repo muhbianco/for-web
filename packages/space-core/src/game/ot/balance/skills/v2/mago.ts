@@ -45,9 +45,9 @@ import {
 
 /**
  * Mago, o arcanista (ficha 08c): cada magia tem um elemento, e a terceira seguida do mesmo sai
- * Sobrecarregada (a Sintonia). O traço não é dano: é o Véu de Mana (D76). Os números são os
- * medidos no motor contra a régua do kit antigo, bem abaixo dos da ficha; a medida e os desvios
- * estão no D84 (`99-lacunas.md`).
+ * Sobrecarregada (a Sintonia). O traço não é dano: é o Véu de Mana (D76). Os números de dano são
+ * 75% dos da ficha: é o que deixa o mago real de hoje sem perder ao migrar (a régua nova, D88);
+ * a primeira medida e os desvios da ficha estão no D84 (`99-lacunas.md`).
  */
 
 const TODAS = [
@@ -103,12 +103,12 @@ const SKILLS: SkillContentV2[] = [
     cls: "mago",
     tier: 1,
     target: "alvo único",
-    text: "Arcano. 80% do MATQ.",
+    text: "Arcano. 120% do MATQ.",
     cooldownMs: s(3),
     manaPct: 0.04,
     school: "arcano",
     ai: [SEMPRE],
-    effects: [{ type: "dano", parts: [mag(0.8)] }],
+    effects: [{ type: "dano", parts: [mag(1.2)] }],
     forks: [
       fork(
         opt("seta-dupla", "Seta Dupla", "40% de chance de sair uma 2ª seta.", [
@@ -117,13 +117,13 @@ const SKILLS: SkillContentV2[] = [
               {
                 on: "acerto",
                 chance: 0.4,
-                effects: [{ type: "dano", parts: [mag(0.8)] }],
+                effects: [{ type: "dano", parts: [mag(1.2)] }],
               },
             ],
           }),
         ]),
-        opt("seta-pesada", "Seta Pesada", "160% do MATQ, com 5 s de recarga.", [
-          troca(0, { type: "dano", parts: [mag(1.6)] }),
+        opt("seta-pesada", "Seta Pesada", "240% do MATQ, com 5 s de recarga.", [
+          troca(0, { type: "dano", parts: [mag(2.4)] }),
           naSkill({ cooldownMs: s(5) }),
         ]),
       ),
@@ -153,17 +153,17 @@ const SKILLS: SkillContentV2[] = [
     cls: "mago",
     tier: 1,
     target: "sala inteira",
-    text: "Fogo. 57% do MATQ em todos os inimigos e Queimando: 10% por segundo, por 4 s. Sai contra 2 ou mais inimigos.",
+    text: "Fogo. 85% do MATQ em todos os inimigos e Queimando: 15% por segundo, por 4 s. Sai contra 2 ou mais inimigos.",
     cooldownMs: s(10),
     manaPct: 0.08,
     school: "fogo",
     ai: [inimigos(2)],
     effects: [
-      { type: "dano", parts: [mag(0.57)], targets: "area" },
+      { type: "dano", parts: [mag(0.85)], targets: "area" },
       {
         type: "dot",
         element: "magico",
-        coefPerSec: 0.1,
+        coefPerSec: 0.15,
         durationMs: s(4),
         targets: "area",
         kind: "queimadura",
@@ -177,10 +177,10 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "bola-de-fogo",
           "Bola de Fogo",
-          "Num alvo só: 125% do MATQ, e a queimadura em dobro. Sai sempre.",
+          "Num alvo só: 190% do MATQ, e a queimadura em dobro. Sai sempre.",
           [
-            troca(0, { type: "dano", parts: [mag(1.25)] }),
-            ajusta(1, { coefPerSec: 0.2, targets: "alvo" }),
+            troca(0, { type: "dano", parts: [mag(1.9)] }),
+            ajusta(1, { coefPerSec: 0.3, targets: "alvo" }),
             ia(SEMPRE),
           ],
         ),
@@ -202,12 +202,12 @@ const SKILLS: SkillContentV2[] = [
     cls: "mago",
     tier: 1,
     target: "alvo único",
-    text: "Gelo. 90% do MATQ e Gelado por 5 s: o alvo fica 20% mais lento (10% no chefe).",
+    text: "Gelo. 135% do MATQ e Gelado por 5 s: o alvo fica 20% mais lento (10% no chefe).",
     cooldownMs: s(4),
     manaPct: 0.045,
     school: "gelo",
     ai: [SEMPRE],
-    effects: [{ type: "dano", parts: [mag(0.9)] }, ...gelado(s(5), "alvo")],
+    effects: [{ type: "dano", parts: [mag(1.35)] }, ...gelado(s(5), "alvo")],
     forks: [
       fork(
         opt("estilhacar", "Estilhaçar", "+30% em alvo Gelado.", [
@@ -359,7 +359,7 @@ const SKILLS: SkillContentV2[] = [
     cls: "mago",
     tier: 3,
     target: "sala inteira",
-    text: "Gelo. 35% do MATQ por segundo em todos os inimigos, por 6 s, e Gelado por 8 s: 20% mais lentos (10% no chefe).",
+    text: "Gelo. 52% do MATQ por segundo em todos os inimigos, por 6 s, e Gelado por 8 s: 20% mais lentos (10% no chefe).",
     cooldownMs: s(18),
     manaPct: 0.12,
     school: "gelo",
@@ -368,7 +368,7 @@ const SKILLS: SkillContentV2[] = [
       {
         type: "dot",
         element: "magico",
-        coefPerSec: 0.35,
+        coefPerSec: 0.52,
         durationMs: s(6),
         targets: "area",
       },
@@ -397,8 +397,8 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "zero-absoluto",
           "Zero Absoluto",
-          "Quando a Nevasca acaba, cada inimigo Gelado sofre 85% do MATQ.",
-          [ajusta(0, { end: { coef: 0.85, state: "gelado" } })],
+          "Quando a Nevasca acaba, cada inimigo Gelado sofre 130% do MATQ.",
+          [ajusta(0, { end: { coef: 1.3, state: "gelado" } })],
         ),
       ),
     ],
@@ -409,7 +409,7 @@ const SKILLS: SkillContentV2[] = [
     cls: "mago",
     tier: 3,
     target: "alvo + 3 saltos",
-    text: "Arcano. 120% do MATQ no alvo e 3 saltos para outros inimigos, cada um 20% mais fraco.",
+    text: "Arcano. 180% do MATQ no alvo e 3 saltos para outros inimigos, cada um 20% mais fraco.",
     cooldownMs: s(10),
     manaPct: 0.08,
     school: "arcano",
@@ -417,15 +417,15 @@ const SKILLS: SkillContentV2[] = [
     effects: [
       {
         type: "dano",
-        parts: [mag(1.2)],
+        parts: [mag(1.8)],
         targets: { kind: "cadeia", hops: 3, falloff: 0.2 },
       },
     ],
     forks: [
       fork(
         opt("condutor", "Condutor", "+30% de dano.", [potencia([0], 0.3)]),
-        opt("relampago", "Relâmpago", "Sem saltos: 190% do MATQ no alvo.", [
-          troca(0, { type: "dano", parts: [mag(1.9)] }),
+        opt("relampago", "Relâmpago", "Sem saltos: 285% do MATQ no alvo.", [
+          troca(0, { type: "dano", parts: [mag(2.85)] }),
         ]),
       ),
       fork(
@@ -454,14 +454,14 @@ const SKILLS: SkillContentV2[] = [
     cls: "mago",
     tier: 4,
     target: "sala inteira",
-    text: "Fogo. 150% do MATQ em todos os inimigos, com 2 s de conjuração, e bate na Postura do chefe. Sai em chefe ou contra 3 ou mais.",
+    text: "Fogo. 225% do MATQ em todos os inimigos, com 2 s de conjuração, e bate na Postura do chefe. Sai em chefe ou contra 3 ou mais.",
     cooldownMs: s(30),
     manaPct: 0.1,
     castMs: s(2),
     impact: 20,
     school: "fogo",
     ai: [SO_EM_CHEFE, inimigos(3)],
-    effects: [{ type: "dano", parts: [mag(1.5)], targets: "area" }],
+    effects: [{ type: "dano", parts: [mag(2.25)], targets: "area" }],
     forks: [
       fork(
         opt(
@@ -473,9 +473,9 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "cometa",
           "Cometa",
-          "Vira gelo: 170% do MATQ, congela os lacaios por 2 s, deixa todos Gelados por 5 s e bate forte na Postura do chefe.",
+          "Vira gelo: 255% do MATQ, congela os lacaios por 2 s, deixa todos Gelados por 5 s e bate forte na Postura do chefe.",
           [
-            troca(0, { type: "dano", parts: [mag(1.7)], targets: "area" }),
+            troca(0, { type: "dano", parts: [mag(2.55)], targets: "area" }),
             fixo({
               effects: [
                 { type: "atordoar", durationMs: s(2), targets: "area" },
@@ -491,14 +491,14 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "cratera",
           "Cratera",
-          "Deixa fogo no chão: Queimando em todos, 8% do MATQ por segundo, por 6 s.",
+          "Deixa fogo no chão: Queimando em todos, 12% do MATQ por segundo, por 6 s.",
           [
             fixo({
               effects: [
                 {
                   type: "dot",
                   element: "magico",
-                  coefPerSec: 0.08,
+                  coefPerSec: 0.12,
                   durationMs: s(6),
                   targets: "area",
                   kind: "queimadura",
@@ -728,8 +728,8 @@ const PIROMANTE: TrackDef = {
   final: node(
     "fenix",
     "Fênix",
-    "Uma vez por corrida, o golpe que mataria o mago não mata: ele causa 400% do MATQ em todos os inimigos e fica com 30% da vida e da mana.",
-    [talento({ rebirth: { coef: 4, hpPct: 0.3, mpPct: 0.3 } })],
+    "Uma vez por corrida, o golpe que mataria o mago não mata: ele causa 600% do MATQ em todos os inimigos e fica com 30% da vida e da mana.",
+    [talento({ rebirth: { coef: 6, hpPct: 0.3, mpPct: 0.3 } })],
   ),
 };
 

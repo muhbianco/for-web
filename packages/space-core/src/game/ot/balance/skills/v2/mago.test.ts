@@ -242,18 +242,18 @@ test("Sintonia: a terceira seguida do mesmo elemento, +30% e o extra de cada esc
   });
 });
 
-test("Seta Arcana: 80% do MATQ a cada 3 s, Seta Dupla, Seta Pesada, Fluxo e Sobrecarga Inicial", () => {
+test("Seta Arcana: 120% do MATQ a cada 3 s, Seta Dupla, Seta Pesada, Fluxo e Sobrecarga Inicial", () => {
   const base = compiled("seta-arcana");
-  near(coef(base), 0.8, "a seta");
+  near(coef(base), 1.2, "a seta");
   assert.equal(base.cooldownMs, 3000);
-  near(coef(compiled("seta-arcana", 10)), 0.8 * main(10), "no rank 10");
+  near(coef(compiled("seta-arcana", 10)), 1.2 * main(10), "no rank 10");
   // A 2ª seta é igual à primeira, no rank dela.
   const twin = compiled("seta-arcana", 10, ["a", null]);
   assert.deepEqual(twin.hooks, [
     { on: "acerto", chance: 0.4, effects: [effect(twin, "dano")] },
   ]);
   const heavy = compiled("seta-arcana", 10, ["b", null]);
-  near(coef(heavy), 1.6 * main(10), "a Seta Pesada");
+  near(coef(heavy), 2.4 * main(10), "a Seta Pesada");
   assert.equal(heavy.cooldownMs, 5000);
   assert.equal(heavy.hooks, undefined);
   assert.deepEqual(compiled("seta-arcana", 10, [null, "a"]).hooks, [
@@ -267,10 +267,10 @@ test("Seta Arcana: 80% do MATQ a cada 3 s, Seta Dupla, Seta Pesada, Fluxo e Sobr
 test("Explosão de Fogo: a sala e Queimando, só contra 2 ou mais; Combustão, Bola de Fogo, Inferno e Ignição", () => {
   const base = compiled("explosao-de-fogo");
   const hit = effect(base, "dano");
-  near(hit.parts[0]!.coef, 0.57, "o golpe");
+  near(hit.parts[0]!.coef, 0.85, "o golpe");
   assert.equal(hit.targets, "area");
   const burn = effect(base, "dot");
-  near(burn.coefPerSec, 0.1, "Queimando");
+  near(burn.coefPerSec, 0.15, "Queimando");
   assert.equal(burn.durationMs, 4000);
   assert.equal(burn.kind, "queimadura");
   assert.equal(burn.targets, "area");
@@ -280,9 +280,9 @@ test("Explosão de Fogo: a sala e Queimando, só contra 2 ou mais; Combustão, B
   ]);
   // A Bola de Fogo é de alvo único e sai sempre.
   const ball = compiled("explosao-de-fogo", 10, ["b", null]);
-  near(coef(ball), 1.25 * main(10), "a Bola de Fogo");
+  near(coef(ball), 1.9 * main(10), "a Bola de Fogo");
   assert.equal(effect(ball, "dano").targets, undefined);
-  near(effect(ball, "dot").coefPerSec, 0.2 * main(10), "a queimadura em dobro");
+  near(effect(ball, "dot").coefPerSec, 0.3 * main(10), "a queimadura em dobro");
   assert.equal(effect(ball, "dot").targets, "alvo");
   assert.deepEqual(ball.condition, [{ kind: "sempre" }]);
   assert.equal(compiled("explosao-de-fogo", 10, [null, "a"]).cooldownMs, 7000);
@@ -294,7 +294,7 @@ test("Explosão de Fogo: a sala e Queimando, só contra 2 ou mais; Combustão, B
 
 test("Lança de Gelo: o golpe e o Gelado com a lentidão; Estilhaçar, Gelo Fino, Lança Tripla e Coração de Gelo", () => {
   const base = compiled("lanca-de-gelo");
-  near(coef(base), 0.9, "a lança");
+  near(coef(base), 1.35, "a lança");
   assert.equal(base.cooldownMs, 4000);
   assert.deepEqual(effect(base, "estado"), {
     type: "estado",
@@ -392,7 +392,7 @@ test("apoio: a Convergência é o Ímpeto e sobe 3% por rank; Maré, Alinhamento
 test("Nevasca: o dano por segundo e o Gelado que passa dela; Congelar, Granizo, Tempestade e Zero Absoluto", () => {
   const base = compiled("nevasca");
   const storm = effect(base, "dot");
-  near(storm.coefPerSec, 0.35, "por segundo");
+  near(storm.coefPerSec, 0.52, "por segundo");
   assert.equal(storm.durationMs, 6000);
   assert.equal(storm.targets, "area");
   assert.equal(effect(base, "estado").durationMs, 8000);
@@ -405,7 +405,7 @@ test("Nevasca: o dano por segundo e o Gelado que passa dela; Congelar, Granizo, 
   assert.equal(freeze.impact, 10);
   // O Granizo troca o Gelado por dano.
   const hail = compiled("nevasca", 10, ["b", null]);
-  near(effect(hail, "dot").coefPerSec, 0.35 * main(10) * 1.3, "o Granizo");
+  near(effect(hail, "dot").coefPerSec, 0.52 * main(10) * 1.3, "o Granizo");
   assert.ok(!has(hail, "estado") && !has(hail, "debuff"));
   const long = compiled("nevasca", 10, [null, "a"]);
   assert.equal(effect(long, "dot").durationMs, 9000);
@@ -413,12 +413,12 @@ test("Nevasca: o dano por segundo e o Gelado que passa dela; Congelar, Granizo, 
   assert.equal(effect(long, "debuff").durationMs, 11000);
   const zero = effect(compiled("nevasca", 10, [null, "b"]), "dot").end;
   assert.equal(zero?.state, "gelado");
-  near(zero!.coef, 0.85 * main(10), "o Zero Absoluto no rank 10");
+  near(zero!.coef, 1.3 * main(10), "o Zero Absoluto no rank 10");
 });
 
 test("Raio em Cadeia: o alvo e 3 saltos; Condutor, Relâmpago, Sobretensão e Estática", () => {
   const base = compiled("raio-em-cadeia");
-  near(coef(base), 1.2, "o raio");
+  near(coef(base), 1.8, "o raio");
   assert.deepEqual(effect(base, "dano").targets, {
     kind: "cadeia",
     hops: 3,
@@ -427,11 +427,11 @@ test("Raio em Cadeia: o alvo e 3 saltos; Condutor, Relâmpago, Sobretensão e Es
   assert.equal(base.cooldownMs, 10000);
   near(
     coef(compiled("raio-em-cadeia", 10, ["a", null])),
-    1.2 * main(10) * 1.3,
+    1.8 * main(10) * 1.3,
     "Condutor",
   );
   const bolt = compiled("raio-em-cadeia", 10, ["b", null]);
-  near(coef(bolt), 1.9 * main(10), "o Relâmpago");
+  near(coef(bolt), 2.85 * main(10), "o Relâmpago");
   assert.equal(effect(bolt, "dano").targets, undefined);
   assert.equal(
     effect(compiled("raio-em-cadeia", 10, [null, "a"]), "dano").back,
@@ -444,7 +444,7 @@ test("Raio em Cadeia: o alvo e 3 saltos; Condutor, Relâmpago, Sobretensão e Es
 
 test("Meteoro: a sala, a conjuração e a Postura; Chuva de Meteoros, Cometa, Cratera e Impacto Certo", () => {
   const base = compiled("meteoro");
-  near(coef(base), 1.5, "o meteoro");
+  near(coef(base), 2.25, "o meteoro");
   assert.equal(effect(base, "dano").targets, "area");
   assert.equal(base.castMs, 2000);
   assert.equal(base.cooldownMs, 30000);
@@ -454,17 +454,17 @@ test("Meteoro: a sala, a conjuração e a Postura; Chuva de Meteoros, Cometa, Cr
     { kind: "inimigos", min: 3 },
   ]);
   const rain = compiled("meteoro", 10, ["a", null]);
-  near(coef(rain), 1.5 * main(10) * 1.1, "a Chuva");
+  near(coef(rain), 2.25 * main(10) * 1.1, "a Chuva");
   assert.deepEqual(rain.hooks, [{ on: "repete", pct: 0.4 }]);
   // O Cometa troca a escola da skill: é o que os preços por escola leem.
   const comet = compiled("meteoro", 10, ["b", null]);
   assert.equal(comet.school, "gelo");
-  near(coef(comet), 1.7 * main(10), "o Cometa");
+  near(coef(comet), 2.55 * main(10), "o Cometa");
   assert.equal(effect(comet, "atordoar").durationMs, 2000);
   assert.equal(effect(comet, "estado").durationMs, 5000);
   assert.equal(comet.impact, 60);
   const crater = effect(compiled("meteoro", 10, [null, "a"]), "dot");
-  near(crater.coefPerSec, 0.08 * main(10), "a Cratera");
+  near(crater.coefPerSec, 0.12 * main(10), "a Cratera");
   assert.equal(crater.durationMs, 6000);
   assert.equal(crater.kind, "queimadura");
   assert.deepEqual(compiled("meteoro", 10, [null, "b"]).vulnerable, {
@@ -589,7 +589,7 @@ test("Criomante: gelo, Gelado, Véu e vida por rank (compila: escala por tipo de
   assert.equal(cast.every, 8);
   assert.equal(cast.posture, 0.5);
   assert.deepEqual(cast.cast, skillOf(age, "nevasca"));
-  near(effect(cast.cast, "dot").coefPerSec, 0.35 * main(8) * 1.3, "o Granizo");
+  near(effect(cast.cast, "dot").coefPerSec, 0.52 * main(8) * 1.3, "o Granizo");
   assert.equal(effect(cast.cast, "dot").durationMs, 9000);
 });
 
@@ -657,7 +657,7 @@ test("Piromante: fogo, Queimando, área e custo por rank, os notáveis, a Mente 
   );
   assert.deepEqual(
     patch(build(ALL, { tree: { piromante: { final: true } } })).talents,
-    { rebirth: { coef: 4, hpPct: 0.3, mpPct: 0.3 } },
+    { rebirth: { coef: 6, hpPct: 0.3, mpPct: 0.3 } },
   );
 });
 
