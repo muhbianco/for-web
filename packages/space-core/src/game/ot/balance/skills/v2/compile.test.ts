@@ -622,6 +622,9 @@ test("a build antiga segue igual: o lutador de referência não ganha campo novo
 });
 
 test("build nova em classe que ainda não virou é erro de programação", () => {
-  const hero = structuredClone(R.referenceBalanceHero("mago", L));
-  assert.throws(() => heroFighter(hero, freshHeroSkillsV2("mago")), /sem kit/);
+  const hero = structuredClone(R.referenceBalanceHero("cacador", L));
+  assert.throws(
+    () => heroFighter(hero, freshHeroSkillsV2("cacador")),
+    /sem kit/,
+  );
 });

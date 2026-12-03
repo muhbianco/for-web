@@ -369,8 +369,8 @@ test("redistribuir: a 1ª é grátis, depois ouro fixo; os slots e a IA ficam", 
 });
 
 test("classe que ainda não virou não tem build nova", () => {
-  const hs = freshHeroSkillsV2("mago");
+  const hs = freshHeroSkillsV2("cacador");
   assert.deepEqual(hs.ranks, {});
-  const r = spendV2("mago", 150, hs, rank("bola-de-fogo"));
+  const r = spendV2("cacador", 150, hs, rank("tiro-perfurante"));
   assert.ok(!r.ok && r.error === "classe-sem-kit");
 });

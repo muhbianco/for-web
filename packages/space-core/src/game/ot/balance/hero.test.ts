@@ -527,7 +527,7 @@ test("um herói por classe (28/11/2026): nível, ouro, mochila e cofre são da c
   // Os atributos da classe nova nascem livres, com o orçamento do nível da conta.
   assert.deepEqual(m.attrs, resetAllocation(B));
   ok(raiseAttributes(m, { INT: 10 }));
-  assert.deepEqual(m.skills, freshHeroSkills("mago"));
+  assert.deepEqual(m.skills, createHero("mago", id).skills);
   // A classe nova veste o kit do herói novo; o do guerreiro fica guardado nele, sem passar pela mochila.
   for (const it of Object.values(m.equipment))
     assert.equal(cannotEquip(balanceHero(m), it!, B), null);
@@ -739,7 +739,7 @@ test("build nova: herói novo de classe que já virou nasce nela; as outras segu
 
 test("build nova: os comandos de uma build recusam a outra, e slots e IA valem nas duas", () => {
   const w = createHero("guerreiro", id);
-  const m = createHero("mago", id);
+  const m = createHero("cacador", id);
   const rank = { kind: "rank", skill: "golpe-provocador" } as const;
   assert.equal(
     (spendSkillPoint(w, "golpe-provocador", "potencia") as { error: string })
@@ -846,9 +846,9 @@ test("build nova: a leitura migra o herói antigo, guarda a build antiga e a apa
 });
 
 test("build nova: a classe guardada também migra, e a build antiga guardada é de cada classe", () => {
-  // O guerreiro antigo fica guardado e a conta joga de mago.
-  const account = ok(switchClass(oldWarrior(120), "mago", id)).hero;
-  assert.equal(account.cls, "mago");
+  // O guerreiro antigo fica guardado e a conta joga de caçador.
+  const account = ok(switchClass(oldWarrior(120), "cacador", id)).hero;
+  assert.equal(account.cls, "cacador");
   assert.ok(!isV2(account.roster!.guerreiro!.skills));
   const read = fitHeroSkills(account, B, 5);
   assert.equal(read.changed, true);
@@ -856,17 +856,17 @@ test("build nova: a classe guardada também migra, e a build antiga guardada é 
   const saved = h.roster!.guerreiro!;
   assert.ok(isV2(saved.skills));
   assert.equal(saved.skillsV1At, 5);
-  // O mago em uso não ganhou a build antiga do guerreiro.
+  // O caçador em uso não ganhou a build antiga do guerreiro.
   assert.ok(!isV2(h.skills));
   assert.equal(h.skillsV1, undefined);
   assert.equal(checkHero(JSON.parse(JSON.stringify(h))).ok, true);
   // Trocando: o guerreiro entra com a dele, e ao sair ela vai junto.
   const asWarrior = ok(switchClass(h, "guerreiro", id)).hero;
   assert.deepEqual(asWarrior.skillsV1, saved.skillsV1);
-  const asMage = ok(switchClass(asWarrior, "mago", id)).hero;
-  assert.equal(asMage.skillsV1, undefined);
-  assert.equal(asMage.skillsV1At, undefined);
-  assert.deepEqual(asMage.roster!.guerreiro!.skillsV1, saved.skillsV1);
+  const asHunter = ok(switchClass(asWarrior, "cacador", id)).hero;
+  assert.equal(asHunter.skillsV1, undefined);
+  assert.equal(asHunter.skillsV1At, undefined);
+  assert.deepEqual(asHunter.roster!.guerreiro!.skillsV1, saved.skillsV1);
 });
 
 test("build nova: documento com mais pontos gastos que o job dá é recusado", () => {
