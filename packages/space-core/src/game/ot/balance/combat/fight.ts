@@ -11,6 +11,7 @@ import type {
   Effect,
   Element,
   EnemyInput,
+  EnemyState,
   FighterInput,
   FightEvent,
   FightFrame,
@@ -129,6 +130,16 @@ const DOT_KIND: Record<BossDot, DotKind> = {
   veneno: "veneno",
 };
 
+/** Um estado com nome num inimigo: até quando, quem pôs e quanto cura quem bate nele. */
+interface StateMark {
+  until: number;
+  by: number;
+  /** A fração da vida máxima que quem pôs cura ao bater no alvo (uma vez por segundo). */
+  own: number;
+  /** A mesma cura para qualquer herói que bata (Marca do Juízo). */
+  all: number;
+}
+
 interface Hero {
   i: number;
   input: FighterInput;
@@ -172,7 +183,11 @@ interface Hero {
     targets: "area" | "atacante";
     caster: Hero;
     absorbed: number;
+    /** O recurso que a quebra dá a quem pôs o escudo (Escudo Renovado). */
+    resource: number;
   } | null;
+  /** O escudo atual veio de uma skill e ainda não deu o ganho de "escudo gasto" a quem o pôs. */
+  shieldGain: boolean;
   manaShield: {
     pct: number;
     until: number;
@@ -187,6 +202,10 @@ interface Hero {
     until: number;
     minHp: number;
     src: string;
+    /** Mártir: a chance de cada golpe desviado dar 1 do recurso a quem protege. */
+    resource?: number;
+    /** Laço de Luz: a fração do que o bloqueio de quem protege tirou que cura este herói. */
+    heal?: number;
   } | null;
   buffs: Map<string, Timed>;
   /** Efeitos negativos no herói (Maldição, Drenar Mana), removíveis por purificação. */
@@ -224,6 +243,20 @@ interface Hero {
   lastWallUsed: boolean;
   /** O bônus do golpe que gastou todo o recurso (`resourceDump`), enquanto a skill resolve. */
   dumpBonus: number;
+  /** Os pontos que a skill de gasto variável gastou, enquanto ela resolve (0 = fora dela). */
+  spendPoints: number;
+  /** Dia do Juízo: a skill de gasto variável saiu com o recurso cheio e acerta todos. */
+  spendWide: boolean;
+  /** As cargas das skills com cargas: id → quando cada uma volta. */
+  charges: Map<string, number[]>;
+  /** Até quando o herói não sofre golpes (Intervenção Divina). */
+  immuneUntil: number;
+  /** A Intervenção Divina dele já saiu nesta corrida. */
+  intervened: boolean;
+  /** O Ressurgir dele já saiu nesta luta. */
+  reviveUsed: boolean;
+  /** Quando ele volta a curar por bater em alvo Julgado (uma vez por segundo). */
+  stateHealAt: number;
   damage: number;
   autoDamage: number;
   healed: number;
@@ -265,6 +298,8 @@ interface Enemy {
   /** Rodízio de quem a mecânica escolhe no modo esperado. */
   pick: number;
   debuffs: Map<string, Timed>;
+  /** Os estados com nome (Julgado). */
+  states: Map<EnemyState, StateMark>;
   /** As mecânicas já avisadas neste ciclo (só a linha do tempo usa; não entra em nenhuma conta). */
   warned: Set<MechanicEvent>;
 }
@@ -373,6 +408,7 @@ export function fight(
       shieldUntil: 0,
       shieldBy: null,
       shieldBreak: null,
+      shieldGain: false,
       manaShield: null,
       devotion: null,
       buffs: new Map(),
@@ -399,6 +435,18 @@ export function fight(
       autoCds: new Map(),
       lastWallUsed: false,
       dumpBonus: 0,
+      spendPoints: 0,
+      spendWide: false,
+      charges: new Map(
+        Object.entries(opts.carry?.[i]?.charges ?? {}).map(([id, list]) => [
+          id,
+          [...list],
+        ]),
+      ),
+      immuneUntil: 0,
+      intervened: opts.carry?.[i]?.intervened ?? false,
+      reviveUsed: false,
+      stateHealAt: 0,
       damage: 0,
       autoDamage: 0,
       healed: 0,
@@ -437,6 +485,17 @@ export function fight(
   let stealBuffs = heroes.some((h) =>
     h.input.resource?.states?.some((s) => s.stat === "rouboVida"),
   );
+  /** Alguém pôs um estado num inimigo (só então o golpe e a morte consultam). */
+  let tracksStates = false;
+  /** Alguém ligou o golpe sagrado (Ira Sagrada): só então o golpe físico consulta o buff. */
+  let holyStrikes = false;
+  /** Alguma Devoção no ar cura o protegido pelo bloqueio de quem protege (Laço de Luz). */
+  let bondHeals = false;
+  /** A cura que está saindo é o eco de outra (Elo Sagrado): não ecoa de novo. */
+  let echoing = false;
+  /** Quem tem a Devoção sempre ligada (Corpo Fechado) e quem tem a Intervenção Divina. */
+  const devoters = heroes.filter((h) => h.input.talents?.devotion);
+  const interveners = heroes.filter((h) => h.input.talents?.intervention);
   const newEnemy = (input: EnemyInput, i: number): Enemy => ({
     i,
     input,
@@ -460,6 +519,7 @@ export function fight(
     inPhase: false,
     pick: 0,
     debuffs: new Map(),
+    states: new Map(),
     warned: new Set(),
   });
   const enemies: Enemy[] = enemyInputs.map(newEnemy);
@@ -774,6 +834,23 @@ export function fight(
           t: left(q.devotion.until),
           a: who(q.devotion.by),
         });
+      else if (devoters.length > 0 && q.input.role !== "tanque") {
+        // Corpo Fechado: o fio de quem protege o tempo todo.
+        const p = devoters.find(
+          (x) =>
+            x !== q &&
+            x.alive &&
+            ratio(x) >= x.input.talents!.devotion!.minHpPct,
+        );
+        if (p)
+          push(out, {
+            s: "corpo-fechado",
+            k: "buff",
+            st: "devocao",
+            t: 999,
+            a: who(p),
+          });
+      }
       return out;
     });
     const dots = new Map<number, Map<string, FrameStatus>>();
@@ -809,6 +886,9 @@ export function fight(
             ...(b.by !== undefined ? { a: b.by } : {}),
           });
       for (const st of dots.get(e.i)?.values() ?? []) push(out, st);
+      for (const [name, m] of e.states)
+        if (m.until > now)
+          push(out, { s: name, k: "estado", t: left(m.until), a: m.by });
       if (e.stunnedUntil > now)
         push(out, { s: "atordoado", k: "atordoado", t: left(e.stunnedUntil) });
       if (e.forced && e.forcedUntil > now)
@@ -964,9 +1044,30 @@ export function fight(
     const gain = h.input.resource?.gain;
     if (!gain) return 0;
     let n = 0;
-    for (const g of gain) if (g.on === on) n += g.value;
+    for (const g of gain)
+      if (g.on === on && g.chance === undefined) n += g.value;
     return n;
   };
+  /**
+   * O ganho com chance (`ResourceGain.chance`), sempre em pontos inteiros: `weight` é a chance de
+   * o evento ter acontecido (a de acertar, no modo esperado).
+   */
+  const procRes = (h: Hero, on: ResourceGain["on"], weight = 1): void => {
+    const gain = h.input.resource?.gain;
+    if (!gain || weight <= 0) return;
+    for (const g of gain)
+      if (
+        g.on === on &&
+        g.chance !== undefined &&
+        proc(h, `recurso:${on}`, weight * g.chance)
+      )
+        gainRes(h, g.value);
+  };
+  /** Quantos pontos a skill de gasto variável gastaria agora: os inteiros que o herói tem, até o teto. */
+  const spendOf = (h: Hero, s: SkillDef): number =>
+    s.resourceSpend
+      ? Math.min(s.resourceSpend.max, Math.floor(h.res + 1e-9))
+      : 0;
   /** Os estados do recurso que valem agora (Enfurecido), somados no atributo pedido. */
   const resState = (h: Hero, stat: BuffStat): number => {
     const states = h.input.resource?.states;
@@ -1035,6 +1136,8 @@ export function fight(
      * básico segue no `atk`.
      */
     skill?: boolean;
+    /** Somado ao ataque antes dos multiplicadores (a DEF do escudo no Golpe de Escudo). */
+    flat?: number;
   }
 
   /**
@@ -1062,18 +1165,25 @@ export function fight(
     const avgRoll = (ch.minRoll + 1) / 2;
     const roll = () => ch.minRoll + (1 - ch.minRoll) * rnd();
     const best = Math.max(ch.skillAtk, ch.matk);
-    if (element === "sagrado") {
-      const red = 1 - enemyReduction(e, ch.level, true, o.pen ?? 0);
+    const flat = o.flat ?? 0;
+    // Ira Sagrada: enquanto o buff vale, o golpe físico sai como sagrado (a penetração é da DEF).
+    const turned =
+      holyStrikes && element === "fisico" && buffOf(h, "golpeSagrado") > 0;
+    if (turned || element === "sagrado") {
+      const red =
+        1 - enemyReduction(e, ch.level, true, turned ? 0 : (o.pen ?? 0));
       const r = expected || o.dot ? avgRoll : roll();
-      // A maça (D79): + no dano sagrado de quem a empunha.
-      const holy = 1 + (h.input.weapon?.holyBonus ?? 0);
+      // A maça (D79) e os nós de trilha: + no dano sagrado.
+      const holy =
+        1 + (h.input.weapon?.holyBonus ?? 0) + (h.input.holyBonus ?? 0);
       return {
-        value: (o.skill ? best : ch.atk) * power * mult * r * red * holy,
+        value:
+          ((o.skill ? best : ch.atk) + flat) * power * mult * r * red * holy,
         landed: true,
       };
     }
     const magic = element === "magico";
-    const base = (o.skill ? best : magic ? ch.matk : ch.atk) * power;
+    const base = ((o.skill ? best : magic ? ch.matk : ch.atk) + flat) * power;
     const mon = B.monsterStats(arch, m);
     let c =
       (o.canCrit ?? true) && !magic
@@ -1105,6 +1215,48 @@ export function fight(
     const crit = rnd() < c;
     const r = crit ? critMult : roll();
     return { value: base * mult * r * red, landed: true, crit };
+  };
+
+  const hasState = (e: Enemy, st: EnemyState): boolean =>
+    (e.states.get(st)?.until ?? 0) > t;
+  /** Julgado: quem pôs (com a Marca do Juízo, qualquer herói) cura ao bater, uma vez por segundo. */
+  const stateHeal = (h: Hero, e: Enemy) => {
+    const m = e.states.get("julgado");
+    if (!m || m.until <= t || h.stateHealAt > t + 1e-9 || !h.alive) return;
+    const pct = h.i === m.by ? Math.max(m.own, m.all) : m.all;
+    if (pct <= 0) return;
+    h.stateHealAt = t + 1;
+    const owner = heroes[m.by];
+    const was = source;
+    source = "julgado";
+    heal(h, pct * maxHp(h), owner && owner !== h && owner.alive ? owner : null);
+    source = was;
+  };
+  /** Chama do Juízo: o inimigo com o estado que morre explode nos outros, por quem tem a janela aberta. */
+  const stateDeath = (e: Enemy) => {
+    for (const q of heroes) {
+      if (!q.alive) continue;
+      for (const w of q.windows) {
+        if (
+          w.until <= t ||
+          w.hook.on !== "explode" ||
+          !hasState(e, w.hook.state)
+        )
+          continue;
+        const hk = w.hook;
+        const was = source;
+        source = w.src ?? "explode";
+        for (const x of aliveEnemies()) {
+          const y = heroHit(q, x, hk.coef, hk.element, {
+            canCrit: false,
+            sure: true,
+            skill: true,
+          });
+          deal(q, x, y.value);
+        }
+        source = was;
+      }
+    }
   };
 
   /** Passos 6 a 10 do lado do inimigo: bônus %, Marca, diferença de nível; ameaça e roubo de vida. */
@@ -1144,6 +1296,14 @@ export function fight(
           tl.missingHp.cap,
           tl.missingHp.perPct * Math.max(0, 1 - ratio(h)) * 100,
         );
+      // Os nós contra família de monstro e contra alvo com estado (Castigar os Ímpios).
+      if (
+        tl.vsFamilies &&
+        e.input.family &&
+        tl.vsFamilies.families.includes(e.input.family)
+      )
+        inc += tl.vsFamilies.value;
+      if (tl.vsState && hasState(e, tl.vsState.state)) inc += tl.vsState.value;
     }
     mult *= 1 + inc;
     amount *= mult * (1 + B.levelDiffMod(h.ch.level - e.input.level));
@@ -1156,6 +1316,7 @@ export function fight(
       false,
       tag,
     );
+    const died = e.alive && e.hp - amount <= 0;
     e.hp -= amount;
     if (e.hp <= 0) e.alive = false;
     total += amount;
@@ -1165,6 +1326,10 @@ export function fight(
       const steal = (h.input.lifesteal ?? 0) + buffOf(h, "rouboVida");
       if (steal > 0) heal(h, amount * steal, null);
     } else if (h.input.lifesteal) heal(h, amount * h.input.lifesteal, null);
+    if (tracksStates) {
+      stateHeal(h, e);
+      if (died) stateDeath(e);
+    }
     return amount;
   };
 
@@ -1177,6 +1342,11 @@ export function fight(
       1 +
       sum(active(partyBuffs, "curaRecebida")) +
       sum(active(h.buffs, "curaRecebida"));
+    // Voto de Proteção: sob um escudo de quem tem o nó, a cura entra maior.
+    if (h.shield > 0 && h.shieldUntil > t && h.shieldBy) {
+      const vow = h.shieldBy.input.talents?.shieldHeal;
+      if (vow) amount *= 1 + vow;
+    }
     const real = Math.min(amount, maxHp(h) - h.hp);
     h.hp += real;
     if (source !== "pocao" && (src || source !== "auto"))
@@ -1186,6 +1356,27 @@ export function fight(
       const share =
         (cfg.threat.healShare * real) / Math.max(1, aliveHeroes().length);
       for (const e of enemies) if (e.alive) src.threat[e.i]! += share;
+    }
+    // Elo Sagrado: parte da cura que vem de um aliado se repete no aliado com menos vida.
+    const echo = h.input.talents?.healEcho;
+    if (echo && src && src !== h && real > 0 && !echoing) {
+      let other: Hero | null = null;
+      for (const q of heroes)
+        if (
+          q !== h &&
+          q.alive &&
+          ratio(q) < 1 &&
+          (!other || ratio(q) < ratio(other))
+        )
+          other = q;
+      if (other) {
+        const was = source;
+        source = "elo-sagrado";
+        echoing = true;
+        heal(other, real * echo, h);
+        echoing = false;
+        source = was;
+      }
     }
     return Math.max(0, amount - real);
   };
@@ -1309,7 +1500,16 @@ export function fight(
     h.autoDamage += deal(h, e, r.value, { crit: r.crit ?? false });
     // Recurso de classe: o golpe básico que acerta enche (e o crítico dele, a mais).
     if (h.resLockHits > 0) h.resLockHits--;
-    else gainRes(h, hitP * (resOn(h, "golpe") + critP * resOn(h, "critico")));
+    else {
+      gainRes(h, hitP * (resOn(h, "golpe") + critP * resOn(h, "critico")));
+      if (h.input.resource) {
+        procRes(h, "golpe", hitP);
+        // Cruzada: enquanto o buff dura, o golpe básico que acerta pode dar 1 do recurso.
+        const extra = buffOf(h, "recursoGolpe");
+        if (extra > 0 && proc(h, "recurso:golpe:buff", hitP * extra))
+          gainRes(h, 1);
+      }
+    }
     if (r.landed && !magic) weaponStun(h, e);
     if (!w) return;
 
@@ -1430,24 +1630,47 @@ export function fight(
     } = {},
   ) => {
     if (!h.alive) return;
+    // Intervenção Divina: o aliado salvo não sofre golpes por alguns segundos.
+    if (h.immuneUntil > t) return;
     // D66 Devoção: parte do golpe vai para o paladino, com as defesas dele; o resto segue no aliado.
-    const dv = h.devotion;
+    let dv = h.devotion;
     if (
+      dv &&
+      !(dv.until > t && dv.by !== h && dv.by.alive && ratio(dv.by) >= dv.minHp)
+    )
+      dv = null;
+    // Corpo Fechado: a Devoção sempre ligada de quem tem o nó; com a skill no ar, vale a maior.
+    if (
+      devoters.length > 0 &&
       !o.devoted &&
       !o.dot &&
-      dv &&
-      dv.until > t &&
-      dv.by !== h &&
-      dv.by.alive &&
-      ratio(dv.by) >= dv.minHp
-    ) {
+      h.input.role !== "tanque"
+    )
+      for (const p of devoters) {
+        const a = p.input.talents!.devotion!;
+        if (p === h || !p.alive || ratio(p) < a.minHpPct) continue;
+        if (!dv || a.pct > dv.pct)
+          dv = {
+            by: p,
+            pct: Math.min(0.9, a.pct),
+            until: Infinity,
+            minHp: a.minHpPct,
+            src: "corpo-fechado",
+          };
+      }
+    if (!o.devoted && !o.dot && dv) {
       const part = raw * dv.pct;
       const was = foeSource;
       foeSource = dv.src;
       hurt(dv.by, e, part, { ...o, devoted: true });
       foeSource = was;
       raw -= part;
+      // Mártir: o golpe desviado pode dar o recurso a quem protege.
+      if (dv.resource && proc(dv.by, "recurso:devocao", dv.resource))
+        gainRes(dv.by, 1);
     }
+    /** O golpe que sobra para este herói, antes de esquiva e bloqueio (a Intervenção Divina o leva). */
+    const rawOwn = raw;
     const ch = h.ch;
     const m = e.input.level;
     const magic = o.magic ?? false;
@@ -1459,6 +1682,8 @@ export function fight(
     const magicBlock = magic && (tl?.blockMagic ?? false);
     const blockCut = tl?.blockReduce ?? cfg.block.reduce;
     let blockedNow = false;
+    /** A fração do golpe que o bloqueio tirou (no modo esperado, a média). */
+    let blockFrac = 0;
     if (!o.certeiro && !o.dot && (!magic || magicBlock)) {
       const attackers = enemies.filter((x) => x.alive && x.target === h).length;
       const hitE =
@@ -1474,22 +1699,33 @@ export function fight(
       // A espada (Aparar, D79) bloqueia com ou sem escudo; o bônus de bloqueio do traço segue
       // pedindo escudo.
       const parry = h.input.weapon?.parry;
+      // Cruzado: de duas mãos e sem escudo, o juramento ainda bloqueia. Guarda Atenta: o golpe que
+      // chega pela Devoção é mais fácil de bloquear.
+      const oath =
+        ch.block > 0
+          ? (h.input.blockBonus ?? 0)
+          : h.input.hands === 2
+            ? (tl?.oathNoShield ?? 0)
+            : 0;
       const blk =
         ch.block +
-        (ch.block > 0 ? (h.input.blockBonus ?? 0) : 0) +
+        oath +
         (parry?.block ?? 0) +
-        buffOf(h, "bloqueio");
+        buffOf(h, "bloqueio") +
+        (o.devoted ? (tl?.devotionBlock ?? 0) : 0);
       let dodged = false;
       let blocked = false;
       if (expected) {
         raw *= 1 - av;
         raw *= 1 - blockCut * blk;
+        blockFrac = blockCut * blk;
         dodged = proc(h, "evento:esquiva", av);
         blocked = proc(h, "evento:bloqueio", blk);
       } else {
         if (rnd() < av) dodged = true;
         else if (rnd() < blk) {
           raw *= 1 - blockCut;
+          blockFrac = blockCut;
           blocked = true;
         }
       }
@@ -1507,6 +1743,23 @@ export function fight(
             for (const eff of hook.effects)
               applyEffect(h, s, eff, e, undefined, { landed: true });
       if (blocked) {
+        // Escudo de Todos: o bloqueio dá um escudo pequeno ao aliado com menos vida.
+        const bs = tl?.blockShield;
+        if (bs) {
+          let other: Hero | null = null;
+          for (const q of heroes)
+            if (q !== h && q.alive && (!other || ratio(q) < ratio(other)))
+              other = q;
+          const amount = bs.pct * maxHp(h) * (1 + (h.input.shieldBonus ?? 0));
+          if (other && !(other.shield >= amount && other.shieldUntil > t)) {
+            other.shield = amount;
+            other.shieldUntil = t + bs.seconds * (1 + (tl?.shieldTime ?? 0));
+            other.shieldSrc = "escudo-de-todos";
+            other.shieldBy = h;
+            other.shieldBreak = null;
+            other.shieldGain = false;
+          }
+        }
         for (const s of h.input.skills) h.blockedSince.add(s.id);
         for (const { s, hook } of equippedHooks(h, "bloqueio"))
           if (
@@ -1530,15 +1783,17 @@ export function fight(
         for (const w of h.windows) {
           if (w.until <= t || w.hook.on !== "contraGolpe") continue;
           const hk = w.hook;
-          const foes = hk.all
-            ? enemies.filter((x) => x.alive && x.target === h)
-            : e.alive
-              ? [e]
-              : [];
+          const foes = hk.area
+            ? aliveEnemies()
+            : hk.all
+              ? enemies.filter((x) => x.alive && x.target === h)
+              : e.alive
+                ? [e]
+                : [];
           const was = source;
           source = w.src ?? "contra-golpe";
           for (const x of foes) {
-            const y = heroHit(h, x, hk.coef, "fisico", {
+            const y = heroHit(h, x, hk.coef, hk.element ?? "fisico", {
               critFlat: buffOf(h, "critico"),
               critMult: buffOf(h, "multCritico") + ch.critMultBonus,
               sure: true,
@@ -1567,6 +1822,19 @@ export function fight(
         (1 - red) * takenMult(h, e, magic, o.certeiro ?? false),
       ) *
       (1 - B.levelDiffMod(ch.level - m));
+    // Laço de Luz: quem está sob a Devoção deste herói cura parte do que o bloqueio dele tirou.
+    if (bondHeals && blockFrac > 0 && blockFrac < 1) {
+      const saved = (d * blockFrac) / (1 - blockFrac);
+      for (const q of heroes) {
+        const b = q.devotion;
+        if (q === h || !q.alive || !b || b.by !== h || b.until <= t || !b.heal)
+          continue;
+        const was = source;
+        source = b.src;
+        heal(q, saved * b.heal, h);
+        source = was;
+      }
+    }
     if (!o.dot)
       for (const w of h.windows)
         if (w.until > t && w.hook.on === "reflete" && e.alive)
@@ -1603,6 +1871,11 @@ export function fight(
           ...(h.shieldSrc ? { s: h.shieldSrc } : {}),
         });
       }
+      // Recurso de classe: o escudo de skill gasto inteiro absorvendo dá o ganho a quem o pôs.
+      if (a > 0 && h.shield <= 0 && h.shieldGain) {
+        h.shieldGain = false;
+        if (h.shieldBy) gainRes(h.shieldBy, resOn(h.shieldBy, "escudo"));
+      }
       if (h.shieldBreak) {
         h.shieldBreak.absorbed += a;
         if (h.shield <= 0) breakShield(h, e);
@@ -1622,6 +1895,20 @@ export function fight(
         src: "muralha-de-guerra",
         by: who(h),
       });
+    }
+    // Intervenção Divina: uma vez por corrida, o golpe que mataria o aliado vai inteiro para quem
+    // tem o nó, com as defesas dele, e o aliado fica imune a golpes por alguns segundos.
+    if (interveners.length > 0 && !o.devoted && !o.dot && d >= h.hp) {
+      const p = interveners.find((q) => q !== h && q.alive && !q.intervened);
+      if (p) {
+        p.intervened = true;
+        h.immuneUntil = t + p.input.talents!.intervention!.seconds;
+        const was = foeSource;
+        foeSource = "intervencao";
+        hurt(p, e, rawOwn, { ...o, devoted: true });
+        foeSource = was;
+        return;
+      }
     }
     add(
       FOE_BASE + e.i,
@@ -1667,7 +1954,9 @@ export function fight(
     const sb = h.shieldBreak;
     h.shieldBreak = null;
     if (!sb || !sb.caster.alive) return;
+    if (sb.resource > 0) gainRes(sb.caster, sb.resource);
     const amount = sb.absorbed * sb.pct;
+    if (amount <= 0) return;
     const targets =
       sb.targets === "area" ? aliveEnemies() : attacker.alive ? [attacker] : [];
     for (const x of targets) {
@@ -1732,7 +2021,9 @@ export function fight(
         let amount =
           (eff.coefMatk ?? 0) * healPower(h) * power * pm * bonus +
           (eff.pctMaxHp ?? 0) * maxHp(q) * bonus;
+        if (eff.pctCasterMaxHp) amount += eff.pctCasterMaxHp * maxHp(h) * bonus;
         amount *= (1 + skillBonus(h, s, null, q)) * chan;
+        if (s.resourceSpend) amount *= spendOf(h, s);
         out += amount * received;
       } else if (eff.type === "hot") {
         const per =
@@ -2021,6 +2312,9 @@ export function fight(
         case "aposBloqueio":
           if (h.blockedSince.has(s.id)) b += hook.value;
           break;
+        case "estado":
+          if (e && hook.state && hasState(e, hook.state)) b += hook.value;
+          break;
       }
     }
     return b;
@@ -2035,8 +2329,17 @@ export function fight(
     if (tg === "area") return alive.map((x) => ({ x, scale: 1 }));
     if (tg === "outros")
       return alive.filter((x) => x !== e).map((x) => ({ x, scale: 1 }));
-    if (tg === "alvo" || tg === "primeiro" || tg === "aleatorios")
-      return e ? [{ x: e, scale: 1 }] : [];
+    if (tg === "alvo" || tg === "primeiro" || tg === "aleatorios") {
+      if (!e) return [];
+      // Corrente: o golpe de alvo único salta para mais `jumps` inimigos, inteiro.
+      if (tg === "alvo" && eff.jumps) {
+        const at = Math.max(0, alive.indexOf(e));
+        return [...alive.slice(at), ...alive.slice(0, at)]
+          .slice(0, eff.jumps + 1)
+          .map((x) => ({ x, scale: 1 }));
+      }
+      return [{ x: e, scale: 1 }];
+    }
     if (tg.kind === "linha")
       return alive.slice(0, tg.max).map((x) => ({ x, scale: 1 }));
     // Cadeia: o alvo e mais `hops` saltos, perdendo `falloff` a cada salto.
@@ -2088,9 +2391,17 @@ export function fight(
         eff.targets === "primeiro");
     const bolt = single ? 1 + (h.input.weapon?.singleShot ?? 0) : 1;
     const channel = channelMult(h, s);
+    const shieldFlat = eff.shieldAtk
+      ? eff.shieldAtk * (h.input.shieldDef ?? 0)
+      : 0;
+    // Dia do Juízo: a skill de gasto variável que saiu com o recurso cheio acerta todos.
+    const wide = h.spendWide && s.resourceSpend !== undefined;
     let any = false;
     let enemiesHit = 0;
-    for (const { x: target, scale } of damageTargets(eff, e)) {
+    for (const { x: target, scale } of damageTargets(
+      wide ? { ...eff, targets: "area" } : eff,
+      e,
+    )) {
       let dealtHere = 0;
       // O gabarito soma "valor × golpes" de uma vez; com o último golpe diferente, golpe a golpe.
       const loops =
@@ -2126,6 +2437,7 @@ export function fight(
             pen: p.element === "sagrado" ? 0 : eff.penetration,
             forceCrit,
             skill: true,
+            flat: p.element === "fisico" ? shieldFlat : 0,
           });
           d += r.value * n * (p.element === "fisico" ? bolt : 1);
           landed ||= r.landed;
@@ -2139,6 +2451,8 @@ export function fight(
           d *= eff.vsFamilies.mult;
         d *=
           (1 + skillBonus(h, s, x)) * scale * (ctx.scale ?? 1) * area * channel;
+        // Gasto variável: o golpe vale por ponto gasto.
+        if (s.resourceSpend) d *= h.spendPoints;
         any ||= landed;
         if (d <= 0 && !landed) {
           // Errou (Precisão × Fuga): só para a tela, sem sorteio (26/11/2026).
@@ -2272,14 +2586,30 @@ export function fight(
       }
       case "cura": {
         const src = eff.target === "proprio" ? null : h;
-        for (const q of healTargets(eff.target, h, ally)) {
+        let list = healTargets(eff.target, h, ally);
+        // Corrente: a cura de um aliado salta para os de menos vida.
+        if (eff.jumps && eff.target === "aliado")
+          list = [
+            ...list,
+            ...aliveHeroes()
+              .filter((q) => !list.includes(q))
+              .sort((a, b) => ratio(a) - ratio(b))
+              .slice(0, eff.jumps),
+          ];
+        const hr = h.input.talents?.healResource;
+        for (const q of list) {
           let amount = 0;
           if (eff.coefMatk)
             amount +=
               eff.coefMatk * healPower(h) * power * pm * (eff.noBonus ? 1 : hb);
           if (eff.pctMaxHp)
             amount += eff.pctMaxHp * maxHp(q) * (eff.noBonus ? 1 : hb);
+          if (eff.pctCasterMaxHp)
+            amount += eff.pctCasterMaxHp * maxHp(h) * (eff.noBonus ? 1 : hb);
           amount *= (1 + skillBonus(h, s, null, q)) * channelMult(h, s);
+          if (s.resourceSpend) amount *= h.spendPoints;
+          // Fé Recompensada: curar alguém com a vida baixa dá o recurso.
+          if (hr && q.alive && ratio(q) < hr.below) gainRes(h, hr.value);
           const over = heal(q, amount, src);
           for (const hook of s.hooks ?? [])
             if (hook.on === "sobracura" && over > 0 && q.alive) {
@@ -2328,21 +2658,34 @@ export function fight(
         // paladino, e desviar o golpe dele enfraquecia o grupo de dois tanques (Região do 500: 97% →
         // 92% no relatório).
         const pct = Math.min(0.9, eff.pct);
-        for (const q of heroes)
-          if (q !== h && q.alive && q.input.role !== "tanque")
-            q.devotion = {
-              by: h,
-              pct,
-              until: dur(eff.durationMs),
-              minHp: eff.minHpPct,
-              src: s.id,
-            };
+        let pool = heroes.filter(
+          (q) => q !== h && q.alive && q.input.role !== "tanque",
+        );
+        // Devoção Total: só o aliado com menos vida na hora.
+        if (eff.single && pool.length > 1)
+          pool = [pool.reduce((a, b) => (ratio(b) < ratio(a) ? b : a))];
+        for (const q of pool)
+          q.devotion = {
+            by: h,
+            pct,
+            until: dur(eff.durationMs),
+            minHp: eff.minHpPct,
+            src: s.id,
+            ...(eff.resourceChance ? { resource: eff.resourceChance } : {}),
+            ...(eff.blockHeal ? { heal: eff.blockHeal } : {}),
+          };
+        if (eff.blockHeal) bondHeals = true;
         break;
       }
       case "escudo": {
         const amountFor = (tt: Hero) =>
-          (eff.pctMaxHp ?? 0) * maxHp(tt) +
-          (eff.coefMatk ?? 0) * healPower(h) * power * pm;
+          ((eff.pctMaxHp ?? 0) * maxHp(tt) +
+            (eff.coefMatk ?? 0) * healPower(h) * power * pm) *
+          (1 + (h.input.shieldBonus ?? 0));
+        // Baluarte: os escudos de quem tem o nó duram mais.
+        const until =
+          t +
+          (eff.durationMs / 1000) * (1 + (h.input.talents?.shieldTime ?? 0));
         let targets: Hero[];
         if (eff.target === "proprio") targets = [h];
         else if (eff.target === "grupo") targets = aliveHeroes();
@@ -2352,9 +2695,10 @@ export function fight(
         const breakHook = (s.hooks ?? []).find((x) => x.on === "escudoQuebra");
         for (const tt of targets) {
           tt.shield = amountFor(tt);
-          tt.shieldUntil = dur(eff.durationMs);
+          tt.shieldUntil = until;
           tt.shieldSrc = s.id;
           tt.shieldBy = h;
+          tt.shieldGain = true;
           tt.shieldBreak =
             breakHook && breakHook.on === "escudoQuebra"
               ? {
@@ -2362,6 +2706,7 @@ export function fight(
                   targets: breakHook.targets,
                   caster: h,
                   absorbed: 0,
+                  resource: breakHook.resource ?? 0,
                 }
               : null;
         }
@@ -2375,12 +2720,10 @@ export function fight(
                 other.shield,
                 amountFor(targets[0]!) * hook.pct,
               );
-              other.shieldUntil = Math.max(
-                other.shieldUntil,
-                dur(eff.durationMs),
-              );
+              other.shieldUntil = Math.max(other.shieldUntil, until);
               other.shieldSrc = s.id;
               other.shieldBy = h;
+              other.shieldGain = true;
             }
           }
         return;
@@ -2419,6 +2762,7 @@ export function fight(
             ...(eff.aura ? { aura: true } : {}),
           });
           if (eff.stat === "rouboVida") stealBuffs = true;
+          if (eff.stat === "golpeSagrado") holyStrikes = true;
           if (eff.stat === "hpMaxPct")
             for (const q of eff.target === "grupo" ? aliveHeroes() : [h])
               q.hp += q.ch.hp * eff.value;
@@ -2426,7 +2770,11 @@ export function fight(
         // A janela dos ganchos que valem enquanto o buff dura: uma por gancho (a skill com dois
         // buffs não abre duas).
         for (const hook of s.hooks ?? [])
-          if (hook.on === "reflete" || hook.on === "contraGolpe") {
+          if (
+            hook.on === "reflete" ||
+            hook.on === "contraGolpe" ||
+            hook.on === "explode"
+          ) {
             const open = h.windows.find((w) => w.hook === hook && w.until > t);
             if (open) open.until = Math.max(open.until, until);
             else h.windows.push({ hook, until, src: s.id });
@@ -2500,13 +2848,21 @@ export function fight(
       case "reviver": {
         const q = fallen();
         if (!q) return;
-        q.alive = true;
-        q.revived = true;
-        q.hp = eff.hpPct * maxHp(q);
-        q.dots = [];
-        // Quem volta, volta limpo: o DoT do chefe e o Drenar Mana que estavam nele quando caiu não
-        // continuam contando (o prazo deles é absoluto e seguia correndo com o herói no chão).
-        q.debuffs.clear();
+        raise(q, eff.hpPct);
+        return;
+      }
+      case "estado": {
+        if (!ctx.landed) return;
+        const targets = eff.targets === "area" ? aliveEnemies() : e ? [e] : [];
+        for (const x of targets)
+          mark_(h, x, eff.state, eff.durationMs / 1000, eff.healPct ?? 0);
+        return;
+      }
+      case "sacrificio": {
+        // Não mata: para em 1 de vida.
+        const lost = Math.min(eff.pctMaxHp * maxHp(h), Math.max(0, h.hp - 1));
+        h.hp -= lost;
+        h.taken += lost;
         return;
       }
       case "purificar": {
@@ -2530,6 +2886,34 @@ export function fight(
         return;
       }
     }
+  };
+
+  /** Levanta o herói caído com `hpPct` da vida. */
+  const raise = (q: Hero, hpPct: number) => {
+    q.alive = true;
+    q.revived = true;
+    q.hp = hpPct * maxHp(q);
+    q.dots = [];
+    // Quem volta, volta limpo: o DoT do chefe e o Drenar Mana que estavam nele quando caiu não
+    // continuam contando (o prazo deles é absoluto e seguia correndo com o herói no chão).
+    q.debuffs.clear();
+  };
+
+  /** Põe o estado no inimigo, com a cura de quem bate (a de quem pôs e a da Marca do Juízo). */
+  const mark_ = (
+    h: Hero,
+    x: Enemy,
+    state: EnemyState,
+    seconds: number,
+    own: number,
+  ) => {
+    x.states.set(state, {
+      until: t + seconds,
+      by: who(h),
+      own,
+      all: h.input.talents?.stateHealAll ?? 0,
+    });
+    tracksStates = true;
   };
 
   const purge = (q: Hero, count: number) => {
@@ -2558,6 +2942,11 @@ export function fight(
     const e = tauntFoe(h, s) ?? focus(h);
     const ctx: Ctx = { landed: true };
     for (const eff of s.effects) applyEffect(h, s, eff, e, ally, ctx);
+    // Dia do Juízo: a skill de gasto variável que saiu com o recurso cheio deixa todos com o estado.
+    const fs = h.input.talents?.fullSpend;
+    if (fs && h.spendWide && s.resourceSpend)
+      for (const x of aliveEnemies())
+        mark_(h, x, fs.state, fs.seconds, fs.healPct ?? 0);
     for (const hook of s.hooks ?? []) {
       if (hook.on === "repete") {
         const again: Ctx = { landed: true, scale: hook.pct };
@@ -2571,6 +2960,9 @@ export function fight(
           ctx.dealt! * hook.pct,
           hook.target === "proprio" ? null : h,
         );
+      } else if (hook.on === "gasto" && h.spendPoints + 1e-9 >= hook.min) {
+        for (const eff of hook.effects) applyEffect(h, s, eff, e, ally, ctx);
+        if (hook.impact && ctx.landed && e) addImpact(h, e, hook.impact);
       }
     }
     if (s.impact && ctx.landed) {
@@ -2582,6 +2974,8 @@ export function fight(
         addImpact(h, x, s.impact);
     }
     h.dumpBonus = 0;
+    h.spendPoints = 0;
+    h.spendWide = false;
     h.blockedSince.delete(s.id);
   };
 
@@ -2596,12 +2990,29 @@ export function fight(
     for (const hook of s.hooks ?? [])
       if (hook.on === "semCusto" && proc(h, `${s.id}:semCusto`, hook.chance))
         h.mp += cost;
+    // Mãos Rápidas: com o recurso para pagar, a skill o gasta e a recarga fica como estava.
+    const quick =
+      h.input.resource !== undefined &&
+      s.resourceRefresh !== undefined &&
+      h.res + 1e-9 >= s.resourceRefresh;
     if (h.input.resource) {
       // O golpe que gasta tudo ganha por ponto acima do mínimo (com o recurso preso, pelo que tem).
       h.dumpBonus = s.resourceDump
         ? s.resourceDump.perPoint * Math.max(0, h.res - s.resourceDump.above)
         : 0;
-      const want = s.resourceDump ? h.res : (s.resourceCost ?? 0);
+      // Gasto variável: os pontos inteiros que tem, até o teto; cheio, o Dia do Juízo acerta todos.
+      h.spendPoints = spendOf(h, s);
+      h.spendWide =
+        s.resourceSpend !== undefined &&
+        h.input.talents?.fullSpend !== undefined &&
+        h.res + 1e-9 >= h.input.resource.max;
+      const want = s.resourceDump
+        ? h.res
+        : s.resourceSpend
+          ? h.spendPoints
+          : quick
+            ? s.resourceRefresh!
+            : (s.resourceCost ?? 0);
       const spent = h.resHoldUntil > t ? 0 : Math.min(h.res, want);
       h.res -= spent;
       h.resSpent += spent;
@@ -2614,7 +3025,19 @@ export function fight(
         (1 - h.ch.cooldownCut) *
         (1 - (s.ownCooldownCut ?? 0)),
     );
-    h.cds.set(s.id, t + cd);
+    if (quick) {
+      // A recarga não começa (e a que estava correndo segue).
+    } else if (s.charges && s.charges > 1) {
+      // Cargas: usa uma pronta; ela volta depois das que já estão recarregando. A recarga da skill
+      // é a da carga que volta primeiro.
+      const list = h.charges.get(s.id) ?? [];
+      while (list.length < s.charges) list.push(0);
+      let at = list.findIndex((u) => u <= t);
+      if (at < 0) at = list.indexOf(Math.min(...list));
+      list[at] = Math.max(t, ...list.filter((u) => u > t)) + cd;
+      h.charges.set(s.id, list);
+      h.cds.set(s.id, Math.min(...list));
+    } else h.cds.set(s.id, t + cd);
     h.gcd = cfg.skills.gcdMs / 1000;
     h.casts[s.id] = (h.casts[s.id] ?? 0) + 1;
     emit({ k: "lanca", a: who(h), s: s.id });
@@ -2928,6 +3351,19 @@ export function fight(
         die(h, "mecanica");
         continue;
       }
+      // Ressurgir: com o recurso para pagar e um aliado caído, levanta-o (uma vez por luta).
+      const rv = h.input.talents?.revive;
+      if (rv && !h.reviveUsed && h.res + 1e-9 >= rv.cost) {
+        const q = fallen();
+        if (q) {
+          h.reviveUsed = true;
+          h.res -= rv.cost;
+          h.resSpent += rv.cost;
+          h.casts.ressurgir = (h.casts.ressurgir ?? 0) + 1;
+          emit({ k: "lanca", a: who(h), s: "ressurgir" });
+          raise(q, rv.hpPct);
+        }
+      }
       const regen =
         ch.mp * cfg.regen.mpPctPerSecond +
         cfg.regen.mpPerIntPerSecond * ch.attrs.INT +
@@ -3091,7 +3527,12 @@ export function fight(
       h.gcd -= DT;
       if (h.gcd > 0 || h.casting) continue;
       for (const s of h.input.skills) {
-        if ((h.cds.get(s.id) ?? 0) > t) continue;
+        // Mãos Rápidas: com o recurso para pagar, a skill sai mesmo em recarga.
+        const quick =
+          s.resourceRefresh !== undefined &&
+          h.input.resource !== undefined &&
+          h.res + 1e-9 >= s.resourceRefresh;
+        if (!quick && (h.cds.get(s.id) ?? 0) > t) continue;
         const cost = s.manaPct * ch.manaBase * intCut(h);
         if (cost > h.mp) continue;
         if (h.input.resource && (s.resourceCost ?? 0) > h.res + 1e-9) continue;
@@ -3176,6 +3617,17 @@ export function fight(
         ...(h.input.resource
           ? { resource: h.res * h.input.resource.carryPct }
           : {}),
+        ...(h.charges.size > 0
+          ? {
+              charges: Object.fromEntries(
+                [...h.charges].map(([id, list]) => [
+                  id,
+                  list.map((u) => Math.max(0, u - t)),
+                ]),
+              ),
+            }
+          : {}),
+        ...(h.intervened ? { intervened: true } : {}),
       },
     })),
   };

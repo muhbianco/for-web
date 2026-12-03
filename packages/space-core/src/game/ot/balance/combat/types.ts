@@ -82,7 +82,20 @@ export type BuffStat =
   /** Bloqueio +x, com ou sem escudo (o Aparar do Contra-Golpe). */
   | "bloqueio"
   /** Os golpes do herói ignoram +x da defesa do alvo (Quebra-Guarda): soma com a da arma. */
-  | "penetracao";
+  | "penetracao"
+  /**
+   * Enquanto vale (qualquer valor acima de 0), o dano físico do herói sai como sagrado: ATQ contra
+   * MDEF, sem erro e sem crítico (Ira Sagrada).
+   */
+  | "golpeSagrado"
+  /** Cada golpe básico que acerta tem x de chance de dar 1 do recurso de classe (Cruzada). */
+  | "recursoGolpe";
+
+/**
+ * Estado: um efeito com nome que outra skill pode ler (GDD §6). Julgado (Paladino): quem pôs cura
+ * um pouco ao bater no alvo; as skills e os nós cobram por ele.
+ */
+export type EnemyState = "julgado";
 
 /** Atributos que um debuff mexe no inimigo. */
 export type DebuffStat =
@@ -117,6 +130,10 @@ export type Effect =
       targets?: Targeting;
       /** × mult contra estas famílias (Luz Sagrada contra mortos-vivos e sombrios). */
       vsFamilies?: { families: Family[]; mult: number };
+      /** No golpe de alvo único: salta para mais N inimigos, com o dano inteiro (Corrente). */
+      jumps?: number;
+      /** Soma x da DEF do escudo equipado ao ataque do golpe (Golpe de Escudo). Sem escudo, nada. */
+      shieldAtk?: number;
     }
   | {
       type: "dot";
@@ -143,6 +160,10 @@ export type Effect =
       target: "aliado" | "grupo" | "proprio";
       coefMatk?: number;
       pctMaxHp?: number;
+      /** Fração da vida máxima de quem conjura, e não de quem recebe (Absolvição). */
+      pctCasterMaxHp?: number;
+      /** Na cura de um aliado: salta para mais N aliados, os de menos vida (Corrente). */
+      jumps?: number;
       /**
        * Cura que não leva a "Cura causada" de quem conjura. Nenhuma skill usa desde a D75 (a Imposição
        * de Mãos e a Última Resistência passaram a levar); fica para uma cura que precise ficar de fora.
@@ -215,7 +236,34 @@ export type Effect =
    * dele; vale enquanto ele estiver com `minHpPct` ou mais da vida. Não pega em outro tanque. O
    * Cataclismo não passa por ela.
    */
-  | { type: "devocao"; pct: number; durationMs: number; minHpPct: number }
+  | {
+      type: "devocao";
+      pct: number;
+      durationMs: number;
+      minHpPct: number;
+      /** Só o aliado (não tanque) com menos vida na hora (Devoção Total). */
+      single?: boolean;
+      /** Cada golpe desviado tem esta chance de dar 1 do recurso de classe a quem protege (Mártir). */
+      resourceChance?: number;
+      /**
+       * O protegido cura esta fração do que o bloqueio de quem protege tirou de cada golpe, já
+       * depois da defesa (Laço de Luz).
+       */
+      blockHeal?: number;
+    }
+  /**
+   * Põe um estado nos inimigos (o alvo ou a sala) por `durationMs`. `healPct`: quem pôs cura esta
+   * fração da própria vida máxima ao bater no alvo, no máximo uma vez por segundo.
+   */
+  | {
+      type: "estado";
+      state: EnemyState;
+      durationMs: number;
+      targets?: EnemyScope;
+      healPct?: number;
+    }
+  /** Quem conjura perde esta fração da própria vida máxima; não mata (Sacrifício). */
+  | { type: "sacrificio"; pctMaxHp: number }
   | { type: "cortaAmeaca"; pct: number }
   | { type: "reviver"; hpPct: number }
   | {
@@ -280,9 +328,12 @@ export type SkillHook =
         | "aposBloqueio"
         | "familia"
         /** O alvo (ou o aliado curado) abaixo de `pct` da vida (Executar: 30%). */
-        | "alvoAbaixo";
+        | "alvoAbaixo"
+        /** O alvo está com o estado `state` (Sentença Final: Julgado). */
+        | "estado";
       families?: Family[];
       pct?: number;
+      state?: EnemyState;
       value: number;
     }
   /** Cada acerto tira x s da recarga das outras skills (Fluxo). */
@@ -293,8 +344,16 @@ export type SkillHook =
   | { on: "porInimigo"; healPctMaxHp: number; resource?: number }
   /** x da cura que sobra vira escudo no alvo (Luz Remanescente). */
   | { on: "sobracura"; shieldPct: number }
-  /** O escudo, ao quebrar, causa x do absorvido como dano sagrado: em área ou em quem bateu. */
-  | { on: "escudoQuebra"; pct: number; targets: "area" | "atacante" }
+  /**
+   * O escudo, ao quebrar, causa x do absorvido como dano sagrado, em área ou em quem bateu, e dá
+   * `resource` do recurso de classe a quem o pôs (Escudo Renovado).
+   */
+  | {
+      on: "escudoQuebra";
+      pct: number;
+      targets: "area" | "atacante";
+      resource?: number;
+    }
   /** x do escudo vai também ao aliado com menos HP (Égide Compartilhada). */
   | { on: "escudoDivide"; pct: number }
   /** Reflete x do dano recebido enquanto o buff dura (Espinhos de Aço). */
@@ -302,7 +361,8 @@ export type SkillHook =
   /**
    * Enquanto o buff da skill dura, cada bloqueio devolve um golpe de `coef` × ATQ de skill em quem
    * bateu (Contra-Golpe). `stunMs` atordoa lacaio e elite; `resource` enche o recurso de classe;
-   * `all` acerta todos os inimigos que têm o herói como alvo; `impact` bate na Postura.
+   * `all` acerta todos os inimigos que têm o herói como alvo; `impact` bate na Postura. `area`
+   * acerta a sala inteira e `element` troca o elemento do golpe (Vingador: sagrado em área).
    */
   | {
       on: "contraGolpe";
@@ -311,7 +371,19 @@ export type SkillHook =
       resource?: number;
       all?: boolean;
       impact?: number;
+      area?: boolean;
+      element?: Element;
     }
+  /**
+   * A skill de gasto variável (`resourceSpend`) que gastou `min` ou mais do recurso aplica estes
+   * efeitos e bate `impact` na Postura (Veredito).
+   */
+  | { on: "gasto"; min: number; effects: Effect[]; impact?: number }
+  /**
+   * Enquanto o buff da skill dura, o inimigo com o estado `state` que morre explode: `coef` × o
+   * ataque de skill de quem conjurou, em todos os outros (Chama do Juízo).
+   */
+  | { on: "explode"; state: EnemyState; coef: number; element: Element }
   /** x da mana gasta pelo escudo de mana volta no fim (Retorno Arcano). */
   | { on: "manaVolta"; pct: number }
   /** Uma vez por luta, um golpe fatal com a skill pronta deixa o herói com 1 HP e a dispara (5/5). */
@@ -353,6 +425,19 @@ export interface SkillDef {
    * `perPoint` de dano por ponto que o herói tinha acima de `above` (Golpe Contínuo).
    */
   resourceDump?: { above: number; perPoint: number };
+  /**
+   * Gasto variável: a skill gasta os pontos inteiros que o herói tem, até `max` (o `resourceCost`
+   * segue sendo o mínimo para sair), e o dano e a cura dela valem por ponto gasto (Julgamento:
+   * 80% por Fé, até 3).
+   */
+  resourceSpend?: { max: number };
+  /**
+   * Com este tanto do recurso, a skill o gasta e sai sem esperar nem começar a recarga (Mãos
+   * Rápidas). Sem o bastante, vale a recarga normal.
+   */
+  resourceRefresh?: number;
+  /** Cargas: a skill guarda até N usos; cada um recarrega no tempo da recarga, um depois do outro. */
+  charges?: number;
   /** Impacto na Postura do chefe. Sem Postura no inimigo, nada. */
   impact?: number;
   /**
@@ -369,10 +454,21 @@ export interface SkillDef {
  * básico que acerta (`golpe`, e o golpe da segunda lâmina conta), por crítico de golpe básico
  * (`critico`), por bloqueio, por esquiva, por skill lançada (`lancar`) e, em `sofrido`, a cada 1% da
  * vida máxima que o herói perde. No modo esperado o ganho entra na proporção da chance do evento.
+ * `escudo`: um escudo que uma skill do herói pôs foi gasto inteiro absorvendo dano (nele ou num
+ * aliado). Com `chance`, o evento dá `value` só nessa proporção, sempre em pontos inteiros (o Zelo
+ * do Paladino: 20% de dar 1 de Fé por golpe básico).
  */
 export interface ResourceGain {
-  on: "golpe" | "critico" | "bloqueio" | "esquiva" | "lancar" | "sofrido";
+  on:
+    | "golpe"
+    | "critico"
+    | "bloqueio"
+    | "esquiva"
+    | "lancar"
+    | "sofrido"
+    | "escudo";
   value: number;
+  chance?: number;
 }
 
 /**
@@ -433,6 +529,52 @@ export interface Talents {
   breakCrit?: number;
   /** Na quebra da Postura, cada aliado zera a recarga da skill do primeiro slot (Carga!). */
   breakReset?: boolean;
+  /** Os escudos que o herói põe duram × (1 + x) (Baluarte). */
+  shieldTime?: number;
+  /** O golpe que chega pela Devoção tem +x de chance de bloqueio (Guarda Atenta). */
+  devotionBlock?: number;
+  /**
+   * Ao bloquear, o aliado com menos vida ganha um escudo de `pct` da vida máxima do herói por
+   * `seconds` (Escudo de Todos). Não substitui um escudo maior e não conta para o recurso.
+   */
+  blockShield?: { pct: number; seconds: number };
+  /** Quem está sob um escudo posto pelo herói (ele inclusive) recebe +x de cura (Voto de Proteção). */
+  shieldHeal?: number;
+  /**
+   * Devoção sempre ligada: `pct` do dano dos aliados não tanques vai para o herói enquanto ele
+   * tiver `minHpPct` ou mais da vida. Com a skill no ar, vale a maior das duas (Corpo Fechado).
+   */
+  devotion?: { pct: number; minHpPct: number };
+  /**
+   * Uma vez por corrida, o golpe que mataria um aliado vai inteiro para o herói, com as defesas
+   * dele, e o aliado fica imune a golpes por `seconds` (Intervenção Divina).
+   */
+  intervention?: { seconds: number };
+  /** +x de dano contra estas famílias de monstro, no balde dos aumentos. */
+  vsFamilies?: { families: Family[]; value: number };
+  /** +x de dano em alvo com o estado, no balde dos aumentos (Castigar os Ímpios). */
+  vsState?: { state: EnemyState; value: number };
+  /**
+   * O estado que o herói põe cura qualquer herói que bata no alvo em x da própria vida máxima, no
+   * máximo uma vez por segundo cada um (Marca do Juízo).
+   */
+  stateHealAll?: number;
+  /** Com arma de duas mãos e sem escudo, o herói bloqueia com esta chance (Cruzado). */
+  oathNoShield?: number;
+  /**
+   * Com o recurso cheio, a skill de gasto variável acerta todos os inimigos e os deixa com o
+   * estado por `seconds` (Dia do Juízo).
+   */
+  fullSpend?: { state: EnemyState; seconds: number; healPct?: number };
+  /** A cura direta de skill em alguém abaixo de `below` da vida dá `value` do recurso (Fé Recompensada). */
+  healResource?: { below: number; value: number };
+  /** x da cura que o herói recebe de aliados se repete no aliado com menos vida (Elo Sagrado). */
+  healEcho?: number;
+  /**
+   * Uma vez por luta, com `cost` do recurso e um aliado caído, o herói gasta e o levanta com
+   * `hpPct` da vida (Ressurgir).
+   */
+  revive?: { cost: number; hpPct: number };
 }
 
 /** Um herói na luta: os derivados já calculados, o kit na ordem de prioridade e as poções. */
@@ -515,6 +657,12 @@ export interface FighterInput {
   damageBonus?: number;
   /** × em todo dano que o herói causa, fora do balde: é preço (a Fortaleza cobra −20%). */
   damageMult?: number;
+  /** + no dano sagrado do herói (soma com o da maça). */
+  holyBonus?: number;
+  /** + no valor dos escudos que o herói põe. */
+  shieldBonus?: number;
+  /** A DEF do escudo equipado, para o golpe que a soma ao ataque (Golpe de Escudo); sem escudo, 0. */
+  shieldDef?: number;
   /**
    * As identidades de arma da Fase 2 do rework (D79), como a luta as lê. Vêm da família da arma e
    * da mão secundária (`weaponIdentity`, fighter.ts); sem o campo, o herói não tem nenhuma.
@@ -648,6 +796,10 @@ export interface HeroCarry {
   cheatedDeath: boolean;
   /** O recurso de classe que passa para a próxima sala (já com o `carryPct`). */
   resource?: number;
+  /** Segundos que faltam para cada carga das skills com cargas (`SkillDef.charges`). */
+  charges?: Record<string, number[]>;
+  /** A Intervenção Divina já saiu nesta corrida. */
+  intervened?: boolean;
 }
 
 export interface FightOptions {
@@ -825,7 +977,9 @@ export interface FrameStatus {
     | "escudo"
     | "mana"
     | "atordoado"
-    | "provocado";
+    | "provocado"
+    /** Um estado com nome no inimigo (`s`: "julgado"). */
+    | "estado";
   /** O atributo do buff ou do debuff (poder, reducao, lentidao…). */
   st?: string;
   /** Segundos que faltam (para cima). */

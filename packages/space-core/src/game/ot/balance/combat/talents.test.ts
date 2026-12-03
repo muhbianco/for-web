@@ -1115,3 +1115,841 @@ test("talento: o golpe que mata não abre o Frenesi a tempo de se salvar", () =>
   );
   assert.ok(run([ready], killer).firstDeath!.seconds > 2.9);
 });
+
+// ------------------------------------------------------------------ Fase 3, peça 6: o Paladino
+
+/** A Fé: de 0 a 5, sem ganho nenhum além do que o teste liga. */
+const faith = (
+  f: FighterInput,
+  start: number,
+  gain: ResourceInput["gain"] = [],
+  max = 5,
+): FighterInput => withRes(f, { id: "fe", max, start, carryPct: 1, gain });
+/** A soma das curas gravadas com a fonte `source` (em `to`, quando dado). */
+const healSum = (r: Run, source: string, to?: number) =>
+  (r.frames ?? [])
+    .flatMap((f) => f.e)
+    .reduce(
+      (n, e) =>
+        n +
+        (e.k === "magia" &&
+        e.s === source &&
+        "cura" in e &&
+        e.cura &&
+        (to === undefined || e.b === to)
+          ? e.v
+          : 0),
+      0,
+    );
+const statusOn = (r: Run, side: "h" | "x", i: number, s: string) =>
+  r.frames!.filter((x) => (x.u?.[side][i] ?? []).some((st) => st.s === s))
+    .length;
+type Fx = SkillDef["effects"][number];
+const holy = (coef: number): Extract<Fx, { type: "dano" }> => ({
+  type: "dano",
+  parts: [{ element: "sagrado", coef }],
+});
+const judged = (
+  ms: number,
+  extra: { healPct?: number; area?: boolean } = {},
+): Fx => ({
+  type: "estado",
+  state: "julgado",
+  durationMs: ms,
+  ...(extra.healPct ? { healPct: extra.healPct } : {}),
+  ...(extra.area ? { targets: "area" as const } : {}),
+});
+/** Sem poções e sem a regeneração da VIT: a vida só muda pelo que o teste mede. */
+const calm = (f: FighterInput): FighterInput =>
+  dry({ ...f, stats: { ...f.stats, hpRegenPct: 0 } });
+
+test("recurso: a skill de gasto variável gasta os pontos inteiros que tem, até o teto, e vale por ponto", () => {
+  const judge = skill("julgamento", {
+    cooldownMs: ONCE,
+    resourceCost: 1,
+    resourceSpend: { max: 3 },
+    effects: [holy(0.8)],
+  });
+  const at = (n: number) =>
+    run([faith(fighterOf("paladino", [judge]), n)], [foe()], {
+      maxSeconds: 5,
+    });
+  const one = eventSum(at(1), "julgamento");
+  assert.ok(one > 0);
+  near(eventSum(at(2), "julgamento") / one, 2, 0.01, "dois pontos");
+  near(eventSum(at(3), "julgamento") / one, 3, 0.01, "três pontos");
+  near(eventSum(at(5), "julgamento") / one, 3, 0.01, "o teto é 3");
+  assert.equal(hero(at(5)).resource!.spent, 3);
+  assert.equal(hero(at(5)).resource!.end, 2);
+  // Meio ponto não conta, e sem ponto a skill não sai.
+  near(eventSum(at(2.9), "julgamento") / one, 2, 0.01, "só os inteiros");
+  assert.equal(hero(at(0)).casts.julgamento, undefined);
+  // A cura da mesma skill também vale por ponto.
+  const absolve = skill("julgamento", {
+    cooldownMs: ONCE,
+    resourceCost: 1,
+    resourceSpend: { max: 3 },
+    effects: [{ type: "cura", target: "proprio", pctMaxHp: 0.02 }],
+  });
+  const healed = (n: number) => {
+    const f = calm(faith(fighterOf("paladino", [absolve]), n));
+    return (
+      hero(run([f], [foe()], { maxSeconds: 5, carry: [startAt(f, 0.5)] }))
+        .hpPct - 0.5
+    );
+  };
+  near(healed(3) / healed(1), 3, 1e-6, "cura por ponto");
+});
+
+test("gancho: o efeito que pede um gasto mínimo só entra quando a skill gastou isso", () => {
+  const judge = skill("julgamento", {
+    cooldownMs: ONCE,
+    resourceCost: 1,
+    resourceSpend: { max: 3 },
+    effects: [holy(0.01)],
+    hooks: [
+      {
+        on: "gasto",
+        min: 3,
+        effects: [
+          {
+            type: "debuff",
+            stat: "danoRecebido",
+            value: 0.5,
+            durationMs: 60000,
+            targets: "alvo",
+          },
+        ],
+      },
+    ],
+  });
+  const auto = (n: number) =>
+    hero(run([faith(fighterOf("paladino", [judge]), n)])).autoDamage;
+  // Com 3 de Fé o alvo sofre +50% a luta toda (o primeiro golpe básico sai antes da skill).
+  between(auto(3) / auto(2), 1.47, 1.5 + 1e-9, "Veredito");
+  near(auto(2) / auto(1), 1, 1e-12, "abaixo do mínimo, nada");
+});
+
+test("estado: Julgado aparece no inimigo e quem pôs cura ao bater, uma vez por segundo", () => {
+  const mark = (healPct?: number) =>
+    skill("sentenca", {
+      cooldownMs: ONCE,
+      effects: [judged(8000, healPct ? { healPct } : {})],
+    });
+  const go = (s: SkillDef) => {
+    const f = calm(fighterOf("paladino", [s]));
+    return run([f], [foe()], { maxSeconds: 20, carry: [startAt(f, 0.5)] });
+  };
+  const r = go(mark(0.005));
+  between(statusOn(r, "x", 0, "julgado"), 7, 9, "segundos com o estado");
+  assert.ok(
+    r.frames!.some((x) =>
+      (x.u?.x[0] ?? []).some((st) => st.s === "julgado" && st.k === "estado"),
+    ),
+  );
+  // Em 8 s cabem no máximo 9 curas de 0,5%; o golpe básico do paladino não chega a um por segundo.
+  between(hero(r).hpPct - 0.5, 0.005 * 3, 0.005 * 9 + 1e-9, "cura de quem pôs");
+  assert.ok(healSum(r, "julgado", 0) > 0, "a cura sai com o nome do estado");
+  // Sem a cura no efeito, o estado só marca.
+  assert.equal(hero(go(mark())).hpPct, 0.5);
+});
+
+test("estado: Marca do Juízo faz qualquer herói curar ao bater no Julgado", () => {
+  const mark = skill("sentenca", {
+    cooldownMs: ONCE,
+    effects: [judged(60000, { healPct: 0.005 })],
+  });
+  const go = (talents: Talents) => {
+    const p = withTalents(calm(fighterOf("paladino", [mark])), talents);
+    const a = calm(fighterOf("cacador"));
+    return run([p, a], [foe()], {
+      maxSeconds: 20,
+      carry: [startAt(p, 0.5), startAt(a, 0.5)],
+    });
+  };
+  const plain = go({});
+  assert.equal(hero(plain, 1).hpPct, 0.5, "sem o nó, só quem pôs cura");
+  const all = go({ stateHealAll: 0.01 });
+  assert.ok(
+    hero(all, 1).hpPct > 0.5 + 0.01 * 10,
+    "o aliado cura 1% por segundo",
+  );
+  // O crédito da cura do aliado é de quem pôs o estado; a própria vale a maior das duas.
+  assert.ok(hero(all, 0).healed > 0);
+  assert.ok(hero(all, 0).hpPct - 0.5 > (hero(plain, 0).hpPct - 0.5) * 1.9);
+});
+
+test("estado: o bônus da skill e o nó contra alvo com o estado, e o nó contra família", () => {
+  const strike = (bonus: boolean) =>
+    skill("castigo", {
+      hooks: bonus
+        ? [{ on: "bonus", when: "estado", state: "julgado", value: 0.5 }]
+        : [],
+    });
+  const marked = skill("marca", {
+    cooldownMs: ONCE,
+    effects: [judged(60000)],
+  });
+  const unmarked = idle("marca", { cooldownMs: ONCE });
+  const go = (first: SkillDef, bonus: boolean, talents: Talents = {}) =>
+    run([withTalents(fighterOf("paladino", [first, strike(bonus)]), talents)]);
+  near(
+    eventSum(go(marked, true), "castigo") /
+      eventSum(go(marked, false), "castigo"),
+    1.5,
+    1e-3,
+    "Sentença Final",
+  );
+  near(
+    eventSum(go(unmarked, true), "castigo") /
+      eventSum(go(unmarked, false), "castigo"),
+    1,
+    1e-12,
+    "sem o estado, sem bônus",
+  );
+  const punish = { vsState: { state: "julgado" as const, value: 0.2 } };
+  between(
+    hero(go(marked, false, punish)).damage / hero(go(marked, false)).damage,
+    1.19,
+    1.2 + 1e-9,
+    "Castigar os Ímpios",
+  );
+  near(
+    hero(go(unmarked, false, punish)).damage / hero(go(unmarked, false)).damage,
+    1,
+    1e-12,
+    "sem o estado, o nó não entra",
+  );
+  // O nó contra família de monstro.
+  const f = fighterOf("paladino");
+  const undead = {
+    vsFamilies: { families: ["morto-vivo" as const], value: 0.15 },
+  };
+  const vs = (family: EnemyInput["family"], talents: Talents) =>
+    hero(
+      run([withTalents(f, talents)], [foe({ ...(family ? { family } : {}) })]),
+    ).damage;
+  near(vs("morto-vivo", undead) / vs("morto-vivo", {}), 1.15, 1e-9, "família");
+  near(vs(undefined, undead) / vs(undefined, {}), 1, 1e-12, "outra família");
+});
+
+test("recurso: o ganho com chance vem em pontos inteiros, e o buff que faz o golpe básico gerar", () => {
+  const zeal = faith(
+    fighterOf("paladino"),
+    0,
+    [{ on: "golpe", value: 1, chance: 0.2 }],
+    1e9,
+  );
+  const r = run([zeal]);
+  const gained = hero(r).resource!.gained;
+  assert.ok(Number.isInteger(gained), `inteiro: ${gained}`);
+  between(gained, hero(r).autos * 0.2 * 0.7, hero(r).autos * 0.2 + 1, "Zelo");
+  // Cruzada: 10 s de buff, um ponto a cada dois golpes que acertam.
+  const crusade = skill("ira", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "buff",
+        target: "proprio",
+        stat: "recursoGolpe",
+        value: 0.5,
+        durationMs: 10000,
+      },
+    ],
+  });
+  const c = run([faith(fighterOf("paladino", [crusade]), 0, [], 1e9)]);
+  const perSecond = hero(c).autos / 60;
+  assert.ok(Number.isInteger(hero(c).resource!.gained));
+  between(
+    hero(c).resource!.gained,
+    perSecond * 10 * 0.5 * 0.6,
+    perSecond * 10 * 0.5 + 1,
+    "Cruzada",
+  );
+  // Sem recurso de classe, o buff não faz nada.
+  assert.equal(
+    hero(run([fighterOf("paladino", [crusade])])).resource,
+    undefined,
+  );
+});
+
+test("recurso: o escudo de skill gasto absorvendo dá o ganho a quem o pôs; a quebra pode dar mais", () => {
+  const shield = (hooks: SkillDef["hooks"] = []) =>
+    skill("escudo-da-fe", {
+      cooldownMs: 5000,
+      effects: [
+        { type: "escudo", target: "proprio", pctMaxHp: 0.01, durationMs: 4000 },
+      ],
+      hooks,
+    });
+  const hitter = [foe({ autoRaw: 300, attacksPerSecond: 2 })];
+  const go = (
+    s: SkillDef,
+    enemies: EnemyInput[],
+    gain: ResourceInput["gain"],
+  ) =>
+    run([faith(fighterOf("paladino", [s]), 0, gain, 1e9)], enemies, {
+      maxSeconds: 30,
+    });
+  const spent = go(shield(), hitter, [{ on: "escudo", value: 1 }]);
+  const casts = hero(spent).casts["escudo-da-fe"]!;
+  assert.ok(casts >= 5);
+  between(
+    hero(spent).resource!.gained,
+    casts - 1,
+    casts,
+    "um por escudo gasto",
+  );
+  // O escudo que vence sem ser gasto não dá nada.
+  assert.equal(
+    hero(go(shield(), [foe()], [{ on: "escudo", value: 1 }])).resource!.gained,
+    0,
+  );
+  // Escudo Renovado: a quebra dá 2, sem dano nenhum.
+  const renewed = go(
+    shield([{ on: "escudoQuebra", pct: 0, targets: "area", resource: 2 }]),
+    hitter,
+    [],
+  );
+  between(
+    hero(renewed).resource!.gained,
+    (casts - 1) * 2,
+    casts * 2,
+    "dois por quebra",
+  );
+  assert.equal(eventSum(renewed, "escudo-da-fe"), 0);
+});
+
+test("efeito: o Golpe de Escudo soma a DEF do escudo ao ataque do golpe", () => {
+  const bash = (shieldAtk: boolean) =>
+    skill("pancada", {
+      effects: [
+        {
+          type: "dano",
+          parts: [{ element: "fisico", coef: 1 }],
+          ...(shieldAtk ? { shieldAtk: 1 } : {}),
+        },
+      ],
+    });
+  const f = (s: SkillDef, shieldDef?: number): FighterInput => ({
+    ...fighterOf("paladino", [s]),
+    ...(shieldDef ? { shieldDef } : {}),
+  });
+  const dmg = (x: FighterInput) => eventSum(run([x]), "pancada");
+  const base = dmg(f(bash(false)));
+  assert.ok(dmg(f(bash(true), 400)) > base * 1.05, "com escudo, bate mais");
+  near(
+    (dmg(f(bash(true), 800)) - base) / (dmg(f(bash(true), 400)) - base),
+    2,
+    0.02,
+    "em linha com a DEF do escudo",
+  );
+  near(dmg(f(bash(true))) / base, 1, 1e-12, "sem escudo, nada");
+  near(dmg(f(bash(false), 400)) / base, 1, 1e-12, "sem a bifurcação, nada");
+});
+
+test("efeito: a Corrente leva o golpe de alvo único a mais inimigos, e a cura a mais aliados", () => {
+  const chain = (jumps: number) =>
+    skill("julgamento", {
+      effects: [{ ...holy(1), ...(jumps ? { jumps } : {}) }],
+    });
+  const pack = [minion(), minion(), minion(), minion()];
+  const to = (jumps: number, i: number) =>
+    eventSum(
+      run([fighterOf("paladino", [chain(jumps)])], pack, { maxSeconds: 20 }),
+      "julgamento",
+      0,
+      FOE_BASE + i,
+    );
+  assert.ok(to(0, 0) > 0);
+  assert.equal(to(0, 1), 0);
+  near(to(2, 1) / to(2, 0), 1, 1e-9, "o salto bate inteiro");
+  near(to(2, 2) / to(2, 0), 1, 1e-9, "dois saltos");
+  assert.equal(to(2, 3), 0, "e só dois");
+  // A cura: 6% da vida de quem conjura, no aliado com menos vida e nos próximos.
+  const absolve = (jumps: number) =>
+    skill("absolvicao", {
+      cooldownMs: ONCE,
+      effects: [
+        {
+          type: "cura",
+          target: "aliado",
+          pctCasterMaxHp: 0.06,
+          ...(jumps ? { jumps } : {}),
+        },
+      ],
+    });
+  const heal = (jumps: number) => {
+    const p = fighterOf("paladino", [absolve(jumps)]);
+    const a = calm(fighterOf("cacador"));
+    const b = calm(fighterOf("mago"));
+    const r = run([p, a, b], [foe()], {
+      maxSeconds: 5,
+      carry: [undefined, startAt(a, 0.3), startAt(b, 0.5)],
+    });
+    return {
+      a: ((hero(r, 1).hpPct - 0.3) * a.stats.hp) / p.stats.hp,
+      b: ((hero(r, 2).hpPct - 0.5) * b.stats.hp) / p.stats.hp,
+    };
+  };
+  near(heal(0).a, 0.06, 1e-9, "a vida de quem conjura");
+  assert.equal(heal(0).b, 0);
+  near(heal(1).b / heal(1).a, 1, 1e-9, "o salto cura igual");
+});
+
+test("efeito: o Sacrifício tira vida de quem conjura e não mata", () => {
+  const s = skill("imposicao", {
+    cooldownMs: ONCE,
+    effects: [{ type: "sacrificio", pctMaxHp: 0.1 }],
+  });
+  const f = calm(fighterOf("paladino", [s]));
+  const full = run([f], [foe()], { maxSeconds: 5 });
+  near(hero(full).hpPct, 0.9, 1e-9, "10% da vida máxima");
+  near(hero(full).taken, f.stats.hp * 0.1, 1e-6, "conta como dano sofrido");
+  const low = run([f], [foe()], { maxSeconds: 5, carry: [startAt(f, 0.05)] });
+  assert.equal(hero(low).alive, true);
+  near(hero(low).hpPct * f.stats.hp, 1, 1e-6, "para em 1 de vida");
+});
+
+test("skill: Mãos Rápidas gasta o recurso e sai sem entrar em recarga", () => {
+  const hands = idle("imposicao", { cooldownMs: ONCE, resourceRefresh: 2 });
+  const go = (start: number) =>
+    hero(
+      run([faith(fighterOf("paladino", [hands]), start)], [foe()], {
+        maxSeconds: 20,
+      }),
+    );
+  // Com 4: duas pelo recurso e a terceira pela recarga.
+  assert.equal(go(4).casts.imposicao, 3);
+  assert.equal(go(4).resource!.spent, 4);
+  assert.equal(go(1).casts.imposicao, 1);
+  assert.equal(go(1).resource!.spent, 0);
+  // Sem recurso de classe, a skill é a de sempre.
+  assert.equal(
+    hero(run([fighterOf("paladino", [hands])], [foe()], { maxSeconds: 20 }))
+      .casts.imposicao,
+    1,
+  );
+});
+
+test("skill: duas cargas saem em seguida, voltam uma de cada vez e passam de sala", () => {
+  const s = (charges?: number) =>
+    idle("imposicao", {
+      cooldownMs: 20000,
+      ...(charges ? { charges } : {}),
+    });
+  const casts = (x: SkillDef, opts: Partial<FightOptions> = {}) =>
+    run([fighterOf("paladino", [x])], [foe()], opts);
+  const one = hero(casts(s())).casts.imposicao!;
+  assert.equal(
+    hero(casts(s(2))).casts.imposicao,
+    one + 1,
+    "uma a mais na luta",
+  );
+  // As duas saem nos primeiros segundos.
+  const early = casts(s(2), { maxSeconds: 5 });
+  assert.equal(hero(early).casts.imposicao, 2);
+  assert.equal(hero(casts(s(), { maxSeconds: 5 })).casts.imposicao, 1);
+  // E as duas recargas passam de sala: a segunda volta 20 s depois da primeira.
+  const cd = 20 * (1 - fighterOf("paladino").stats.cooldownCut);
+  const left = hero(early).carry.charges!.imposicao!;
+  assert.equal(left.length, 2);
+  between(Math.min(...left), cd - 5.3, cd - 4.7, "a primeira");
+  near(Math.max(...left) - Math.min(...left), cd, 1e-6, "a segunda");
+  const next = casts(s(2), { maxSeconds: 10, carry: [hero(early).carry] });
+  assert.equal(hero(next).casts.imposicao, undefined, "nenhuma pronta em 10 s");
+  const later = casts(s(2), { maxSeconds: 20, carry: [hero(early).carry] });
+  assert.equal(hero(later).casts.imposicao, 1, "só a primeira volta");
+});
+
+test("efeito: Ira Sagrada faz o golpe físico sair como sagrado", () => {
+  const wrath = skill("ira", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "buff",
+        target: "proprio",
+        stat: "golpeSagrado",
+        value: 1,
+        durationMs: 60000,
+      },
+    ],
+  });
+  const auto = (skills: SkillDef[], holyBonus: number) =>
+    hero(run([{ ...fighterOf("paladino", skills), holyBonus }])).autoDamage;
+  // O bônus de dano sagrado só vale no que é sagrado: sem a Ira, o golpe básico não muda.
+  near(auto([], 1) / auto([], 0), 1, 1e-12, "golpe físico");
+  between(auto([wrath], 1) / auto([wrath], 0), 1.95, 2, "golpe convertido");
+});
+
+test("gancho: o contra-golpe em área acerta todos, e pode sair sagrado (Vingador)", () => {
+  const hitter = () => foe({ autoRaw: 300, attacksPerSecond: 2 });
+  const go = (s: SkillDef, holyBonus = 0) =>
+    eventSum(
+      run(
+        [{ ...fighterOf("paladino", [s]), holyBonus }],
+        [hitter(), hitter()],
+        {
+          maxSeconds: 30,
+        },
+      ),
+      "contra-golpe",
+    );
+  // Cada bloqueio acerta os dois, e não só quem bateu.
+  near(go(counter({ area: true })) / go(counter()), 2, 1e-3, "em área");
+  const avenger = counter({ area: true, element: "sagrado" });
+  assert.ok(go(avenger) > 0);
+  near(go(avenger, 1) / go(avenger), 2, 1e-3, "e sai como dano sagrado");
+  near(go(counter(), 1) / go(counter()), 1, 1e-12, "o físico não é");
+});
+
+test("gancho: o Julgado que morre explode nos outros enquanto a janela está aberta", () => {
+  const wrath = (hook: boolean) =>
+    skill("ira", {
+      cooldownMs: ONCE,
+      effects: [
+        {
+          type: "buff",
+          target: "proprio",
+          stat: "poder",
+          value: 0,
+          durationMs: 60000,
+        },
+      ],
+      hooks: hook
+        ? [{ on: "explode", state: "julgado", coef: 1, element: "sagrado" }]
+        : [],
+    });
+  const marked = skill("marca", {
+    cooldownMs: ONCE,
+    effects: [judged(60000, { area: true })],
+  });
+  const unmarked = idle("marca", { cooldownMs: ONCE });
+  const dps =
+    hero(run([fighterOf("paladino")], [minion()], { maxSeconds: 10 })).damage /
+    10;
+  const pack = [minion({ hp: dps * 5 }), minion(), minion()];
+  const go = (first: SkillDef, hook: boolean) =>
+    run([fighterOf("paladino", [first, wrath(hook)])], pack, {
+      maxSeconds: 20,
+    });
+  const r = go(marked, true);
+  assert.equal(r.kills.length, 1);
+  const boom = eventSum(r, "ira", 0, FOE_BASE + 1);
+  assert.ok(boom > 0, "a explosão sai com o nome da skill");
+  near(
+    eventSum(r, "ira", 0, FOE_BASE + 2) / boom,
+    1,
+    1e-9,
+    "em todos os outros",
+  );
+  assert.equal(eventSum(go(unmarked, true), "ira"), 0, "sem o estado, nada");
+  assert.equal(eventSum(go(marked, false), "ira"), 0, "sem o gancho, nada");
+});
+
+/** O chefe que corta o grupo inteiro a cada 2 s (físico: esquiva e bloqueio valem). */
+const slasher = (raw = 300) =>
+  foe({ pulse: { everySeconds: 2, raw, magic: false } });
+const devotion = (
+  extra: Partial<
+    Extract<SkillDef["effects"][number], { type: "devocao" }>
+  > = {},
+) =>
+  skill("devocao", {
+    cooldownMs: ONCE,
+    effects: [
+      { type: "devocao", pct: 0.3, durationMs: 60000, minHpPct: 0, ...extra },
+    ],
+  });
+
+test("Devoção: a Total protege só o aliado com menos vida", () => {
+  const go = (single: boolean) => {
+    const p = fighterOf("paladino", [devotion(single ? { single: true } : {})]);
+    const a = calm(fighterOf("cacador"));
+    const b = calm(fighterOf("mago"));
+    return run([p, a, b], [foe()], {
+      maxSeconds: 5,
+      carry: [undefined, startAt(a, 0.9), startAt(b, 0.5)],
+    });
+  };
+  const all = go(false);
+  assert.ok(statusOn(all, "h", 1, "devocao") > 0);
+  assert.ok(statusOn(all, "h", 2, "devocao") > 0);
+  const one = go(true);
+  assert.equal(statusOn(one, "h", 1, "devocao"), 0);
+  assert.ok(statusOn(one, "h", 2, "devocao") > 0);
+});
+
+test("Devoção: Mártir dá recurso pelos golpes desviados e Laço de Luz cura pelo bloqueio", () => {
+  const go = (s: SkillDef, hpPct = 1) => {
+    const p = faith(fighterOf("paladino", [s]), 0, [], 1e9);
+    const a = calm(fighterOf("cacador"));
+    return run([p, a], [slasher(100)], {
+      maxSeconds: 41,
+      carry: [undefined, startAt(a, hpPct)],
+    });
+  };
+  // 20 cortes em 41 s, um quarto deles dá 1 de Fé.
+  const martyr = go(devotion({ resourceChance: 0.25 }));
+  assert.equal(hero(martyr).resource!.gained, 5);
+  assert.equal(hero(go(devotion())).resource!.gained, 0);
+  // Laço de Luz: o protegido cura pelo que o bloqueio do paladino tirou.
+  const bond = go(devotion({ blockHeal: 0.2 }), 0.5);
+  assert.ok(hero(bond).blocks > 0);
+  assert.ok(hero(bond).healed > 0, "a cura é do paladino");
+  assert.ok(healSum(bond, "devocao", 1) > 0, "e sai com o nome da skill");
+  assert.equal(hero(go(devotion(), 0.5)).healed, 0);
+  near(
+    hero(go(devotion({ blockHeal: 0.4 }), 0.5)).healed / hero(bond).healed,
+    2,
+    1e-6,
+    "em linha com a fração",
+  );
+});
+
+test("talento: Corpo Fechado deixa a Devoção sempre ligada, e desliga com a vida do paladino baixa", () => {
+  const go = (talents: Talents, hpPct = 1) => {
+    const p = withTalents(calm(fighterOf("paladino")), talents);
+    const a = calm(fighterOf("cacador"));
+    return run([p, a], [slasher()], {
+      maxSeconds: 21,
+      carry: [startAt(p, hpPct), undefined],
+    });
+  };
+  const closed = { devotion: { pct: 0.2, minHpPct: 0.25 } };
+  const base = go({});
+  const on = go(closed);
+  near(
+    hero(on, 1).taken / hero(base, 1).taken,
+    0.8,
+    1e-6,
+    "o aliado sofre 80%",
+  );
+  assert.ok(hero(on, 0).taken > hero(base, 0).taken, "e o paladino, mais");
+  assert.ok(eventSum(on, "corpo-fechado", FOE_BASE, 0) > 0);
+  assert.ok(
+    statusOn(on, "h", 1, "corpo-fechado") > 0,
+    "o fio aparece no aliado",
+  );
+  // Abaixo de 25% da vida o paladino para de receber.
+  near(
+    hero(go(closed, 0.2), 1).taken / hero(go({}, 0.2), 1).taken,
+    1,
+    1e-12,
+    "vida baixa",
+  );
+});
+
+test("talento: Guarda Atenta, Escudo de Todos e Baluarte", () => {
+  const p = calm(fighterOf("paladino", [devotion()]));
+  const go = (talents: Talents) =>
+    run([withTalents(p, talents), calm(fighterOf("cacador"))], [slasher()], {
+      maxSeconds: 41,
+    });
+  const base = go({});
+  // Guarda Atenta: o que chega pela Devoção é bloqueado mais vezes.
+  const alert = go({ devotionBlock: 0.1 });
+  assert.ok(hero(alert).blocks > hero(base).blocks);
+  assert.ok(hero(alert).taken < hero(base).taken);
+  // Escudo de Todos: cada bloqueio põe um escudo pequeno no aliado.
+  assert.equal(hero(base).absorbed, 0);
+  const everyone = go({ blockShield: { pct: 0.03, seconds: 6 } });
+  assert.ok(hero(everyone).absorbed > 0);
+  assert.ok(statusOn(everyone, "h", 1, "escudo-de-todos") > 0);
+  assert.ok(hero(everyone, 1).taken < hero(base, 1).taken);
+  // Baluarte: os escudos de skill duram 50% a mais.
+  const shield = skill("escudo-da-fe", {
+    cooldownMs: ONCE,
+    effects: [
+      { type: "escudo", target: "proprio", pctMaxHp: 0.1, durationMs: 8000 },
+    ],
+  });
+  const seconds = (talents: Talents) =>
+    statusOn(
+      run([withTalents(fighterOf("paladino", [shield]), talents)], [foe()], {
+        maxSeconds: 20,
+      }),
+      "h",
+      0,
+      "escudo-da-fe",
+    );
+  between(seconds({}), 7, 8, "8 s");
+  between(seconds({ shieldTime: 0.5 }), 11, 12, "12 s");
+  // E a potência de escudo dos nós entra no tamanho dele.
+  const size = (shieldBonus: number) =>
+    run([{ ...fighterOf("paladino", [shield]), shieldBonus }], [foe()], {
+      maxSeconds: 3,
+    })
+      .frames!.flatMap((x) => x.u?.h[0] ?? [])
+      .find((st) => st.k === "escudo")!.v!;
+  near(size(0.2) / size(0), 1.2, 0.01, "potência de escudo");
+});
+
+test("talento: Voto de Proteção aumenta a cura em quem está sob o escudo do paladino", () => {
+  const shield = skill("escudo-da-fe", {
+    cooldownMs: ONCE,
+    effects: [
+      { type: "escudo", target: "proprio", pctMaxHp: 0.1, durationMs: 60000 },
+    ],
+  });
+  const mend = skill("cura", {
+    cooldownMs: 3000,
+    effects: [{ type: "cura", target: "proprio", pctMaxHp: 0.01 }],
+  });
+  const gain = (skills: SkillDef[], talents: Talents) => {
+    const f = withTalents(calm(fighterOf("paladino", skills)), talents);
+    return (
+      hero(run([f], [foe()], { maxSeconds: 20, carry: [startAt(f, 0.5)] }))
+        .hpPct - 0.5
+    );
+  };
+  const vow = { shieldHeal: 0.1 };
+  assert.ok(gain([shield, mend], {}) > 0);
+  near(gain([shield, mend], vow) / gain([shield, mend], {}), 1.1, 1e-6, "+10%");
+  near(gain([mend], vow) / gain([mend], {}), 1, 1e-12, "sem escudo, nada");
+});
+
+test("talento: Intervenção Divina leva o golpe fatal do aliado, uma vez por corrida", () => {
+  const a = calm(fighterOf("cacador"));
+  // A Investida mataria o aliado (10% da vida) e não mata o paladino.
+  const boss = [
+    foe({ autoRaw: 1, charge: { everySeconds: 5, mult: a.stats.hp * 0.6 } }),
+  ];
+  const go = (talents: Talents, carry?: HeroCarry) => {
+    const p = withTalents(calm(fighterOf("paladino")), talents);
+    return run([p, a], boss, {
+      maxSeconds: 30,
+      carry: [carry, startAt(a, 0.1)],
+    });
+  };
+  const alone = go({});
+  assert.equal(alone.firstDeath!.seconds, 5);
+  const saved = go({ intervention: { seconds: 3 } });
+  assert.equal(saved.firstDeath!.seconds, 10, "o primeiro golpe não mata");
+  assert.equal(hero(saved, 0).alive, true);
+  assert.ok(
+    eventSum(saved, "intervencao", FOE_BASE, 0) > 0,
+    "o paladino o leva",
+  );
+  assert.equal(hero(saved, 0).carry.intervened, true);
+  // Na sala seguinte da mesma corrida ela já saiu.
+  const spent = go({ intervention: { seconds: 3 } }, hero(saved, 0).carry);
+  assert.equal(spent.firstDeath!.seconds, 5);
+});
+
+test("talento: o Cruzado bloqueia com arma de duas mãos e sem escudo", () => {
+  const two = (talents: Talents): FighterInput => ({
+    ...withTalents(fighterOf("paladino", [], "lanca"), talents),
+    hands: 2,
+  });
+  const hitter = [foe({ autoRaw: 300, attacksPerSecond: 2 })];
+  assert.equal(hero(run([two({})], hitter)).blocks, 0);
+  const oath = hero(run([two({ oathNoShield: 0.15 })], hitter));
+  between(oath.blocks, 120 * 0.15 - 2, 120 * 0.15 + 1, "15% dos golpes");
+  // De uma mão sem escudo o nó não vale.
+  const bare: FighterInput = {
+    ...two({ oathNoShield: 0.15 }),
+    hands: 1,
+  };
+  assert.equal(hero(run([bare], hitter)).blocks, 0);
+});
+
+test("talento: Dia do Juízo — com o recurso cheio, o gasto variável acerta todos e os deixa com o estado", () => {
+  const judge = skill("julgamento", {
+    cooldownMs: ONCE,
+    resourceCost: 1,
+    resourceSpend: { max: 3 },
+    effects: [holy(0.8)],
+  });
+  const pack = [minion(), minion(), minion()];
+  const go = (start: number, talents: Talents) =>
+    run(
+      [withTalents(faith(fighterOf("paladino", [judge]), start), talents)],
+      pack,
+      { maxSeconds: 8 },
+    );
+  const day = { fullSpend: { state: "julgado" as const, seconds: 10 } };
+  const full = go(5, day);
+  const first = eventSum(full, "julgamento", 0, FOE_BASE);
+  assert.ok(first > 0);
+  near(eventSum(full, "julgamento", 0, FOE_BASE + 2) / first, 1, 1e-9, "todos");
+  for (const i of [0, 1, 2]) assert.ok(statusOn(full, "x", i, "julgado") > 0);
+  assert.equal(hero(full).resource!.spent, 3, "o gasto é o de sempre");
+  // Sem o recurso cheio, ou sem o nó, é o Julgamento comum.
+  for (const r of [go(4, day), go(5, {})]) {
+    assert.equal(eventSum(r, "julgamento", 0, FOE_BASE + 1), 0);
+    assert.equal(statusOn(r, "x", 0, "julgado"), 0);
+  }
+});
+
+test("talento: Fé Recompensada, Elo Sagrado e Ressurgir", () => {
+  // Fé Recompensada: curar alguém abaixo de 35% dá 1 de Fé.
+  const mend = skill("imposicao", {
+    cooldownMs: 3000,
+    effects: [{ type: "cura", target: "aliado", pctMaxHp: 0.05 }],
+  });
+  const rewarded = (hpPct: number) => {
+    const p = withTalents(faith(fighterOf("paladino", [mend]), 0, [], 1e9), {
+      healResource: { below: 0.35, value: 1 },
+    });
+    const a = calm(fighterOf("cacador"));
+    return hero(
+      run([p, a], [foe()], {
+        maxSeconds: 30,
+        carry: [undefined, startAt(a, hpPct)],
+      }),
+    ).resource!.gained;
+  };
+  between(rewarded(0.2), 3, 4, "20% → 35% em três ou quatro curas");
+  assert.equal(rewarded(0.6), 0);
+
+  // Elo Sagrado: metade da cura que o paladino recebe de um aliado vai para o aliado com menos vida.
+  const echo = (talents: Talents) => {
+    const p = withTalents(calm(fighterOf("paladino")), talents);
+    const healer = calm(
+      fighterOf("padre", [
+        skill("cura", {
+          cooldownMs: 3000,
+          effects: [{ type: "cura", target: "aliado", pctMaxHp: 0.01 }],
+        }),
+      ]),
+    );
+    const third = calm(fighterOf("cacador"));
+    const r = run([p, healer, third], [foe()], {
+      maxSeconds: 20,
+      carry: [startAt(p, 0.3), undefined, startAt(third, 0.5)],
+    });
+    return {
+      r,
+      third: (hero(r, 2).hpPct - 0.5) * third.stats.hp,
+      paladin: (hero(r, 0).hpPct - 0.3) * p.stats.hp,
+    };
+  };
+  assert.equal(echo({}).third, 0);
+  const linked = echo({ healEcho: 0.5 });
+  near(linked.third / linked.paladin, 0.5, 1e-6, "metade");
+  assert.ok(healSum(linked.r, "elo-sagrado", 2) > 0);
+
+  // Ressurgir: com 5 de Fé e um aliado caído, o paladino o levanta, uma vez por luta.
+  const fallen = (start: number, talents: Talents, maxSeconds: number) => {
+    const p = withTalents(faith(calm(fighterOf("paladino")), start), talents);
+    return run(
+      [p, calm(fighterOf("cacador"))],
+      [foe({ autoRaw: 1, charge: { everySeconds: 5, mult: 1e9 } })],
+      { maxSeconds },
+    );
+  };
+  const rise = { revive: { cost: 5, hpPct: 0.2 } };
+  const up = fallen(5, rise, 8);
+  assert.equal(up.deaths, 1);
+  assert.equal(hero(up, 1).alive, true);
+  near(hero(up, 1).hpPct, 0.2, 0.01, "volta com 20%");
+  assert.equal(hero(up, 0).casts.ressurgir, 1);
+  assert.equal(hero(up, 0).resource!.spent, 5);
+  assert.equal(hero(fallen(4, rise, 8), 1).alive, false, "sem a Fé toda, não");
+  assert.equal(hero(fallen(5, {}, 8), 1).alive, false, "sem o nó, não");
+  // A segunda queda na mesma luta fica.
+  const twice = fallen(5, { ...rise, revive: { cost: 0, hpPct: 0.2 } }, 13);
+  assert.equal(hero(twice, 1).alive, false);
+  assert.equal(hero(twice, 0).casts.ressurgir, 1);
+});
