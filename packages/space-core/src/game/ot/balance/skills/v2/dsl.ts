@@ -137,6 +137,10 @@ export const alcance = (reach: number): TalentMod => ({
   reach,
 });
 export const SEM_ESCUDO: TalentMod = { kind: "semEscudo" };
+export const semSkill = (...skills: string[]): TalentMod => ({
+  kind: "semSkill",
+  skills,
+});
 export const conjura = (
   skill: string,
   every: number,

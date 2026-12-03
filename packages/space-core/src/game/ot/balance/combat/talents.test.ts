@@ -2765,3 +2765,963 @@ test("efeito: a Palavra de Proteção leva o escudo ao aliado da IA, fora do avi
   assert.ok(word.hurt > 0, "o aliado ferido");
   assert.ok(word.tank > 0, "o alvo do golpe anunciado");
 });
+
+// ------------------------------------------------------------------ Fase 3, peça 8: o Druida
+
+/** A Seiva: o recurso contado, de 0 a 10, sem bônus além do que o teste liga. */
+const sap = (
+  f: FighterInput,
+  extra: Partial<ResourceInput> = {},
+): FighterInput =>
+  withRes(f, {
+    id: "seiva",
+    max: 10,
+    start: 0,
+    carryPct: 0,
+    counts: "efeitos",
+    ...extra,
+  });
+/** Um DoT mágico no alvo; sem recarga dada, sai uma vez. */
+const thorn = (
+  ms: number,
+  extra: Partial<Extract<Fx, { type: "dot" }>> = {},
+  more: Partial<SkillDef> = {},
+): SkillDef =>
+  skill("espinhos", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "dot",
+        element: "magico",
+        coefPerSec: 0.25,
+        durationMs: ms,
+        ...extra,
+      },
+    ],
+    ...more,
+  });
+/** Uma cura contínua de 1% da vida por segundo no herói ferido com menos vida; sai uma vez. */
+const regrow = (
+  ms: number,
+  extra: Partial<Extract<Fx, { type: "hot" }>> = {},
+  more: Partial<SkillDef> = {},
+): SkillDef =>
+  skill("rejuvenescer", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "hot",
+        target: "aliado",
+        pctMaxHpPerSec: 0.01,
+        durationMs: ms,
+        ...extra,
+      },
+    ],
+    ...more,
+  });
+/** A mesma cura contínua em todos, feridos ou não. */
+const grove = (
+  ms: number,
+  extra: Partial<Extract<Fx, { type: "hot" }>> = {},
+): SkillDef => regrow(ms, { target: "grupo", ...extra });
+/** A Casca de Espinhos por 60 s, uma vez. */
+const bark = (
+  extra: Partial<Extract<Fx, { type: "espinhos" }>> = {},
+  more: Partial<SkillDef> = {},
+): SkillDef =>
+  skill("casca-de-espinhos", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "espinhos",
+        target: "aliado",
+        coefMatk: 0.2,
+        durationMs: 60000,
+        ...extra,
+      },
+    ],
+    ...more,
+  });
+/** A Colheita, uma vez, quando houver o que colher. */
+const reap = (
+  extra: Partial<Extract<Fx, { type: "colheita" }>> = {},
+  more: Partial<SkillDef> = {},
+): SkillDef =>
+  skill("colheita", {
+    cooldownMs: ONCE,
+    condition: { kind: "colher", min: 1 },
+    effects: [{ type: "colheita", mult: 1, ...extra }],
+    ...more,
+  });
+/** Quanto a vida do herói subiu na luta, de `from` (fração da vida) até o fim. */
+const gain = (r: Run, i: number, f: FighterInput, from: number) =>
+  hero(r, i).carry.hp - f.stats.hp * from;
+/** O número de camadas da cura contínua `s` que a tela mostrou no herói, no máximo. */
+const layers = (r: Run, i: number, s: string) =>
+  Math.max(
+    0,
+    ...r
+      .frames!.flatMap((x) => x.u?.h[i] ?? [])
+      .filter((st) => st.k === "hot" && st.s === s)
+      .map((st) => st.n ?? 1),
+  );
+
+test("recurso: a Seiva é a conta dos efeitos vivos do herói, e cada ponto soma no atributo", () => {
+  const a = calm(fighterOf("cacador"));
+  const go = (
+    skills: SkillDef[],
+    seconds: number,
+    extra: Partial<ResourceInput> = {},
+  ) =>
+    hero(
+      run([sap(fighterOf("druida", skills), extra), a], [foe()], {
+        maxSeconds: seconds,
+        carry: [undefined, startAt(a, 0.3)],
+      }),
+    );
+  assert.equal(go([], 10).resource!.end, 0);
+  assert.equal(go([thorn(20000)], 10).resource!.end, 1, "o DoT no inimigo");
+  assert.equal(
+    go([thorn(20000), regrow(20000)], 10).resource!.end,
+    2,
+    "e a cura contínua no aliado",
+  );
+  // O teto do recurso segura a conta.
+  assert.equal(
+    go([thorn(20000), regrow(20000)], 10, { max: 1 }).resource!.end,
+    1,
+  );
+  // O efeito que acaba sai da conta.
+  const gone = go([thorn(5000)], 20).resource!;
+  assert.deepEqual([gone.gained, gone.spent, gone.end], [1, 1, 0]);
+  // Cada ponto soma no atributo: +50% de poder com um efeito de pé (o primeiro golpe sai antes).
+  const auto = (extra: Partial<ResourceInput>) =>
+    go([thorn(600000)], 60, extra).autoDamage;
+  between(
+    auto({ perPoint: { stat: "poder", value: 0.5 } }) / auto({}),
+    1.45,
+    1.5 + 1e-9,
+    "+50% por ponto",
+  );
+});
+
+test("talento: as curas contínuas acumulam mais vezes e duram mais", () => {
+  const a = calm(fighterOf("cacador"));
+  const go = (talents: Talents, s: SkillDef, seconds: number) =>
+    run([withTalents(fighterOf("druida", [s]), talents), a], [foe()], {
+      maxSeconds: seconds,
+      carry: [undefined, startAt(a, 0.05)],
+    });
+  // 10 s de duração a cada 2,5 s: uma camada sem o nó, três com +2.
+  const often = regrow(10000, {}, { cooldownMs: 2500 });
+  assert.equal(layers(go({}, often, 20), 1, "rejuvenescer"), 1);
+  assert.equal(layers(go({ hotStacks: 2 }, often, 20), 1, "rejuvenescer"), 3);
+  between(
+    healSum(go({ hotStacks: 2 }, often, 20), "rejuvenescer") /
+      healSum(go({}, often, 20), "rejuvenescer"),
+    2.4,
+    3,
+    "três camadas curam perto do triplo",
+  );
+  // A duração: 10 s viram 15.
+  near(
+    healSum(go({ hotTime: 0.5 }, regrow(10000), 30), "rejuvenescer") /
+      healSum(go({}, regrow(10000), 30), "rejuvenescer"),
+    1.5,
+    0.02,
+    "+50% de duração",
+  );
+});
+
+test("efeito: a cura contínua com atraso só começa depois dele e dura o tempo inteiro (Renovo)", () => {
+  const a = calm(fighterOf("cacador"));
+  const go = (delayMs: number, seconds: number) =>
+    run(
+      [fighterOf("druida", [regrow(5000, delayMs ? { delayMs } : {})]), a],
+      [foe()],
+      { maxSeconds: seconds, carry: [undefined, startAt(a, 0.3)] },
+    );
+  assert.equal(healSum(go(8000, 6), "rejuvenescer"), 0);
+  assert.equal(statusOn(go(8000, 6), "h", 1, "rejuvenescer"), 0);
+  near(
+    healSum(go(8000, 20), "rejuvenescer") / healSum(go(0, 20), "rejuvenescer"),
+    1,
+    // A um tique de diferença: o último instante cai de um lado ou do outro da conta.
+    0.03,
+    "a mesma cura, depois",
+  );
+  between(statusOn(go(8000, 20), "h", 1, "rejuvenescer"), 4, 6, "5 s na tela");
+});
+
+test("efeito: Semear — a cura contínua que acaba pula para quem tem menos vida, uma vez só", () => {
+  const a = calm(fighterOf("cacador"));
+  const b = calm(fighterOf("cacador"));
+  const go = (reseed: number, hpA: number, hpB: number) =>
+    run(
+      [
+        calm(
+          fighterOf("druida", [
+            regrow(5000, {
+              pctMaxHpPerSec: 0.03,
+              ...(reseed ? { reseed } : {}),
+            }),
+          ]),
+        ),
+        a,
+        b,
+      ],
+      [foe()],
+      {
+        maxSeconds: 30,
+        carry: [undefined, startAt(a, hpA), startAt(b, hpB)],
+      },
+    );
+  // Em quem segue com menos vida: metade da duração a mais; a que pulou não pula de novo.
+  near(
+    healSum(go(0.5, 0.1, 0.9), "rejuvenescer") /
+      healSum(go(0, 0.1, 0.9), "rejuvenescer"),
+    1.5,
+    0.02,
+    "metade da duração a mais",
+  );
+  // No outro, quando é ele que ficou com menos vida.
+  const r = go(0.5, 0.4, 0.45);
+  near(
+    healSum(r, "rejuvenescer", 2) / healSum(r, "rejuvenescer", 1),
+    0.5,
+    0.02,
+    "metade no outro",
+  );
+  assert.equal(healSum(go(0, 0.4, 0.45), "rejuvenescer", 2), 0);
+});
+
+test("talento: Raízes Fundas — a cura contínua que sobra fica guardada e entra depois do golpe", () => {
+  const a = calm(fighterOf("cacador"));
+  const go = (talents: Talents, hp: number, raw: number) =>
+    run(
+      [withTalents(calm(fighterOf("druida", [grove(8000)])), talents), a],
+      [foe({ pulse: { everySeconds: 10, raw, magic: true } })],
+      { maxSeconds: 12, carry: [undefined, startAt(a, hp)] },
+    );
+  const roots = { hotBank: { seconds: 3 } };
+  const big = a.stats.hp * 0.3;
+  // A taxa da cura contínua no caçador (ferido, sem sobra): 8 s dela, e o tique do último instante.
+  const rate = gain(go({}, 0.1, 0), 1, a, 0.1) / 8;
+  const r = go(roots, 1, big);
+  assert.ok(hero(r, 1).taken > 3 * rate, "o golpe abriu espaço para a cura");
+  // Com a vida cheia, as 8 s sobram inteiras; ficam guardados 3 s dela.
+  near(healSum(r, "raizes-fundas", 1) / (3 * rate), 1, 0.04, "3 s da cura");
+  assert.equal(healSum(go({}, 1, big), "raizes-fundas"), 0, "sem o nó");
+  // Sem sobra, nada fica guardado.
+  assert.equal(healSum(go(roots, 0.1, big), "raizes-fundas", 1), 0);
+});
+
+test("talento: Floresta — a cura contínua num aliado deixa uma cópia menor no outro com menos vida", () => {
+  const a = calm(fighterOf("cacador"));
+  const b = calm(fighterOf("cacador"));
+  const go = (talents: Talents) =>
+    run(
+      [withTalents(calm(fighterOf("druida", [regrow(10000)])), talents), a, b],
+      [foe()],
+      {
+        maxSeconds: 15,
+        carry: [undefined, startAt(a, 0.1), startAt(b, 0.5)],
+      },
+    );
+  const r = go({ hotCopy: { skill: "rejuvenescer", pct: 0.4 } });
+  near(gain(r, 2, b, 0.5) / gain(r, 1, a, 0.1), 0.4, 1e-6, "40% no outro");
+  assert.equal(healSum(r, "rejuvenescer", 0), 0, "não em quem está inteiro");
+  assert.equal(healSum(go({}), "rejuvenescer", 2), 0);
+  // Só a skill do nó.
+  assert.equal(
+    healSum(go({ hotCopy: { skill: "outra", pct: 0.4 } }), "rejuvenescer", 2),
+    0,
+  );
+});
+
+test("talento: Estações — cada cura contínua do herói de pé barateia as skills dele", () => {
+  const a = calm(fighterOf("cacador"));
+  const cost = idle("gasto", { cooldownMs: 2000, manaPct: 0.05 });
+  const mp = (skills: SkillDef[], talents: Talents) => {
+    const f = withTalents(calm(fighterOf("druida", skills)), talents);
+    return hero(
+      run([f, a], [foe()], {
+        maxSeconds: 20,
+        carry: [{ ...startAt(f, 1), mp: f.stats.mp * 0.3 }, undefined],
+      }),
+    ).carry.mp;
+  };
+  const still = mp([], {});
+  const spent = (talents: Talents, hots: boolean) =>
+    still - mp(hots ? [grove(600000), cost] : [cost], talents);
+  // Duas curas contínuas de pé (nele e no aliado): 2 × 10% a menos.
+  near(
+    spent({ hotMana: 0.1 }, true) / spent({}, true),
+    0.8,
+    0.01,
+    "−20% com duas",
+  );
+  near(spent({ hotMana: 0.1 }, false) / spent({}, false), 1, 1e-9, "sem cura");
+});
+
+test("talento: Solo Fértil — a cura direta de outro herói vale mais em quem tem a cura contínua", () => {
+  const a = calm(fighterOf("cacador"));
+  const go = (talents: Talents, own = false) => {
+    const d = withTalents(
+      calm(
+        fighterOf(
+          "druida",
+          own
+            ? [regrow(600000), mend(0.005)]
+            : [regrow(600000, { pctMaxHpPerSec: 0.0001 })],
+        ),
+      ),
+      talents,
+    );
+    return run(
+      own ? [d, a] : [d, calm(fighterOf("padre", [mend(0.005)])), a],
+      [foe()],
+      {
+        maxSeconds: 30,
+        carry: own
+          ? [undefined, startAt(a, 0.05)]
+          : [undefined, undefined, startAt(a, 0.05)],
+      },
+    );
+  };
+  near(
+    hero(go({ hotBless: 0.1 }), 1).healed / hero(go({}), 1).healed,
+    1.1,
+    1e-6,
+    "+10% na cura do padre",
+  );
+  // A cura direta do próprio druida não leva.
+  near(
+    hero(go({ hotBless: 0.1 }, true)).healed / hero(go({}, true)).healed,
+    1,
+    1e-9,
+    "a dele não",
+  );
+});
+
+test("talento: Coração do Bosque — com a Seiva alta, o herói pulsa uma cura em todos", () => {
+  const a = calm(fighterOf("cacador"));
+  const go = (min: number) => {
+    const d = withTalents(sap(calm(fighterOf("druida", [grove(600000)]))), {
+      hotPulse: { min, every: 3, coef: 0.06 },
+    });
+    return run([d, a], [foe()], {
+      maxSeconds: 30,
+      carry: [startAt(d, 0.1), startAt(a, 0.1)],
+    });
+  };
+  // Duas curas contínuas de pé: a Seiva chega a 2.
+  const r = go(2);
+  const pulses = r.frames!.filter((x) =>
+    x.e.some((e) => e.k === "magia" && e.s === "coracao-do-bosque"),
+  ).length;
+  between(pulses, 9, 10, "um pulso a cada 3 s");
+  near(
+    healSum(r, "coracao-do-bosque", 0) / healSum(r, "coracao-do-bosque", 1),
+    1,
+    0.01,
+    "o mesmo em cada um",
+  );
+  assert.equal(healSum(go(3), "coracao-do-bosque"), 0, "abaixo do limiar");
+});
+
+test("efeito: o DoT que cura manda parte de cada tique para quem tem menos vida", () => {
+  const go = (leech: number, bonus = 0) => {
+    const d = {
+      ...calm(fighterOf("druida", [thorn(20000, leech ? { leech } : {})])),
+      ...(bonus ? { leechBonus: bonus } : {}),
+    };
+    const r = run([d], [foe()], {
+      maxSeconds: 8,
+      carry: [startAt(d, 0.1)],
+    });
+    assert.ok(hero(r).hpPct < 1, "a vida não encheu");
+    return hero(r).healed / skillDamage(r);
+  };
+  assert.equal(go(0), 0);
+  near(go(0.5), 0.5, 1e-6, "metade do tique");
+  near(go(0.5, 0.2), 0.6, 1e-6, "com +20% na cura que vem do dano");
+});
+
+test("efeito: Espinheiro — o DoT de um alvo pega em mais inimigos", () => {
+  const pack = [minion(), minion(), minion()];
+  const on = (spread: number, i: number) =>
+    eventSum(
+      run(
+        [fighterOf("druida", [thorn(20000, spread ? { spread } : {})])],
+        pack,
+      ),
+      "espinhos",
+      0,
+      FOE_BASE + i,
+    );
+  assert.ok(on(0, 0) > 0);
+  assert.equal(on(0, 1), 0);
+  near(on(1, 1) / on(1, 0), 1, 1e-6, "o mesmo DoT no segundo");
+  assert.equal(on(1, 2), 0, "só mais um");
+});
+
+test("talento: Veneno Verde — os DoTs do herói são veneno, causam mais e acumulam", () => {
+  const often = thorn(8000, {}, { cooldownMs: 2000 });
+  const go = (talents: Talents) =>
+    run([withTalents(fighterOf("druida", [often]), talents)]);
+  const green = go({ dotPoison: { stacks: 2, bonus: 0.1 } });
+  between(
+    eventSum(green, "espinhos") / eventSum(go({}), "espinhos"),
+    2.1,
+    2.2 + 1e-9,
+    "duas camadas de +10%",
+  );
+  const kinds = (r: Run) =>
+    new Set(
+      r
+        .frames!.flatMap((x) => x.e)
+        .filter((e) => e.k === "magia" && e.s === "espinhos")
+        .map((e) => ("dt" in e ? e.dt : undefined)),
+    );
+  assert.deepEqual([...kinds(green)], ["veneno"]);
+  assert.deepEqual([...kinds(go({}))], ["dot"]);
+});
+
+/** Um golpe mágico que devolve parte do dano em cura ao aliado com menos vida; sai uma vez. */
+const drain = (pct = 0.4): SkillDef =>
+  skill("espinhos", {
+    cooldownMs: ONCE,
+    effects: [{ type: "dano", parts: [{ element: "magico", coef: 1 }] }],
+    hooks: [{ on: "danoCura", pct, target: "menorHp" }],
+  });
+
+test("talento: Sanguessuga — com a vida baixa, a cura que vem do dano é do herói e vale mais", () => {
+  const a = calm(fighterOf("cacador"));
+  const go = (talents: Talents, hp: number) => {
+    const d = withTalents(calm(fighterOf("druida", [drain()])), talents);
+    const r = run([d, a], [foe()], {
+      maxSeconds: 3,
+      carry: [startAt(d, hp), startAt(a, 0.1)],
+    });
+    return [healSum(r, "espinhos", 0), healSum(r, "espinhos", 1)];
+  };
+  const leech = { leechSelf: { below: 0.5, bonus: 0.25 } };
+  const [, ally] = go({}, 0.4);
+  assert.ok(ally! > 0);
+  const [self, other] = go(leech, 0.4);
+  assert.equal(other, 0);
+  near(self! / ally!, 1.25, 0.005, "nele, e +25%");
+  // Com a vida acima da linha, segue para quem tem menos vida, sem o bônus.
+  const [none, there] = go(leech, 0.8);
+  assert.equal(none, 0);
+  near(there! / ally!, 1, 1e-6, "no aliado");
+});
+
+test("talento: Predador — mais do dano das skills vira cura, e os DoTs também curam; o preço é a cura dele", () => {
+  const a = calm(fighterOf("cacador"));
+  const pred = { predator: { pct: 0.6, healCut: 0.4 } };
+  const go = (skills: SkillDef[], talents: Talents) => {
+    const d = withTalents(calm(fighterOf("druida", skills)), talents);
+    return run([d, a], [foe()], {
+      maxSeconds: 6,
+      carry: [undefined, startAt(a, 0.05)],
+    });
+  };
+  const share = (r: Run) => hero(r).healed / skillDamage(r);
+  near(share(go([drain()], {})), 0.4, 1e-6, "o gancho da ficha");
+  near(share(go([drain()], pred)), 0.6, 1e-6, "com o nó");
+  assert.equal(share(go([thorn(10000)], {})), 0);
+  near(share(go([thorn(10000)], pred)), 0.6, 1e-6, "o DoT também");
+  // O preço: a cura direta e a contínua valem −40%.
+  for (const s of [mend(0.01), regrow(10000)])
+    near(
+      hero(go([s], pred)).healed / hero(go([s], {})).healed,
+      0.6,
+      1e-6,
+      s.id,
+    );
+});
+
+test("efeito: a Casca de Espinhos devolve dano mágico a quem bate no protegido, uma vez por segundo", () => {
+  const tank = calm(fighterOf("guerreiro"));
+  const hitter = [foe({ autoRaw: 40, attacksPerSecond: 3 })];
+  const go = (s: SkillDef | null, talents: Talents = {}, enemies = hitter) =>
+    run(
+      [withTalents(calm(fighterOf("druida", s ? [s] : [])), talents), tank],
+      enemies,
+      { maxSeconds: 30 },
+    );
+  const back = (r: Run) => eventSum(r, "casca-de-espinhos", 0);
+  const r = go(bark());
+  const none = go(null);
+  assert.ok(back(r) > 0);
+  // Três golpes por segundo, um retorno por segundo.
+  const returns = r
+    .frames!.flatMap((x) => x.e)
+    .filter((e) => e.k === "magia" && e.s === "casca-de-espinhos").length;
+  between(returns, 28, 30, "um por segundo");
+  assert.ok(statusOn(r, "h", 1, "casca-de-espinhos") >= 29, "no tanque");
+  assert.equal(statusOn(r, "h", 0, "casca-de-espinhos"), 0);
+  near(back(go(bark({ coefMatk: 0.4 }))) / back(r), 2, 0.01, "o coeficiente");
+  // A ameaça do retorno é do protegido, não de quem pôs a casca.
+  near(hero(r).threat[0]! / hero(none).threat[0]!, 1, 1e-6, "a do druida");
+  assert.ok(hero(r, 1).threat[0]! > hero(none, 1).threat[0]!, "a do tanque");
+  // Espinhos por Toda Parte: parte do golpe sofrido volta junto.
+  const more = (x: number) => back(go(bark(), { thornsBlow: x })) - back(r);
+  assert.ok(more(0.5) > 0);
+  near(more(1) / more(0.5), 2, 0.02, "na proporção do golpe");
+});
+
+test("efeito: a Casca de Espinhos com as bifurcações — cura, todos os que miram, proteção e sem prazo", () => {
+  const tank = calm(fighterOf("guerreiro"));
+  const pack = [1, 2, 3].map(() => minion({ autoRaw: 40 }));
+  const go = (s: SkillDef | null, enemies: EnemyInput[] = pack) => {
+    const d = calm(fighterOf("druida", s ? [s] : []));
+    return run([d, tank], enemies, {
+      maxSeconds: 30,
+      carry: [undefined, startAt(tank, 0.5)],
+    });
+  };
+  const back = (r: Run, i?: number) =>
+    eventSum(r, "casca-de-espinhos", 0, i === undefined ? i : FOE_BASE + i);
+  const plain = go(bark());
+  // Espinhos Longos: o retorno pega os três que miram o protegido.
+  const long = go(bark({ all: true }));
+  near(back(long) / back(plain), 3, 0.05, "os três");
+  for (const i of [0, 1, 2]) assert.ok(back(long, i) > 0);
+  // Casca Viva: o golpe sofrido cura o protegido, uma vez por segundo.
+  assert.equal(healSum(plain, "casca-de-espinhos"), 0);
+  const alive = go(bark({ healCoef: 0.005 }));
+  assert.ok(healSum(alive, "casca-de-espinhos", 1) > 0);
+  near(
+    hero(go(bark({ healCoef: 0.01 }))).healed / hero(alive).healed,
+    2,
+    1e-6,
+    "o coeficiente da cura",
+  );
+  // Raiz de Ferro: o protegido sofre menos e chama mais atenção.
+  const iron = go(bark({ guard: 0.2, threat: 0.5 }));
+  near(hero(iron, 1).taken / hero(plain, 1).taken, 0.8, 0.01, "−20%");
+  assert.ok(hero(iron, 1).threat[0]! > hero(plain, 1).threat[0]! * 1.2);
+  // Sem prazo: fica a luta inteira e não sai de novo.
+  const short = { durationMs: 1000 };
+  const again = { cooldownMs: 2000 };
+  between(
+    statusOn(go(bark(short, again)), "h", 1, "casca-de-espinhos"),
+    10,
+    20,
+    "com prazo, cai e volta",
+  );
+  const aura = go(bark({ ...short, aura: true }, again));
+  assert.ok(statusOn(aura, "h", 1, "casca-de-espinhos") >= 29);
+  assert.equal(hero(aura).casts["casca-de-espinhos"], 1);
+});
+
+test("efeito: a Colheita entrega de uma vez o que os DoTs e as curas contínuas ainda dariam", () => {
+  const a = calm(fighterOf("cacador"));
+  const go = (skills: SkillDef[], hp = 0.1, seconds = 30) => {
+    const d = calm(fighterOf("druida", skills));
+    return run([d, a], [foe()], {
+      maxSeconds: seconds,
+      carry: [undefined, startAt(a, hp)],
+    });
+  };
+  // O DoT: o que faltava sai na Colheita e ele acaba; com mult 1, a soma é a do DoT inteiro.
+  const whole = eventSum(go([thorn(20000)]), "espinhos");
+  const r = go([thorn(20000), reap()]);
+  assert.equal(hero(r).casts.colheita, 1);
+  assert.ok(eventSum(r, "colheita") > 0.8 * whole, "quase tudo na Colheita");
+  near(
+    (eventSum(r, "espinhos") + eventSum(r, "colheita")) / whole,
+    1,
+    0.01,
+    "nada se perde",
+  );
+  near(
+    eventSum(go([thorn(20000), reap({ mult: 1.5 })]), "colheita") /
+      eventSum(r, "colheita"),
+    1.5,
+    0.002,
+    "o multiplicador",
+  );
+  // A cura contínua: idem, em quem aproveita.
+  const h = go([regrow(20000), reap()]);
+  assert.ok(healSum(h, "colheita") > 0);
+  near(
+    hero(h).healed / hero(go([regrow(20000)])).healed,
+    1,
+    0.02,
+    "a cura inteira",
+  );
+  assert.ok(statusOn(h, "h", 1, "rejuvenescer") <= 3, "a cura contínua acabou");
+  // Podar: só os DoTs.
+  const pruned = go([regrow(20000), thorn(20000), reap({ onlyDots: true })]);
+  assert.equal(healSum(pruned, "colheita"), 0);
+  assert.ok(statusOn(pruned, "h", 1, "rejuvenescer") >= 19);
+  assert.ok(eventSum(pruned, "colheita") > 0);
+});
+
+test("efeito: a Colheita só colhe a cura que o alvo aproveita, e só sai com o que colher", () => {
+  const a = calm(fighterOf("cacador"));
+  const go = (skills: SkillDef[], hp: number) => {
+    const d = calm(fighterOf("druida", skills));
+    return run([d, a], [foe()], {
+      maxSeconds: 30,
+      carry: [undefined, startAt(a, hp)],
+    });
+  };
+  // Vida cheia: a cura contínua fica onde está e a Colheita não sai.
+  const full = go([grove(20000), reap()], 1);
+  assert.equal(hero(full).casts.colheita, undefined);
+  assert.ok(statusOn(full, "h", 1, "rejuvenescer") >= 19);
+  // Um ferido e um inteiro: colhe só a do ferido.
+  const mixed = go([grove(20000), reap()], 0.1);
+  assert.equal(hero(mixed).casts.colheita, 1);
+  assert.ok(statusOn(mixed, "h", 1, "rejuvenescer") <= 3);
+  assert.ok(statusOn(mixed, "h", 0, "rejuvenescer") >= 19, "a do inteiro fica");
+  // A condição pede o mínimo de efeitos.
+  const two = { condition: { kind: "colher" as const, min: 2 } };
+  assert.equal(
+    hero(go([thorn(20000), reap({}, two)], 1)).casts.colheita,
+    undefined,
+  );
+  assert.equal(
+    hero(go([thorn(20000), regrow(20000), reap({}, two)], 0.1)).casts.colheita,
+    1,
+  );
+});
+
+test("efeito: Replantar traz o efeito colhido de volta, e a Ceifa só dá impacto com dano colhido", () => {
+  const a = calm(fighterOf("cacador"));
+  const go = (skills: SkillDef[], enemies = [foe()]) => {
+    const d = calm(fighterOf("druida", skills));
+    return run([d, a], enemies, {
+      maxSeconds: 40,
+      carry: [undefined, startAt(a, 0.1)],
+    });
+  };
+  const whole = eventSum(go([thorn(20000)]), "espinhos");
+  const back = go([thorn(20000), reap({ replant: { chance: 1, pct: 0.5 } })]);
+  // O DoT inteiro na Colheita e mais metade da duração depois.
+  near(
+    (eventSum(back, "espinhos") + eventSum(back, "colheita")) / whole,
+    1.5,
+    0.02,
+    "volta com metade da duração",
+  );
+  // A Ceifa: o impacto é do dano colhido.
+  const boss = [foe({ posture: { max: 10 } })];
+  const scythe = { impact: 10 };
+  assert.ok(go([thorn(20000), reap({}, scythe)], boss).breaks! >= 1);
+  assert.equal(go([regrow(20000), reap({}, scythe)], boss).breaks ?? 0, 0);
+});
+
+test("efeito: as Sementes curam quem leva um golpe forte, até acabarem", () => {
+  const a = calm(fighterOf("cacador"));
+  const seeds = (count: number) =>
+    skill("florescer", {
+      cooldownMs: ONCE,
+      effects: [
+        {
+          type: "sementes",
+          count,
+          above: 0.05,
+          coefMatk: 0.1,
+          durationMs: 30000,
+        },
+      ],
+    });
+  const go = (count: number, raw: number, seconds = 12) =>
+    healSum(
+      run(
+        [calm(fighterOf("druida", [seeds(count)])), a],
+        [foe({ pulse: { everySeconds: 5, raw, magic: true } })],
+        { maxSeconds: seconds },
+      ),
+      "florescer",
+    );
+  const strong = a.stats.hp * 0.3;
+  // Dois Pulsos em dois heróis: quatro golpes fortes.
+  const two = go(2, strong);
+  assert.ok(two > 0);
+  near(go(4, strong) / two, 2, 0.01, "quatro sementes");
+  near(go(9, strong) / two, 2, 0.01, "só os golpes que houve");
+  // O golpe fraco não gasta semente, e elas valem pelo tempo dado.
+  assert.equal(go(2, 1), 0);
+  assert.equal(go(2, strong, 4), 0, "antes do primeiro golpe");
+});
+
+test("efeito: o buff de um aliado só vai em quem mais inimigos miram (Carvalho Solitário)", () => {
+  const tank = calm(fighterOf("guerreiro"));
+  const b = calm(fighterOf("cacador"));
+  const oak = skill("pele-de-carvalho", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "buff",
+        target: "aliado",
+        stat: "reducao",
+        value: 0.3,
+        durationMs: 60000,
+      },
+    ],
+  });
+  const go = (skills: SkillDef[]) =>
+    run(
+      [calm(fighterOf("druida", skills)), tank, b],
+      [foe({ autoRaw: 60, pulse: { everySeconds: 3, raw: 60 } })],
+      { maxSeconds: 30 },
+    );
+  const r = go([oak]);
+  const base = go([]);
+  near(hero(r, 1).taken / hero(base, 1).taken, 0.7, 0.01, "−30% no tanque");
+  for (const i of [0, 2])
+    near(hero(r, i).taken / hero(base, i).taken, 1, 1e-6, `herói ${i}`);
+  assert.ok(statusOn(r, "h", 1, "pele-de-carvalho") >= 29);
+  assert.equal(statusOn(r, "h", 0, "pele-de-carvalho"), 0);
+});
+
+test("efeito: a velocidade de ataque apressa o golpe básico e a proteção contra a Investida a segura", () => {
+  const beat = skill("cancao", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "buff",
+        target: "grupo",
+        stat: "velocidadeAtaque",
+        value: 0.5,
+        durationMs: 600000,
+      },
+    ],
+  });
+  const autos = (skills: SkillDef[]) =>
+    hero(run([fighterOf("druida", skills), fighterOf("cacador")]), 1).autos;
+  between(autos([beat]) / autos([]), 1.45, 1.52, "+50% de golpes");
+  // A Investida: −60% enquanto a proteção dura; o golpe comum não muda.
+  const roots = skill("pele-de-carvalho", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "buff",
+        target: "grupo",
+        stat: "reducaoInvestida",
+        value: 0.6,
+        durationMs: 600000,
+      },
+    ],
+  });
+  const go = (skills: SkillDef[]) =>
+    run(
+      [calm(fighterOf("druida", skills)), calm(fighterOf("guerreiro"))],
+      [foe({ autoRaw: 60, charge: { everySeconds: 5, mult: 3 } })],
+      { maxSeconds: 30 },
+    );
+  const charged = (r: Run) => eventSum(r, "investida");
+  assert.ok(charged(go([])) > 0);
+  near(charged(go([roots])) / charged(go([])), 0.4, 0.01, "−60% na Investida");
+  near(hero(go([roots]), 1).taken / hero(go([]), 1).taken, 1, 1e-6, "o resto");
+});
+
+test("efeito: o Cipó vira os lacaios para o tanque, e não para quem conjurou", () => {
+  const vine = (extra: Partial<Extract<Fx, { type: "provocar" }>>) =>
+    skill("furia-das-raizes", {
+      cooldownMs: 4000,
+      effects: [
+        {
+          type: "dano",
+          parts: [{ element: "magico", coef: 3 }],
+          targets: "area",
+        },
+        { type: "provocar", durationMs: 6000, scope: "sala", ...extra },
+      ],
+    });
+  const go = (s: SkillDef, enemies: EnemyInput[], withTank = true) =>
+    run(
+      [
+        calm(fighterOf("druida", [s])),
+        ...(withTank ? [calm(fighterOf("guerreiro"))] : []),
+        calm(fighterOf("cacador")),
+      ],
+      enemies,
+      { maxSeconds: 20 },
+    );
+  const pack = [minion({ autoRaw: 30 }), minion({ autoRaw: 30 })];
+  // Sem o campo, a provocação é de quem conjurou.
+  const own = go(vine({}), pack);
+  // (O primeiro golpe de cada lacaio sai no tanque, antes de o druida agir.)
+  assert.ok(hero(own).taken > 5 * hero(own, 1).taken);
+  // Com ele, os lacaios batem no tanque.
+  const r = go(vine({ to: "tanque", minions: true }), pack);
+  assert.equal(hero(r).taken, 0);
+  assert.ok(hero(r, 1).taken > 0);
+  // Sem tanque vivo, em quem conjurou.
+  assert.ok(hero(go(vine({ to: "tanque" }), pack, false)).taken > 0);
+  // Só os lacaios: o chefe segue em quem tem a ameaça (o tanque e o caçador batem no lacaio).
+  const mixed = [minion({ autoRaw: 30 }), foe({ autoRaw: 30 })];
+  const all = go(vine({ to: "tanque" }), mixed);
+  const some = go(vine({ to: "tanque", minions: true }), mixed);
+  assert.equal(hero(all).taken, 0);
+  assert.ok(hero(some).taken > 0, "o chefe ficou no druida");
+  assert.ok(hero(some, 1).taken > 0, "o lacaio foi para o tanque");
+});
+
+test("talento: Muralha de Espinhos — os lacaios que o chefe invoca nascem presos", () => {
+  const boss = foe({
+    summon: {
+      everySeconds: 10,
+      count: 1,
+      minion: minion({ autoRaw: 60 }),
+    },
+  });
+  const taken = (talents: Talents) => {
+    const r = run(
+      [
+        withTalents(calm(fighterOf("druida")), talents),
+        calm(fighterOf("cacador")),
+      ],
+      [boss],
+      { maxSeconds: 15 },
+    );
+    return hero(r).taken + hero(r, 1).taken;
+  };
+  assert.ok(taken({}) > 0);
+  // Um lacaio aos 10 s bate 5 s; preso por 2 s, bate 3.
+  between(taken({ summonRoot: 2 }) / taken({}), 0.55, 0.65, "2 s sem bater");
+});
+
+test("talento: Presa Fácil — o inimigo lento ou preso sofre mais crítico de todo herói", () => {
+  const slow = skill("furia-das-raizes", {
+    cooldownMs: ONCE,
+    effects: [
+      { type: "debuff", stat: "velocidade", value: 0.25, durationMs: 600000 },
+    ],
+  });
+  const auto = (talents: Talents, skills: SkillDef[]) =>
+    hero(
+      run([
+        withTalents(fighterOf("druida", skills), talents),
+        fighterOf("cacador"),
+      ]),
+      1,
+    ).autoDamage;
+  const prey = { slowCrit: 0.2 };
+  assert.ok(auto(prey, [slow]) > auto({}, [slow]) * 1.02, "no lento");
+  near(auto(prey, []) / auto({}, []), 1, 1e-9, "sem lentidão, nada");
+});
+
+test("talento: Fúria da Floresta — a janela de Vulnerável dura mais e cura o grupo", () => {
+  // Uma quebra só: a barra volta grande demais para encher de novo.
+  const boss = [foe({ posture: { max: 10, growth: 1e6 } })];
+  const breaker = idle("quebra", { impact: 10, cooldownMs: ONCE });
+  const d = calm(fighterOf("druida", [breaker]));
+  const a = calm(fighterOf("cacador"));
+  const go = (talents: Talents) =>
+    run([withTalents(d, talents), a], boss, {
+      maxSeconds: 20,
+      carry: [startAt(d, 0.1), startAt(a, 0.1)],
+    });
+  const fury = { breakWindow: { seconds: 2, healPct: 0.02 } };
+  const base = statusOn(go({}), "x", 0, "vulneravel");
+  assert.equal(statusOn(go(fury), "x", 0, "vulneravel") - base, 2);
+  const r = go(fury);
+  assert.equal(healSum(go({}), "furia-da-floresta"), 0);
+  // 8 s a 2% da própria vida por segundo (com a cura causada do druida), igual nos dois.
+  const share = [
+    gain(r, 0, d, 0.1) / d.stats.hp,
+    gain(r, 1, a, 0.1) / a.stats.hp,
+  ];
+  between(share[0]!, 0.159, 0.17, "8 s de 2%");
+  // A um tique de diferença: quem age depois da quebra já recebe a cura no mesmo instante.
+  near(share[1]! / share[0]!, 1, 0.02, "a mesma fração em cada um");
+});
+
+test("talento: Praga Viva — os DoTs pulam do inimigo que morreu para outro vivo, com a duração inteira", () => {
+  // Só o dano contínuo conta: quem mata é o DoT.
+  const only = { noDirect: true };
+  const tick =
+    eventSum(
+      run(
+        [withTalents(fighterOf("druida", [thorn(30000)]), only)],
+        [minion()],
+        {
+          maxSeconds: 10,
+        },
+      ),
+      "espinhos",
+    ) / 10;
+  const pack = [minion({ hp: tick * 2.5 }), minion()];
+  const go = (talents: Talents) =>
+    run([withTalents(fighterOf("druida", [thorn(30000)]), talents)], pack, {
+      maxSeconds: 40,
+    });
+  assert.equal(eventSum(go(only), "espinhos", 0, FOE_BASE + 1), 0);
+  const r = go({ ...only, dotJump: true });
+  // Morre perto dos 3 s; o DoT recomeça inteiro no outro: 30 s dele.
+  near(
+    eventSum(r, "espinhos", 0, FOE_BASE + 1) / (tick * 30),
+    1,
+    0.05,
+    "a duração inteira",
+  );
+});
+
+test("talento: Ferida Aberta — o alvo com um DoT de quem tem o nó sofre mais de todo dano contínuo", () => {
+  const burn = skill("queimar", {
+    cooldownMs: ONCE,
+    effects: [
+      { type: "dot", element: "magico", coefPerSec: 0.3, durationMs: 600000 },
+      { type: "dano", parts: [{ element: "magico", coef: 1 }] },
+    ],
+  });
+  const go = (talents: Talents, skills: SkillDef[]) =>
+    run([
+      withTalents(fighterOf("druida", skills), talents),
+      fighterOf("mago", [burn]),
+    ]);
+  const wound = { openWound: 0.1 };
+  const dots = (r: Run, flow: boolean) =>
+    r
+      .frames!.flatMap((x) => x.e)
+      .reduce(
+        (n, e) =>
+          n +
+          (e.k === "magia" && e.s === "queimar" && "dt" in e === flow
+            ? e.v
+            : 0),
+        0,
+      );
+  const on = go(wound, [thorn(600000)]);
+  const off = go({}, [thorn(600000)]);
+  near(dots(on, true) / dots(off, true), 1.1, 0.005, "o DoT do mago");
+  near(dots(on, false) / dots(off, false), 1, 1e-6, "o golpe direto não");
+  near(
+    eventSum(on, "espinhos") / eventSum(off, "espinhos"),
+    1.1,
+    0.005,
+    "o DoT do próprio druida",
+  );
+  // Sem o DoT de quem tem o nó no alvo, nada.
+  near(dots(go(wound, []), true) / dots(go({}, []), true), 1, 1e-6, "sem DoT");
+});
+
+test("talento: o preço da Árvore da Vida — o dano direto é zero, o contínuo segue", () => {
+  const strike = skill("golpe", { cooldownMs: 3000 });
+  const go = (talents: Talents) =>
+    run([withTalents(fighterOf("druida", [strike, thorn(600000)]), talents)]);
+  const r = go({ noDirect: true });
+  assert.equal(hero(r).autoDamage, 0);
+  assert.equal(eventSum(r, "golpe"), 0);
+  near(
+    eventSum(r, "espinhos") / eventSum(go({}), "espinhos"),
+    1,
+    1e-6,
+    "o DoT igual",
+  );
+  near(
+    hero(r).damage / eventSum(r, "espinhos"),
+    1,
+    0.002,
+    "todo o dano é o do DoT",
+  );
+});

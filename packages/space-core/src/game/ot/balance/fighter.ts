@@ -245,7 +245,9 @@ export function heroFighter(
       (fam.healBonus ?? 0) +
       affixSum(hero, "healPct") +
       (patch?.healBonus ?? 0),
-    hotBonus: c.trait.hotBonus ?? 0,
+    hotBonus: (c.trait.hotBonus ?? 0) + (patch?.hotBonus ?? 0),
+    ...(patch && patch.dotBonus > 0 ? { dotBonus: patch.dotBonus } : {}),
+    ...(patch && patch.leechBonus > 0 ? { leechBonus: patch.leechBonus } : {}),
     poisonBonus: c.trait.poisonBonus ?? 0,
     // O auto-ataque mágico é da arma (cajado e cetro, 60%). Desde a D76 o traço do mago não é mais
     // um número de auto-ataque: é o Véu de Mana.

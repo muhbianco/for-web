@@ -171,7 +171,13 @@ export type FighterStat =
   /** MATQ; a duração dos escudos que o herói põe; a resistência a efeitos (soma com a do afixo). */
   | "matk"
   | "shieldTime"
-  | "effectRes";
+  | "effectRes"
+  /** + na cura contínua (soma com a do traço) e + na duração dela. */
+  | "hot"
+  | "hotTime"
+  /** + no dano contínuo das skills e + na cura que vem do dano. */
+  | "dot"
+  | "leech";
 
 /**
  * O que um nó de trilha faz. Num nó fundamental os valores são por rank; nos outros, o valor inteiro.
@@ -185,7 +191,8 @@ export type FighterStat =
  * - `alcance`: o golpe básico de duas mãos pega um segundo inimigo com esta fração (Golpes Largos);
  * - `semEscudo`: o escudo deixa de contar na luta (o preço do Sem Escudo, Sem Medo);
  * - `conjura`: depois de `every` usos de `skill`, o uso seguinte sai como a skill `cast` do herói
- *   (com o rank, as bifurcações e os nós dele), sem custo de mana (Ira Divina).
+ *   (com o rank, as bifurcações e os nós dele), sem custo de mana (Ira Divina);
+ * - `semSkill`: estas skills não saem na luta, mesmo num slot (o preço do Ancião).
  */
 export type TalentMod =
   | { kind: "stat"; stat: FighterStat; value: number }
@@ -206,7 +213,8 @@ export type TalentMod =
   | { kind: "skill"; skills: string[]; mods: SkillMod[] }
   | { kind: "alcance"; reach: number }
   | { kind: "semEscudo" }
-  | { kind: "conjura"; skill: string; every: number; cast: string };
+  | { kind: "conjura"; skill: string; every: number; cast: string }
+  | { kind: "semSkill"; skills: string[] };
 
 export interface NodeDef {
   id: string;

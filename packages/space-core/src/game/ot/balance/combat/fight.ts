@@ -103,6 +103,43 @@ interface Dot {
   selfHeal?: number;
   /** Multiplicador de ameaça da skill que pôs o DoT (Consagração ×2), como no dano direto. */
   threatMult?: number;
+  /** A fração de cada tique que vira cura (Seiva Roubada, Raízes Sugadoras, Predador). */
+  leech?: number;
+  /** O teto de camadas com que foi posto, quando passa de 1: o que a Praga Viva respeita ao pular. */
+  cap?: number;
+}
+
+/** Uma cura contínua num herói. */
+interface Hot {
+  key: string;
+  perSec: number;
+  pctMaxHpPerSec: number;
+  until: number;
+  src: Hero;
+  /** A duração de uma aplicação (s) e o teto de camadas: o que o Semear e o Replantar leem. */
+  dur: number;
+  cap: number;
+  /** Quando começa a curar (Renovo); sem o campo, já. */
+  from?: number;
+  /** Semear: ao acabar ou ser colhida, pula com esta fração da duração. */
+  reseed?: number;
+}
+
+/** A Casca de Espinhos num herói. */
+interface Thorns {
+  by: Hero;
+  coef: number;
+  until: number;
+  /** A cura por golpe sofrido (× MATQ de quem pôs), a proteção e a ameaça a mais do protegido. */
+  heal: number;
+  guard: number;
+  threat: number;
+  all: boolean;
+  aura: boolean;
+  src: string;
+  /** Quando o retorno e a cura voltam a valer (uma vez por segundo cada um). */
+  nextAt: number;
+  healAt: number;
 }
 
 /**
@@ -235,14 +272,15 @@ interface Hero {
   buffs: Map<string, Timed>;
   /** Efeitos negativos no herói (Maldição, Drenar Mana), removíveis por purificação. */
   debuffs: Map<string, HeroDebuff>;
-  hots: {
-    key: string;
-    perSec: number;
-    pctMaxHpPerSec: number;
-    until: number;
-    src: Hero;
-  }[];
+  hots: Hot[];
   dots: Dot[];
+  /** A Casca de Espinhos que o protege (uma por herói: a nova substitui). */
+  thorns: Thorns | null;
+  /** Raízes Fundas: a cura contínua guardada para o próximo golpe, e de quem é. */
+  bank: number;
+  bankBy: Hero | null;
+  /** Quando o Coração do Bosque pulsa de novo. */
+  pulseAt: number;
   /** Ganchos que valem por um tempo (Espinhos de Aço enquanto a Muralha dura). */
   windows: { hook: SkillHook; until: number; src?: string }[];
   /** Conjuração em andamento (Meteoro). */
@@ -494,6 +532,10 @@ export function fight(
       foresightUsed: false,
       barrierAt: 0,
       nthCount: 0,
+      thorns: null,
+      bank: 0,
+      bankBy: null,
+      pulseAt: 0,
       damage: 0,
       autoDamage: 0,
       healed: 0,
@@ -548,6 +590,25 @@ export function fight(
   /** Quem tem a Previdência (o escudo no primeiro Golpe Pesado) e quem tem a Barreira Divina. */
   const foreseers = heroes.filter((h) => h.input.talents?.foresight);
   const barriers = heroes.filter((h) => h.input.talents?.barrier);
+  /** Os nós do Druida que a luta consulta em lugares quentes: só quem os tem entra na conta. */
+  const blessers = heroes.filter((h) => h.input.talents?.hotBless);
+  const wounders = heroes.filter((h) => h.input.talents?.openWound);
+  const plaguers = heroes.filter((h) => h.input.talents?.dotJump);
+  const rooters = heroes.filter((h) => h.input.talents?.summonRoot);
+  const hunters = heroes.filter((h) => h.input.talents?.slowCrit);
+  const growers = heroes.filter((h) => h.input.talents?.breakWindow);
+  /** Alguém pôs velocidade de ataque ou proteção contra a Investida: só então a luta consulta. */
+  let hasteBuffs = false;
+  let chargeGuards = false;
+  /** As Sementes plantadas (uma leva por vez). */
+  let seeds: {
+    by: Hero;
+    left: number;
+    above: number;
+    coef: number;
+    until: number;
+    src: string;
+  } | null = null;
   const newEnemy = (input: EnemyInput, i: number): Enemy => ({
     i,
     input,
@@ -840,6 +901,8 @@ export function fight(
             k: "buff",
             st: b.stat,
             t: left(b.until),
+            // O buff que outro herói pôs neste (Carvalho Solitário) diz de quem é.
+            ...(b.by !== undefined && b.by !== q.i ? { a: b.by } : {}),
           });
       for (const [key, b] of partyBuffs)
         if (b.until > now)
@@ -852,7 +915,7 @@ export function fight(
           });
       const hots = new Map<string, FrameStatus>();
       for (const x of q.hots) {
-        if (x.until <= now) continue;
+        if (x.until <= now || (x.from ?? 0) > now) continue;
         const by = who(x.src);
         const id = x.key + "|" + by;
         const cur = hots.get(id);
@@ -885,6 +948,14 @@ export function fight(
           st: "anjo",
           t: left(q.ward.until),
           a: who(q.ward.by),
+        });
+      if (q.thorns && q.thorns.until > now && q.thorns.by.alive)
+        push(out, {
+          s: q.thorns.src,
+          k: "buff",
+          st: "espinhos",
+          t: left(q.thorns.until),
+          a: who(q.thorns.by),
         });
       if (q.devotion && q.devotion.until > now && q.devotion.by.alive)
         push(out, {
@@ -1053,6 +1124,9 @@ export function fight(
         ? (e.forced.input.talents?.tauntShield ?? 0)
         : 0;
     if (guard > 0) v *= 1 - guard;
+    // Raiz de Ferro: o protegido pela Casca de Espinhos chama mais atenção.
+    const th = h.thorns;
+    if (th && th.threat > 0 && th.until > t && th.by.alive) v *= 1 + th.threat;
     h.threat[e.i]! += v;
     const area = buffOf(h, "ameacaArea");
     if (area > 0)
@@ -1084,7 +1158,8 @@ export function fight(
    * (o traço do druida, Ciclo da Vida, põe 2 nos HoTs dele); sem número, a aplicação nova renova a
    * anterior.
    */
-  const hotCap = (eff: { stacks?: number }): number => eff.stacks ?? 1;
+  const hotCap = (h: Hero, eff: { stacks?: number }): number =>
+    (eff.stacks ?? 1) + (h.input.talents?.hotStacks ?? 0);
 
   /** Chance: rola no aleatório; no esperado, acumula e dispara a cada 1 inteiro. */
   const proc = (h: Hero, key: string, chance: number): boolean => {
@@ -1152,10 +1227,12 @@ export function fight(
       : 0;
   /** Os estados do recurso que valem agora (Enfurecido), somados no atributo pedido. */
   const resState = (h: Hero, stat: BuffStat): number => {
-    const states = h.input.resource?.states;
-    if (!states) return 0;
+    const r = h.input.resource;
+    if (!r) return 0;
     let n = 0;
-    for (const s of states)
+    // Seiva: cada ponto do recurso soma no atributo.
+    if (r.perPoint && r.perPoint.stat === stat) n += r.perPoint.value * h.res;
+    for (const s of r.states ?? [])
       if (s.stat === stat && h.res + 1e-9 >= s.min) n += s.value;
     return n;
   };
@@ -1167,6 +1244,15 @@ export function fight(
     for (const [key, b] of partyBuffs)
       if (b.aura && b.by === h.i) partyBuffs.delete(key);
     for (const [key, b] of h.buffs) if (b.aura) h.buffs.delete(key);
+    // O que ele mantinha nos outros cai com ele: o buff sem prazo num aliado e a Casca de Espinhos.
+    for (const q of heroes) {
+      if (q === h) continue;
+      for (const [key, b] of q.buffs)
+        if (b.aura && b.by === h.i) q.buffs.delete(key);
+      if (q.thorns?.by === h) q.thorns = null;
+    }
+    h.thorns = null;
+    h.bank = 0;
     deaths++;
     emit({ k: "queda", b: who(h) });
     if (!firstDeath)
@@ -1175,6 +1261,215 @@ export function fight(
         cls: h.input.cls,
         cause,
       };
+  };
+
+  // -------------------------------------------------------------- efeitos vivos (Druida)
+
+  /** A cura contínua já começou (a do Renovo espera a Pele de Carvalho acabar). */
+  const started = (x: Hot): boolean => !((x.from ?? 0) > t);
+  /** As curas contínuas do herói que estão curando agora, em aliados vivos. */
+  const ownHots = (h: Hero): number => {
+    let n = 0;
+    for (const q of heroes)
+      if (q.alive)
+        for (const x of q.hots)
+          if (x.src === h && x.until > t && started(x)) n++;
+    return n;
+  };
+  /** Os efeitos vivos do herói: as curas contínuas dele e os DoTs dele em inimigos vivos (a Seiva). */
+  const ownEffects = (h: Hero): number => {
+    let n = ownHots(h);
+    for (const d of h.dots) if (d.until > t && enemies[d.enemy]?.alive) n++;
+    return n;
+  };
+  /**
+   * Põe a cura contínua no herói, no teto de camadas dela: a que chega toma o lugar da que acaba
+   * antes. Com `gentle`, só toma o lugar se durar mais (a que pula não encurta a que já estava).
+   */
+  const plantHot = (q: Hero, x: Hot, gentle = false): void => {
+    const mine = q.hots.filter(
+      (y) => y.key === x.key && y.src === x.src && y.until > t,
+    );
+    if (mine.length >= x.cap) {
+      const oldest = mine.reduce((a, b) => (a.until <= b.until ? a : b));
+      if (gentle && oldest.until >= x.until) return;
+      q.hots.splice(q.hots.indexOf(oldest), 1);
+    }
+    q.hots.push(x);
+  };
+  /** Semear: a cura contínua que acabou ou foi colhida pula para o herói vivo com menos vida. */
+  const reseed = (x: Hot): void => {
+    if (!x.reseed || !x.src.alive) return;
+    let best: Hero | null = null;
+    for (const q of heroes)
+      if (q.alive && (!best || ratio(q) < ratio(best))) best = q;
+    if (!best) return;
+    const seconds = x.dur * x.reseed;
+    plantHot(
+      best,
+      {
+        key: x.key,
+        perSec: x.perSec,
+        pctMaxHpPerSec: x.pctMaxHpPerSec,
+        until: t + seconds,
+        src: x.src,
+        dur: seconds,
+        cap: x.cap,
+      },
+      true,
+    );
+  };
+  /** O que a cura contínua ainda vai curar no herói. */
+  const hotLeft = (q: Hero, x: Hot): number =>
+    (x.perSec + x.pctMaxHpPerSec * maxHp(q)) * (x.until - t);
+  /** A Colheita colhe esta cura contínua: é do herói, já começou e o alvo aproveita a cura (D25). */
+  const reapable = (h: Hero, q: Hero, x: Hot): boolean =>
+    x.src === h &&
+    x.until > t &&
+    started(x) &&
+    maxHp(q) - q.hp >= cfg.skills.healMinUseful * hotLeft(q, x);
+  /** Quantos efeitos a Colheita da skill colheria agora. */
+  const reapCount = (h: Hero, s: SkillDef): number => {
+    const eff = s.effects.find((x) => x.type === "colheita");
+    if (!eff || eff.type !== "colheita") return 0;
+    let n = 0;
+    for (const d of h.dots)
+      if (d.until - t >= 1 && enemies[d.enemy]?.alive) n++;
+    if (!eff.onlyDots)
+      for (const q of heroes)
+        if (q.alive) for (const x of q.hots) if (reapable(h, q, x)) n++;
+    return n;
+  };
+  /** O herói vivo que mais inimigos miram; no empate, o tanque e depois o de menos vida. */
+  const mostTargeted = (): Hero | null => {
+    let best: Hero | null = null;
+    let top = -1;
+    for (const q of heroes) {
+      if (!q.alive) continue;
+      const n =
+        enemies.filter((x) => x.alive && x.target === q).length +
+        (q.input.role === "tanque" ? 0.5 : 0);
+      if (n > top || (n === top && best !== null && ratio(q) < ratio(best))) {
+        best = q;
+        top = n;
+      }
+    }
+    return best;
+  };
+  /**
+   * A cura que vem do dano do herói (o gancho de cura por dano, o DoT que cura): vai para o aliado
+   * com menos vida. Sanguessuga: a que cai nele mesmo vale mais, e com a vida baixa ela é dele.
+   */
+  const leechHeal = (h: Hero, amount: number): void => {
+    if (amount <= 0) return;
+    amount *= 1 + (h.input.leechBonus ?? 0);
+    let target = lowest(Infinity) ?? h;
+    const own = h.input.talents?.leechSelf;
+    if (own && (target === h || ratio(h) < own.below)) {
+      target = h;
+      amount *= 1 + own.bonus;
+    }
+    heal(target, amount, h);
+  };
+  /** Praga Viva: os DoTs de quem tem o nó pulam do inimigo que morreu para outro vivo, inteiros. */
+  const plague = (dead: Enemy): void => {
+    for (const p of plaguers) {
+      if (!p.alive) continue;
+      const x = enemies.find((y) => y.alive);
+      if (!x) return;
+      for (const d of p.dots) {
+        if (d.enemy !== dead.i || d.until <= t) continue;
+        const there = p.dots.filter(
+          (y) => y !== d && y.key === d.key && y.enemy === x.i && y.until > t,
+        );
+        // No teto de camadas do alvo novo, a que chega toma o lugar da que acaba antes. Só marca
+        // como vencida: a lista pode estar sendo percorrida pelo laço dos tiques.
+        if (there.length >= (d.cap ?? 1))
+          there.reduce((a, b) => (a.until <= b.until ? a : b)).until = 0;
+        d.enemy = x.i;
+        d.until = t + d.dur;
+      }
+    }
+  };
+  /** Presa Fácil: o inimigo lento ou preso sofre mais crítico de todo herói. */
+  const preyCrit = (e: Enemy): number => {
+    if (hunters.length === 0) return 0;
+    if (!(e.stunnedUntil > t) && active(e.debuffs, "velocidade").length === 0)
+      return 0;
+    let v = 0;
+    for (const p of hunters)
+      if (p.alive) v = Math.max(v, p.input.talents!.slowCrit!);
+    return v;
+  };
+  /** O retorno da Casca de Espinhos em quem bateu no protegido (`d`: o golpe, já com as defesas). */
+  const thornsBack = (h: Hero, th: Thorns, e: Enemy, d: number): void => {
+    const by = th.by;
+    const foes = th.all
+      ? enemies.filter((x) => x.alive && (x === e || x.target === h))
+      : [e];
+    // Espinhos por Toda Parte: parte do golpe volta para quem bateu.
+    const blow = (by.input.talents?.thornsBlow ?? 0) * Math.max(0, d);
+    const was = source;
+    source = th.src;
+    for (const x of foes) {
+      const y = heroHit(by, x, th.coef * pmOf(by), "magico", {
+        canCrit: false,
+        sure: true,
+        skill: true,
+      });
+      const before = by.threat[x.i]!;
+      const dealt = deal(by, x, y.value + (x === e ? blow : 0));
+      // A ameaça do retorno é de quem apanhou, não de quem pôs a casca.
+      by.threat[x.i] = before;
+      gainThreat(h, x, dealt * h.ch.threat);
+    }
+    source = was;
+  };
+  /**
+   * O que o golpe sofrido solta em quem ficou de pé: a cura da Casca Viva, o que as Raízes Fundas
+   * guardaram e as Sementes.
+   */
+  const afterBlow = (h: Hero, lost: number, th: Thorns | null): void => {
+    const was = source;
+    if (th && th.heal > 0 && th.healAt <= t + 1e-9) {
+      th.healAt = t + 1;
+      source = th.src;
+      heal(
+        h,
+        th.heal *
+          healPower(th.by) *
+          powerOf(th.by) *
+          pmOf(th.by) *
+          healMult(th.by),
+        th.by,
+      );
+    }
+    if (h.bank > 0) {
+      const v = h.bank;
+      h.bank = 0;
+      source = "raizes-fundas";
+      heal(h, v, h.bankBy && h.bankBy.alive ? h.bankBy : null);
+    }
+    if (
+      seeds &&
+      seeds.left > 0 &&
+      seeds.until > t &&
+      seeds.by.alive &&
+      lost > seeds.above * maxHp(h)
+    ) {
+      seeds.left--;
+      source = seeds.src;
+      heal(
+        h,
+        seeds.coef *
+          healPower(seeds.by) *
+          powerOf(seeds.by) *
+          pmOf(seeds.by) *
+          healMult(seeds.by),
+        seeds.by,
+      );
+    }
+    source = was;
   };
 
   // -------------------------------------------------------------- herói → inimigo
@@ -1352,8 +1647,17 @@ export function fight(
     tag: HitTag = {},
   ): number => {
     let mult = 1;
+    // Árvore da Vida: o preço é o dano direto; o contínuo segue.
+    if (h.input.talents?.noDirect && !tag.dot) amount = 0;
     for (const b of partyActive(h, "dano")) mult *= 1 + b.value;
     for (const b of active(e.debuffs, "danoRecebido")) mult *= 1 + b.value;
+    // Ferida Aberta: o alvo com um DoT de quem tem o nó sofre mais de todo dano contínuo.
+    if (tag.dot && wounders.length > 0)
+      for (const p of wounders)
+        if (p.alive && p.dots.some((d) => d.enemy === e.i && d.until > t)) {
+          mult *= 1 + p.input.talents!.openWound!;
+          break;
+        }
     if (h.input.damageMult !== undefined) mult *= h.input.damageMult;
     // Corpo Fechado: o preço da Devoção sempre ligada só pesa enquanto há quem proteger.
     const cut = h.input.talents?.devotion?.damageCut;
@@ -1416,6 +1720,7 @@ export function fight(
         : 0;
     e.hp -= amount;
     if (e.hp <= 0) e.alive = false;
+    if (died && plaguers.length > 0) plague(e);
     total += amount;
     h.damage += amount;
     gainThreat(h, e, amount * h.ch.threat);
@@ -1449,6 +1754,17 @@ export function fight(
       1 +
       sum(active(partyBuffs, "curaRecebida")) +
       sum(active(h.buffs, "curaRecebida"));
+    // Solo Fértil: a cura direta de outro herói em quem tem a cura contínua de quem tem o nó.
+    if (blessers.length > 0 && src && !flowing)
+      for (const p of blessers)
+        if (
+          p !== src &&
+          p.alive &&
+          h.hots.some((x) => x.src === p && x.until > t && started(x))
+        ) {
+          amount *= 1 + p.input.talents!.hotBless!;
+          break;
+        }
     // Voto de Proteção: sob um escudo de quem tem o nó, a cura entra maior.
     if (h.shield > 0 && h.shieldUntil > t && h.shieldBy) {
       const vow = h.shieldBy.input.talents?.shieldHeal;
@@ -1516,7 +1832,12 @@ export function fight(
     e.postureMax *= 1 + (p.growth ?? cfg.posture.growth);
     e.posture = Math.min(over, e.postureMax / 2);
     breaks++;
-    e.vulnerableUntil = t + cfg.posture.vulnerableSeconds;
+    // Fúria da Floresta: a janela dura mais.
+    let longer = 0;
+    for (const q of growers)
+      if (q.alive)
+        longer = Math.max(longer, q.input.talents!.breakWindow!.seconds);
+    e.vulnerableUntil = t + cfg.posture.vulnerableSeconds + longer;
     e.debuffs.set("vulneravel", {
       stat: "danoRecebido",
       value: cfg.posture.vulnerableBonus,
@@ -1551,6 +1872,19 @@ export function fight(
           const first = a.input.skills[0];
           if (a !== q && a.alive && first) a.cds.delete(first.id);
         }
+      // Fúria da Floresta: enquanto a janela dura, cada herói vivo cura parte da própria vida.
+      if (tl.breakWindow && tl.breakWindow.healPct > 0)
+        for (const a of heroes)
+          if (a.alive)
+            plantHot(a, {
+              key: "furia-da-floresta:hot",
+              perSec: 0,
+              pctMaxHpPerSec: tl.breakWindow.healPct * healMult(q),
+              until: e.vulnerableUntil,
+              src: q,
+              dur: e.vulnerableUntil - t,
+              cap: 1,
+            });
     }
   };
 
@@ -1593,7 +1927,7 @@ export function fight(
     const w = h.input.weapon;
     const magic = ch.kind === "magic";
     const phys = {
-      critFlat: buffOf(h, "critico"),
+      critFlat: buffOf(h, "critico") + preyCrit(e),
       critMult: buffOf(h, "multCritico") + ch.critMultBonus,
     };
     const r = magic
@@ -1708,6 +2042,9 @@ export function fight(
     for (const b of active(h.buffs, "reducao")) m *= 1 - b.value;
     for (const b of partyActive(h, "reducao")) m *= 1 - b.value;
     m *= 1 - resState(h, "reducao");
+    // Raiz de Ferro: a Casca de Espinhos que também protege.
+    const th = h.thorns;
+    if (th && th.guard > 0 && th.until > t && th.by.alive) m *= 1 - th.guard;
     for (const b of active(e.debuffs, "danoCausado")) m *= 1 - b.value;
     for (const b of active(
       partyBuffs,
@@ -1798,6 +2135,9 @@ export function fight(
     // Pilar: o golpe certeiro entra menor enquanto a skill está em recarga.
     if (o.certeiro && tl?.heavyCut && (h.cds.get(tl.heavyCut.skill) ?? 0) > t)
       raw *= 1 - tl.heavyCut.pct;
+    // Raízes Profundas: a Investida entra menor enquanto a proteção dura.
+    if (chargeGuards && foeSource === "investida")
+      raw *= 1 - Math.min(0.9, buffOf(h, "reducaoInvestida"));
     // Fortaleza: o bloqueio vale contra magia (a esquiva, não).
     const magicBlock = magic && (tl?.blockMagic ?? false);
     const blockCut = tl?.blockReduce ?? cfg.block.reduce;
@@ -1962,6 +2302,13 @@ export function fight(
       for (const w of h.windows)
         if (w.until > t && w.hook.on === "reflete" && e.alive)
           deal(h, e, d * w.hook.pct);
+    // Casca de Espinhos: quem bate no protegido leva o retorno, no máximo uma vez por segundo.
+    const th = h.thorns;
+    const thorny = th !== null && !o.dot && th.until > t && th.by.alive;
+    if (th && thorny && e.alive && th.nextAt <= t + 1e-9) {
+      th.nextAt = t + 1;
+      thornsBack(h, th, e, d);
+    }
     // A mana paga parte do golpe: o Escudo de Mana (skill, sem piso) ou o Véu de Mana (traço do
     // mago, D76, só com a mana acima do piso). Com os dois vale o maior, não a soma.
     const veil = h.input.manaGuard;
@@ -2061,7 +2408,10 @@ export function fight(
       die(h, o.dot ? "mecanica" : "golpe");
       return;
     }
-    if (lost > 0) tryAutoCast(h);
+    if (lost > 0) {
+      afterBlow(h, lost, th && thorny ? th : null);
+      tryAutoCast(h);
+    }
   };
 
   /** Anjo da Guarda: o golpe fatal dentro do prazo deixa o herói com parte da vida e gasta a marca. */
@@ -2197,7 +2547,9 @@ export function fight(
     let out = 0;
     for (const x of q.hots)
       if (x.until > t)
-        out += (x.perSec + x.pctMaxHpPerSec * maxHp(q)) * (x.until - t);
+        out +=
+          (x.perSec + x.pctMaxHpPerSec * maxHp(q)) *
+          (x.until - Math.max(t, x.from ?? 0));
     return out;
   };
 
@@ -2207,6 +2559,10 @@ export function fight(
     const power = powerOf(h);
     const pm = pmOf(h);
     const chan = channelMult(h, s);
+    // Predador (o preço nas curas dele) e a duração das curas contínuas.
+    const tl = h.input.talents;
+    const cut = tl?.predator ? 1 - tl.predator.healCut : 1;
+    const hotTime = 1 + (tl?.hotTime ?? 0);
     const received =
       1 +
       sum(active(partyBuffs, "curaRecebida")) +
@@ -2221,7 +2577,7 @@ export function fight(
         if (eff.pctCasterMaxHp) amount += eff.pctCasterMaxHp * maxHp(h) * bonus;
         // Na skill de gasto variável esta é a cura de um ponto: ela gasta só os que rendem.
         amount *= (1 + skillBonus(h, s, null, q)) * chan;
-        out += amount * received;
+        out += amount * received * cut;
       } else if (eff.type === "hot") {
         const per =
           (eff.coefMatkPerSec ?? 0) *
@@ -2230,7 +2586,7 @@ export function fight(
             pm *
             (hb + (h.input.hotBonus ?? 0)) +
           (eff.pctMaxHpPerSec ?? 0) * maxHp(q) * hb;
-        out += per * chan * (eff.durationMs / 1000) * received;
+        out += per * chan * (eff.durationMs / 1000) * received * cut * hotTime;
       }
     }
     return out;
@@ -2333,7 +2689,7 @@ export function fight(
       hot && hot.type === "hot"
         ? `${s.id}:hot:${hot.coefMatkPerSec ?? 0}:${hot.pctMaxHpPerSec ?? 0}`
         : null;
-    const cap = hot && hot.type === "hot" ? hotCap(hot) : Infinity;
+    const cap = hot && hot.type === "hot" ? hotCap(h, hot) : Infinity;
     let best: { q: Hero; lands: number } | null = null;
     let bestTank: { q: Hero; lands: number } | null = null;
     let emergency: Hero | null = null;
@@ -2437,6 +2793,8 @@ export function fight(
         return {
           ok: h.input.resource !== undefined && h.res + 1e-9 >= c.min,
         };
+      case "colher":
+        return { ok: reapCount(h, s) >= c.min };
     }
   };
 
@@ -2677,7 +3035,7 @@ export function fight(
       for (let k = 0; k < loops; k++) {
         const x =
           eff.targets === "aleatorios" ? (pickRandomEnemy() ?? target) : target;
-        let critFlat = (eff.critFlat ?? 0) + buffOf(h, "critico");
+        let critFlat = (eff.critFlat ?? 0) + buffOf(h, "critico") + preyCrit(x);
         if (k === hits - 1) critFlat += eff.lastHitCritFlat ?? 0;
         if (eff.ambush && x.target !== h) critFlat = 1;
         const forceCrit =
@@ -2811,7 +3169,26 @@ export function fight(
         return;
       case "dot": {
         if (!ctx.landed) return;
-        const targets = eff.targets === "area" ? aliveEnemies() : e ? [e] : [];
+        // Espinheiro: o DoT de um alvo só pega em mais alguns inimigos vivos.
+        const targets =
+          eff.targets === "area"
+            ? aliveEnemies()
+            : e
+              ? eff.spread
+                ? [
+                    e,
+                    ...aliveEnemies()
+                      .filter((x) => x !== e)
+                      .slice(0, eff.spread),
+                  ]
+                : [e]
+              : [];
+        const green = h.input.talents?.dotPoison;
+        const cap = Math.max(eff.stacks ?? 1, green?.stacks ?? 1);
+        const leech = Math.max(
+          eff.leech ?? 0,
+          h.input.talents?.predator?.pct ?? 0,
+        );
         for (const x of targets) {
           let per = heroHit(h, x, eff.coefPerSec * pm, eff.element, {
             canCrit: false,
@@ -2823,17 +3200,20 @@ export function fight(
             (1 + skillBonus(h, s, x)) *
             areaMult(h, eff.targets) *
             channelMult(h, s);
+          // Os nós do druida: + no dano contínuo; o Veneno Verde.
+          if (h.input.dotBonus) per *= 1 + h.input.dotBonus;
+          if (green) per *= 1 + green.bonus;
           const key = `${s.id}:dot:${eff.element}:${eff.coefPerSec}`;
           const mine = h.dots.filter(
             (d) => d.key === key && d.enemy === x.i && d.until > t,
           );
-          if (mine.length >= (eff.stacks ?? 1)) {
+          if (mine.length >= cap) {
             const oldest = mine.reduce((a, b) => (a.until <= b.until ? a : b));
             h.dots.splice(h.dots.indexOf(oldest), 1);
           }
           h.dots.push({
             key,
-            kind: eff.poison ? "veneno" : (eff.kind ?? "dot"),
+            kind: eff.poison || green ? "veneno" : (eff.kind ?? "dot"),
             perSec: per,
             until: dur(eff.durationMs),
             dur: eff.durationMs / 1000,
@@ -2846,6 +3226,8 @@ export function fight(
               ? { selfHeal: eff.selfHealPctMaxHpPerSec * hb }
               : {}),
             ...(s.threatMult ? { threatMult: s.threatMult } : {}),
+            ...(leech > 0 ? { leech } : {}),
+            ...(cap > 1 ? { cap } : {}),
           });
         }
         return;
@@ -2882,6 +3264,7 @@ export function fight(
           // A skill que saiu com o recurso cheio vale mais; o Flagelo cobra das curas diretas.
           if (h.empower > 0) amount *= 1 + h.empower;
           if (tl?.scourge) amount *= 1 - tl.scourge.healCut;
+          if (tl?.predator) amount *= 1 - tl.predator.healCut;
           // Triagem: a cura direta em quem vai levar o golpe anunciado vale mais.
           if (tl?.triage && src && eff.target === "aliado" && announced(q) > 0)
             amount *= 1 + tl.triage.bonus;
@@ -2954,23 +3337,46 @@ export function fight(
           pm *
           (hb + (h.input.hotBonus ?? 0)) *
           chan;
+        const tl = h.input.talents;
+        // Predador: o preço nas curas contínuas. Os nós de duração e de camadas.
+        const cut = tl?.predator ? 1 - tl.predator.healCut : 1;
+        const cap = hotCap(h, eff);
+        const seconds = (eff.durationMs / 1000) * (1 + (tl?.hotTime ?? 0));
+        // Renovo: a cura que só começa depois.
+        const from = eff.delayMs ? dur(eff.delayMs) : 0;
         const key = `${s.id}:hot:${eff.coefMatkPerSec ?? 0}:${eff.pctMaxHpPerSec ?? 0}`;
         for (const q of targets) {
           // O teto conta só os HoTs de quem conjura: dois heróis com a mesma skill não se atropelam.
-          const mine = q.hots.filter(
-            (x) => x.key === key && x.src === h && x.until > t,
-          );
-          if (mine.length >= hotCap(eff)) {
-            const oldest = mine.reduce((a, b) => (a.until <= b.until ? a : b));
-            q.hots.splice(q.hots.indexOf(oldest), 1);
-          }
-          q.hots.push({
+          const hot: Hot = {
             key,
-            perSec: per,
-            pctMaxHpPerSec: (eff.pctMaxHpPerSec ?? 0) * hb * chan,
-            until: dur(eff.durationMs),
+            perSec: per * cut,
+            pctMaxHpPerSec: (eff.pctMaxHpPerSec ?? 0) * hb * chan * cut,
+            until: (from || t) + seconds,
             src: h,
-          });
+            dur: seconds,
+            cap,
+            ...(from ? { from } : {}),
+            ...(eff.reseed ? { reseed: eff.reseed } : {}),
+          };
+          plantHot(q, hot);
+          // Floresta: a cura contínua num aliado deixa uma cópia menor no outro com menos vida.
+          const copy = tl?.hotCopy;
+          if (copy && copy.skill === s.id && eff.target === "aliado") {
+            let other: Hero | null = null;
+            for (const a of heroes)
+              if (a !== q && a.alive && (!other || ratio(a) < ratio(other)))
+                other = a;
+            if (other)
+              plantHot(other, {
+                key: key + ":copia",
+                perSec: hot.perSec * copy.pct,
+                pctMaxHpPerSec: hot.pctMaxHpPerSec * copy.pct,
+                until: hot.until,
+                src: h,
+                dur: seconds,
+                cap: 1,
+              });
+          }
         }
         return;
       }
@@ -3085,7 +3491,9 @@ export function fight(
       }
       case "buff": {
         if (eff.requires === "duasMaos" && h.input.hands !== 2) return;
-        const map = eff.target === "grupo" ? partyBuffs : h.buffs;
+        // O buff de um aliado só vai em quem a IA escolheu ou em quem mais inimigos miram.
+        const one = eff.target === "aliado" ? (ally ?? mostTargeted() ?? h) : h;
+        const map = eff.target === "grupo" ? partyBuffs : one.buffs;
         const key = eff.group ?? `${s.id}:${eff.stat}`;
         const until = eff.aura ? Infinity : dur(eff.durationMs);
         // No mesmo grupo vale o mais forte: o de outro herói que ainda dura e é maior fica.
@@ -3108,8 +3516,10 @@ export function fight(
           if (eff.stat === "rouboVida") stealBuffs = true;
           if (eff.stat === "golpeSagrado") holyStrikes = true;
           if (eff.stat === "reducaoFerido") woundGuards = true;
+          if (eff.stat === "velocidadeAtaque") hasteBuffs = true;
+          if (eff.stat === "reducaoInvestida") chargeGuards = true;
           if (eff.stat === "hpMaxPct")
-            for (const q of eff.target === "grupo" ? aliveHeroes() : [h])
+            for (const q of eff.target === "grupo" ? aliveHeroes() : [one])
               q.hp += q.ch.hp * eff.value;
         }
         // A janela dos ganchos que valem enquanto o buff dura: uma por gancho (a skill com dois
@@ -3173,16 +3583,25 @@ export function fight(
         return;
       }
       case "provocar": {
-        const targets = eff.scope === "sala" ? aliveEnemies() : e ? [e] : [];
+        // Cipó: os inimigos viram para o tanque vivo; sem tanque, para quem conjurou.
+        const holder =
+          eff.to === "tanque"
+            ? (heroes.find((q) => q.alive && q.input.role === "tanque") ?? h)
+            : h;
+        const pool = eff.scope === "sala" ? aliveEnemies() : e ? [e] : [];
+        const targets = eff.minions ? pool.filter((x) => !isBoss(x)) : pool;
         for (const x of targets) {
           // Não soma nem encurta: a do mesmo tanque vale até a que acabar por último.
           x.forcedUntil =
-            x.forced === h
+            x.forced === holder
               ? Math.max(x.forcedUntil, dur(eff.durationMs))
               : dur(eff.durationMs);
-          x.forced = h;
+          x.forced = holder;
           const top = Math.max(...heroes.map((q) => q.threat[x.i]!));
-          h.threat[x.i] = Math.max(h.threat[x.i]!, top * cfg.threat.tauntTop);
+          holder.threat[x.i] = Math.max(
+            holder.threat[x.i]!,
+            top * cfg.threat.tauntTop,
+          );
         }
         return;
       }
@@ -3227,6 +3646,73 @@ export function fight(
           mark_(h, x, eff.state, eff.durationMs / 1000, eff.healPct ?? 0);
         return;
       }
+      case "espinhos": {
+        const targets =
+          eff.target === "grupo"
+            ? aliveHeroes()
+            : [ally ?? mostTargeted() ?? h];
+        for (const q of targets)
+          q.thorns = {
+            by: h,
+            coef: eff.coefMatk,
+            until: eff.aura ? Infinity : dur(eff.durationMs),
+            heal: eff.healCoef ?? 0,
+            guard: eff.guard ?? 0,
+            threat: eff.threat ?? 0,
+            all: eff.all === true,
+            aura: eff.aura === true,
+            src: s.id,
+            nextAt: 0,
+            healAt: 0,
+          };
+        return;
+      }
+      case "colheita": {
+        // Replantar: o efeito colhido pode voltar com parte da duração.
+        const again = (): boolean =>
+          eff.replant !== undefined &&
+          proc(h, s.id + ":replantar", eff.replant.chance);
+        const back = eff.replant?.pct ?? 0;
+        if (!eff.onlyDots)
+          for (const q of aliveHeroes()) {
+            const sown: Hot[] = [];
+            for (const x of q.hots) {
+              if (!reapable(h, q, x)) continue;
+              heal(q, hotLeft(q, x) * eff.mult, h);
+              // Semear: a colhida também pula (a cópia leva a regra; a original a perde).
+              if (x.reseed) {
+                sown.push({ ...x });
+                delete x.reseed;
+              }
+              x.until = again() ? t + x.dur * back : 0;
+            }
+            for (const x of sown) reseed(x);
+          }
+        let reaped = 0;
+        for (const d of [...h.dots]) {
+          const x = enemies[d.enemy];
+          if (d.until <= t || !x || !x.alive) continue;
+          const left = d.perSec * (d.until - t) * eff.mult;
+          d.until = again() ? t + d.dur * back : 0;
+          const dealt = deal(h, x, left, { dot: d.kind });
+          reaped += dealt;
+          if (d.leech) leechHeal(h, dealt * d.leech);
+        }
+        ctx.dealt = (ctx.dealt ?? 0) + reaped;
+        // O impacto da skill (Ceifa) é do dano colhido: sem dano, nada.
+        ctx.landed = reaped > 0;
+        return;
+      }
+      case "sementes":
+        seeds = {
+          by: h,
+          left: eff.count,
+          above: eff.above,
+          coef: eff.coefMatk,
+          until: dur(eff.durationMs),
+          src: s.id,
+        };
+        return;
       case "sacrificio": {
         // Não mata: para em 1 de vida.
         const lost = Math.min(eff.pctMaxHp * maxHp(h), Math.max(0, h.hp - 1));
@@ -3389,12 +3875,14 @@ export function fight(
             heal(q, (ctx.dealt! * hook.pct) / alive.length, h);
           continue;
         }
-        const target = hook.target === "proprio" ? h : (lowest(Infinity) ?? h);
-        heal(
-          target,
-          ctx.dealt! * hook.pct,
-          hook.target === "proprio" ? null : h,
-        );
+        if (hook.target === "proprio") heal(h, ctx.dealt! * hook.pct, null);
+        // Para o aliado com menos vida. O Predador sobe a fração; a Sanguessuga a traz para o herói.
+        else
+          leechHeal(
+            h,
+            ctx.dealt! *
+              Math.max(hook.pct, h.input.talents?.predator?.pct ?? 0),
+          );
       } else if (hook.on === "gasto" && h.spendPoints + 1e-9 >= hook.min) {
         for (const eff of hook.effects) applyEffect(h, s, eff, e, ally, ctx);
         if (hook.impact && ctx.landed && e) addImpact(h, e, hook.impact);
@@ -3532,10 +4020,25 @@ export function fight(
       };
       if (s.effects.every(on)) return { ok: false };
     }
+    // A Casca sem prazo (Ancião) não sai de novo enquanto está em alguém vivo.
+    if (
+      first &&
+      first.type === "espinhos" &&
+      first.aura &&
+      heroes.some(
+        (q) =>
+          q.alive &&
+          q.thorns !== null &&
+          q.thorns.by === h &&
+          q.thorns.aura &&
+          q.thorns.src === s.id,
+      )
+    )
+      return { ok: false };
     for (const eff of s.effects) {
       if (eff.type === "reviver" && !fallen()) return { ok: false };
       if (eff.type === "hot" && eff.target === "aliado") {
-        const cap = hotCap(eff);
+        const cap = hotCap(h, eff);
         const key = `${s.id}:hot:${eff.coefMatkPerSec ?? 0}:${eff.pctMaxHpPerSec ?? 0}`;
         const count = (q: Hero) =>
           q.hots.filter((x) => x.key === key && x.src === h && x.until > t)
@@ -3783,6 +4286,13 @@ export function fight(
           ).length;
           for (let k = 0; k < su.count; k++) {
             const add = newEnemy(su.minion, enemies.length);
+            // Muralha de Espinhos: os invocados nascem presos.
+            for (const p of rooters)
+              if (p.alive)
+                add.stunnedUntil = Math.max(
+                  add.stunnedUntil,
+                  t + p.input.talents!.summonRoot!,
+                );
             // D71: nasce no pescoço de um não tanque (um para cada, depois repete); fica nele até alguém
             // passar a ameaça (o tanque puxa com ameaça em área ou provocação).
             if (su.hunt) {
@@ -3826,6 +4336,14 @@ export function fight(
     for (const h of heroes) {
       if (!h.alive) continue;
       const ch = h.ch;
+      // Seiva: o recurso contado é o número de efeitos vivos do herói agora.
+      const counted = h.input.resource;
+      if (counted?.counts) {
+        const next = Math.min(counted.max, ownEffects(h));
+        if (next > h.res) h.resGained += next - h.res;
+        else h.resSpent += h.res - next;
+        h.res = next;
+      }
       // Fim do Frenesi: o recurso zera e os golpes básicos seguintes não o enchem.
       const fz = h.input.talents?.frenzy;
       if (fz && h.frenzyUntil > 0 && h.frenzyUntil <= t) {
@@ -3916,17 +4434,55 @@ export function fight(
         h.manaShield = null;
       }
 
+      const sown: Hot[] = [];
+      const kept = { over: 0, cap: 0, by: null as Hero | null };
       h.hots = h.hots.filter((x) => {
         if (x.until > t) {
+          // Renovo: a cura que ainda não começou espera.
+          if (!started(x)) return true;
           source = x.key.split(":")[0]!;
           flowing = true;
-          heal(h, (x.perSec + x.pctMaxHpPerSec * maxHp(h)) * DT, x.src);
+          const over = heal(
+            h,
+            (x.perSec + x.pctMaxHpPerSec * maxHp(h)) * DT,
+            x.src,
+          );
           flowing = false;
           source = "auto";
+          // Raízes Fundas: o que sobrou num alvo de vida cheia fica guardado.
+          const bank = x.src.input.talents?.hotBank;
+          if (bank && x.src.alive) {
+            kept.over += over;
+            kept.cap += (x.perSec + x.pctMaxHpPerSec * maxHp(h)) * bank.seconds;
+            kept.by = x.src;
+          }
           return true;
         }
+        // Semear: a que acabou pula (depois do laço: a lista está sendo percorrida).
+        if (x.reseed) sown.push(x);
         return false;
       });
+      if (kept.by) {
+        h.bank = Math.min(h.bank + kept.over, Math.max(h.bank, kept.cap));
+        h.bankBy = kept.by;
+      }
+      for (const x of sown) reseed(x);
+      // Coração do Bosque: com o recurso alto, o herói pulsa uma cura em todos.
+      const beat = h.input.talents?.hotPulse;
+      if (beat && h.res + 1e-9 >= beat.min && h.pulseAt <= t + 1e-9) {
+        h.pulseAt = t + beat.every;
+        const amount =
+          beat.coef *
+          healPower(h) *
+          powerOf(h) *
+          pmOf(h) *
+          (healMult(h) + (h.input.hotBonus ?? 0));
+        source = "coracao-do-bosque";
+        flowing = true;
+        for (const q of aliveHeroes()) heal(q, amount, h);
+        flowing = false;
+        source = "auto";
+      }
 
       h.potCd -= DT;
       h.mpCd -= DT;
@@ -4029,7 +4585,12 @@ export function fight(
         if (h.auto <= 0) {
           const e = focus(h);
           if (e) basicAttack(h, e);
-          h.auto += 1 / ch.attacksPerSecond;
+          // Canto da Fera: o golpe básico sai mais rápido enquanto o buff dura.
+          h.auto +=
+            1 /
+            (hasteBuffs
+              ? ch.attacksPerSecond * (1 + buffOf(h, "velocidadeAtaque"))
+              : ch.attacksPerSecond);
         }
       }
 
@@ -4045,6 +4606,12 @@ export function fight(
           if (x.selfHeal) {
             flowing = true;
             heal(h, x.selfHeal * maxHp(h) * DT, null);
+            flowing = false;
+          }
+          // O DoT que cura (Seiva Roubada, Raízes Sugadoras, Predador): parte do tique vira cura.
+          if (x.leech) {
+            flowing = true;
+            leechHeal(h, dealt * x.leech);
             flowing = false;
           }
           if (x.tickStun && t >= x.nextPulse) {
@@ -4066,7 +4633,12 @@ export function fight(
           h.input.resource !== undefined &&
           h.res + 1e-9 >= s.resourceRefresh;
         if (!quick && (h.cds.get(s.id) ?? 0) > t) continue;
-        const cost = s.manaPct * ch.manaBase * intCut(h);
+        // Estações: cada cura contínua do herói de pé barateia as skills dele.
+        const ease = h.input.talents?.hotMana;
+        const full = s.manaPct * ch.manaBase * intCut(h);
+        const cost = ease
+          ? full * Math.max(0, 1 - ease * Math.min(10, ownHots(h)))
+          : full;
         if (cost > h.mp) continue;
         if (h.input.resource && (s.resourceCost ?? 0) > h.res + 1e-9) continue;
         const cond = anyCondition(h, s);

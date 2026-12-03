@@ -72,6 +72,16 @@ export function scaleMain(e: Effect, m: number): void {
     case "devocao":
       e.pct *= m;
       return;
+    case "espinhos":
+      e.coefMatk *= m;
+      if (e.healCoef) e.healCoef *= m;
+      return;
+    case "sementes":
+      e.coefMatk *= m;
+      return;
+    case "colheita":
+      e.mult *= m;
+      return;
     default:
       return;
   }

@@ -91,7 +91,11 @@ export type BuffStat =
   /** Cada golpe básico que acerta tem x de chance de dar 1 do recurso de classe (Cruzada). */
   | "recursoGolpe"
   /** Dano recebido −x só para quem está abaixo de 30% da vida (Bênção do Mártir). */
-  | "reducaoFerido";
+  | "reducaoFerido"
+  /** O golpe básico sai x mais rápido (Canto da Fera). */
+  | "velocidadeAtaque"
+  /** A Investida do chefe entra com −x, até 90% (Raízes Profundas). */
+  | "reducaoInvestida";
 
 /**
  * Estado: um efeito com nome que outra skill pode ler (GDD §6). Julgado (Paladino): quem pôs cura
@@ -156,6 +160,13 @@ export type Effect =
        * (Consagração, P63).
        */
       selfHealPctMaxHpPerSec?: number;
+      /**
+       * Esta fração de cada tique vira cura no aliado com menos vida (Seiva Roubada, Raízes
+       * Sugadoras). É cura que vem do dano: não leva a "Cura causada".
+       */
+      leech?: number;
+      /** No DoT de um alvo só: pega também em mais N inimigos vivos (Espinheiro). */
+      spread?: number;
     }
   | {
       type: "cura";
@@ -185,6 +196,13 @@ export type Effect =
        * renova o anterior.
        */
       stacks?: number;
+      /** Só começa a curar depois deste tempo (Renovo: quando a Pele de Carvalho acaba). */
+      delayMs?: number;
+      /**
+       * Ao acabar, ou ao ser colhida, pula para o herói vivo com menos vida com esta fração da
+       * duração; a que pulou não pula de novo (Semear).
+       */
+      reseed?: number;
     }
   | {
       type: "escudo";
@@ -206,7 +224,11 @@ export type Effect =
   | { type: "escudoDeMana"; pct: number; durationMs: number }
   | {
       type: "buff";
-      target: "proprio" | "grupo";
+      /**
+       * `aliado`: um herói só, o que a condição da IA escolheu ou, sem escolha, o que mais inimigos
+       * miram (Carvalho Solitário).
+       */
+      target: "proprio" | "grupo" | "aliado";
       stat: BuffStat;
       value: number;
       durationMs: number;
@@ -241,7 +263,15 @@ export type Effect =
       /** Chance (1 = sempre). Chefe nunca é atordoado. */
       chance?: number;
     }
-  | { type: "provocar"; durationMs: number; scope: "alvo" | "sala" }
+  | {
+      type: "provocar";
+      durationMs: number;
+      scope: "alvo" | "sala";
+      /** Os inimigos viram para o tanque vivo e não para quem conjurou; sem tanque, para ele (Cipó). */
+      to?: "tanque";
+      /** Só os que não são chefe. */
+      minions?: boolean;
+    }
   /**
    * D66 Devoção (27/11/2026, o paladino tanca por outros meios): por `durationMs`, `pct` do dano que
    * os monstros causam em cada aliado vai para quem conjurou, com as defesas, o bloqueio e o escudo
@@ -326,7 +356,52 @@ export type Effect =
    * Recurso de classe: soma `value` (o que passa do máximo se perde) e, com `durationMs`, segura
    * o recurso por esse tempo: nada o gasta (Fúria Final). Sem recurso no herói, nada.
    */
-  | { type: "recurso"; value: number; durationMs?: number };
+  | { type: "recurso"; value: number; durationMs?: number }
+  /**
+   * Casca de Espinhos: por `durationMs`, quem bate no protegido leva `coefMatk` × MATQ de quem
+   * pôs a casca, em dano mágico, no máximo uma vez por segundo. O protegido é o aliado que a IA
+   * escolheu ou, sem escolha, o que mais inimigos miram. A ameaça do retorno é do protegido.
+   */
+  | {
+      type: "espinhos";
+      target: "aliado" | "grupo";
+      coefMatk: number;
+      durationMs: number;
+      /** Sem prazo: vale enquanto quem pôs e o protegido estiverem vivos (Ancião). */
+      aura?: boolean;
+      /** O golpe sofrido cura o protegido neste tanto do MATQ, uma vez por segundo (Casca Viva). */
+      healCoef?: number;
+      /** O retorno pega todos os inimigos que miram o protegido (Espinhos Longos). */
+      all?: boolean;
+      /** O protegido sofre −x de dano e gera +x de ameaça (Raiz de Ferro). */
+      guard?: number;
+      threat?: number;
+    }
+  /**
+   * Colheita: as curas contínuas e os DoTs de quem conjura entregam de uma vez o que ainda faltava,
+   * × `mult`, e acabam. A cura contínua só é colhida em quem aproveita (a regra da cura
+   * inteligente, D25); a que fica segue curando.
+   */
+  | {
+      type: "colheita";
+      mult: number;
+      /** Colhe só os DoTs (Podar). */
+      onlyDots?: boolean;
+      /** Cada efeito colhido tem `chance` de voltar com `pct` da duração (Replantar). */
+      replant?: { chance: number; pct: number };
+    }
+  /**
+   * Sementes: os próximos `count` golpes que tirarem mais de `above` da vida máxima de um herói
+   * curam esse herói em `coefMatk` × MATQ de quem plantou. Valem por `durationMs`; uma leva por
+   * vez (a nova substitui a anterior).
+   */
+  | {
+      type: "sementes";
+      count: number;
+      above: number;
+      coefMatk: number;
+      durationMs: number;
+    };
 
 /** As condições da IA (spec §5): o herói só usa a skill quando a condição vale. */
 export type Condition =
@@ -349,7 +424,12 @@ export type Condition =
   | { kind: "perdiAggro" }
   | { kind: "sendoAlvo" }
   /** Tenho `min` ou mais do recurso de classe (Fase 3 do rework). Sem recurso, nunca vale. */
-  | { kind: "recurso"; min: number };
+  | { kind: "recurso"; min: number }
+  /**
+   * A Colheita desta skill tem `min` ou mais efeitos para colher: os DoTs do herói com 1 s ou
+   * mais pela frente e as curas contínuas dele em quem aproveita a cura.
+   */
+  | { kind: "colher"; min: number };
 
 /**
  * Efeitos de adereço que agem durante a luta (os que só mudam números entram já somados no efeito).
@@ -553,6 +633,14 @@ export interface ResourceInput {
    * `reducao` e os que `buffOf` soma (poder, crítico, fuga…).
    */
   states?: { id: string; min: number; stat: BuffStat; value: number }[];
+  /**
+   * O recurso não enche por eventos: é a conta dos efeitos vivos do herói, as curas contínuas dele
+   * em aliados vivos mais os DoTs dele em inimigos vivos, até `max` (a Seiva do Druida). Nada o
+   * gasta.
+   */
+  counts?: "efeitos";
+  /** Cada ponto do recurso soma `value` no atributo, como um buff próprio (Seiva: +1% de poder). */
+  perPoint?: { stat: BuffStat; value: number };
 }
 
 /**
@@ -710,6 +798,68 @@ export interface Talents {
    * mana (Ira Divina: a cada 3 Luz Sagrada, a seguinte é um Castigo Divino).
    */
   nthCast?: { skill: string; every: number; cast: SkillDef };
+  /** As curas contínuas do herói acumulam mais estas vezes no mesmo alvo (Árvore da Vida). */
+  hotStacks?: number;
+  /** As curas contínuas do herói duram × (1 + x). */
+  hotTime?: number;
+  /**
+   * A cura contínua do herói que sobra num alvo de vida cheia fica guardada, até `seconds` dela, e
+   * entra no próximo golpe que o alvo sofrer (Raízes Fundas).
+   */
+  hotBank?: { seconds: number };
+  /**
+   * A cura contínua da skill `skill` posta num aliado deixa uma cópia de `pct` no outro herói vivo
+   * com menos vida (Floresta).
+   */
+  hotCopy?: { skill: string; pct: number };
+  /** Cada cura contínua do herói de pé tira x do custo de mana das skills dele, até 10 (Estações). */
+  hotMana?: number;
+  /**
+   * A cura direta que outro herói faz em quem tem uma cura contínua deste herói vale +x (Solo
+   * Fértil).
+   */
+  hotBless?: number;
+  /**
+   * Com o recurso em `min` ou mais, a cada `every` segundos o herói cura cada herói vivo em
+   * `coef` × MATQ, com os bônus de cura contínua dele (Coração do Bosque).
+   */
+  hotPulse?: { min: number; every: number; coef: number };
+  /** Os DoTs do herói são veneno, causam +`bonus` e acumulam `stacks` vezes (Veneno Verde). */
+  dotPoison?: { stacks: number; bonus: number };
+  /**
+   * A cura que vem do dano do herói e cai nele mesmo vale +`bonus`; com ele abaixo de `below` da
+   * vida, ela vai para ele e não para o aliado com menos vida (Sanguessuga).
+   */
+  leechSelf?: { below: number; bonus: number };
+  /**
+   * `pct` do dano das skills do herói vira cura, e vale para os DoTs dele: o gancho de cura por dano
+   * e o DoT que já cura passam a valer pelo menos isso. O preço: as curas diretas e contínuas dele
+   * valem −`healCut` (Predador).
+   */
+  predator?: { pct: number; healCut: number };
+  /** A Casca de Espinhos do herói devolve também x do golpe que o protegido sofreu (Espinhos por Toda Parte). */
+  thornsBlow?: number;
+  /** O inimigo com um DoT deste herói sofre +x de todo dano contínuo, de qualquer herói (Ferida Aberta). */
+  openWound?: number;
+  /**
+   * Quando o inimigo morre, os DoTs do herói que estavam nele pulam para outro inimigo vivo, com a
+   * duração inteira (Praga Viva).
+   */
+  dotJump?: boolean;
+  /** Os lacaios que o chefe invoca nascem presos por estes segundos (Muralha de Espinhos). */
+  summonRoot?: number;
+  /** O inimigo lento ou preso sofre +x de chance de crítico de todo herói (Presa Fácil). */
+  slowCrit?: number;
+  /**
+   * Na quebra da Postura, a janela de Vulnerável dura +`seconds` e cada herói vivo cura
+   * `healPct` da própria vida por segundo enquanto ela dura (Fúria da Floresta).
+   */
+  breakWindow?: { seconds: number; healPct: number };
+  /**
+   * O dano direto do herói é zero: o golpe básico, o golpe das skills e o retorno da Casca. O dano
+   * contínuo segue (o preço da Árvore da Vida).
+   */
+  noDirect?: boolean;
 }
 
 /** Um herói na luta: os derivados já calculados, o kit na ordem de prioridade e as poções. */
@@ -764,6 +914,10 @@ export interface FighterInput {
   healBonus?: number;
   hotBonus?: number;
   poisonBonus?: number;
+  /** + no dano contínuo que as skills do herói põem. */
+  dotBonus?: number;
+  /** + na cura que vem do dano do herói (o gancho de cura por dano e o DoT que cura). */
+  leechBonus?: number;
   /** Auto-ataque mágico (fração do MATQ) de quem empunha arma mágica: o do cajado e do cetro, 60%. */
   magicAutoAttack?: number;
   /**

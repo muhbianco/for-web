@@ -143,14 +143,23 @@ function applySkillMod(acc: AccV2, mod: SkillMod, ups: number): void {
 }
 
 /**
- * A skill tem número principal (dano, cura, escudo, contra-golpe, explosão) ou é apoio puro? A
- * Devoção é apoio: a fração dela cresce na taxa de apoio.
+ * A skill tem número principal (dano, cura, escudo, contra-golpe, explosão, o retorno da Casca, a
+ * Colheita) ou é apoio puro? A Devoção é apoio: a fração dela cresce na taxa de apoio.
  */
 function hasMainNumber(effects: Effect[], hooks: SkillHook[]): boolean {
   const main = (e: Effect) =>
-    ["dano", "dot", "cura", "hot", "escudo", "reviver", "anjo"].includes(
-      e.type,
-    );
+    [
+      "dano",
+      "dot",
+      "cura",
+      "hot",
+      "escudo",
+      "reviver",
+      "anjo",
+      "espinhos",
+      "sementes",
+      "colheita",
+    ].includes(e.type);
   return (
     effects.some(main) ||
     hooks.some(
@@ -350,6 +359,10 @@ export interface FighterPatch {
   shieldBonus: number;
   /** + na resistência a efeitos (soma com a do afixo, até o teto). */
   effectRes: number;
+  /** + na cura contínua (soma com a do traço), no dano contínuo e na cura que vem do dano. */
+  hotBonus: number;
+  dotBonus: number;
+  leechBonus: number;
   /** × nos derivados. */
   mult: {
     hp: number;
@@ -430,7 +443,13 @@ export function compileBuildV2(
     matk: 0,
     shieldTime: 0,
     effectRes: 0,
+    hot: 0,
+    hotTime: 0,
+    dot: 0,
+    leech: 0,
   };
+  /** As skills que um nó tira da luta (Ancião). */
+  const banned = new Set<string>();
   let conjure: Extract<TalentMod, { kind: "conjura" }> | null = null;
   let damageMult = 1;
   let lifesteal = 0;
@@ -451,6 +470,8 @@ export function compileBuildV2(
       carryPct: k.carryPct,
       gain: k.gain,
       ...(k.states ? { states: k.states } : {}),
+      ...(k.counts ? { counts: k.counts } : {}),
+      ...(k.perPoint ? { perPoint: k.perPoint } : {}),
     });
   }
 
@@ -525,18 +546,23 @@ export function compileBuildV2(
       case "conjura":
         conjure = mod;
         break;
+      case "semSkill":
+        for (const id of mod.skills) banned.add(id);
+        break;
     }
   }
   const damageBonus = ctx.hands === 2 ? add.damage2h : 0;
   if (impact !== 0) talents.impact = (talents.impact ?? 0) + impact;
   if (add.shieldTime !== 0)
     talents.shieldTime = (talents.shieldTime ?? 0) + add.shieldTime;
+  if (add.hotTime !== 0) talents.hotTime = (talents.hotTime ?? 0) + add.hotTime;
 
   const skills: SkillDef[] = [];
   for (const id of hs.slots) {
     const content = kit.skills.find((s) => s.id === id);
     const rank = hs.ranks[id];
     if (!content || !rank || content.tier > hs.tier) continue;
+    if (banned.has(id)) continue;
     skills.push(
       compileSkillV2(
         content,
@@ -589,6 +615,9 @@ export function compileBuildV2(
     holyBonus: add.holy,
     shieldBonus: add.shield,
     effectRes: add.effectRes,
+    hotBonus: add.hot,
+    dotBonus: add.dot,
+    leechBonus: add.leech,
     mult: {
       hp: 1 + add.hp,
       def: 1 + add.def,
