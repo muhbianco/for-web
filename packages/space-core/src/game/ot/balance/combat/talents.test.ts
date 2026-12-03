@@ -4299,6 +4299,39 @@ test("talento: Tempestade de Flechas — com o recurso cheio, os golpes básicos
   near(held.resource!.spent, 20, 1e-6, "só o golpe de antes de prender");
 });
 
+test("talento: Tempestade de Flechas — na rajada a Cadência do arco continua valendo, e o tiro dela não enche o recurso", () => {
+  const storm: Talents = { volley: { shots: 5 } };
+  // Com o recurso preso a rajada dura a luta toda: todo golpe do relógio leva a flecha a mais.
+  const hold = skill("folego", {
+    cooldownMs: ONCE,
+    effects: [{ type: "recurso", value: 0, durationMs: 600000 }],
+  });
+  const bow = focusOf(stocked("arco", [hold]), 100, [
+    { on: "golpe", value: 1 },
+  ]);
+  const base = hero(run([bow]));
+  const held = hero(run([withTalents(bow, storm)]));
+  // Fora da rajada o arco dá 1,1 tiro por golpe (a Cadência); nela, 2,1: a flecha a mais e,
+  // uma vez em dez, o tiro em dobro por cima.
+  near(
+    held.autos / base.autos,
+    2.1 / 1.1,
+    0.02,
+    "a flecha a mais e a Cadência",
+  );
+  // A flecha da rajada não gasta munição; o tiro da Cadência gasta a dele, como fora da rajada.
+  assert.deepEqual(held.ammoUsed, { comum: base.autos });
+  // Na rajada nenhum tiro enche o recurso, nem o da Cadência (o primeiro golpe gastou 20 antes
+  // de o recurso prender: havia espaço para encher).
+  near(held.resource!.spent, 20, 1e-6, "o golpe de antes de prender");
+  assert.equal(held.resource!.gained, 0);
+  // Sem a rajada, o mesmo arco enche a cada tiro.
+  const half = focusOf(stocked("arco", [hold]), 50, [
+    { on: "golpe", value: 1 },
+  ]);
+  assert.ok(hero(run([half])).resource!.gained > 0);
+});
+
 test("talento: Rede — mais dano no alvo atordoado ou lento", () => {
   const net: Talents = { vsSlowed: 0.15 };
   const slow = skill("gelo", {

@@ -2007,9 +2007,9 @@ export function fight(
 
   /**
    * Tempestade de Flechas: com o recurso cheio começa a rajada; nela cada golpe básico gasta
-   * 1/`shots` do teto do recurso, sai em dobro e não enche o recurso. Acaba quando o recurso não
-   * paga o próximo golpe. Com o recurso preso (`resHoldUntil`), a rajada não gasta. Devolve se o
-   * golpe de agora é da rajada.
+   * 1/`shots` do teto do recurso, leva uma flecha a mais e não enche o recurso. Acaba quando o
+   * recurso não paga o próximo golpe. Com o recurso preso (`resHoldUntil`), a rajada não gasta.
+   * Devolve se o golpe de agora é da rajada.
    */
   const volleyShot = (h: Hero, shots: number): boolean => {
     const r = h.input.resource;
@@ -2076,9 +2076,9 @@ export function fight(
     const hitP = r.pHit ?? (r.landed ? 1 : 0);
     const critP = r.pCrit ?? (r.crit ? 1 : 0);
     h.autoDamage += deal(h, e, r.value * basic, { crit: r.crit ?? false });
-    // Recurso de classe: o golpe básico que acerta enche (e o crítico dele, a mais). O golpe da
-    // rajada não enche.
-    const fills = !free && !volley;
+    // Recurso de classe: o golpe básico que acerta enche (e o crítico dele, a mais). Na rajada
+    // nenhum tiro enche: nem o golpe dela, nem a flecha a mais, nem o tiro em dobro da Cadência.
+    const fills = !free && !volley && !(again && h.volleying);
     if (fills && h.resLockHits > 0) h.resLockHits--;
     else if (fills) {
       gainRes(h, hitP * (resOn(h, "golpe") + critP * resOn(h, "critico")));
@@ -2092,15 +2092,18 @@ export function fight(
     }
     // Sangue na Trilha: o golpe que acerta deixa o alvo Sangrando.
     if (tl?.hitBleed && hitP > 0) hitBleed(h, e);
-    // O golpe em dobro. Na rajada (Tempestade de Flechas), todo golpe: o segundo não gasta munição
-    // nem enche o recurso. Fora dela, a Cadência do arco (D79) e o que os nós somam: o segundo é
-    // um tiro inteiro e gasta a sua flecha.
+    // O golpe em dobro. Na rajada (Tempestade de Flechas), todo golpe leva uma flecha a mais, que
+    // não gasta munição. Dentro e fora dela, a Cadência do arco (D79) e o que os nós somam: o
+    // segundo é um tiro inteiro e gasta a sua flecha.
     if (!again) {
-      const twice = (w?.doubleShot ?? 0) + (tl?.doubleShot ?? 0);
-      if (volley || (twice > 0 && proc(h, "arma:cadencia", twice))) {
+      if (volley) {
         const x = e.alive ? e : focus(h);
-        if (x)
-          basicAttack(h, x, true, volley, volley ? (tl?.volley?.pct ?? 1) : 1);
+        if (x) basicAttack(h, x, true, true, tl?.volley?.pct ?? 1);
+      }
+      const twice = (w?.doubleShot ?? 0) + (tl?.doubleShot ?? 0);
+      if (twice > 0 && proc(h, "arma:cadencia", twice)) {
+        const x = e.alive ? e : focus(h);
+        if (x) basicAttack(h, x, true);
       }
     }
     if (r.landed && !magic) weaponStun(h, e);
