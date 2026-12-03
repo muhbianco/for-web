@@ -124,6 +124,12 @@ export function weaponSourceName(s: string): string | undefined {
   if (s === "talho") return t`Talho`;
   // A marca do Paladino (o que ela cura sai com este nome no medidor).
   if (s === "julgado") return t`Julgado`;
+  // O estado do Mago: o inimigo lento, que as magias e os nós de gelo cobram.
+  if (s === "gelado") return t`Gelado`;
+  // A sequência do recurso do Mago: o elemento das magias seguidas (o efeito no herói).
+  if (s === "fogo") return t`Sequência de fogo`;
+  if (s === "gelo") return t`Sequência de gelo`;
+  if (s === "arcano") return t`Sequência arcana`;
   // O que um nó de trilha faz sozinho na luta leva o nome do nó (Escudo de Todos, Corpo Fechado).
   return trackNodeName(s);
 }

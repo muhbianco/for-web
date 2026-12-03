@@ -90,11 +90,11 @@ function at(cls: HeroV5["cls"], level: number, job: number): HeroV5 {
 }
 
 test("a new hero has its points pending and the T1 skills in the slots", () => {
-  const h = at("mago", 10, 8);
+  const h = at("cacador", 10, 8);
   const p = pending(h);
   assert.equal(p.attrPoints, 45);
   assert.equal(p.skillPoints, 7);
-  assert.equal(heroBars(h).title, "Aprendiz");
+  assert.equal(heroBars(h).title, "Arqueiro");
   assert.equal(
     skillRows(oldBuildHero(h)!).filter((r) => r.slot >= 0).length,
     2,
@@ -112,7 +112,7 @@ test("the suggestion spends the free points on the class build without going ove
 });
 
 test("staging a Potency point raises the main number of the skill", () => {
-  const h = oldBuildHero(at("mago", 10, 8))!;
+  const h = oldBuildHero(at("cacador", 10, 8))!;
   const row = skillRows(h).find(
     (r) => r.learned && r.numbers.main.kind === "dano",
   )!;
@@ -170,7 +170,7 @@ test("belt: the three sizes heal the same per second (D35)", () => {
 
 test("evolution: the milestone and the points that still fit", () => {
   // Uma classe da build antiga: na nova, a evolução não espera os pontos (pointsLeft: null).
-  const h = at("mago", 15, 20);
+  const h = at("cacador", 15, 20);
   const c = evolveCheck(h);
   assert.equal(c.next, 2);
   assert.equal(c.milestone?.ok, true);
@@ -224,8 +224,8 @@ test("build nova: o guerreiro tem a tela nova, com as 8 skills e as 3 trilhas", 
   const h = newBuildHero(at("guerreiro", 60, 30))!;
   assert.ok(h);
   assert.equal(oldBuildHero(h), null);
-  // O mago ainda não virou: segue na tela antiga.
-  assert.equal(newBuildHero(at("mago", 10, 8)), null);
+  // O caçador ainda não virou: segue na tela antiga.
+  assert.equal(newBuildHero(at("cacador", 10, 8)), null);
   const rows = buildRows(h);
   assert.equal(rows.length, 8);
   // Recém-criado é T1: só as do T1 aprendidas, as outras dizem o tier.

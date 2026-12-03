@@ -9,6 +9,7 @@ import {
   type EnemyState,
   type Family,
   type HeroStats,
+  type School,
   type SkillDef,
   type SkillHook,
   type Targeting,
@@ -92,6 +93,20 @@ export function stateName(s: EnemyState): string {
   switch (s) {
     case "julgado":
       return t`Julgado`;
+    case "gelado":
+      return t`Gelado`;
+  }
+}
+
+/** O elemento da magia (a Sintonia do Mago conta as seguidas do mesmo). */
+function schoolName(s: School): string {
+  switch (s) {
+    case "fogo":
+      return t`fogo`;
+    case "gelo":
+      return t`gelo`;
+    case "arcano":
+      return t`arcano`;
   }
 }
 
@@ -150,6 +165,10 @@ function buffText(stat: BuffStat, v: number, res?: string): string {
       return t`golpe básico ${p} mais rápido`;
     case "reducaoInvestida":
       return t`${down} de dano da Investida do chefe`;
+    case "escolaLivre":
+      return t`toda magia continua a sequência, seja qual for o elemento`;
+    case "custoMana":
+      return t`as skills custam ${p} menos mana`;
   }
 }
 
@@ -254,6 +273,12 @@ export function effectLines(
             : t`Soma ${p} da DEF do seu escudo ao ataque do golpe.`,
         );
       }
+      if (e.back) {
+        const p = pct(e.back);
+        out.push(
+          t`O salto que não acha outro inimigo volta ao alvo principal com ${p} da força.`,
+        );
+      }
       return out;
     }
     case "dot": {
@@ -264,7 +289,9 @@ export function effectLines(
       out.push(
         e.poison
           ? t`Veneno por ${dur}: ${per} de dano ${el} por segundo ${where}.`
-          : t`Dano contínuo por ${dur}: ${per} de dano ${el} por segundo ${where}.`,
+          : e.kind === "queimadura"
+            ? t`Queimando por ${dur}: ${per} de dano ${el} por segundo ${where}.`
+            : t`Dano contínuo por ${dur}: ${per} de dano ${el} por segundo ${where}.`,
       );
       if (d) {
         const total = num(e.coefPerSec * skillPower(d) * (e.durationMs / 1000));
@@ -298,6 +325,26 @@ export function effectLines(
             ? t`Pega também em mais 1 inimigo.`
             : t`Pega também em mais ${n} inimigos.`,
         );
+      }
+      if (e.upfront) {
+        const p = pct(e.upfront);
+        out.push(
+          e.upfront >= 1
+            ? t`Ao pegar, o alvo sofre na hora o total do efeito; depois ele corre inteiro.`
+            : t`Ao pegar, o alvo sofre na hora ${p} do total do efeito; depois ele corre inteiro.`,
+        );
+      }
+      if (e.end) {
+        const a = scaled(e.end.coef, e.element, d);
+        if (e.end.state) {
+          const name = stateName(e.end.state);
+          out.push(
+            t`Quando acaba, cada inimigo com a marca ${name} sofre ${a} de dano ${el}.`,
+          );
+        } else
+          out.push(
+            t`Quando acaba, cada inimigo atingido sofre ${a} de dano ${el}.`,
+          );
       }
       return out;
     }
@@ -404,6 +451,20 @@ export function effectLines(
       out.push(
         t`Por ${dur}, ${p} do dano que você recebe sai da mana em vez da vida.`,
       );
+      if (e.ally) {
+        const a = pct(e.ally);
+        out.push(
+          t`Enquanto dura, ${a} de cada golpe no aliado com menos vida também sai da sua mana.`,
+        );
+      }
+      if (e.burst) {
+        const b = pct(e.burst);
+        out.push(
+          e.burst === 1
+            ? t`Quando acaba, a mana que o escudo gastou vira dano em todos os inimigos.`
+            : t`Quando acaba, ${b} da mana que o escudo gastou vira dano em todos os inimigos.`,
+        );
+      }
       return out;
     }
     case "buff": {
@@ -434,7 +495,9 @@ export function effectLines(
     }
     case "debuff": {
       const dur = secs(e.durationMs);
-      const whom = scopeWhom(e.targets);
+      const most = e.max;
+      // Com teto (a Lança Tripla): o alvo primeiro, depois os outros até completar.
+      const whom = most ? t`até ${most} inimigos` : scopeWhom(e.targets);
       // Só no chefe (Armadilha de Gelo: os lacaios ficam presos, o chefe só fica mais lento).
       if (e.value <= 0) {
         if (e.bossValue && e.bossValue > 0) {
@@ -518,11 +581,14 @@ export function effectLines(
     }
     case "estado": {
       const name = stateName(e.state);
+      const most = e.max;
       if (e.durationMs > 0) {
         const dur = secs(e.durationMs);
         out.push(
           e.targets === "area"
-            ? t`Marca todos os inimigos por ${dur}: ${name}.`
+            ? most
+              ? t`Marca até ${most} inimigos por ${dur}: ${name}.`
+              : t`Marca todos os inimigos por ${dur}: ${name}.`
             : t`Marca o alvo por ${dur}: ${name}.`,
         );
       } else
@@ -738,10 +804,15 @@ export function hookLine(
                         const name = stateName(h.state ?? "julgado");
                         return t`em alvo com a marca ${name}`;
                       })()
-                    : (() => {
-                        const fs = families(h.families ?? []);
-                        return t`contra ${fs}`;
-                      })();
+                    : h.when === "repetido"
+                      ? (() => {
+                          const n = h.max ?? 0;
+                          return t`por uso anterior desta skill na luta, até ${n} usos`;
+                        })()
+                      : (() => {
+                          const fs = families(h.families ?? []);
+                          return t`contra ${fs}`;
+                        })();
       return healing ? t`${v} de cura ${when}.` : t`${v} de dano ${when}.`;
     }
     case "fluxo": {
@@ -933,6 +1004,16 @@ export function skillLines(
     const v = num(def.impact);
     out.push(t`Tira ${v} da Postura do chefe.`);
   }
+  if (def.vulnerable?.ready)
+    out.push(
+      t`Quando a Postura de um inimigo quebra, a recarga desta skill zera.`,
+    );
+  if (def.vulnerable?.instant)
+    out.push(t`Em alvo Vulnerável, sai sem conjuração.`);
+  if (def.school) {
+    const el = schoolName(def.school);
+    out.push(t`Elemento: ${el}.`);
+  }
   if (def.autoCast) {
     const p = pct(def.autoCast.hpBelow);
     const cd = secs(def.autoCast.cooldownMs);
@@ -982,6 +1063,15 @@ export function skillIcon(cls: ClassId, id: string): string {
   const s = skillInfoOf(cls, id);
   const e = s?.effects[0];
   if (!e) return "star";
+  // A magia com elemento (o kit do Mago): o ícone é o do elemento, no dano e no dano contínuo.
+  const school =
+    s && "school" in s ? (s.school as School | undefined) : undefined;
+  if (school && (e.type === "dano" || e.type === "dot"))
+    return school === "gelo"
+      ? "ac_unit"
+      : school === "arcano"
+        ? "auto_awesome"
+        : "local_fire_department";
   switch (e.type) {
     case "dano": {
       const el = e.parts[0]?.element;
