@@ -122,6 +122,24 @@ function scenarios(f: FighterInput): Record<string, EnemyInput[]> {
         pulse: { everySeconds: 5, raw: hits.pulso * 2, magic: false },
       },
     ],
+    // Um chefe de Postura curta que invoca lacaios caçadores: a janela de Vulnerável de quem bate
+    // pouco na barra e o que mexe com os invocados aparecem aqui.
+    invocação: [
+      {
+        archetype: "chefe",
+        level: L,
+        hp: 1e12,
+        autoRaw: hits.chefe * 0.4,
+        attacksPerSecond: 0.8,
+        posture: { max: 25 },
+        summon: {
+          everySeconds: 10,
+          count: 2,
+          minion: { ...minion, hp: 1e12 },
+          hunt: true,
+        },
+      },
+    ],
   };
 }
 
@@ -172,6 +190,12 @@ function ally(cls: ClassId = "cacador"): FighterInput {
   );
 }
 
+/** Os dois aliados do trio da bateria, quando não são o caçador e o padre. */
+const TRIO: Partial<Record<ClassId, [ClassId, ClassId]>> = {
+  padre: ["cacador", "druida"],
+  druida: ["paladino", "padre"],
+};
+
 /** As empunhaduras da classe na bateria: a primeira arma de uma mão (com escudo) e a de duas. */
 type WieldCase = { family: FamilyId; shield: boolean };
 
@@ -209,16 +233,14 @@ function battery(
   cases: WieldCase[] = wields(kit.cls),
 ): Map<string, string> {
   const out = new Map<string, string>();
+  // O terceiro é quem cura: para o Padre, um druida (a cura de outro herói é o que a Luz
+  // Compartilhada e a Luz sobre Escudo leem). O trio do Druida tem um tanque no lugar do caçador
+  // (a Casca de Espinhos, o Cipó e a Pele num herói só leem quem segura o chefe).
+  const [second, third] = TRIO[kit.cls] ?? ["cacador", "padre"];
   for (const w of cases) {
     const f = heroFighter(heroOf(kit.cls, w.family, w.shield), hs);
     for (const [name, foes] of Object.entries(scenarios(f)))
-      // O terceiro é quem cura: para o Padre, um druida (a cura de outro herói é o que a Luz
-      // Compartilhada e a Luz sobre Escudo leem).
-      for (const party of [
-        [f],
-        [f, ally()],
-        [f, ally(), ally(kit.cls === "padre" ? "druida" : "padre")],
-      ])
+      for (const party of [[f], [f, ally()], [f, ally(second), ally(third)]])
         out.set(
           `${w.family} · ${name} · ${party.length}`,
           fingerprint(fight(party, foes, { maxSeconds: 60, mode: "esperado" })),

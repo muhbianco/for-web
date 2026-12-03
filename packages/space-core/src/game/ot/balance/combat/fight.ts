@@ -1328,16 +1328,22 @@ export function fight(
     x.until > t &&
     started(x) &&
     maxHp(q) - q.hp >= cfg.skills.healMinUseful * hotLeft(q, x);
-  /** Quantos efeitos a Colheita da skill colheria agora. */
+  /**
+   * Quantos efeitos frescos a Colheita da skill colheria agora: os que ainda têm pelo menos metade
+   * do tempo pela frente. É o que a IA conta para soltar a skill; a Colheita em si colhe todos.
+   */
   const reapCount = (h: Hero, s: SkillDef): number => {
     const eff = s.effects.find((x) => x.type === "colheita");
     if (!eff || eff.type !== "colheita") return 0;
+    const fresh = (x: { until: number; dur: number }) =>
+      (x.until - t) * 2 >= x.dur;
     let n = 0;
     for (const d of h.dots)
-      if (d.until - t >= 1 && enemies[d.enemy]?.alive) n++;
+      if (d.until - t >= 1 && fresh(d) && enemies[d.enemy]?.alive) n++;
     if (!eff.onlyDots)
       for (const q of heroes)
-        if (q.alive) for (const x of q.hots) if (reapable(h, q, x)) n++;
+        if (q.alive)
+          for (const x of q.hots) if (fresh(x) && reapable(h, q, x)) n++;
     return n;
   };
   /** O herói vivo que mais inimigos miram; no empate, o tanque e depois o de menos vida. */
@@ -1754,8 +1760,9 @@ export function fight(
       1 +
       sum(active(partyBuffs, "curaRecebida")) +
       sum(active(h.buffs, "curaRecebida"));
-    // Solo Fértil: a cura direta de outro herói em quem tem a cura contínua de quem tem o nó.
-    if (blessers.length > 0 && src && !flowing)
+    // Solo Fértil: a cura direta de outro herói, ou a poção, em quem tem a cura contínua de quem
+    // tem o nó.
+    if (blessers.length > 0 && (src || source === "pocao") && !flowing)
       for (const p of blessers)
         if (
           p !== src &&
@@ -2783,8 +2790,11 @@ export function fight(
           ok: enemies.some(
             (e) =>
               e.alive &&
-              e.input.buster !== undefined &&
-              e.busterTimer <= cfg.monsters.warningSeconds,
+              ((e.input.buster !== undefined &&
+                e.busterTimer <= cfg.monsters.warningSeconds) ||
+                (c.charge === true &&
+                  e.input.charge !== undefined &&
+                  e.chargeTimer <= cfg.monsters.warningSeconds)),
           ),
         };
       case "perdiAggro":
@@ -2812,7 +2822,8 @@ export function fight(
         e.target.input.role !== "tanque",
     );
   const tauntScope = (s: SkillDef): "alvo" | "sala" | null => {
-    for (const eff of s.effects) if (eff.type === "provocar") return eff.scope;
+    for (const eff of s.effects)
+      if (eff.type === "provocar" && !eff.to) return eff.scope;
     return null;
   };
   /**
@@ -3504,6 +3515,10 @@ export function fight(
           cur.by !== who(h) &&
           cur.value > eff.value;
         if (!kept) {
+          if (eff.aura && eff.target === "aliado")
+            for (const q of heroes)
+              if (q !== one && q.buffs.get(key)?.by === who(h))
+                q.buffs.delete(key);
           map.set(key, {
             stat: eff.stat,
             value: eff.value,
@@ -4013,9 +4028,14 @@ export function fight(
     if (first && first.type === "buff" && first.aura) {
       const on = (eff: Effect): boolean => {
         if (eff.type !== "buff" || !eff.aura) return false;
-        const b = (eff.target === "grupo" ? partyBuffs : h.buffs).get(
-          eff.group ?? s.id + ":" + eff.stat,
-        );
+        const key = eff.group ?? s.id + ":" + eff.stat;
+        // O de um aliado só está em quem o recebeu: vale enquanto esse herói vive.
+        if (eff.target === "aliado")
+          return heroes.some((q) => {
+            const x = q.alive ? q.buffs.get(key) : undefined;
+            return x !== undefined && x.aura === true && x.by === h.i;
+          });
+        const b = (eff.target === "grupo" ? partyBuffs : h.buffs).get(key);
         return b !== undefined && b.aura === true && b.by === h.i;
       };
       if (s.effects.every(on)) return { ok: false };

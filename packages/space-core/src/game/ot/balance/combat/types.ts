@@ -420,14 +420,16 @@ export type Condition =
   | { kind: "aliadoAmaldicoado" }
   | { kind: "aliadoCaido" }
   | { kind: "meuHpAbaixo"; pct: number }
-  | { kind: "chefePreparando" }
+  /** O Golpe Pesado anunciado; com `charge`, também a Investida anunciada (Raízes Profundas). */
+  | { kind: "chefePreparando"; charge?: boolean }
   | { kind: "perdiAggro" }
   | { kind: "sendoAlvo" }
   /** Tenho `min` ou mais do recurso de classe (Fase 3 do rework). Sem recurso, nunca vale. */
   | { kind: "recurso"; min: number }
   /**
-   * A Colheita desta skill tem `min` ou mais efeitos para colher: os DoTs do herói com 1 s ou
-   * mais pela frente e as curas contínuas dele em quem aproveita a cura.
+   * A Colheita desta skill tem `min` ou mais efeitos para colher: os DoTs do herói e as curas
+   * contínuas dele em quem aproveita a cura, com pelo menos metade do tempo pela frente (ela não
+   * gasta a recarga num efeito que já está acabando).
    */
   | { kind: "colher"; min: number };
 

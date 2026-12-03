@@ -3725,3 +3725,155 @@ test("talento: o preço da Árvore da Vida — o dano direto é zero, o contínu
     "todo o dano é o do DoT",
   );
 });
+
+// ------------------------------------------------------------------ Fase 3, peça 8: o que a ficha pediu depois
+
+test("efeito: o Cipó não segura a skill que não bate; a provocação comum espera um inimigo solto", () => {
+  const roots = (extra: Partial<Extract<Fx, { type: "provocar" }>>) =>
+    skill("furia-das-raizes", {
+      cooldownMs: 4000,
+      effects: [
+        {
+          type: "debuff",
+          stat: "velocidade",
+          value: 0.25,
+          bossValue: 0.12,
+          durationMs: 8000,
+          targets: "area",
+        },
+        { type: "provocar", durationMs: 4000, scope: "sala", ...extra },
+      ],
+    });
+  // O lacaio está no tanque: não há inimigo solto.
+  const casts = (s: SkillDef) =>
+    hero(
+      run(
+        [calm(fighterOf("druida", [s])), calm(fighterOf("guerreiro"))],
+        [minion({ autoRaw: 30 })],
+        { maxSeconds: 20 },
+      ),
+    ).casts["furia-das-raizes"] ?? 0;
+  assert.equal(casts(roots({})), 0);
+  assert.ok(casts(roots({ to: "tanque", minions: true })) >= 4);
+});
+
+test("efeito: o buff sem prazo de um aliado só fica num herói, não sai de novo e passa adiante se ele cai", () => {
+  const oak = skill("pele-de-carvalho", {
+    cooldownMs: 2000,
+    effects: [
+      {
+        type: "buff",
+        target: "aliado",
+        stat: "reducao",
+        value: 0.3,
+        durationMs: 0,
+        aura: true,
+      },
+    ],
+  });
+  const tank = calm(fighterOf("guerreiro"));
+  const b = calm(fighterOf("cacador"));
+  const go = (tankHp: number, raw = 60) =>
+    run([calm(fighterOf("druida", [oak])), tank, b], [foe({ autoRaw: raw })], {
+      maxSeconds: 30,
+      carry: [undefined, startAt(tank, tankHp), undefined],
+    });
+  const r = go(1);
+  assert.equal(hero(r).casts["pele-de-carvalho"], 1);
+  assert.ok(statusOn(r, "h", 1, "pele-de-carvalho") >= 29);
+  assert.equal(statusOn(r, "h", 0, "pele-de-carvalho"), 0);
+  assert.equal(statusOn(r, "h", 2, "pele-de-carvalho"), 0);
+  // O tanque cai cedo: o buff sai de novo, no herói que o chefe passou a mirar.
+  const fallen = go(0.05, 400);
+  assert.equal(hero(fallen, 1).alive, false);
+  assert.ok(statusOn(fallen, "h", 1, "pele-de-carvalho") > 0, "começou nele");
+  assert.equal(hero(fallen).casts["pele-de-carvalho"], 2);
+  assert.ok(
+    statusOn(fallen, "h", 0, "pele-de-carvalho") +
+      statusOn(fallen, "h", 2, "pele-de-carvalho") >
+      0,
+    "o buff foi para outro herói",
+  );
+});
+
+test("IA: com o campo, a skill guardada para o golpe anunciado sai também no aviso da Investida", () => {
+  const guard = (charge: boolean) =>
+    skill("pele-de-carvalho", {
+      cooldownMs: ONCE,
+      condition: charge
+        ? { kind: "chefePreparando", charge: true }
+        : { kind: "chefePreparando" },
+      effects: [
+        {
+          type: "buff",
+          target: "grupo",
+          stat: "reducaoInvestida",
+          value: 0.6,
+          durationMs: 600000,
+        },
+      ],
+    });
+  const go = (charge: boolean) =>
+    run(
+      [
+        calm(fighterOf("druida", [guard(charge)])),
+        calm(fighterOf("guerreiro")),
+      ],
+      [foe({ autoRaw: 60, charge: { everySeconds: 5, mult: 3 } })],
+      { maxSeconds: 30 },
+    );
+  // Sem o campo, a condição só olha o Golpe Pesado: a skill fica guardada a luta toda.
+  const held = go(false);
+  assert.equal(hero(held).casts["pele-de-carvalho"], undefined);
+  const r = go(true);
+  assert.equal(hero(r).casts["pele-de-carvalho"], 1);
+  // Sai no aviso: já a primeira Investida entra menor.
+  near(
+    eventSum(r, "investida") / eventSum(held, "investida"),
+    0.4,
+    0.01,
+    "todas as Investidas, da primeira em diante",
+  );
+});
+
+test("talento: Solo Fértil — a poção também vale mais em quem tem a cura contínua", () => {
+  const a = { ...fighterOf("cacador"), potionAt: { hp: 0.5, mp: 0 } };
+  const go = (talents: Talents) => {
+    const d = withTalents(
+      calm(fighterOf("druida", [regrow(600000, { pctMaxHpPerSec: 0.0001 })])),
+      talents,
+    );
+    // O talho derruba o caçador abaixo da metade da vida com a cura contínua já nele.
+    const r = run(
+      [d, a],
+      [foe({ pulse: { everySeconds: 3, raw: 300, magic: false } })],
+      {
+        maxSeconds: 20,
+        carry: [undefined, { ...startAt(a, 0.55), pots: 5 }],
+      },
+    );
+    const first = r
+      .frames!.flatMap((x) => x.e)
+      .flatMap((e) =>
+        e.k === "pocao" && e.a === 1 && e.v > 0 ? [e.v] : [],
+      )[0];
+    assert.ok(first, "o caçador tomou a poção de vida");
+    return first;
+  };
+  near(go({ hotBless: 0.1 }) / go({}), 1.1, 0.01, "+10% na poção");
+});
+
+test("IA: a Colheita não gasta a recarga num efeito que já está acabando", () => {
+  const go = (wait: number) => {
+    const d = calm(fighterOf("druida", [thorn(8000), reap()]));
+    return hero(
+      run([d], [foe()], {
+        maxSeconds: 20,
+        carry: [{ ...startAt(d, 1), cooldowns: { colheita: wait } }],
+      }),
+    ).casts.colheita;
+  };
+  // Com 5 s de 8 pela frente, colhe; com 3 s, espera o próximo plantio (que aqui não vem).
+  assert.equal(go(3), 1);
+  assert.equal(go(5), undefined);
+});

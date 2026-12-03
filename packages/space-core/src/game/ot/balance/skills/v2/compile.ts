@@ -272,7 +272,9 @@ export function compileSkillV2(
   if (main) {
     const m = 1 + c.rankPerPoint * (rank - 1);
     acc.effects.forEach((e, i) => {
-      if (!acc.removed.has(i) && e.type !== "devocao") scaleMain(e, m);
+      // A Colheita adianta o que já foi plantado: a fração dela cresce na taxa de apoio.
+      if (!acc.removed.has(i) && e.type !== "devocao")
+        scaleMain(e, e.type === "colheita" ? support : m);
     });
     for (const h of acc.hooks) {
       if (h.on === "acerto" || h.on === "esquiva" || h.on === "gasto")
