@@ -58,6 +58,10 @@ export type SkillFields = Partial<
  * - `ia`: troca a IA padrão da skill (a Absolvição cura quem precisa em vez de esperar 3 de Fé);
  * - `iaTroca`: troca só as condições de um tipo e deixa as outras como a base ou a bifurcação
  *   anterior deixou (o Escudo Antecipado troca "em chefe" por "no aviso do chefe");
+ * - `iaMais`: soma condições à regra em vez de trocar a regra inteira: a do mesmo tipo é trocada,
+ *   as outras ficam, e sobre "sempre" não soma nada (as condições valem por "ou"). Para a escolha
+ *   que só abre mais um caso (o Assassinato, a Sentença de Morte) não desfazer a de outra
+ *   bifurcação (o Garrote, que sai sempre);
  * - `skill`: fixa (`set`) ou soma (`add`) campos da skill (recurso, impacto, disparo sozinha, a
  *   conjuração e a recarga base);
  * - `semProprio`: os buffs de grupo da skill valem `bonus` a mais e não valem para quem soltou; os
@@ -90,6 +94,7 @@ export type SkillMod =
   | { kind: "custo"; pct: number }
   | { kind: "ia"; ai: Condition[] }
   | { kind: "iaTroca"; from: Condition["kind"]; to: Condition }
+  | { kind: "iaMais"; ai: Condition[] }
   | {
       kind: "skill";
       set?: SkillFields;
@@ -132,6 +137,8 @@ export interface SkillContentV2 extends Omit<SkillContent, "mechanics"> {
   resourceGain?: number;
   /** Gasto variável: gasta os pontos que o herói tem, até `max`, e vale por ponto (Julgamento). */
   resourceSpend?: { max: number };
+  /** Gasta tudo: +`perPoint` no número principal por ponto acima de `above` (Emboscada). */
+  resourceDump?: { above: number; perPoint: number };
   /** Com o recurso cheio, a skill o gasta, vale mais e sai fora da recarga global (a Graça). */
   resourceEmpower?: { cost: number; bonus: number };
   /**
@@ -177,7 +184,18 @@ export type FighterStat =
   | "hotTime"
   /** + no dano contínuo das skills e + na cura que vem do dano. */
   | "dot"
-  | "leech";
+  | "leech"
+  /** + chance de crítico (pontos planos) e + no multiplicador de crítico (soma). */
+  | "crit"
+  | "critMult"
+  /** × na Fuga e + esquiva (pontos planos). */
+  | "flee"
+  | "dodge"
+  /** + no dano dos venenos (soma com o do traço) e + na duração de todo dano contínuo do herói. */
+  | "poison"
+  | "dotTime"
+  /** + de dano no inimigo que não mira o herói, no balde dos aumentos (negativo é preço). */
+  | "unaware";
 
 /**
  * O que um nó de trilha faz. Num nó fundamental os valores são por rank; nos outros, o valor inteiro.
@@ -186,6 +204,7 @@ export type FighterStat =
  * - `talento`: liga uma regra que a luta lê (`Talents`); com `hands`, só com essa empunhadura;
  * - `recurso`: mexe no recurso de classe (ganho por evento, multiplicador geral, estado por limiar);
  *   com `chance`, é um ganho à parte que só vem nessa proporção, e `hands` pede a empunhadura;
+ *   `max` sobe o teto do recurso (vale o maior);
  * - `contraFamilia`: + de dano contra famílias de monstro;
  * - `skill`: aplica mods em skills da classe (por id);
  * - `alcance`: o golpe básico de duas mãos pega um segundo inimigo com esta fração (Golpes Largos);
@@ -208,6 +227,7 @@ export type TalentMod =
         hands?: 1 | 2;
       };
       state?: { id: string; min: number; stat: BuffStat; value: number };
+      max?: number;
     }
   | { kind: "contraFamilia"; families: Family[]; value: number }
   | { kind: "skill"; skills: string[]; mods: SkillMod[] }
@@ -298,6 +318,11 @@ export interface ClassKit {
   cls: ClassId;
   resource?: ResourceInput & { name: string; text: string };
   passives: PassiveDef[];
+  /**
+   * O que a classe traz sempre na build nova, sem ponto gasto: entra antes dos nós comprados, como
+   * um nó de um rank (a passiva que não cabe no traço, que a build antiga também lê).
+   */
+  innate?: TalentMod[];
   skills: SkillContentV2[];
   tracks: [TrackDef, TrackDef, TrackDef];
   /** As builds recomendadas; a primeira é a de grupo, a que vale quando nenhuma outra serve. */

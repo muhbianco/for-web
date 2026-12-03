@@ -3877,3 +3877,844 @@ test("IA: a Colheita não gasta a recarga num efeito que já está acabando", ()
   assert.equal(go(3), 1);
   assert.equal(go(5), undefined);
 });
+
+// ------------------------------------------------------------------ Fase 3, peça 11: o que a ficha do Assassino pede
+
+type Hook = NonNullable<SkillDef["hooks"]>[number];
+/** O Combo: de 0 a `max`, sem ganho além do que o teste liga. */
+const combo = (
+  f: FighterInput,
+  start: number,
+  gain: ResourceInput["gain"] = [],
+  max = 5,
+): FighterInput => withRes(f, { id: "combo", max, start, carryPct: 1, gain });
+/** Um veneno físico no alvo; sem recarga dada, sai uma vez. */
+const venom = (
+  ms: number,
+  extra: Partial<Extract<Fx, { type: "dot" }>> = {},
+  more: Partial<SkillDef> = {},
+): SkillDef =>
+  skill("veneno", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "dot",
+        element: "fisico",
+        coefPerSec: 0.3,
+        durationMs: ms,
+        poison: true,
+        ...extra,
+      },
+    ],
+    ...more,
+  });
+/** Um sangramento no alvo, uma vez. */
+const bleeding = (ms: number): SkillDef =>
+  skill("sangria", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "dot",
+        element: "fisico",
+        coefPerSec: 0.2,
+        durationMs: ms,
+        kind: "sangramento",
+      },
+    ],
+  });
+/** Do que os eventos gravaram com a fonte `source`: só o dano contínuo (`flow`) ou só o direto. */
+const bySource = (r: Run, source: string, flow: boolean, to?: number) =>
+  (r.frames ?? [])
+    .flatMap((f) => f.e)
+    .reduce(
+      (n, e) =>
+        n +
+        (e.k === "magia" &&
+        e.s === source &&
+        !("cura" in e && e.cura) &&
+        "dt" in e === flow &&
+        (to === undefined || e.b === to)
+          ? e.v
+          : 0),
+      0,
+    );
+/** Os tipos de dano contínuo que a fonte `source` mostrou na tela. */
+const flowKinds = (r: Run, source: string) => [
+  ...new Set(
+    r
+      .frames!.flatMap((x) => x.e)
+      .filter((e) => e.k === "magia" && e.s === source && "dt" in e)
+      .map((e) => ("dt" in e ? e.dt : undefined)),
+  ),
+];
+/** O valor médio de um golpe físico do lutador no inimigo do nível, com `flat` a mais de crítico. */
+const meanHit = (
+  f: FighterInput,
+  flat = 0,
+  archetype: EnemyInput["archetype"] = "chefe",
+) => {
+  const c = B.critChance(
+    f.stats.critRating,
+    B.monsterStats(archetype, L).critRes,
+    flat,
+  );
+  return (
+    (1 - c) * ((f.stats.minRoll + 1) / 2) +
+    c * (B.cfg.crit.multiplier + f.stats.critMultBonus)
+  );
+};
+/** O dano de skill (tudo o que não é golpe básico) de um herói do resultado. */
+const skillDamage_ = (h: Run["heroes"][number]) => h.damage - h.autoDamage;
+/** O herói que os inimigos miram a luta inteira: ninguém alcança a ameaça dele. */
+const loud = (f: FighterInput, threat = 1e6): FighterInput => ({
+  ...f,
+  stats: { ...f.stats, threat },
+});
+/** O guerreiro que quebra a Postura de 1 do chefe a cada `cooldownMs`. */
+const breakerOf = (cooldownMs: number): FighterInput =>
+  fighterOf(
+    "guerreiro",
+    [idle("quebra", { impact: 1, cooldownMs })],
+    "martelo",
+  );
+const brittle = (): EnemyInput => foe({ posture: { max: 1, growth: 0 } });
+
+test("lutador: o crítico plano dos nós entra no golpe básico e nas skills", () => {
+  const f = fighterOf("assassino");
+  const want = meanHit(f, 0.1) / meanHit(f);
+  assert.ok(want > 1.01);
+  const auto = (x: FighterInput) => hero(run([x])).autoDamage;
+  near(auto({ ...f, critBonus: 0.1 }) / auto(f), want, 1e-9, "golpe básico");
+  const s = fighterOf("assassino", [skill("golpe")]);
+  near(
+    skillDamage(run([{ ...s, critBonus: 0.1 }])) / skillDamage(run([s])),
+    want,
+    1e-9,
+    "skill",
+  );
+});
+
+test("lutador: a esquiva plana dos nós soma na esquiva", () => {
+  const f = calm(fighterOf("assassino"));
+  const hit = B.monsterStats("chefe", L).hit;
+  const av = (flat: number) =>
+    B.avoidChance(f.stats.flee, f.stats.luck, hit, L, { flat });
+  assert.ok(av(0.1) > av(0) + 0.05, "o teto de evasão não esconde a diferença");
+  const taken = (x: FighterInput) =>
+    hero(run([x], [foe({ autoRaw: 30 })], { maxSeconds: 20 })).taken;
+  near(
+    taken({ ...f, dodgeBonus: 0.1 }) / taken(f),
+    (1 - av(0.1)) / (1 - av(0)),
+    1e-9,
+    "o golpe que entra",
+  );
+});
+
+test("efeito: o DoT da skill de gasto variável vale por ponto gasto só quando pede", () => {
+  const rip = (perSpend: boolean) =>
+    skill("estripar", {
+      cooldownMs: ONCE,
+      resourceCost: 1,
+      resourceSpend: { max: 5 },
+      effects: [
+        {
+          type: "dot",
+          element: "fisico",
+          coefPerSec: 0.15,
+          durationMs: 6000,
+          kind: "sangramento",
+          ...(perSpend ? { perSpend: true } : {}),
+        },
+      ],
+    });
+  const at = (n: number, perSpend: boolean) =>
+    skillDamage(
+      run([combo(fighterOf("assassino", [rip(perSpend)]), n)], [foe()], {
+        maxSeconds: 10,
+      }),
+    );
+  assert.ok(at(1, true) > 0);
+  near(at(3, true) / at(1, true), 3, 1e-6, "três pontos");
+  near(at(5, true) / at(1, true), 5, 1e-6, "cinco pontos");
+  near(at(5, false) / at(1, false), 1, 1e-6, "sem o campo, não lê os pontos");
+});
+
+test("efeito: esticar os DoTs do herói no alvo — só os do tipo pedido, e por ponto na skill de gasto variável", () => {
+  const stretch = (spend: boolean) =>
+    skill("envenenar-a-ferida", {
+      cooldownMs: ONCE,
+      ...(spend ? { resourceCost: 1, resourceSpend: { max: 5 } } : {}),
+      effects: [{ type: "estendeDots", ms: 1000, kind: "veneno" }],
+    });
+  const go = (skills: SkillDef[], points = 0) =>
+    run([combo(fighterOf("assassino", skills), points)], [foe()], {
+      maxSeconds: 40,
+    });
+  // O DoT sai no 0 s e a skill que estica no 1 s; só o DoT causa dano de skill.
+  const flow = (skills: SkillDef[], points = 0) =>
+    skillDamage(go(skills, points));
+  const base = flow([venom(20000)]);
+  near(
+    flow([venom(20000), stretch(false)]) / base,
+    21 / 20,
+    0.008,
+    "+1 s em 20 s",
+  );
+  near(
+    flow([venom(20000), stretch(true)], 3) / base,
+    23 / 20,
+    0.008,
+    "+1 s por ponto gasto",
+  );
+  near(
+    flow([bleeding(20000), stretch(false)]) / flow([bleeding(20000)]),
+    1,
+    1e-9,
+    "o sangramento não é veneno",
+  );
+});
+
+test("efeito: copiar os venenos do alvo nos outros inimigos, com o tempo que falta e dentro do teto", () => {
+  const cloud = (cooldownMs: number) =>
+    skill("contagio", {
+      cooldownMs,
+      effects: [{ type: "copiaDots", kind: "veneno" }],
+    });
+  const pack = [minion(), minion(), minion()];
+  const go = (skills: SkillDef[]) =>
+    run([fighterOf("assassino", skills)], pack, { maxSeconds: 30 });
+  const on = (r: Run, s: string, i: number) => eventSum(r, s, 0, FOE_BASE + i);
+  const none = go([venom(20000), bleeding(20000)]);
+  assert.ok(on(none, "veneno", 0) > 0);
+  assert.equal(on(none, "veneno", 1), 0);
+  // O veneno sai no 0 s e a cópia no 2 s: 18 dos 20 s nos outros dois.
+  const once = go([venom(20000), bleeding(20000), cloud(ONCE)]);
+  near(
+    on(once, "veneno", 1) / on(once, "veneno", 0),
+    18 / 20,
+    0.02,
+    "o tempo que falta",
+  );
+  near(
+    on(once, "veneno", 2) / on(once, "veneno", 1),
+    1,
+    1e-9,
+    "em todos os outros",
+  );
+  assert.equal(on(once, "sangria", 1), 0, "só o tipo pedido");
+  // De novo e de novo: no teto de camadas, a cópia não soma nem renova.
+  const often = go([venom(20000), bleeding(20000), cloud(3000)]);
+  near(
+    on(often, "veneno", 1) / on(once, "veneno", 1),
+    1,
+    1e-9,
+    "não passa do teto",
+  );
+});
+
+test("gancho: o acerto por golpe vale uma vez por golpe também no modo esperado", () => {
+  const flurry = (perHit: boolean | null) => {
+    const hook: Hook = {
+      on: "acerto",
+      chance: 1,
+      ...(perHit ? { perHit: true } : {}),
+      effects: [
+        {
+          type: "dot",
+          element: "fisico",
+          coefPerSec: 0.08,
+          durationMs: 20000,
+          poison: true,
+          stacks: 5,
+        },
+      ],
+    };
+    return skill("sequencia", {
+      cooldownMs: ONCE,
+      effects: [
+        { type: "dano", hits: 4, parts: [{ element: "fisico", coef: 1 }] },
+      ],
+      ...(perHit === null ? {} : { hooks: [hook] }),
+    });
+  };
+  // O que o gancho soma ao dano da skill (a conta exata, sem o arredondamento dos eventos).
+  const total = (perHit: boolean | null) =>
+    skillDamage(
+      run([fighterOf("assassino", [flurry(perHit)])], [foe()], {
+        maxSeconds: 10,
+      }),
+    );
+  const flow = (perHit: boolean) => total(perHit) - total(null);
+  assert.ok(flow(false) > 0);
+  near(flow(true) / flow(false), 4, 1e-6, "quatro golpes, quatro venenos");
+});
+
+test("gancho: cada crítico da skill dá o recurso (no modo esperado, pela chance)", () => {
+  const onCrit: Hook = { on: "critico", resource: 1 };
+  const dance = (hook: boolean) =>
+    skill("danca", {
+      cooldownMs: ONCE,
+      effects: [
+        {
+          type: "dano",
+          hits: 8,
+          critFlat: 0.2,
+          parts: [{ element: "fisico", coef: 0.5 }],
+        },
+      ],
+      ...(hook ? { hooks: [onCrit] } : {}),
+    });
+  const gained = (hook: boolean) =>
+    hero(
+      run([combo(fighterOf("assassino", [dance(hook)]), 0, [], 100)], [foe()], {
+        maxSeconds: 5,
+      }),
+    ).resource!.gained;
+  assert.equal(gained(false), 0);
+  const f = fighterOf("assassino");
+  const mon = B.monsterStats("chefe", L);
+  const crit = B.critChance(f.stats.critRating, mon.critRes, 0.2);
+  const lands = 1 - B.heroMissChance(f.stats.hit, mon.flee, false);
+  near(gained(true), 8 * crit * lands, 1e-6, "8 golpes × crítico × acerto");
+});
+
+test("gancho: a skill que mata o alvo zera a própria recarga e devolve o recurso gasto", () => {
+  const onKill: Hook = { on: "abate", reset: true, refund: true };
+  const base = hero(
+    run([fighterOf("assassino")], [minion()], { maxSeconds: 10 }),
+  );
+  const blow = base.autoDamage / base.autos;
+  const kill = (hook: boolean) =>
+    skill("emboscada", {
+      cooldownMs: 20000,
+      resourceDump: { above: 0, perPoint: 0.2 },
+      effects: [{ type: "dano", parts: [{ element: "fisico", coef: 3 }] }],
+      ...(hook ? { hooks: [onKill] } : {}),
+    });
+  // Dois lacaios que o golpe básico não mata e a skill mata; o terceiro aguenta.
+  const pack = [minion({ hp: blow * 4 }), minion({ hp: blow * 4 }), minion()];
+  const go = (hook: boolean) =>
+    hero(
+      run([combo(fighterOf("assassino", [kill(hook)]), 5)], pack, {
+        maxSeconds: 4,
+      }),
+    );
+  assert.equal(go(false).casts.emboscada, 1);
+  const r = go(true);
+  assert.equal(r.casts.emboscada, 3, "a recarga volta a cada morte");
+  near(r.resource!.spent, 5, 1e-9, "só o gasto do golpe que não matou fica");
+  assert.equal(r.resource!.end, 0);
+});
+
+test("gancho: o bônus no alvo Vulnerável só vale na janela da quebra", () => {
+  const onOpen: Hook = { on: "bonus", when: "vulneravel", value: 0.5 };
+  const strike = (bonus: boolean) =>
+    skill("ponto-vital", {
+      cooldownMs: 2000,
+      ...(bonus ? { hooks: [onOpen] } : {}),
+    });
+  const go = (bonus: boolean, posture: boolean) =>
+    eventSum(
+      run(
+        [fighterOf("assassino", [strike(bonus)]), breakerOf(1000)],
+        [posture ? brittle() : foe()],
+        { maxSeconds: 30 },
+      ),
+      "ponto-vital",
+    );
+  near(go(true, false) / go(false, false), 1, 1e-9, "sem janela, nada");
+  between(
+    go(true, true) / go(false, true),
+    1.3,
+    1.5 + 1e-9,
+    "+50% enquanto o chefe está Vulnerável",
+  );
+});
+
+test("talento: Primeiro Sangue — o primeiro golpe do herói em cada inimigo é crítico", () => {
+  const f = fighterOf("assassino");
+  const crit = (archetype: EnemyInput["archetype"]) =>
+    (B.cfg.crit.multiplier + f.stats.critMultBonus) / meanHit(f, 0, archetype);
+  const plain = hero(run([f]));
+  const first = hero(run([withTalents(f, { firstBlood: true })]));
+  near(
+    (first.autoDamage - plain.autoDamage) / (plain.autoDamage / plain.autos),
+    crit("chefe") - 1,
+    1e-6,
+    "um golpe básico vira crítico, e só um",
+  );
+  // A skill em área, de dois golpes: o golpe básico já tocou o primeiro lacaio; em cada um dos
+  // outros dois, o primeiro golpe é crítico e o segundo não.
+  const sweep = skill("varrer", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "dano",
+        targets: "area",
+        hits: 2,
+        parts: [{ element: "fisico", coef: 1 }],
+      },
+    ],
+  });
+  const area = (talents: Talents) =>
+    skillDamage(
+      run(
+        [withTalents(fighterOf("assassino", [sweep]), talents)],
+        [minion(), minion(), minion()],
+        { maxSeconds: 5 },
+      ),
+    );
+  near(
+    area({ firstBlood: true }) / area({}),
+    (2 + 2 * (crit("lacaio") + 1)) / 6,
+    1e-6,
+    "um crítico por inimigo novo",
+  );
+});
+
+test("talento: Sangue Frio — a skill que gasta o recurso e sai com ele alto tem mais crítico", () => {
+  const f = fighterOf("assassino");
+  const cold = { spendCrit: { min: 5, value: 0.25 } };
+  const want = meanHit(f, 0.25) / meanHit(f);
+  const go = (s: SkillDef, n: number, talents: Talents) =>
+    skillDamage(
+      run(
+        [withTalents(combo(fighterOf("assassino", [s]), n), talents)],
+        [foe()],
+        { maxSeconds: 5 },
+      ),
+    );
+  const dump = skill("emboscada", {
+    cooldownMs: ONCE,
+    resourceDump: { above: 0, perPoint: 0.2 },
+  });
+  near(go(dump, 5, cold) / go(dump, 5, {}), want, 1e-9, "tudo, com 5");
+  near(go(dump, 4, cold) / go(dump, 4, {}), 1, 1e-9, "com 4, nada");
+  const spend = skill("estripar", {
+    cooldownMs: ONCE,
+    resourceCost: 1,
+    resourceSpend: { max: 5 },
+  });
+  near(go(spend, 5, cold) / go(spend, 5, {}), want, 1e-9, "gasto variável");
+  const plain = skill("golpe", { cooldownMs: ONCE });
+  near(go(plain, 5, cold) / go(plain, 5, {}), 1, 1e-9, "a que não gasta");
+});
+
+test("talento: Pelas Costas e Sozinho no Escuro — o inimigo que não mira o herói, e o que mira", () => {
+  const dmg = (
+    talents: Talents,
+    tank: boolean,
+    more: Partial<FighterInput> = {},
+  ) =>
+    hero(
+      run([
+        withTalents(
+          { ...fighterOf("assassino", [skill("golpe")]), ...more },
+          talents,
+        ),
+        ...(tank ? [loud(fighterOf("guerreiro"))] : []),
+      ]),
+    ).damage;
+  near(
+    dmg({ vsUnaware: 0.1 }, true) / dmg({}, true),
+    1.1,
+    1e-9,
+    "com o tanque segurando",
+  );
+  near(
+    dmg({ vsUnaware: 0.1 }, false) / dmg({}, false),
+    1,
+    1e-9,
+    "sozinho, o inimigo mira nele",
+  );
+  near(dmg({ vsAware: 0.15 }, false) / dmg({}, false), 1.15, 1e-9, "sozinho");
+  near(dmg({ vsAware: 0.15 }, true) / dmg({}, true), 1, 1e-9, "com o tanque");
+  // No balde dos aumentos: soma com os outros, não multiplica.
+  near(
+    dmg({ vsUnaware: 0.1 }, true, { damageBonus: 0.2 }) / dmg({}, true),
+    1.3,
+    1e-9,
+    "+10% e +20% dão +30%",
+  );
+  // Negativo é preço.
+  near(dmg({ vsUnaware: -0.05 }, true) / dmg({}, true), 0.95, 1e-9, "o preço");
+});
+
+test("talento: Oportunista — mais dano no alvo atordoado ou Vulnerável", () => {
+  const opp = { vsHelpless: 0.2 };
+  const open = (talents: Talents, posture: boolean) =>
+    hero(
+      run(
+        [
+          withTalents(fighterOf("assassino", [skill("golpe")]), talents),
+          breakerOf(1000),
+        ],
+        [posture ? brittle() : foe()],
+        { maxSeconds: 30 },
+      ),
+    ).damage;
+  near(open(opp, false) / open({}, false), 1, 1e-9, "de pé, nada");
+  between(
+    open(opp, true) / open({}, true),
+    1.1,
+    1.2 + 1e-9,
+    "na janela da quebra",
+  );
+  // O lacaio que passa a luta atordoado (o primeiro golpe básico sai antes do atordoamento).
+  const daze = skill("rasteira", {
+    cooldownMs: 2000,
+    effects: [{ type: "atordoar", durationMs: 3000 }],
+  });
+  const dazed = (talents: Talents) =>
+    hero(
+      run([withTalents(fighterOf("assassino", [daze]), talents)], [minion()], {
+        maxSeconds: 30,
+      }),
+    ).autoDamage;
+  between(dazed(opp) / dazed({}), 1.18, 1.2 + 1e-9, "atordoado");
+});
+
+test("talento: Hora Certa — a quebra da Postura enche o recurso e devolve as skills que o gastam", () => {
+  const amb = skill("emboscada", {
+    cooldownMs: ONCE,
+    resourceDump: { above: 0, perPoint: 0.2 },
+  });
+  const long = skill("longa", { cooldownMs: ONCE });
+  const go = (talents: Talents) =>
+    run(
+      [
+        withTalents(combo(fighterOf("assassino", [amb, long]), 0), talents),
+        breakerOf(10000),
+      ],
+      [brittle()],
+      { maxSeconds: 24 },
+    );
+  const base = go({});
+  assert.equal(hero(base).casts.emboscada, 1);
+  assert.equal(hero(base).resource!.gained, 0);
+  const r = go({ breakFinish: true });
+  assert.ok(r.breaks! >= 2);
+  assert.equal(
+    hero(r).casts.emboscada,
+    1 + r.breaks!,
+    "uma por quebra, além da primeira",
+  );
+  near(hero(r).resource!.gained, 5 * r.breaks!, 1e-9, "cheio a cada quebra");
+  assert.equal(hero(r).casts.longa, 1, "a que não gasta o recurso, não");
+});
+
+test("talento: o nó de duração estica o dano contínuo que o herói põe", () => {
+  const go = (talents: Talents) =>
+    eventSum(
+      run(
+        [withTalents(fighterOf("assassino", [venom(10000)]), talents)],
+        [foe()],
+        { maxSeconds: 30 },
+      ),
+      "veneno",
+    );
+  near(go({ dotTime: 0.2 }) / go({}), 1.2, 0.015, "12 s em vez de 10");
+});
+
+test("talento: Lâminas Banhadas — o golpe básico deixa um veneno fraco que acumula até o teto", () => {
+  const f = fighterOf("assassino");
+  const fast = { ...f, stats: { ...f.stats, attacksPerSecond: 2 } };
+  const coat = (max: number, more: Talents = {}): Talents => ({
+    hitPoison: { coefPerSec: 0.08, seconds: 4, max },
+    ...more,
+  });
+  const go = (x: FighterInput, talents: Talents) =>
+    run([withTalents(x, talents)]);
+  // O que o veneno soma ao dano de golpe básico (a conta exata, sem o arredondamento dos eventos).
+  const flow = (r: Run, x: FighterInput = fast) =>
+    hero(r).autoDamage - hero(go(x, {})).autoDamage;
+  assert.equal(bySource(go(fast, {}), "laminas-banhadas", true), 0);
+  const one = go(fast, coat(1));
+  assert.ok(flow(one) > 0);
+  near(
+    bySource(one, "laminas-banhadas", true) / flow(one),
+    1,
+    0.02,
+    "a tela mostra com a fonte dele",
+  );
+  assert.deepEqual(flowKinds(one, "laminas-banhadas"), ["veneno"]);
+  near(skillDamage(one), 0, 1e-6, "é dano de golpe básico");
+  // 2 golpes por segundo e 4 s de veneno: o teto de 5 enche em 2 s e fica.
+  between(flow(go(fast, coat(5))) / flow(one), 4.8, 5, "cinco camadas");
+  // O teto maior só rende até onde os golpes chegam: 8 camadas vivas de 10.
+  between(
+    flow(go(fast, coat(5, { hitPoisonMax: 10 }))) / flow(one),
+    7.5,
+    8,
+    "oito camadas",
+  );
+  // O nó de duração e o bônus de veneno entram.
+  between(
+    flow(go(fast, coat(10, { dotTime: 0.25 }))) / flow(one),
+    9.5,
+    10,
+    "5 s de veneno: dez camadas",
+  );
+  const more = { ...fast, poisonBonus: 0.5 };
+  const none = { ...fast, poisonBonus: 0 };
+  near(
+    flow(go(more, coat(1)), more) / flow(go(none, coat(1)), none),
+    1.5,
+    1e-9,
+    "+50% de veneno",
+  );
+});
+
+test("talento: Dose Letal — cada veneno do herói no alvo, até o teto, faz os venenos dele causarem mais", () => {
+  const go = (stacks: number, talents: Talents) =>
+    run([
+      withTalents(
+        fighterOf("assassino", [
+          bleeding(600000),
+          venom(600000, { stacks }, { cooldownMs: 1000 }),
+        ]),
+        talents,
+      ),
+    ]);
+  const dose = { poisonMass: { per: 0.06, max: 5 } };
+  const gain = (stacks: number) =>
+    eventSum(go(stacks, dose), "veneno") / eventSum(go(stacks, {}), "veneno");
+  // A soma dos eventos vem arredondada por segundo: a folga é dela.
+  near(gain(1), 1.06, 0.005, "um veneno: +6%");
+  // O sangramento sai no 0 s e uma camada de veneno por segundo: cinco a partir do 5º.
+  between(gain(5), 1.28, 1.3, "+30% com as cinco");
+  between(gain(8), 1.28, 1.3, "acima do teto, o mesmo");
+  near(
+    eventSum(go(5, dose), "sangria") / eventSum(go(5, {}), "sangria"),
+    1,
+    1e-9,
+    "o sangramento não é veneno",
+  );
+});
+
+test("talento: Veneno no Sangue — metade dos venenos do inimigo morto pula para outro, com a duração inteira", () => {
+  // Só o dano contínuo conta: quem mata é o veneno.
+  const only = { noDirect: true };
+  const v = (id: string): SkillDef =>
+    skill(id, {
+      cooldownMs: ONCE,
+      effects: [
+        {
+          type: "dot",
+          element: "fisico",
+          coefPerSec: 0.3,
+          durationMs: 30000,
+          poison: true,
+        },
+      ],
+    });
+  const tick =
+    eventSum(
+      run(
+        [withTalents(fighterOf("assassino", [v("veneno-a")]), only)],
+        [minion()],
+        { maxSeconds: 10 },
+      ),
+      "veneno-a",
+    ) / 10;
+  // Os três venenos e o sangramento saem até o 3º segundo; o lacaio morre depois disso.
+  const kit = [v("veneno-a"), v("veneno-b"), v("veneno-c"), bleeding(30000)];
+  const pack = [minion({ hp: tick * 12 }), minion()];
+  const go = (talents: Talents) =>
+    run([withTalents(fighterOf("assassino", kit), talents)], pack, {
+      maxSeconds: 45,
+    });
+  const on = (r: Run, s: string) => eventSum(r, s, 0, FOE_BASE + 1);
+  const none = go(only);
+  assert.equal(none.kills.length, 1);
+  for (const s of ["veneno-a", "veneno-b", "veneno-c", "sangria"])
+    assert.equal(on(none, s), 0);
+  const r = go({ ...only, poisonJump: 0.5 });
+  near(on(r, "veneno-a") / (tick * 30), 1, 0.05, "o primeiro pula, inteiro");
+  assert.equal(on(r, "veneno-b"), 0, "metade fica");
+  near(on(r, "veneno-c") / (tick * 30), 1, 0.05, "de três, pulam dois");
+  assert.equal(on(r, "sangria"), 0, "o sangramento não pula");
+});
+
+test("talento: Toxina Debilitante — o inimigo bate mais fraco por veneno do herói nele, até o teto", () => {
+  const go = (stacks: number, talents: Talents) =>
+    run(
+      [
+        withTalents(
+          calm(
+            fighterOf("assassino", [
+              venom(600000, { stacks }, { cooldownMs: 1000 }),
+            ]),
+          ),
+          talents,
+        ),
+      ],
+      [foe({ autoRaw: 30 })],
+      { maxSeconds: 30 },
+    );
+  const weak = { poisonWeaken: { per: 0.02, max: 3 } };
+  const cut = (stacks: number) =>
+    hero(go(stacks, weak)).taken / hero(go(stacks, {})).taken;
+  // O primeiro golpe do chefe sai antes do veneno.
+  between(cut(1), 0.98, 0.982, "um veneno: −2%");
+  // As três camadas entram no 3º segundo; dali em diante, −6%, e não passa disso.
+  between(cut(3), 0.94, 0.946, "três venenos: −6%");
+  between(cut(6), 0.94, 0.946, "acima do teto, o mesmo");
+  assert.ok(statusOn(go(3, weak), "x", 0, "toxina-debilitante") >= 28);
+  assert.equal(statusOn(go(3, {}), "x", 0, "toxina-debilitante"), 0);
+});
+
+test("talento: Praga — de tempos em tempos os venenos do alvo causam de uma vez alguns segundos deles", () => {
+  const stack = venom(600000, { stacks: 2 }, { cooldownMs: 1000 });
+  const go = (talents: Talents) =>
+    run([withTalents(fighterOf("assassino", [stack]), talents)]);
+  assert.equal(eventSum(go({}), "praga"), 0);
+  const r = go({ poisonBurst: { every: 8, seconds: 3 } });
+  // Duas camadas do 1º segundo em diante: 119 camadas-segundo em 60 s. A Praga estoura no primeiro
+  // veneno (uma camada) e a cada 8 s (duas): 3 s do que há no alvo de cada vez.
+  near(
+    eventSum(r, "praga") / eventSum(r, "veneno"),
+    ((1 + 7 * 2) * 3) / 119,
+    0.01,
+    "8 estouros de 3 s",
+  );
+  assert.deepEqual(flowKinds(r, "praga"), ["veneno"]);
+  // Sem veneno no alvo, não há o que estourar.
+  assert.equal(
+    eventSum(
+      run([
+        withTalents(fighterOf("assassino", [bleeding(600000)]), {
+          poisonBurst: { every: 8, seconds: 3 },
+        }),
+      ]),
+      "praga",
+    ),
+    0,
+  );
+});
+
+test("talento: o preço do Mestre dos Venenos corta o dano direto e deixa o contínuo", () => {
+  const price = { directCut: 0.4 };
+  const go = (s: SkillDef, talents: Talents) =>
+    hero(run([withTalents(fighterOf("assassino", [s]), talents)]));
+  const blow = skill("lamina", { cooldownMs: 6000 });
+  near(
+    skillDamage_(go(blow, price)) / skillDamage_(go(blow, {})),
+    0.6,
+    1e-9,
+    "o golpe da skill",
+  );
+  near(
+    go(blow, price).autoDamage / go(blow, {}).autoDamage,
+    0.6,
+    1e-9,
+    "o golpe básico",
+  );
+  const flow = venom(6000, {}, { cooldownMs: 6000 });
+  near(
+    skillDamage_(go(flow, price)) / skillDamage_(go(flow, {})),
+    1,
+    1e-9,
+    "o veneno",
+  );
+});
+
+test("talento: Sangue por Sangue — cada esquiva cura parte da vida máxima", () => {
+  const f = calm(fighterOf("assassino"));
+  const go = (talents: Talents) =>
+    run([withTalents(f, talents)], [foe({ autoRaw: 60 })], {
+      maxSeconds: 30,
+      carry: [startAt(f, 0.3)],
+    });
+  assert.equal(healSum(go({}), "sangue-por-sangue"), 0);
+  const r = go({ dodgeHeal: 0.02 });
+  assert.ok(hero(r).alive);
+  assert.ok(hero(r).dodges >= 5, `${hero(r).dodges} esquivas`);
+  near(
+    healSum(r, "sangue-por-sangue") / (hero(r).dodges * 0.02 * f.stats.hp),
+    1,
+    0.01,
+    "2% da vida por esquiva",
+  );
+});
+
+test("talento: Mil Cortes — cada esquiva adianta a recarga da skill, e só dela", () => {
+  const dance = skill("danca", { cooldownMs: 30000 });
+  const go = (talents: Talents) =>
+    hero(
+      run(
+        [withTalents(calm(fighterOf("assassino", [dance])), talents)],
+        [foe({ autoRaw: 30, attacksPerSecond: 2 })],
+      ),
+    );
+  const base = go({});
+  const r = go({ dodgeCooldown: { skill: "danca", seconds: 1 } });
+  assert.ok(r.dodges >= 10, `${r.dodges} esquivas`);
+  assert.ok(
+    r.casts.danca! > base.casts.danca!,
+    `${r.casts.danca} contra ${base.casts.danca}`,
+  );
+  const other = go({ dodgeCooldown: { skill: "outra", seconds: 1 } });
+  assert.equal(other.casts.danca, base.casts.danca);
+});
+
+test("talento: Distração — quando o tanque cai, quem tem o nó segura os inimigos dele por um tempo", () => {
+  const stand = { standIn: { seconds: 6, dodge: 0.3 } };
+  const tank = calm(loud(fighterOf("guerreiro", [], "martelo")));
+  // Sem o nó, o chefe vai em quem chama mais atenção depois do tanque.
+  const next = calm(loud(fighterOf("cacador"), 1000));
+  const go = (talents: Talents) =>
+    run(
+      [withTalents(calm(fighterOf("assassino")), talents), tank, next],
+      [foe({ autoRaw: 200 })],
+      {
+        maxSeconds: 20,
+        carry: [undefined, startAt(tank, 0.02), undefined],
+      },
+    );
+  const base = go({});
+  assert.equal(hero(base, 1).alive, false, "o tanque cai");
+  assert.equal(hero(base, 0).taken, 0);
+  assert.equal(statusOn(base, "h", 0, "distracao"), 0);
+  const r = go(stand);
+  assert.ok(hero(r, 0).taken > 0, "com o nó, o chefe vira para ele");
+  between(statusOn(r, "h", 0, "distracao"), 5, 7, "6 s de esquiva a mais");
+  assert.ok(hero(r, 2).taken > 0, "e depois segue quem chama mais atenção");
+  // Quem cai não é tanque: nada acontece.
+  const frail = calm(loud(fighterOf("cacador")));
+  const other = run(
+    [withTalents(calm(fighterOf("assassino")), stand), frail],
+    [foe({ autoRaw: 200 })],
+    { maxSeconds: 20, carry: [undefined, startAt(frail, 0.02)] },
+  );
+  assert.equal(hero(other, 1).alive, false);
+  assert.equal(statusOn(other, "h", 0, "distracao"), 0);
+});
+
+test("IA: a skill que espera o alvo abaixo de uma fração da vida só sai ali", () => {
+  const base = hero(
+    run([fighterOf("assassino")], [minion()], { maxSeconds: 10 }),
+  );
+  const blow = base.autoDamage / base.autos;
+  const finish = (pct: number) =>
+    skill("executar", {
+      cooldownMs: 2000,
+      condition: { kind: "alvoAbaixo", pct },
+      effects: [{ type: "dano", parts: [{ element: "fisico", coef: 0.01 }] }],
+    });
+  // O segundo em que a skill sai pela primeira vez contra um lacaio de 40 golpes básicos.
+  const first = (pct: number) =>
+    run([fighterOf("assassino", [finish(pct)])], [minion({ hp: blow * 40 })], {
+      maxSeconds: 60,
+    }).frames!.findIndex((x) =>
+      x.e.some((e) => e.k === "lanca" && e.s === "executar"),
+    );
+  // Abaixo de 75% são 10 golpes; abaixo de 25%, 30: três vezes mais tarde.
+  assert.ok(first(0.75) > 0, "a skill sai");
+  between(first(0.25) / first(0.75), 2.6, 3.4, "espera a vida do alvo cair");
+  // Contra o alvo de vida cheia, nunca sai.
+  assert.equal(
+    hero(run([fighterOf("assassino", [finish(0.25)])], [foe()])).casts.executar,
+    undefined,
+  );
+});

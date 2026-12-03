@@ -192,7 +192,7 @@ export function BuildPanel(props: {
     void cmd.run("rpg.skill.slots", { slots: next });
   };
   const aiOf = (r: BuildSkillRow): Condition[] =>
-    props.hero.skills.ai[r.content.id] ?? r.content.ai;
+    props.hero.skills.ai[r.content.id] ?? r.ai;
   /** O plano marca com as skills dos slots: quantos pontos ele gastaria agora. */
   const planPoints = (plan: BuildPlan) =>
     stagePlan(props.hero, draft(), plan).bought.reduce(
@@ -607,9 +607,9 @@ function Detail(props: {
 
       <Show when={props.row.learned}>
         <AiSection
-          ai={props.hero.skills.ai[s().id] ?? s().ai}
+          ai={props.hero.skills.ai[s().id] ?? props.row.ai}
           custom={!!props.hero.skills.ai[s().id]}
-          fallback={s().ai}
+          fallback={props.row.ai}
           locked={props.locked}
           resource={classResource(props.hero.cls)}
           onSave={props.onSaveAi}

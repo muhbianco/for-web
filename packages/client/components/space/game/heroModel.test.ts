@@ -308,3 +308,45 @@ test("build nova: a build recomendada do paladino de escudo sai das skills dos s
     "egide-de-regiao",
   );
 });
+
+test("build nova: a ficha mostra a IA que a build compila, não a de base da skill", () => {
+  const h = newBuildHero(at("assassino", 300, 150))!;
+  const emboscada = (skills: typeof h.skills) =>
+    buildRows(h, skills).find((r) => r.content.id === "emboscada")!;
+  // No tier 3, com a Emboscada no rank 8: as duas bifurcações já podem ser escolhidas.
+  const learned = {
+    ...h.skills,
+    tier: 3 as const,
+    ranks: { ...h.skills.ranks, emboscada: 8 },
+  };
+  const combo5 = { kind: "recurso", min: 5 };
+  assert.deepEqual(emboscada(learned).ai, [combo5]);
+  // Garrote (bifurcação I, opção B): sai sempre que está pronta.
+  const garrote = { ...learned, forks: { emboscada: ["b" as const, null] } };
+  assert.deepEqual(emboscada(garrote).ai, [{ kind: "sempre" }]);
+  // Sentença de Morte (a especialização final do Carrasco): também no alvo quase morto.
+  const sentenca = {
+    ...learned,
+    tree: {
+      carrasco: {
+        f: [0, 0, 0, 0],
+        n: [false, false, false, false],
+        s: false,
+        final: true,
+      },
+    },
+  };
+  assert.deepEqual(emboscada(sentenca).ai, [
+    combo5,
+    { kind: "alvoAbaixo", pct: 0.25 },
+  ]);
+  // A regra que o jogador escreveu é a que a luta recebe; a padrão (a que o editor restaura) segue
+  // sendo a da build.
+  const custom = {
+    ...garrote,
+    ai: { emboscada: [{ kind: "soEmChefe" as const }] },
+  };
+  const row = emboscada(custom);
+  assert.deepEqual(row.ai, [{ kind: "sempre" }]);
+  assert.deepEqual(row.numbers.def.condition, [{ kind: "soEmChefe" }]);
+});

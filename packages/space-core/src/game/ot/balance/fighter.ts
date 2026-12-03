@@ -108,6 +108,10 @@ function withTracks(d: HeroStats, patch: Patch | null): HeroStats {
       : {}),
     ...(m.mp !== 1 ? { mp: Math.round(d.mp * m.mp) } : {}),
     ...(m.matk !== 1 ? { matk: d.matk * m.matk } : {}),
+    ...(m.flee !== 1 ? { flee: d.flee * m.flee } : {}),
+    ...(patch.critMultBonus !== 0
+      ? { critMultBonus: d.critMultBonus + patch.critMultBonus }
+      : {}),
   };
 }
 
@@ -248,7 +252,11 @@ export function heroFighter(
     hotBonus: (c.trait.hotBonus ?? 0) + (patch?.hotBonus ?? 0),
     ...(patch && patch.dotBonus > 0 ? { dotBonus: patch.dotBonus } : {}),
     ...(patch && patch.leechBonus > 0 ? { leechBonus: patch.leechBonus } : {}),
-    poisonBonus: c.trait.poisonBonus ?? 0,
+    poisonBonus: (c.trait.poisonBonus ?? 0) + (patch?.poisonBonus ?? 0),
+    ...(patch && patch.critBonus !== 0 ? { critBonus: patch.critBonus } : {}),
+    ...(patch && patch.dodgeBonus !== 0
+      ? { dodgeBonus: patch.dodgeBonus }
+      : {}),
     // O auto-ataque mágico é da arma (cajado e cetro, 60%). Desde a D76 o traço do mago não é mais
     // um número de auto-ataque: é o Véu de Mana.
     magicAutoAttack: fam.magicAutoAttack ?? 0.6,

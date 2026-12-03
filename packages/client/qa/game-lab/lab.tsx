@@ -56,6 +56,7 @@ import {
   mage45,
   mage45Perks,
   newUid,
+  seeded,
   stateOf,
   stuffBag,
   planHero,
@@ -195,6 +196,29 @@ const partyDruid = () =>
     { id: "u-caio", name: "Caio", cls: "mago", level: 43 },
   ]);
 
+const partyAssassin = () =>
+  lobbyOf("masmorra-40", [
+    { id: "u-ana", name: "Ana", cls: "assassino", level: 45 },
+    { id: "u-bia", name: "Bia", cls: "guerreiro", level: 44 },
+    { id: "u-caio", name: "Caio", cls: "padre", level: 43 },
+    { id: "u-duda", name: "Duda", cls: "druida", level: 44 },
+  ]);
+/** O Duelista de espada e escudo: a referência do assassino não traz mão secundária. */
+const duelist = (level: number, job: number) => {
+  const h = planHero("assassino", level, job, "duelista-solo");
+  const shield = {
+    ...generateItem(
+      { slot: "secundaria", offhand: "escudo" },
+      level,
+      "raro",
+      seeded(9),
+    ),
+    uid: newUid(),
+    refine: 4,
+  };
+  return { ...h, equipment: { ...h.equipment, secundaria: shield } };
+};
+
 /** D75: eu de arco (a aljava no HUD) e outra caçadora no grupo (as flechas no cartão dela). */
 const partyHunter = (extra: Parameters<typeof lobbyOf>[2] = {}) =>
   lobbyOf(
@@ -325,6 +349,26 @@ const SCENARIOS: Scenario[] = [
     screen: "hero",
     build: () =>
       world(stateOf(planHero("druida", 300, 150, "guardiao-de-regiao"))),
+  },
+  {
+    id: "ficha-assassino",
+    label: "Ficha (assassino 120: Envenenador, 30 pontos livres)",
+    screen: "hero",
+    // Fase 3, peça 11: o Combo, as oito skills e as três trilhas.
+    build: () =>
+      world(stateOf(planHero("assassino", 120, 90, "envenenador", 30))),
+  },
+  {
+    id: "ficha-carrasco",
+    label: "Ficha (assassino 300 de katar: Carrasco cheio)",
+    screen: "hero",
+    build: () => world(stateOf(planHero("assassino", 300, 150, "carrasco"))),
+  },
+  {
+    id: "ficha-duelista",
+    label: "Ficha (assassino 300 de espada e escudo: Duelista solo cheio)",
+    screen: "hero",
+    build: () => world(stateOf(duelist(300, 150))),
   },
   {
     id: "mercador",
@@ -680,6 +724,26 @@ const SCENARIOS: Scenario[] = [
     build: () =>
       world(stateOf(planHero("druida", 45, 40, "bosque")), {
         lobbies: { x: partyDruid() },
+      }),
+    run: { dungeon: "masmorra-40", seek: 12 },
+  },
+  {
+    id: "corrida-assassino",
+    label: "Corrida de assassino (build nova, Combo)",
+    screen: "run",
+    build: () =>
+      world(stateOf(planHero("assassino", 45, 40, "carrasco")), {
+        lobbies: { x: partyAssassin() },
+      }),
+    run: { dungeon: "masmorra-40", seek: 12 },
+  },
+  {
+    id: "corrida-envenenador",
+    label: "Corrida de assassino (Envenenador: os venenos que acumulam)",
+    screen: "run",
+    build: () =>
+      world(stateOf(planHero("assassino", 45, 50, "envenenador")), {
+        lobbies: { x: partyAssassin() },
       }),
     run: { dungeon: "masmorra-40", seek: 12 },
   },

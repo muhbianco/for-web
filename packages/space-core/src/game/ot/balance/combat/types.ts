@@ -167,6 +167,11 @@ export type Effect =
       leech?: number;
       /** No DoT de um alvo só: pega também em mais N inimigos vivos (Espinheiro). */
       spread?: number;
+      /**
+       * Na skill de gasto variável (`resourceSpend`): o DoT vale por ponto gasto, como o golpe
+       * (Estripar). Sem o campo, o DoT não lê os pontos (o Fogo Sagrado do Julgamento).
+       */
+      perSpend?: boolean;
     }
   | {
       type: "cura";
@@ -401,7 +406,17 @@ export type Effect =
       above: number;
       coefMatk: number;
       durationMs: number;
-    };
+    }
+  /**
+   * Estica em `ms` o tempo que falta dos DoTs do herói no alvo (só os do tipo `kind`, quando vem).
+   * Na skill de gasto variável vale por ponto gasto (Envenenar a Ferida).
+   */
+  | { type: "estendeDots"; ms: number; kind?: DotKind }
+  /**
+   * Copia nos outros inimigos vivos os DoTs do herói que estão no alvo (só os do tipo `kind`, quando
+   * vem), com o tempo que falta e dentro do teto de camadas de cada um (Contágio).
+   */
+  | { type: "copiaDots"; kind?: DotKind };
 
 /** As condições da IA (spec §5): o herói só usa a skill quando a condição vale. */
 export type Condition =
@@ -426,6 +441,8 @@ export type Condition =
   | { kind: "sendoAlvo" }
   /** Tenho `min` ou mais do recurso de classe (Fase 3 do rework). Sem recurso, nunca vale. */
   | { kind: "recurso"; min: number }
+  /** O alvo do herói está abaixo de `pct` da vida (o golpe que executa). */
+  | { kind: "alvoAbaixo"; pct: number }
   /**
    * A Colheita desta skill tem `min` ou mais efeitos para colher: os DoTs do herói e as curas
    * contínuas dele em quem aproveita a cura, com pelo menos metade do tempo pela frente (ela não
@@ -442,7 +459,17 @@ export type SkillHook =
    * Ao acertar (cada golpe), chance de disparar os efeitos (Seta Dupla, Julgamento, Clarão). Com
    * `spread`, os efeitos caem em outro inimigo vivo (Espinheiro, Flecha Perfurante).
    */
-  | { on: "acerto"; chance: number; effects: Effect[]; spread?: boolean }
+  | {
+      on: "acerto";
+      chance: number;
+      effects: Effect[];
+      spread?: boolean;
+      /**
+       * Na skill de vários golpes o gancho vale por golpe também no modo esperado, em que uma volta
+       * do laço vale todos (Fio Envenenado). Sem o campo, uma vez por volta, como sempre foi.
+       */
+      perHit?: boolean;
+    }
   /** Ao bloquear, chance de zerar a recarga desta skill (Revide). */
   | { on: "bloqueio"; chance: number; resetCooldown: true }
   /** Ao esquivar, chance de contra-atacar (Contra-Ataque). */
@@ -459,7 +486,9 @@ export type SkillHook =
         /** O alvo (ou o aliado curado) abaixo de `pct` da vida (Executar: 30%). */
         | "alvoAbaixo"
         /** O alvo está com o estado `state` (Sentença Final: Julgado). */
-        | "estado";
+        | "estado"
+        /** O alvo está Vulnerável, na janela da quebra de Postura (Ponto Vital). */
+        | "vulneravel";
       families?: Family[];
       pct?: number;
       state?: EnemyState;
@@ -525,7 +554,14 @@ export type SkillHook =
   /** Uma 2ª conjuração com x do dano, logo depois (Chuva de Meteoros 5/5; Katar Bicéfalo). */
   | { on: "repete"; pct: number }
   /** Chance de a skill não gastar mana (Cajado da Aurora). */
-  | { on: "semCusto"; chance: number };
+  | { on: "semCusto"; chance: number }
+  /** Cada crítico da skill dá `resource` do recurso; no modo esperado, pela chance (Tempestade de Aço). */
+  | { on: "critico"; resource: number }
+  /**
+   * Se a skill mata o alvo dela: `reset` zera a recarga da skill e `refund` devolve o recurso que
+   * ela gastou (Assassinato).
+   */
+  | { on: "abate"; reset?: boolean; refund?: boolean };
 
 export interface SkillDef {
   id: string;
@@ -862,6 +898,68 @@ export interface Talents {
    * contínuo segue (o preço da Árvore da Vida).
    */
   noDirect?: boolean;
+  /** O dano direto do herói vale −x; o contínuo segue (o preço do Mestre dos Venenos). */
+  directCut?: number;
+  /**
+   * +x de dano no inimigo que NÃO mira o herói, no balde dos aumentos (Pelas Costas). Negativo é
+   * preço (Sozinho no Escuro).
+   */
+  vsUnaware?: number;
+  /** +x de dano no inimigo que mira o herói, no balde dos aumentos (Sozinho no Escuro). */
+  vsAware?: number;
+  /** +x de dano no alvo atordoado ou Vulnerável, no balde dos aumentos (Oportunista). */
+  vsHelpless?: number;
+  /** O primeiro golpe do herói em cada inimigo é crítico (Primeiro Sangue). */
+  firstBlood?: boolean;
+  /**
+   * A skill que gasta o recurso (gasto variável ou tudo) e sai com `min` ou mais dele ganha
+   * +`value` de chance de crítico (Sangue Frio).
+   */
+  spendCrit?: { min: number; value: number };
+  /**
+   * Na quebra da Postura o recurso do herói enche e as skills dele que gastam o recurso (gasto
+   * variável ou tudo) ficam prontas (Hora Certa).
+   */
+  breakFinish?: boolean;
+  /** Os DoTs que as skills e os golpes do herói põem duram × (1 + x). */
+  dotTime?: number;
+  /**
+   * O golpe básico que acerta deixa um veneno fraco (`coefPerSec` do ATQ por segundo, por
+   * `seconds`), que acumula até `max` no mesmo alvo (Lâminas Banhadas). `hitPoisonMax` sobe o teto
+   * de quem já tem o nó (Mestre dos Venenos).
+   */
+  hitPoison?: { coefPerSec: number; seconds: number; max: number };
+  hitPoisonMax?: number;
+  /**
+   * Os venenos do herói causam +`per` por veneno dele vivo no alvo, contando até `max` venenos
+   * (Dose Letal).
+   */
+  poisonMass?: { per: number; max: number };
+  /**
+   * Quando o inimigo morre, esta fração dos venenos do herói que estavam nele (arredondada para
+   * cima) pula para outro inimigo vivo, com a duração inteira (Veneno no Sangue). Quem tem o
+   * `dotJump` já pula tudo.
+   */
+  poisonJump?: number;
+  /**
+   * O inimigo causa −`per` de dano por veneno do herói vivo nele, contando até `max` venenos
+   * (Toxina Debilitante).
+   */
+  poisonWeaken?: { per: number; max: number };
+  /**
+   * A cada `every` segundos, os venenos do herói no alvo dele causam de uma vez o que dariam em
+   * `seconds` segundos, e seguem (Praga). É dano contínuo.
+   */
+  poisonBurst?: { every: number; seconds: number };
+  /** Cada esquiva cura x da vida máxima do herói (Sangue por Sangue). */
+  dodgeHeal?: number;
+  /** Cada esquiva tira `seconds` da recarga da skill `skill` (Mil Cortes). */
+  dodgeCooldown?: { skill: string; seconds: number };
+  /**
+   * Uma vez por luta, quando um tanque cai, os inimigos que o miravam viram para o herói por
+   * `seconds`, e ele ganha +`dodge` de esquiva nesse tempo (Distração).
+   */
+  standIn?: { seconds: number; dodge: number };
 }
 
 /** Um herói na luta: os derivados já calculados, o kit na ordem de prioridade e as poções. */
@@ -916,6 +1014,10 @@ export interface FighterInput {
   healBonus?: number;
   hotBonus?: number;
   poisonBonus?: number;
+  /** + chance de crítico plana, no golpe básico e nas skills (soma com o buff de crítico). */
+  critBonus?: number;
+  /** + esquiva plana (soma com o buff de esquiva). */
+  dodgeBonus?: number;
   /** + no dano contínuo que as skills do herói põem. */
   dotBonus?: number;
   /** + na cura que vem do dano do herói (o gancho de cura por dano e o DoT que cura). */

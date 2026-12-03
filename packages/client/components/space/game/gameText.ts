@@ -456,6 +456,8 @@ export function conditionText(c: Condition, res?: string): string {
       return res
         ? t`Com ${c.min} ou mais de ${res}`
         : t`Com ${c.min} ou mais do recurso da classe`;
+    case "alvoAbaixo":
+      return t`Alvo abaixo de ${Math.round(c.pct * 100)}% da vida`;
   }
 }
 

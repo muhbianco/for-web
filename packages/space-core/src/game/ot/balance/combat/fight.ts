@@ -330,6 +330,15 @@ interface Hero {
   barrierAt: number;
   /** Quantas vezes a skill do `nthCast` saiu desde a última troca (Ira Divina). */
   nthCount: number;
+  /** Os inimigos em que o herói já acertou um golpe (Primeiro Sangue). */
+  struck: Set<number>;
+  /** O recurso que o herói tinha quando a skill que o gasta saiu, e quanto ela gastou (0 fora dela). */
+  castRes: number;
+  lastSpent: number;
+  /** Quando a Praga estoura de novo. */
+  burstAt: number;
+  /** A Distração dele já saiu nesta luta. */
+  standInUsed: boolean;
   damage: number;
   autoDamage: number;
   healed: number;
@@ -532,6 +541,11 @@ export function fight(
       foresightUsed: false,
       barrierAt: 0,
       nthCount: 0,
+      struck: new Set(),
+      castRes: 0,
+      lastSpent: 0,
+      burstAt: 0,
+      standInUsed: false,
       thorns: null,
       bank: 0,
       bankBy: null,
@@ -594,6 +608,8 @@ export function fight(
   const blessers = heroes.filter((h) => h.input.talents?.hotBless);
   const wounders = heroes.filter((h) => h.input.talents?.openWound);
   const plaguers = heroes.filter((h) => h.input.talents?.dotJump);
+  /** Quem tem o Veneno no Sangue (só parte dos venenos pula). */
+  const poisoners = heroes.filter((h) => h.input.talents?.poisonJump);
   const rooters = heroes.filter((h) => h.input.talents?.summonRoot);
   const hunters = heroes.filter((h) => h.input.talents?.slowCrit);
   const growers = heroes.filter((h) => h.input.talents?.breakWindow);
@@ -1095,8 +1111,18 @@ export function fight(
         list.push(b);
     return list;
   };
+  /** O que os nós de trilha dão sempre no mesmo atributo de um buff: o crítico e a esquiva planos. */
+  const innate = (h: Hero, stat: BuffStat): number =>
+    stat === "critico"
+      ? (h.input.critBonus ?? 0)
+      : stat === "esquiva"
+        ? (h.input.dodgeBonus ?? 0)
+        : 0;
   const buffOf = (h: Hero, stat: BuffStat): number =>
-    sum(active(h.buffs, stat)) + sum(partyActive(h, stat)) + resState(h, stat);
+    sum(active(h.buffs, stat)) +
+    sum(partyActive(h, stat)) +
+    resState(h, stat) +
+    innate(h, stat);
   const maxHp = (h: Hero): number => h.ch.hp * (1 + buffOf(h, "hpMaxPct"));
   /** Ardor: + no ATQ e no MATQ por inimigo vivo com o estado, até o teto. */
   const statePower = (h: Hero): number => {
@@ -1253,6 +1279,27 @@ export function fight(
     }
     h.thorns = null;
     h.bank = 0;
+    // Distração: quando um tanque cai, quem tem o nó segura os inimigos que o miravam (uma vez).
+    if (h.input.role === "tanque")
+      for (const q of heroes) {
+        const st = q.input.talents?.standIn;
+        if (!st || !q.alive || q.standInUsed) continue;
+        q.standInUsed = true;
+        const until = t + st.seconds;
+        for (const x of enemies)
+          if (x.alive && x.target === h) {
+            x.forced = q;
+            x.forcedUntil = until;
+          }
+        q.buffs.set("distracao:esquiva", {
+          stat: "esquiva",
+          value: st.dodge,
+          until,
+          src: "distracao",
+          by: q.i,
+        });
+        break;
+      }
     deaths++;
     emit({ k: "queda", b: who(h) });
     if (!firstDeath)
@@ -1396,6 +1443,39 @@ export function fight(
         d.until = t + d.dur;
       }
     }
+    // Veneno no Sangue: só os venenos, e só a fração do nó (arredondada para cima).
+    for (const p of poisoners) {
+      if (!p.alive || p.input.talents!.dotJump) continue;
+      const x = enemies.find((y) => y.alive);
+      if (!x) return;
+      const pct = p.input.talents!.poisonJump!;
+      let k = 0;
+      for (const d of p.dots) {
+        if (d.enemy !== dead.i || d.until <= t || d.kind !== "veneno") continue;
+        k++;
+        if (Math.ceil(k * pct - 1e-9) <= Math.ceil((k - 1) * pct - 1e-9))
+          continue;
+        const there = p.dots.filter(
+          (y) => y !== d && y.key === d.key && y.enemy === x.i && y.until > t,
+        );
+        if (there.length >= (d.cap ?? 1))
+          there.reduce((a, b) => (a.until <= b.until ? a : b)).until = 0;
+        d.enemy = x.i;
+        d.until = t + d.dur;
+      }
+    }
+  };
+  /** Quantos venenos do herói estão vivos no inimigo. */
+  const poisonsOn = (h: Hero, e: Enemy): number => {
+    let n = 0;
+    for (const d of h.dots)
+      if (d.enemy === e.i && d.until > t && d.kind === "veneno") n++;
+    return n;
+  };
+  /** Dose Letal: cada veneno do herói no alvo, até o teto, faz os venenos dele causarem mais. */
+  const poisonMult = (h: Hero, e: Enemy): number => {
+    const m = h.input.talents?.poisonMass;
+    return m ? 1 + m.per * Math.min(m.max, poisonsOn(h, e)) : 1;
   };
   /** Presa Fácil: o inimigo lento ou preso sofre mais crítico de todo herói. */
   const preyCrit = (e: Enemy): number => {
@@ -1706,6 +1786,14 @@ export function fight(
       )
         inc += tl.vsFamilies.value;
       if (tl.vsState && hasState(e, tl.vsState.state)) inc += tl.vsState.value;
+      // Pelas Costas e Sozinho no Escuro: o inimigo que não mira o herói, e o que mira.
+      if (tl.vsUnaware && e.target !== h) inc += tl.vsUnaware;
+      if (tl.vsAware && e.target === h) inc += tl.vsAware;
+      // Oportunista: o alvo atordoado ou Vulnerável.
+      if (tl.vsHelpless && (e.stunnedUntil > t || e.vulnerableUntil > t))
+        inc += tl.vsHelpless;
+      // Mestre dos Venenos: o preço é parte do dano direto; o contínuo segue.
+      if (tl.directCut && !tag.dot) mult *= 1 - tl.directCut;
     }
     mult *= 1 + inc;
     amount *= mult * (1 + B.levelDiffMod(h.ch.level - e.input.level));
@@ -1726,7 +1814,7 @@ export function fight(
         : 0;
     e.hp -= amount;
     if (e.hp <= 0) e.alive = false;
-    if (died && plaguers.length > 0) plague(e);
+    if (died && (plaguers.length > 0 || poisoners.length > 0)) plague(e);
     total += amount;
     h.damage += amount;
     gainThreat(h, e, amount * h.ch.threat);
@@ -1879,6 +1967,12 @@ export function fight(
           const first = a.input.skills[0];
           if (a !== q && a.alive && first) a.cds.delete(first.id);
         }
+      // Hora Certa: o recurso enche e as skills que o gastam ficam prontas.
+      if (tl.breakFinish && q.input.resource) {
+        gainRes(q, q.input.resource.max);
+        for (const sk of q.input.skills)
+          if (sk.resourceSpend || sk.resourceDump) q.cds.delete(sk.id);
+      }
       // Fúria da Floresta: enquanto a janela dura, cada herói vivo cura parte da própria vida.
       if (tl.breakWindow && tl.breakWindow.healPct > 0)
         for (const a of heroes)
@@ -1914,6 +2008,42 @@ export function fight(
       : 1;
 
   /**
+   * Lâminas Banhadas: o golpe básico que acertou deixa um veneno fraco no alvo, até o teto de
+   * camadas. No modo esperado o erro já vem dentro do valor, como no Talho do machado.
+   */
+  const hitPoison = (h: Hero, e: Enemy): void => {
+    const tl = h.input.talents;
+    const hp = tl?.hitPoison;
+    if (!tl || !hp || !e.alive) return;
+    const cap = Math.max(hp.max, tl.hitPoisonMax ?? 0);
+    const seconds = hp.seconds * (1 + (tl.dotTime ?? 0));
+    const per =
+      heroHit(h, e, hp.coefPerSec, "fisico", { canCrit: false, dot: true })
+        .value *
+      (1 + (h.input.poisonBonus ?? 0)) *
+      (1 + (h.input.dotBonus ?? 0));
+    const key = "laminas-banhadas:veneno";
+    const mine = h.dots.filter(
+      (d) => d.key === key && d.enemy === e.i && d.until > t,
+    );
+    if (mine.length >= cap) {
+      const oldest = mine.reduce((a, b) => (a.until <= b.until ? a : b));
+      h.dots.splice(h.dots.indexOf(oldest), 1);
+    }
+    h.dots.push({
+      key,
+      kind: "veneno",
+      perSec: per,
+      until: t + seconds,
+      dur: seconds,
+      enemy: e.i,
+      nextPulse: t + 1,
+      auto: true,
+      ...(cap > 1 ? { cap } : {}),
+    });
+  };
+
+  /**
    * O cajado, Canalização (D79): × no dano e na cura da magia que tem conjuração ou recarga base
    * longa (a partir de `cooldownMs`). A magia rápida não ganha nada: é a do cetro.
    */
@@ -1937,9 +2067,12 @@ export function fight(
       critFlat: buffOf(h, "critico") + preyCrit(e),
       critMult: buffOf(h, "multCritico") + ch.critMultBonus,
     };
+    // Primeiro Sangue: o primeiro golpe do herói em cada inimigo é crítico.
+    const first = h.input.talents?.firstBlood === true && !h.struck.has(e.i);
     const r = magic
       ? heroHit(h, e, h.input.magicAutoAttack ?? 0.6, "magico")
-      : heroHit(h, e, 1, "fisico", phys);
+      : heroHit(h, e, 1, "fisico", first ? { ...phys, forceCrit: true } : phys);
+    if (first && r.landed) h.struck.add(e.i);
     h.autos++;
     spendAmmo(h);
     // Errou (Precisão × Fuga): a tela mostra; antes o golpe sumia (26/11/2026).
@@ -1967,6 +2100,7 @@ export function fight(
       }
     }
     if (r.landed && !magic) weaponStun(h, e);
+    if (hitP > 0) hitPoison(h, e);
     if (!w) return;
 
     // Arco, Cadência: o tiro sai em dobro (o segundo é um tiro inteiro e gasta a sua flecha).
@@ -2019,8 +2153,9 @@ export function fight(
             sure: true,
           });
           h.autoDamage += deal(h, x, y.value, { crit: y.crit ?? false });
-          // O golpe da segunda lâmina é um golpe: conta para o recurso.
+          // O golpe da segunda lâmina é um golpe: conta para o recurso e deixa o veneno.
           gainRes(h, resOn(h, "golpe"));
+          hitPoison(h, x);
         }
       }
     }
@@ -2199,6 +2334,19 @@ export function fight(
       if (dodged) {
         h.dodges++;
         gainRes(h, resOn(h, "esquiva"));
+        // Sangue por Sangue: a esquiva cura.
+        if (tl?.dodgeHeal) {
+          const was = source;
+          source = "sangue-por-sangue";
+          heal(h, tl.dodgeHeal * maxHp(h), null);
+          source = was;
+        }
+        // Mil Cortes: a esquiva adianta a recarga da skill.
+        if (tl?.dodgeCooldown) {
+          const until = h.cds.get(tl.dodgeCooldown.skill);
+          if (until !== undefined && until > t)
+            h.cds.set(tl.dodgeCooldown.skill, until - tl.dodgeCooldown.seconds);
+        }
       }
       if (blocked) {
         h.blocks++;
@@ -2803,6 +2951,10 @@ export function fight(
         return {
           ok: h.input.resource !== undefined && h.res + 1e-9 >= c.min,
         };
+      case "alvoAbaixo": {
+        const e = focus(h);
+        return { ok: e !== null && e.hp / e.input.hp < c.pct };
+      }
       case "colher":
         return { ok: reapCount(h, s) >= c.min };
     }
@@ -2948,6 +3100,9 @@ export function fight(
         case "estado":
           if (e && hook.state && hasState(e, hook.state)) b += hook.value;
           break;
+        case "vulneravel":
+          if (e && e.vulnerableUntil > t) b += hook.value;
+          break;
       }
     }
     return b;
@@ -3014,6 +3169,13 @@ export function fight(
     const critMult =
       buffOf(h, "multCritico") + h.ch.critMultBonus + (eff.critMult ?? 0);
     const below = (s.hooks ?? []).find((x) => x.on === "criticoAbaixo");
+    const critHook = (s.hooks ?? []).find((x) => x.on === "critico");
+    const tl = h.input.talents;
+    // Sangue Frio: a skill que gasta o recurso e saiu com ele alto tem mais crítico.
+    const spendCrit =
+      tl?.spendCrit && h.castRes + 1e-9 >= tl.spendCrit.min
+        ? tl.spendCrit.value
+        : 0;
     const area = areaMult(h, eff.targets);
     const physical = eff.parts.some((p) => p.element === "fisico");
     // A besta, Virote (D79): + no golpe físico da skill de um golpe só num alvo só.
@@ -3039,21 +3201,31 @@ export function fight(
       const scale = target === e ? reach : reach * wideOthers;
       let dealtHere = 0;
       // O gabarito soma "valor × golpes" de uma vez; com o último golpe diferente, golpe a golpe.
+      // Primeiro Sangue: só o primeiro golpe no inimigo é crítico, então a conta vai golpe a golpe.
+      const opening = tl?.firstBlood === true && !h.struck.has(target.i);
       const loops =
-        !expected || eff.lastHitCritFlat || eff.targets === "aleatorios"
+        !expected ||
+        eff.lastHitCritFlat ||
+        eff.targets === "aleatorios" ||
+        opening
           ? hits
           : 1;
       for (let k = 0; k < loops; k++) {
         const x =
           eff.targets === "aleatorios" ? (pickRandomEnemy() ?? target) : target;
-        let critFlat = (eff.critFlat ?? 0) + buffOf(h, "critico") + preyCrit(x);
+        let critFlat =
+          (eff.critFlat ?? 0) + buffOf(h, "critico") + preyCrit(x) + spendCrit;
         if (k === hits - 1) critFlat += eff.lastHitCritFlat ?? 0;
         if (eff.ambush && x.target !== h) critFlat = 1;
+        const firstNow = tl?.firstBlood === true && !h.struck.has(x.i);
         const forceCrit =
-          below?.on === "criticoAbaixo" && x.hp / x.input.hp < below.pct;
+          (below?.on === "criticoAbaixo" && x.hp / x.input.hp < below.pct) ||
+          firstNow;
         let d = 0;
         let landed = false;
         let crit = false;
+        /** A chance de este golpe ter sido crítico (no aleatório, 0 ou 1): o gancho de crítico lê. */
+        let critP = 0;
         for (const p of eff.parts) {
           const n =
             p.element === "fisico"
@@ -3077,6 +3249,11 @@ export function fight(
           d += r.value * n * (p.element === "fisico" ? bolt : 1);
           landed ||= r.landed;
           crit ||= r.crit ?? false;
+          if (critHook)
+            critP = Math.max(
+              critP,
+              (r.pCrit ?? (r.crit ? 1 : 0)) * (r.pHit ?? 1),
+            );
         }
         if (
           eff.vsFamilies &&
@@ -3106,7 +3283,11 @@ export function fight(
         if (s.threatMult)
           gainThreat(h, x, dealt * h.ch.threat * (s.threatMult - 1));
         if (landed) {
-          onHit(h, s, x);
+          if (firstNow) h.struck.add(x.i);
+          onHit(h, s, x, loops === 1 ? hits : 1);
+          // Tempestade de Aço: cada crítico da skill dá o recurso.
+          if (critHook?.on === "critico")
+            gainRes(h, critHook.resource * critP * (loops === 1 ? hits : 1));
           // No esperado, uma volta do laço vale os `hits` golpes de uma vez.
           if (physical) weaponStun(h, x, loops === 1 ? hits : 1);
         }
@@ -3128,25 +3309,27 @@ export function fight(
   };
 
   /** Ganchos de acerto: procs (Seta Dupla, Julgamento, Clarão, Espinheiro) e Fluxo. */
-  const onHit = (h: Hero, s: SkillDef, x: Enemy) => {
+  const onHit = (h: Hero, s: SkillDef, x: Enemy, hits = 1) => {
     for (const hook of s.hooks ?? []) {
       if (hook.on === "fluxo") {
         for (const [id, until] of h.cds)
           if (id !== s.id) h.cds.set(id, until - hook.seconds);
-      } else if (
-        hook.on === "acerto" &&
-        proc(h, `${s.id}:acerto`, hook.chance)
-      ) {
-        const target = hook.spread ? otherEnemy(x) : x;
-        if (!target) continue;
-        const sub: SkillDef = {
-          ...s,
-          hooks: (s.hooks ?? []).filter(
-            (k) => k.on !== "acerto" && k.on !== "fluxo",
-          ),
-        };
-        for (const eff of hook.effects)
-          applyEffect(h, sub, eff, target, undefined, { landed: true });
+      } else if (hook.on === "acerto") {
+        // No modo esperado uma volta do laço vale todos os golpes: o gancho por golpe roda um a um.
+        const times = hook.perHit ? hits : 1;
+        for (let n = 0; n < times; n++) {
+          if (!proc(h, `${s.id}:acerto`, hook.chance)) continue;
+          const target = hook.spread ? otherEnemy(x) : x;
+          if (!target) continue;
+          const sub: SkillDef = {
+            ...s,
+            hooks: (s.hooks ?? []).filter(
+              (k) => k.on !== "acerto" && k.on !== "fluxo",
+            ),
+          };
+          for (const eff of hook.effects)
+            applyEffect(h, sub, eff, target, undefined, { landed: true });
+        }
       }
     }
   };
@@ -3196,6 +3379,8 @@ export function fight(
               : [];
         const green = h.input.talents?.dotPoison;
         const cap = Math.max(eff.stacks ?? 1, green?.stacks ?? 1);
+        // O nó de duração do dano contínuo.
+        const ms = eff.durationMs * (1 + (h.input.talents?.dotTime ?? 0));
         const leech = Math.max(
           eff.leech ?? 0,
           h.input.talents?.predator?.pct ?? 0,
@@ -3214,6 +3399,8 @@ export function fight(
           // Os nós do druida: + no dano contínuo; o Veneno Verde.
           if (h.input.dotBonus) per *= 1 + h.input.dotBonus;
           if (green) per *= 1 + green.bonus;
+          // Na skill de gasto variável, o DoT que pede vale por ponto gasto (Estripar).
+          if (eff.perSpend && s.resourceSpend) per *= h.spendPoints;
           const key = `${s.id}:dot:${eff.element}:${eff.coefPerSec}`;
           const mine = h.dots.filter(
             (d) => d.key === key && d.enemy === x.i && d.until > t,
@@ -3226,8 +3413,8 @@ export function fight(
             key,
             kind: eff.poison || green ? "veneno" : (eff.kind ?? "dot"),
             perSec: per,
-            until: dur(eff.durationMs),
-            dur: eff.durationMs / 1000,
+            until: dur(ms),
+            dur: ms / 1000,
             enemy: x.i,
             nextPulse: t + 1,
             ...(eff.tickStun && eff.tickStun.chance > 0
@@ -3240,6 +3427,46 @@ export function fight(
             ...(leech > 0 ? { leech } : {}),
             ...(cap > 1 ? { cap } : {}),
           });
+        }
+        return;
+      }
+      case "estendeDots": {
+        if (!ctx.landed || !e) return;
+        // Na skill de gasto variável, por ponto gasto.
+        const more = (eff.ms * (s.resourceSpend ? h.spendPoints : 1)) / 1000;
+        for (const d of h.dots)
+          if (
+            d.enemy === e.i &&
+            d.until > t &&
+            (!eff.kind || d.kind === eff.kind)
+          )
+            d.until += more;
+        return;
+      }
+      case "copiaDots": {
+        if (!e) return;
+        const mine = h.dots.filter(
+          (d) =>
+            d.enemy === e.i &&
+            d.until > t &&
+            (!eff.kind || d.kind === eff.kind),
+        );
+        for (const x of aliveEnemies()) {
+          if (x === e) continue;
+          for (const d of mine) {
+            const there = h.dots.filter(
+              (y) => y.key === d.key && y.enemy === x.i && y.until > t,
+            );
+            // No teto de camadas, a cópia só toma o lugar da que acaba antes dela.
+            if (there.length >= (d.cap ?? 1)) {
+              const oldest = there.reduce((a, b) =>
+                a.until <= b.until ? a : b,
+              );
+              if (oldest.until >= d.until) continue;
+              h.dots.splice(h.dots.indexOf(oldest), 1);
+            }
+            h.dots.push({ ...d, enemy: x.i });
+          }
         }
         return;
       }
@@ -3901,6 +4128,14 @@ export function fight(
       } else if (hook.on === "gasto" && h.spendPoints + 1e-9 >= hook.min) {
         for (const eff of hook.effects) applyEffect(h, s, eff, e, ally, ctx);
         if (hook.impact && ctx.landed && e) addImpact(h, e, hook.impact);
+      } else if (hook.on === "abate" && e && !e.alive) {
+        // Assassinato: a skill matou o alvo dela.
+        if (hook.reset) h.cds.delete(s.id);
+        if (hook.refund && h.lastSpent > 0 && h.input.resource) {
+          const back = Math.min(h.lastSpent, h.input.resource.max - h.res);
+          h.res += back;
+          h.resSpent -= back;
+        }
       }
     }
     if (s.impact && ctx.landed) {
@@ -3915,6 +4150,8 @@ export function fight(
     h.spendPoints = 0;
     h.spendWide = false;
     h.empower = 0;
+    h.castRes = 0;
+    h.lastSpent = 0;
     h.blockedSince.delete(s.id);
   };
 
@@ -3973,9 +4210,12 @@ export function fight(
             : emp
               ? emp.cost
               : (s.resourceCost ?? 0);
+      // O que a skill que gasta o recurso tinha na saída (Sangue Frio) e gastou (Assassinato).
+      h.castRes = s.resourceDump || s.resourceSpend ? h.res : 0;
       const spent = h.resHoldUntil > t ? 0 : Math.min(h.res, want);
       h.res -= spent;
       h.resSpent += spent;
+      h.lastSpent = spent;
       gainRes(h, (s.resourceGain ?? 0) + resOn(h, "lancar"));
     }
     const base = (s.baseCooldownMs ?? s.cooldownMs) / 1000;
@@ -4619,7 +4859,12 @@ export function fight(
         const e = enemies[x.enemy];
         if (e && e.alive) {
           source = x.key.split(":")[0]!;
-          const dealt = deal(h, e, x.perSec * DT, { dot: x.kind });
+          const dealt = deal(
+            h,
+            e,
+            x.perSec * DT * (x.kind === "veneno" ? poisonMult(h, e) : 1),
+            { dot: x.kind },
+          );
           if (x.auto) h.autoDamage += dealt;
           if (x.threatMult)
             gainThreat(h, e, dealt * h.ch.threat * (x.threatMult - 1));
@@ -4643,6 +4888,36 @@ export function fight(
         }
         return true;
       });
+      const venom = h.input.talents;
+      if (venom?.poisonWeaken || venom?.poisonBurst) {
+        // Toxina Debilitante: o inimigo bate mais fraco por veneno do herói nele, até o teto.
+        const pw = venom.poisonWeaken;
+        if (pw)
+          for (const e of enemies) {
+            const n = e.alive ? Math.min(pw.max, poisonsOn(h, e)) : 0;
+            if (n > 0)
+              e.debuffs.set("toxina-debilitante", {
+                stat: "danoCausado",
+                value: pw.per * n,
+                until: t + 2 * DT,
+                src: "toxina-debilitante",
+                by: h.i,
+              });
+          }
+        // Praga: de tempos em tempos, os venenos no alvo causam de uma vez alguns segundos deles.
+        const pb = venom.poisonBurst;
+        const e = pb && h.burstAt <= t + 1e-9 ? focus(h) : null;
+        if (pb && e && poisonsOn(h, e) > 0) {
+          h.burstAt = t + pb.every;
+          let per = 0;
+          for (const d of h.dots)
+            if (d.enemy === e.i && d.until > t && d.kind === "veneno")
+              per += d.perSec;
+          source = "praga";
+          deal(h, e, per * pb.seconds * poisonMult(h, e), { dot: "veneno" });
+          source = "auto";
+        }
+      }
 
       h.gcd -= DT;
       if (h.gcd > 0 || h.casting) continue;

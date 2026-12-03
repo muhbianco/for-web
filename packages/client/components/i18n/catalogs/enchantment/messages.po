@@ -1357,6 +1357,10 @@ msgid "A base é a arma vestida: forjar fica para quando a corrida acabar (ou es
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "A cada golpe: {s}"
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "A cada segundo, {c} de chance de atordoar lacaios e elites por {sd}."
 msgstr ""
 
@@ -1808,6 +1812,11 @@ msgstr ""
 
 #: components/space/game/RunPanel.tsx
 msgid "Alvo"
+msgstr ""
+
+#. placeholder {0}: Math.round(c.pct * 100)
+#: components/space/game/gameText.ts
+msgid "Alvo abaixo de {0}% da vida"
 msgstr ""
 
 #: components/app/interface/settings/user/voice/ScreenShareOptions.tsx
@@ -2502,6 +2511,10 @@ msgid "Cada classe veste o peso dela e os mais leves; um peso acima (◐), com {
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "Cada crítico desta skill dá {v} de {r}."
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "Cada efeito colhido tem {c} de chance de voltar com {q} da duração."
 msgstr ""
 
@@ -2705,6 +2718,10 @@ msgstr ""
 #. placeholder {0}: pct(chance())
 #: components/space/game/SmithPanel.tsx
 msgid "Chance {0}"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "chance de crítico no teto"
 msgstr ""
 
 #: components/space/game/DungeonDetail.tsx
@@ -3409,6 +3426,14 @@ msgstr ""
 #: src/interface/navigation/channels/HomeSidebar.tsx
 msgid "Conversations"
 msgstr "ᓵ𝙹リ⍊ᒷ∷ᓭᔑℸ╎𝙹リᓭ"
+
+#: components/space/game/skillText.ts
+msgid "Copia nos outros inimigos o seu dano contínuo que está no alvo, com o tempo que falta."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Copia nos outros inimigos os seus venenos que estão no alvo, com o tempo que falta."
+msgstr ""
 
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "Copiado"
@@ -4463,6 +4488,10 @@ msgid "em alvo com a marca {name}"
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "em alvo Vulnerável (a Postura do chefe quebrada)"
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "em até {max} inimigos em linha"
 msgstr ""
 
@@ -5006,6 +5035,10 @@ msgstr ""
 msgid "Esta sala tem um intervalo entre vídeos: tente de novo em {minutes} min."
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Este dano contínuo também vale por ponto gasto."
+msgstr ""
+
 #: components/space/game/gameText.ts
 msgid "Este item é +7 ou mais: confirme de novo."
 msgstr ""
@@ -5050,6 +5083,14 @@ msgstr ""
 
 #: components/space/SmartTv.tsx
 msgid "Este vídeo não pode ser assistido aqui: o dono não permite fora do YouTube, ou ele não existe mais."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Estica em {more} o seu dano contínuo que está no alvo (por ponto gasto, na skill de gasto variável)."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Estica em {more} os seus venenos que estão no alvo (por ponto gasto, na skill de gasto variável)."
 msgstr ""
 
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
@@ -9657,6 +9698,18 @@ msgstr ""
 msgid "Se falhar: perde o ouro e o minério; o item continua +{0}. Nunca quebra."
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Se matar o alvo, devolve o que gastou de {r}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Se matar o alvo, zera a recarga e devolve o que gastou de {r}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Se matar o alvo, zera a recarga."
+msgstr ""
+
 #: components/space/game/ItemCard.tsx
 msgid "Se vestir"
 msgstr ""
@@ -10158,6 +10211,11 @@ msgstr ""
 
 #: components/space/DecorPanel.tsx
 msgid "Smart TV: intervalo entre vídeos"
+msgstr ""
+
+#. placeholder {0}: special()
+#: components/space/game/SkillsPanel.tsx
+msgid "Só a padrão inclui: {0}. Uma regra sua fica sem esse caso."
 msgstr ""
 
 #: components/space/game/ArsenalView.tsx
@@ -11306,6 +11364,10 @@ msgstr ""
 msgid "Uses your output volume."
 msgstr ""
 
+#: components/space/game/skillText.ts
+#~ msgid "Vale por ponto gasto, como o golpe."
+#~ msgstr ""
+
 #: components/app/interface/settings/user/Support.tsx
 msgid "Valor"
 msgstr ""
@@ -12047,6 +12109,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Zera {r} ao sair (pede {min}): {p} de dano a mais por ponto acima de {above}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Zera {r} ao sair: {p} de dano a mais por ponto gasto."
 msgstr ""
 
 #: components/space/game/MasterPanel.tsx
