@@ -124,6 +124,8 @@ export function weaponSourceName(s: string): string | undefined {
   if (s === "talho") return t`Talho`;
   // A marca do Paladino (o que ela cura sai com este nome no medidor).
   if (s === "julgado") return t`Julgado`;
+  // A marca do Caçador (o que os tiros dele cobram).
+  if (s === "marcado") return t`Marcado`;
   // O que um nó de trilha faz sozinho na luta leva o nome do nó (Escudo de Todos, Corpo Fechado).
   return trackNodeName(s);
 }

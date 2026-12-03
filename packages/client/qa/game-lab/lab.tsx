@@ -50,6 +50,7 @@ import {
   CLEARED_SOME,
   PEOPLE,
   boardRuns,
+  dress,
   grow,
   hunter52,
   lobbyOf,
@@ -212,6 +213,19 @@ const hunterLow = (arrows: number) => ({
   ...hunter52(),
   ammo: { comum: arrows },
 });
+/**
+ * Fase 3: o caçador na build nova. A build vestida vem sem a mão secundária (só o escudo fica), e
+ * a do caçador é a aljava: ela volta aqui, com flechas.
+ */
+const planHunter = (level: number, job: number, planId: string, keep = 0) => {
+  const h = planHero("cacador", level, job, planId, keep);
+  const quiver = dress(h).equipment.secundaria;
+  return {
+    ...h,
+    equipment: quiver ? { ...h.equipment, secundaria: quiver } : h.equipment,
+    ammo: { comum: 340, afiada: 100 },
+  };
+};
 
 const SCENARIOS: Scenario[] = [
   {
@@ -325,6 +339,31 @@ const SCENARIOS: Scenario[] = [
     screen: "hero",
     build: () =>
       world(stateOf(planHero("druida", 300, 150, "guardiao-de-regiao"))),
+  },
+  {
+    id: "ficha-cacador-120",
+    label: "Ficha (caçador 120: Batedor, 30 pontos livres)",
+    screen: "hero",
+    // Fase 3, peça 10: o Foco, as oito skills e as três trilhas.
+    build: () => world(stateOf(planHunter(120, 90, "batedor", 30))),
+  },
+  {
+    id: "ficha-batedor",
+    label: "Ficha (caçador 300: Batedor cheio)",
+    screen: "hero",
+    build: () => world(stateOf(planHunter(300, 150, "batedor"))),
+  },
+  {
+    id: "ficha-armadilheiro",
+    label: "Ficha (caçador 300: Armadilheiro solo cheio)",
+    screen: "hero",
+    build: () => world(stateOf(planHunter(300, 150, "armadilheiro-solo"))),
+  },
+  {
+    id: "ficha-atirador",
+    label: "Ficha (caçador 300: Atirador de Elite cheio)",
+    screen: "hero",
+    build: () => world(stateOf(planHunter(300, 150, "atirador-de-elite"))),
   },
   {
     id: "mercador",
@@ -685,7 +724,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     id: "corrida-cacador",
-    label: "Corrida de caçador (aljava)",
+    label: "Corrida de caçador (build nova: Foco e aljava)",
     screen: "run",
     build: () => world(stateOf(hunter52()), { lobbies: { x: partyHunter() } }),
     run: { dungeon: "masmorra-40", seek: 4 },

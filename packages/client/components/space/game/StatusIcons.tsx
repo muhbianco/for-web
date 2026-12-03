@@ -129,6 +129,8 @@ function statText(stat: string | undefined): string | null {
       return t`golpe básico mais rápido`;
     case "reducaoInvestida":
       return t`a Investida do chefe entra mais fraca`;
+    case "criticoRecebido":
+      return t`leva mais crítico`;
     default:
       return null;
   }
@@ -171,7 +173,9 @@ export function statusViews(
                   (st.k === "escudo" ? t`Escudo` : st.s));
     const icon =
       st.k === "estado"
-        ? "gavel"
+        ? st.s === "marcado"
+          ? "my_location"
+          : "gavel"
         : tone === "buff" && authorCls && skill
           ? skillIcon(authorCls, st.s)
           : ICON[tone];
