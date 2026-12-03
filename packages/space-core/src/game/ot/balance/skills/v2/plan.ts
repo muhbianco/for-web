@@ -31,20 +31,34 @@ export interface WieldNow {
   shield: boolean;
 }
 
-/** A build recomendada para a empunhadura: a primeira que a pede; sem nenhuma, a de grupo. */
-export function planFor(kit: ClassKit, wield: WieldNow): BuildPlan {
+/**
+ * A build recomendada do herói: a primeira que pede a empunhadura dele e, quando ela é a de quem
+ * usa certas skills (`forSlots`), só se ele tiver alguma nos slots; sem nenhuma, a de grupo.
+ */
+export function planFor(
+  kit: ClassKit,
+  wield: WieldNow,
+  slots: readonly string[] = [],
+): BuildPlan {
   const fits = (p: BuildPlan) =>
     p.wield === "duasMaos"
       ? wield.hands === 2
       : p.wield === "escudo"
         ? wield.shield
         : false;
-  return kit.plans.find(fits) ?? kit.plans[0];
+  const mine = (p: BuildPlan) =>
+    !p.forSlots || p.forSlots.some((id) => slots.includes(id));
+  return (
+    kit.plans.find((p) => fits(p) && mine(p)) ??
+    kit.plans.find(fits) ??
+    kit.plans[0]
+  );
 }
 
 /** As compras de uma trilha: até a última porta (`head`) e os fundamentais que sobram (`rest`). */
 function trackTargets(
   pt: PlanTrack,
+  slots: string[],
   B: Balance,
 ): { head: SpendTargetV2[]; rest: SpendTargetV2[] } {
   const c = B.cfg.build;
@@ -66,7 +80,10 @@ function trackTargets(
       cost: c.notableCost,
       target: { kind: "notavel", track: pt.track, index },
     }));
-  if (pt.special)
+  if (
+    pt.special &&
+    !(pt.specialUnlessSlot && slots.includes(pt.specialUnlessSlot))
+  )
     gated.push({
       gate: c.specialGate,
       cost: c.specialCost,
@@ -124,7 +141,7 @@ export function planTargets(
             } as SpendTargetV2,
           ]),
     ]);
-  const [main, ...others] = plan.tracks.map((t) => trackTargets(t, B));
+  const [main, ...others] = plan.tracks.map((t) => trackTargets(t, skills, B));
   return [
     ...(main?.head.slice(0, 1) ?? []),
     ...steps(1, first, 0),
@@ -251,7 +268,7 @@ export function migrateSkillsV1(
   const kit = KITS_V2[cls];
   if (!kit) return null;
   const tier = Math.min(v1.tier, B.tierFor(job)) as Tier;
-  const plan = planFor(kit, wield);
+  const plan = planFor(kit, wield, v1.slots);
   const base = blank(kit, tier, [...v1.slots, ...plan.slots]);
   for (const [id, conditions] of Object.entries(v1.ai))
     if (base.ranks[id]) base.ai[id] = conditions;

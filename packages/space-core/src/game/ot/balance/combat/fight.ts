@@ -1270,6 +1270,13 @@ export function fight(
     for (const b of partyActive(h, "dano")) mult *= 1 + b.value;
     for (const b of active(e.debuffs, "danoRecebido")) mult *= 1 + b.value;
     if (h.input.damageMult !== undefined) mult *= h.input.damageMult;
+    // Corpo Fechado: o preço da Devoção sempre ligada só pesa enquanto há quem proteger.
+    const cut = h.input.talents?.devotion?.damageCut;
+    if (
+      cut &&
+      heroes.some((q) => q !== h && q.alive && q.input.role !== "tanque")
+    )
+      mult *= 1 - cut;
     // Os aumentos do próprio herói somam entre si num balde só (o buff próprio de dano, o estado do
     // recurso, os nós de trilha): a pilha de nós cresce em linha, não em produto. O buff de grupo,
     // o que o alvo sofre a mais e o preço ficam fora, cada um multiplicando.
@@ -2022,8 +2029,8 @@ export function fight(
           (eff.coefMatk ?? 0) * healPower(h) * power * pm * bonus +
           (eff.pctMaxHp ?? 0) * maxHp(q) * bonus;
         if (eff.pctCasterMaxHp) amount += eff.pctCasterMaxHp * maxHp(h) * bonus;
+        // Na skill de gasto variável esta é a cura de um ponto: ela gasta só os que rendem.
         amount *= (1 + skillBonus(h, s, null, q)) * chan;
-        if (s.resourceSpend) amount *= spendOf(h, s);
         out += amount * received;
       } else if (eff.type === "hot") {
         const per =
@@ -2037,6 +2044,18 @@ export function fight(
       }
     }
     return out;
+  };
+
+  /**
+   * A cura de gasto variável num aliado gasta só os pontos que rendem nele: o que falta de vida em
+   * pontos de cura, arredondado, pelo menos 1 e no máximo o que o herói pode gastar.
+   */
+  const healPoints = (h: Hero, s: SkillDef, q: Hero): number => {
+    const have = spendOf(h, s);
+    const unit = expectedHeal(h, s, q);
+    if (unit <= 0) return have;
+    const need = Math.max(0, maxHp(q) - q.hp);
+    return Math.max(1, Math.min(have, Math.round(need / unit)));
   };
 
   /**
@@ -2396,12 +2415,14 @@ export function fight(
       : 0;
     // Dia do Juízo: a skill de gasto variável que saiu com o recurso cheio acerta todos.
     const wide = h.spendWide && s.resourceSpend !== undefined;
+    const wideOthers = wide ? (h.input.talents?.fullSpend?.others ?? 1) : 1;
     let any = false;
     let enemiesHit = 0;
-    for (const { x: target, scale } of damageTargets(
+    for (const { x: target, scale: reach } of damageTargets(
       wide ? { ...eff, targets: "area" } : eff,
       e,
     )) {
+      const scale = target === e ? reach : reach * wideOthers;
       let dealtHere = 0;
       // O gabarito soma "valor × golpes" de uma vez; com o último golpe diferente, golpe a golpe.
       const loops =
@@ -3001,7 +3022,17 @@ export function fight(
         ? s.resourceDump.perPoint * Math.max(0, h.res - s.resourceDump.above)
         : 0;
       // Gasto variável: os pontos inteiros que tem, até o teto; cheio, o Dia do Juízo acerta todos.
+      // A cura num aliado gasta só os pontos que rendem nele.
       h.spendPoints = spendOf(h, s);
+      const first = s.effects[0];
+      if (
+        s.resourceSpend &&
+        first?.type === "cura" &&
+        first.target === "aliado"
+      ) {
+        const q = ally ?? lowest(Infinity);
+        if (q) h.spendPoints = healPoints(h, s, q);
+      }
       h.spendWide =
         s.resourceSpend !== undefined &&
         h.input.talents?.fullSpend !== undefined &&

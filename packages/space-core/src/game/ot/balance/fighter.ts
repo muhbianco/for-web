@@ -9,7 +9,12 @@ import {
   CLASSES,
   FAMILIES,
 } from "./content.ts";
-import { type BalanceHero, UNARMED, heroDerived } from "./equipment.ts";
+import {
+  type BalanceHero,
+  UNARMED,
+  heroDerived,
+  heroLoadout,
+} from "./equipment.ts";
 import type { HeroStats } from "./formulas.ts";
 import { type Balance, balance as gameBalance } from "./formulas.ts";
 import { legendaryMods } from "./items/legendary.ts";
@@ -84,15 +89,24 @@ function wornWith(hero: BalanceHero, patch: Patch | null): BalanceHero {
   return { ...hero, equipment };
 }
 
-/** Os nós fundamentais da trilha nos derivados: vida, DEF, ameaça e velocidade de ataque. */
+/**
+ * Os nós fundamentais da trilha nos derivados: vida, DEF, MDEF, ameaça, velocidade de ataque, ATQ
+ * (o do golpe básico e o das skills) e mana máxima.
+ */
 function withTracks(d: HeroStats, patch: Patch | null): HeroStats {
   if (!patch) return d;
+  const m = patch.mult;
   return {
     ...d,
-    hp: Math.round(d.hp * patch.mult.hp),
-    def: d.def * patch.mult.def,
-    threat: d.threat * patch.mult.threat,
-    attacksPerSecond: d.attacksPerSecond * patch.mult.attackSpeed,
+    hp: Math.round(d.hp * m.hp),
+    def: d.def * m.def,
+    threat: d.threat * m.threat,
+    attacksPerSecond: d.attacksPerSecond * m.attackSpeed,
+    ...(m.mdef !== 1 ? { mdef: d.mdef * m.mdef } : {}),
+    ...(m.atk !== 1
+      ? { atk: d.atk * m.atk, skillAtk: d.skillAtk * m.atk }
+      : {}),
+    ...(m.mp !== 1 ? { mp: Math.round(d.mp * m.mp) } : {}),
   };
 }
 
@@ -217,10 +231,19 @@ export function heroFighter(
       ? { damageMult: patch.damageMult }
       : {}),
     ...(patch ? { hands: fam.hands } : {}),
+    ...(patch && patch.holyBonus > 0 ? { holyBonus: patch.holyBonus } : {}),
+    ...(patch && patch.shieldBonus > 0
+      ? { shieldBonus: patch.shieldBonus }
+      : {}),
+    // A DEF do escudo vestido, para o golpe que a soma ao ataque (Golpe de Escudo).
+    ...(patch && worn.equipment.secundaria?.offhand === "escudo"
+      ? { shieldDef: heroLoadout(worn, B).shieldDef }
+      : {}),
     healBonus:
       (c.trait.healBonus ?? 0) +
       (fam.healBonus ?? 0) +
-      affixSum(hero, "healPct"),
+      affixSum(hero, "healPct") +
+      (patch?.healBonus ?? 0),
     hotBonus: c.trait.hotBonus ?? 0,
     poisonBonus: c.trait.poisonBonus ?? 0,
     // O auto-ataque mágico é da arma (cajado e cetro, 60%). Desde a D76 o traço do mago não é mais

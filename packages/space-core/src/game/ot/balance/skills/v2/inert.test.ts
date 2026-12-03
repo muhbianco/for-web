@@ -54,6 +54,8 @@ function scenarios(f: FighterInput): Record<string, EnemyInput[]> {
   const minion: EnemyInput = {
     archetype: "lacaio",
     level: L,
+    // Uma família de monstro, para o que cobra por ela.
+    family: "morto-vivo",
     // Vida que acaba: dá para ver alvo abaixo de 30% e a luta terminar mais cedo.
     hp: f.stats.atk * 30,
     autoRaw: hits.lacaio,
@@ -61,7 +63,19 @@ function scenarios(f: FighterInput): Record<string, EnemyInput[]> {
   };
   return {
     chefe: [boss],
-    "chefe mágico": [{ ...boss, magicAuto: true }],
+    // Bate com magia e amaldiçoa o grupo: MDEF, e o que tira efeito negativo.
+    "chefe mágico": [
+      {
+        ...boss,
+        magicAuto: true,
+        curse: {
+          everySeconds: 8,
+          maxSeconds: 6,
+          pctPerSecond: 0.02,
+          targets: "grupo",
+        },
+      },
+    ],
     lacaios: [minion, minion, minion, minion],
     // Um chefe que mata em segundos: o que segura a morte com a vida baixa aparece aqui.
     letal: [
@@ -82,6 +96,30 @@ function scenarios(f: FighterInput): Record<string, EnemyInput[]> {
         autoRaw: 1,
         attacksPerSecond: 1,
         buster: { everySeconds: 12, mult: 1e9 },
+      },
+    ],
+    // O golpe que mata vai num aliado, e a parte dele que um tanque puxa para si não mata o
+    // tanque: o que salva o aliado, ou o levanta, aparece aqui.
+    investida: [
+      {
+        archetype: "chefe",
+        level: L,
+        hp: 1e12,
+        autoRaw: 1,
+        attacksPerSecond: 1,
+        charge: { everySeconds: 12, mult: f.stats.hp * 3 },
+      },
+    ],
+    // Um talho físico em todos, forte o bastante para passar de um escudo pequeno, com o tanque
+    // bloqueando: a cura que alcança mais de um aliado ferido aparece aqui.
+    talho: [
+      {
+        archetype: "chefe",
+        level: L,
+        hp: 1e12,
+        autoRaw: hits.chefe * 0.4,
+        attacksPerSecond: 0.8,
+        pulse: { everySeconds: 5, raw: hits.pulso * 2, magic: false },
       },
     ],
   };
@@ -122,9 +160,11 @@ function heroOf(cls: ClassId, family: FamilyId, shield: boolean): BalanceHero {
   return hero;
 }
 
-/** Um aliado de dano da build antiga: o buff de grupo e a ameaça precisam de mais alguém. */
-function ally(): FighterInput {
-  const cls: ClassId = "cacador";
+/**
+ * Um aliado da build antiga: de dano (o buff de grupo e a ameaça precisam de mais alguém) ou de
+ * cura (o que lê a cura que vem de um aliado).
+ */
+function ally(cls: ClassId = "cacador"): FighterInput {
   const ref = R.referenceHero(cls, L);
   return heroFighter(
     structuredClone(R.referenceBalanceHero(cls, L)),
@@ -172,7 +212,7 @@ function battery(
   for (const w of cases) {
     const f = heroFighter(heroOf(kit.cls, w.family, w.shield), hs);
     for (const [name, foes] of Object.entries(scenarios(f)))
-      for (const party of [[f], [f, ally()]])
+      for (const party of [[f], [f, ally()], [f, ally(), ally("padre")]])
         out.set(
           `${w.family} · ${name} · ${party.length}`,
           fingerprint(fight(party, foes, { maxSeconds: 60, mode: "esperado" })),

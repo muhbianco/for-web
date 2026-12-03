@@ -1,7 +1,10 @@
 import type {
   BuffStat,
+  Condition,
   Effect,
+  Family,
   ResourceGain,
+  SkillDef,
   Talents,
 } from "../../combat/types.ts";
 import type {
@@ -48,11 +51,22 @@ export const escala = (
   field: string,
   perUp: number,
 ): SkillMod => ({ kind: "escala", effects, field, perUp });
-export const junto = (effect: number, add: Effect): SkillMod => ({
+export const junto = (
+  effect: number,
+  add: Effect,
+  value?: number,
+): SkillMod => ({
   kind: "junto",
   effect,
   add,
+  ...(value !== undefined ? { value } : {}),
 });
+export const escalaGancho = (
+  on: NonNullable<SkillDef["hooks"]>[number]["on"],
+  field: string,
+  perUp: number,
+): SkillMod => ({ kind: "escalaGancho", on, field, perUp });
+export const ia = (...ai: Condition[]): SkillMod => ({ kind: "ia", ai });
 export const ajustaGancho = (
   hook: number,
   set: Record<string, number | boolean>,
@@ -80,11 +94,19 @@ export const stat = (s: FighterStat, value: number): TalentMod => ({
   stat: s,
   value,
 });
-export const talento = (set: Talents): TalentMod => ({ kind: "talento", set });
+export const talento = (set: Talents, hands?: 1 | 2): TalentMod => ({
+  kind: "talento",
+  set,
+  ...(hands ? { hands } : {}),
+});
 export const ganho = (
   on: ResourceGain["on"],
-  o: { add?: number; mult?: number },
+  o: { add?: number; mult?: number; chance?: number; hands?: 1 | 2 },
 ): TalentMod => ({ kind: "recurso", gain: { on, ...o } });
+export const contraFamilia = (
+  families: Family[],
+  value: number,
+): TalentMod => ({ kind: "contraFamilia", families, value });
 export const ganhoGeral = (gainMult: number): TalentMod => ({
   kind: "recurso",
   gainMult,

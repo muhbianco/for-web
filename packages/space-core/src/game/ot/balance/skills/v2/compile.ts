@@ -36,7 +36,8 @@ import type {
  * 4. os efeitos de lendário, como na build antiga;
  * 5. o fecho: os efeitos que seguem outro pegam a duração dele, o General tira o que é do próprio
  *    guerreiro, o rank entra (+6% no número principal por rank; em skill de apoio puro, +3% no
- *    valor dos buffs e debuffs) e o Porta-Estandarte iguala a recarga à duração.
+ *    valor dos buffs e debuffs; a fração da Devoção cresce sempre na taxa de apoio) e o
+ *    Porta-Estandarte iguala a recarga à duração.
  *
  * O lutador recebe, além das skills, o que os nós somam nele: números, regras que a luta lê
  * (`Talents`), o recurso de classe e o alcance do golpe básico.
@@ -47,7 +48,11 @@ interface AccV2 extends Acc {
   removed: Set<number>;
   /** Efeito acrescentado → o efeito que ele segue (duração e aura). */
   follow: Map<number, number>;
+  /** Efeito acrescentado → o fator do valor do efeito seguido que vira o valor dele. */
+  followValue: Map<number, number>;
   fields: SkillFields;
+  /** A IA padrão trocada por uma bifurcação ou um nó. */
+  ai: Condition[] | null;
   /** General: o bônus dos buffs de grupo, que deixam de valer para quem soltou. */
   selfless: number | null;
   /** Porta-Estandarte: o efeito cuja duração vira a recarga. */
@@ -83,12 +88,25 @@ function applySkillMod(acc: AccV2, mod: SkillMod, ups: number): void {
     case "junto":
       acc.effects.push(structuredClone(mod.add));
       acc.follow.set(acc.effects.length - 1, mod.effect);
+      if (mod.value !== undefined)
+        acc.followValue.set(acc.effects.length - 1, mod.value);
       return;
     case "ajustaGancho": {
       const h = acc.hooks[mod.hook] as Bag | undefined;
       if (h) Object.assign(h, mod.set);
       return;
     }
+    case "escalaGancho":
+      for (const h of acc.hooks) {
+        if (h.on !== mod.on) continue;
+        const v = numberAt(h as unknown as Bag, mod.field);
+        if (v !== null)
+          setPath(h as unknown as Bag, mod.field, v * (1 + mod.perUp * ups));
+      }
+      return;
+    case "ia":
+      acc.ai = structuredClone(mod.ai);
+      return;
     case "skill":
       if (mod.set) Object.assign(acc.fields, structuredClone(mod.set));
       for (const [k, v] of Object.entries(mod.add ?? {})) {
@@ -107,18 +125,21 @@ function applySkillMod(acc: AccV2, mod: SkillMod, ups: number): void {
   }
 }
 
-/** A skill tem número principal (dano, cura, escudo, contra-golpe) ou é apoio puro? */
+/**
+ * A skill tem número principal (dano, cura, escudo, contra-golpe, explosão) ou é apoio puro? A
+ * Devoção é apoio: a fração dela cresce na taxa de apoio.
+ */
 function hasMainNumber(effects: Effect[], hooks: SkillHook[]): boolean {
   const main = (e: Effect) =>
-    ["dano", "dot", "cura", "hot", "escudo", "reviver", "devocao"].includes(
-      e.type,
-    );
+    ["dano", "dot", "cura", "hot", "escudo", "reviver"].includes(e.type);
   return (
     effects.some(main) ||
     hooks.some(
       (h) =>
         h.on === "contraGolpe" ||
-        ((h.on === "acerto" || h.on === "esquiva") && h.effects.some(main)),
+        h.on === "explode" ||
+        ((h.on === "acerto" || h.on === "esquiva" || h.on === "gasto") &&
+          h.effects.some(main)),
     )
   );
 }
@@ -151,9 +172,14 @@ export function compileSkillV2(
     pctCut: 0,
     removed: new Set(),
     follow: new Map(),
+    followValue: new Map(),
+    ai: null,
     fields: {
       ...(content.resourceCost ? { resourceCost: content.resourceCost } : {}),
       ...(content.resourceGain ? { resourceGain: content.resourceGain } : {}),
+      ...(content.resourceSpend
+        ? { resourceSpend: { ...content.resourceSpend } }
+        : {}),
       ...(content.impact ? { impact: content.impact } : {}),
       ...(content.threatMult ? { threatMult: content.threatMult } : {}),
     },
@@ -195,6 +221,9 @@ export function compileSkillV2(
     if (typeof src.durationMs === "number") e.durationMs = src.durationMs;
     if (src.aura === true) e.aura = true;
     else delete e.aura;
+    const factor = acc.followValue.get(i);
+    if (factor !== undefined && typeof src.value === "number")
+      e.value = src.value * factor;
   }
   if (acc.selfless !== null)
     acc.effects.forEach((e, i) => {
@@ -206,27 +235,33 @@ export function compileSkillV2(
     });
 
   let ownCut = acc.pctCut;
+  const support = 1 + c.supportPerPoint * (rank - 1);
   if (main) {
     const m = 1 + c.rankPerPoint * (rank - 1);
     acc.effects.forEach((e, i) => {
-      if (!acc.removed.has(i)) scaleMain(e, m);
+      if (!acc.removed.has(i) && e.type !== "devocao") scaleMain(e, m);
     });
     for (const h of acc.hooks) {
-      if (h.on === "acerto" || h.on === "esquiva")
+      if (h.on === "acerto" || h.on === "esquiva" || h.on === "gasto")
         for (const e of h.effects) scaleMain(e, m);
-      else if (h.on === "contraGolpe") h.coef *= m;
+      else if (h.on === "contraGolpe" || h.on === "explode") h.coef *= m;
     }
-  } else {
-    const m = 1 + c.supportPerPoint * (rank - 1);
+  }
+  if (!main || content.supportRank)
     acc.effects.forEach((e, i) => {
       if (acc.removed.has(i)) return;
-      if (e.type === "buff") e.value *= m;
-      else if (e.type === "debuff") {
-        e.value *= m;
-        if (e.bossValue !== undefined) e.bossValue *= m;
+      // O buff que só liga uma regra (o golpe que vira sagrado) não tem número para crescer.
+      if (e.type === "buff") {
+        if (e.stat !== "golpeSagrado") e.value *= support;
+      } else if (e.type === "debuff") {
+        e.value *= support;
+        if (e.bossValue !== undefined) e.bossValue *= support;
       }
     });
-  }
+  // A Devoção: a fração que vai para quem protege cresce na taxa de apoio.
+  acc.effects.forEach((e, i) => {
+    if (!acc.removed.has(i) && e.type === "devocao") e.pct *= support;
+  });
 
   let cooldownMs = Math.max(0, content.cooldownMs - acc.flatCutMs);
   let baseCooldownMs = content.cooldownMs;
@@ -254,10 +289,13 @@ export function compileSkillV2(
       (1 + c.manaPerRank * (rank - 1)),
     ...(f.threatMult ? { threatMult: f.threatMult } : {}),
     ...(content.castMs ? { castMs: content.castMs } : {}),
-    condition: opts.ai && opts.ai.length > 0 ? opts.ai : content.ai,
+    condition: opts.ai && opts.ai.length > 0 ? opts.ai : (acc.ai ?? content.ai),
     ...(pos(f.resourceCost) ? { resourceCost: f.resourceCost } : {}),
     ...(pos(f.resourceGain) ? { resourceGain: f.resourceGain } : {}),
     ...(f.resourceDump ? { resourceDump: f.resourceDump } : {}),
+    ...(f.resourceSpend ? { resourceSpend: f.resourceSpend } : {}),
+    ...(pos(f.resourceRefresh) ? { resourceRefresh: f.resourceRefresh } : {}),
+    ...(f.charges && f.charges > 1 ? { charges: f.charges } : {}),
     ...(pos(f.impact) ? { impact: f.impact } : {}),
     ...(f.autoCast ? { autoCast: f.autoCast } : {}),
     effects: live(),
@@ -277,8 +315,20 @@ export interface FighterPatch {
   /** Somam no traço da classe. */
   lifesteal: number;
   blockBonus: number;
+  /** + na cura causada, no dano sagrado e na potência dos escudos que o herói põe (0 = nada). */
+  healBonus: number;
+  holyBonus: number;
+  shieldBonus: number;
   /** × nos derivados. */
-  mult: { hp: number; def: number; threat: number; attackSpeed: number };
+  mult: {
+    hp: number;
+    def: number;
+    threat: number;
+    attackSpeed: number;
+    mdef: number;
+    atk: number;
+    mp: number;
+  };
   /** O golpe básico pega um segundo inimigo com esta fração (0 = não). */
   reach: number;
   /** O escudo não conta na luta. */
@@ -333,7 +383,19 @@ export function compileBuildV2(
   B: Balance = gameBalance,
   extra: Record<string, MechanicMod[]> = {},
 ): FighterPatch {
-  const add = { hp: 0, def: 0, threat: 0, attackSpeed: 0, damage2h: 0 };
+  const add = {
+    hp: 0,
+    def: 0,
+    threat: 0,
+    attackSpeed: 0,
+    damage2h: 0,
+    mdef: 0,
+    atk: 0,
+    mp: 0,
+    heal: 0,
+    holy: 0,
+    shield: 0,
+  };
   let damageMult = 1;
   let lifesteal = 0;
   let blockBonus = 0;
@@ -368,19 +430,34 @@ export function compileBuildV2(
         break;
       }
       case "talento":
+        // O nó que pede uma empunhadura não liga nada com a outra (Castigar os Ímpios).
+        if (mod.hands && mod.hands !== ctx.hands) break;
         Object.assign(talents, structuredClone(mod.set));
         break;
       case "recurso": {
         if (!resource) break;
         if (mod.gainMult)
           resource.gainMult = (resource.gainMult ?? 1) + mod.gainMult * ups;
-        if (mod.gain) {
-          const g = resource.gain.find((x) => x.on === mod.gain!.on);
-          if (g)
-            g.value =
-              g.value * (mod.gain.mult ?? 1) + (mod.gain.add ?? 0) * ups;
-          else if (mod.gain.add)
-            resource.gain.push({ on: mod.gain.on, value: mod.gain.add * ups });
+        if (mod.gain && (!mod.gain.hands || mod.gain.hands === ctx.hands)) {
+          const on = mod.gain.on;
+          if (mod.gain.chance !== undefined) {
+            // O ganho com chance é um ganho à parte: não se mistura com o certo.
+            if (mod.gain.add)
+              resource.gain.push({
+                on,
+                value: mod.gain.add * ups,
+                chance: mod.gain.chance,
+              });
+          } else {
+            const g = resource.gain.find(
+              (x) => x.on === on && x.chance === undefined,
+            );
+            if (g)
+              g.value =
+                g.value * (mod.gain.mult ?? 1) + (mod.gain.add ?? 0) * ups;
+            else if (mod.gain.add)
+              resource.gain.push({ on, value: mod.gain.add * ups });
+          }
         }
         if (mod.state) (resource.states ??= []).push({ ...mod.state });
         break;
@@ -391,6 +468,17 @@ export function compileBuildV2(
           for (const m of mod.mods) list.push({ mod: m, ups });
           skillMods.set(id, list);
         }
+        break;
+      case "contraFamilia":
+        talents.vsFamilies = {
+          families: [
+            ...new Set([
+              ...(talents.vsFamilies?.families ?? []),
+              ...mod.families,
+            ]),
+          ],
+          value: (talents.vsFamilies?.value ?? 0) + mod.value * ups,
+        };
         break;
       case "alcance":
         if (ctx.hands === 2) reach = Math.max(reach, mod.reach);
@@ -422,6 +510,9 @@ export function compileBuildV2(
     );
   }
 
+  // Cruzado: o bloqueio sem escudo leva junto o que as trilhas dão de bloqueio "com escudo".
+  if (talents.oathNoShield) talents.oathNoShield += blockBonus;
+
   return {
     skills,
     ...(resource ? { resource } : {}),
@@ -430,11 +521,17 @@ export function compileBuildV2(
     damageMult,
     lifesteal,
     blockBonus,
+    healBonus: add.heal,
+    holyBonus: add.holy,
+    shieldBonus: add.shield,
     mult: {
       hp: 1 + add.hp,
       def: 1 + add.def,
       threat: 1 + add.threat,
       attackSpeed: 1 + add.attackSpeed,
+      mdef: 1 + add.mdef,
+      atk: 1 + add.atk,
+      mp: 1 + add.mp,
     },
     reach,
     noShield,

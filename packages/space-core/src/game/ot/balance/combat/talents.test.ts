@@ -1875,6 +1875,17 @@ test("talento: Dia do Juízo — com o recurso cheio, o gasto variável acerta t
   near(eventSum(full, "julgamento", 0, FOE_BASE + 2) / first, 1, 1e-9, "todos");
   for (const i of [0, 1, 2]) assert.ok(statusOn(full, "x", i, "julgado") > 0);
   assert.equal(hero(full).resource!.spent, 3, "o gasto é o de sempre");
+  // `others`: quem não é o alvo leva essa fração do golpe; o alvo, inteiro.
+  const half = go(5, { fullSpend: { ...day.fullSpend, others: 0.5 } });
+  near(eventSum(half, "julgamento", 0, FOE_BASE), first, 1e-9, "o alvo");
+  // O evento leva o valor arredondado: a metade bate a menos de um milésimo.
+  for (const i of [1, 2])
+    near(
+      eventSum(half, "julgamento", 0, FOE_BASE + i) / first,
+      0.5,
+      1e-3,
+      "os outros",
+    );
   // Sem o recurso cheio, ou sem o nó, é o Julgamento comum.
   for (const r of [go(4, day), go(5, {})]) {
     assert.equal(eventSum(r, "julgamento", 0, FOE_BASE + 1), 0);
@@ -1952,4 +1963,65 @@ test("talento: Fé Recompensada, Elo Sagrado e Ressurgir", () => {
   const twice = fallen(5, { ...rise, revive: { cost: 0, hpPct: 0.2 } }, 13);
   assert.equal(hero(twice, 1).alive, false);
   assert.equal(hero(twice, 0).casts.ressurgir, 1);
+});
+
+test("recurso: a cura de gasto variável num aliado gasta só os pontos que rendem nele", () => {
+  const absolve = skill("julgamento", {
+    cooldownMs: ONCE,
+    resourceCost: 1,
+    resourceSpend: { max: 3 },
+    condition: { kind: "precisaCura" },
+    effects: [{ type: "cura", target: "aliado", pctCasterMaxHp: 0.06 }],
+  });
+  const p = faith(fighterOf("paladino", [absolve]), 5);
+  const a = calm(fighterOf("cacador"));
+  const unit = (0.06 * p.stats.hp) / a.stats.hp;
+  const go = (missing: number) => {
+    const r = run([p, a], [foe()], {
+      maxSeconds: 5,
+      carry: [undefined, startAt(a, 1 - missing)],
+    });
+    return { spent: hero(r).resource!.spent, left: 1 - hero(r, 1).hpPct };
+  };
+  // Falta pouco mais de um ponto de cura: gasta 1, e não os 3 que tem.
+  const small = go(unit * 1.2);
+  assert.equal(small.spent, 1);
+  near(small.left, unit * 0.2, 1e-9, "um ponto de cura");
+  // Falta muito: gasta o teto.
+  assert.equal(go(unit * 5).spent, 3);
+  // Falta menos do que a cura de um ponto rende: a skill espera.
+  assert.equal(go(unit * 0.2).spent, 0);
+});
+
+test("Corpo Fechado: o preço só pesa enquanto há um aliado não tanque para proteger", () => {
+  const strike = skill("castigo", { cooldownMs: 4000, effects: [holy(1)] });
+  const closed = (cut?: number): FighterInput => ({
+    ...fighterOf("paladino", [strike]),
+    talents: {
+      devotion: {
+        pct: 0.2,
+        minHpPct: 0.25,
+        ...(cut ? { damageCut: cut } : {}),
+      },
+    },
+  });
+  const dealt = (party: FighterInput[]) => hero(run(party)).damage;
+  // Sozinho: o mesmo dano de quem não tem o preço.
+  near(dealt([closed(0.15)]), dealt([closed()]), 1e-9, "sozinho");
+  // Com outro tanque só, também: a Devoção não protege tanque.
+  const tank = fighterOf("guerreiro");
+  near(
+    dealt([closed(0.15), tank]),
+    dealt([closed(), tank]),
+    1e-9,
+    "com outro tanque",
+  );
+  // Com um aliado protegido, 15% a menos.
+  const ally = fighterOf("cacador");
+  near(
+    dealt([closed(0.15), ally]) / dealt([closed(), ally]),
+    0.85,
+    1e-6,
+    "com aliado protegido",
+  );
 });

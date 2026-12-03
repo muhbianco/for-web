@@ -543,8 +543,10 @@ export interface Talents {
   /**
    * Devoção sempre ligada: `pct` do dano dos aliados não tanques vai para o herói enquanto ele
    * tiver `minHpPct` ou mais da vida. Com a skill no ar, vale a maior das duas (Corpo Fechado).
+   * `damageCut` é o preço: o herói causa essa fração a menos enquanto houver quem proteger (um
+   * aliado não tanque vivo); sozinho, não pesa.
    */
-  devotion?: { pct: number; minHpPct: number };
+  devotion?: { pct: number; minHpPct: number; damageCut?: number };
   /**
    * Uma vez por corrida, o golpe que mataria um aliado vai inteiro para o herói, com as defesas
    * dele, e o aliado fica imune a golpes por `seconds` (Intervenção Divina).
@@ -563,9 +565,15 @@ export interface Talents {
   oathNoShield?: number;
   /**
    * Com o recurso cheio, a skill de gasto variável acerta todos os inimigos e os deixa com o
-   * estado por `seconds` (Dia do Juízo).
+   * estado por `seconds` (Dia do Juízo). `others` é a fração do golpe que chega em quem não é o
+   * alvo; sem o campo, inteiro.
    */
-  fullSpend?: { state: EnemyState; seconds: number; healPct?: number };
+  fullSpend?: {
+    state: EnemyState;
+    seconds: number;
+    healPct?: number;
+    others?: number;
+  };
   /** A cura direta de skill em alguém abaixo de `below` da vida dá `value` do recurso (Fé Recompensada). */
   healResource?: { below: number; value: number };
   /** x da cura que o herói recebe de aliados se repete no aliado com menos vida (Elo Sagrado). */

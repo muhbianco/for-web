@@ -1,6 +1,8 @@
 import type {
   BuffStat,
+  Condition,
   Effect,
+  Family,
   ResourceGain,
   ResourceInput,
   SkillDef,
@@ -8,6 +10,8 @@ import type {
 } from "../../combat/types.ts";
 import type { ClassId, FamilyId } from "../../content.ts";
 import type { FieldPath, MechanicMod, SkillContent } from "../schema.ts";
+
+type HookKind = NonNullable<SkillDef["hooks"]>[number]["on"];
 
 /**
  * A build nova como conteúdo (Fase 3 do rework, GDD §8 e fichas 08): a skill no rank 1 com as duas
@@ -23,6 +27,9 @@ export type SkillFields = Partial<
     | "resourceCost"
     | "resourceGain"
     | "resourceDump"
+    | "resourceSpend"
+    | "resourceRefresh"
+    | "charges"
     | "impact"
     | "autoCast"
     | "threatMult"
@@ -38,8 +45,11 @@ export type SkillFields = Partial<
  * - `remove`: os efeitos somem (Golpe Brutal não provoca);
  * - `escala`: × (1 + x por up) num campo dos efeitos (a duração dos gritos);
  * - `junto`: acrescenta um efeito que dura o que o efeito da posição durar, aura inclusive
- *   (as Bandeiras seguem o Estandarte);
+ *   (as Bandeiras seguem o Estandarte); com `value`, o valor dele é o do efeito seguido × isso
+ *   (Luz que Guarda: a mesma redução, de novo, contra magia);
  * - `ajustaGancho`: fixa campos de um gancho da base (o contra-golpe que atordoa);
+ * - `escalaGancho`: × (1 + x por up) num campo dos ganchos de um tipo (Luz Constante);
+ * - `ia`: troca a IA padrão da skill (a Absolvição cura quem precisa em vez de esperar 3 de Fé);
  * - `skill`: fixa (`set`) ou soma (`add`) campos da skill (recurso, impacto, disparo sozinha);
  * - `semProprio`: os buffs de grupo da skill valem `bonus` a mais e não valem para quem soltou; os
  *   buffs próprios somem (General);
@@ -56,12 +66,14 @@ export type SkillMod =
       field: FieldPath;
       perUp: number;
     }
-  | { kind: "junto"; effect: number; add: Effect }
+  | { kind: "junto"; effect: number; add: Effect; value?: number }
   | {
       kind: "ajustaGancho";
       hook: number;
       set: Record<string, number | boolean>;
     }
+  | { kind: "escalaGancho"; on: HookKind; field: FieldPath; perUp: number }
+  | { kind: "ia"; ai: Condition[] }
   | {
       kind: "skill";
       set?: SkillFields;
@@ -102,6 +114,13 @@ export interface SkillContentV2 extends Omit<SkillContent, "mechanics"> {
   /** Recurso de classe que a skill gasta para sair e que ela dá ao sair. */
   resourceCost?: number;
   resourceGain?: number;
+  /** Gasto variável: gasta os pontos que o herói tem, até `max`, e vale por ponto (Julgamento). */
+  resourceSpend?: { max: number };
+  /**
+   * Os buffs e debuffs da skill crescem com o rank na taxa de apoio mesmo quando um gancho dela tem
+   * número principal (Ira Sagrada: o +20% sobe com o rank, com ou sem o Vingador).
+   */
+  supportRank?: boolean;
   /** Impacto na Postura do chefe (provisório até a Fase 4 dar o tamanho das barras). */
   impact?: number;
   /** A assinatura de grupo da classe e a categoria dela. */
@@ -122,27 +141,44 @@ export type FighterStat =
   | "damage"
   /** + no balde dos aumentos de dano do herói (somam entre si), só com arma de duas mãos. */
   | "damage2h"
-  | "impact";
+  | "impact"
+  /** MDEF, ATQ (o do golpe básico e o das skills) e mana máxima. */
+  | "mdef"
+  | "atk"
+  | "mp"
+  /** + na cura causada, + no dano sagrado e + na potência dos escudos que o herói põe. */
+  | "heal"
+  | "holy"
+  | "shield";
 
 /**
  * O que um nó de trilha faz. Num nó fundamental os valores são por rank; nos outros, o valor inteiro.
  *
  * - `stat`: soma num número do lutador;
- * - `talento`: liga uma regra que a luta lê (`Talents`);
+ * - `talento`: liga uma regra que a luta lê (`Talents`); com `hands`, só com essa empunhadura;
  * - `recurso`: mexe no recurso de classe (ganho por evento, multiplicador geral, estado por limiar);
+ *   com `chance`, é um ganho à parte que só vem nessa proporção, e `hands` pede a empunhadura;
+ * - `contraFamilia`: + de dano contra famílias de monstro;
  * - `skill`: aplica mods em skills da classe (por id);
  * - `alcance`: o golpe básico de duas mãos pega um segundo inimigo com esta fração (Golpes Largos);
  * - `semEscudo`: o escudo deixa de contar na luta (o preço do Sem Escudo, Sem Medo).
  */
 export type TalentMod =
   | { kind: "stat"; stat: FighterStat; value: number }
-  | { kind: "talento"; set: Talents }
+  | { kind: "talento"; set: Talents; hands?: 1 | 2 }
   | {
       kind: "recurso";
       gainMult?: number;
-      gain?: { on: ResourceGain["on"]; add?: number; mult?: number };
+      gain?: {
+        on: ResourceGain["on"];
+        add?: number;
+        mult?: number;
+        chance?: number;
+        hands?: 1 | 2;
+      };
       state?: { id: string; min: number; stat: BuffStat; value: number };
     }
+  | { kind: "contraFamilia"; families: Family[]; value: number }
   | { kind: "skill"; skills: string[]; mods: SkillMod[] }
   | { kind: "alcance"; reach: number }
   | { kind: "semEscudo" };
@@ -188,6 +224,11 @@ export interface PlanTrack {
   /** Os nós notáveis que a build compra (índices), cada um quando a porta abre. */
   n: number[];
   special?: boolean;
+  /**
+   * A especialização fica de fora quando o herói tem esta skill num slot: com ela no slot, o nó
+   * não daria nada (o Corpo Fechado e a Devoção).
+   */
+  specialUnlessSlot?: string;
   final?: boolean;
 }
 
@@ -204,6 +245,11 @@ export interface BuildPlan {
   text: string;
   /** A empunhadura que a build pede; sem o campo, serve a qualquer uma. */
   wield?: Wield;
+  /**
+   * A build é a de quem já usa alguma destas skills: só é a recomendada do herói (na migração, na
+   * tela) se uma delas estiver nos slots dele. Sem o campo, vale para qualquer um.
+   */
+  forSlots?: string[];
   /** A arma em que a build foi medida (a referência da calibragem veste esta). */
   family?: FamilyId;
   /** As skills dos slots, em ordem de prioridade. */

@@ -55,6 +55,7 @@ export function scaleMain(e: Effect, m: number): void {
     case "cura":
       if (e.coefMatk) e.coefMatk *= m;
       if (e.pctMaxHp) e.pctMaxHp *= m;
+      if (e.pctCasterMaxHp) e.pctCasterMaxHp *= m;
       return;
     case "hot":
       if (e.coefMatkPerSec) e.coefMatkPerSec *= m;
