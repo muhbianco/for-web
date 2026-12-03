@@ -35,6 +35,7 @@ export type SkillFields = Partial<
     | "threatMult"
     | "castMs"
     | "cooldownMs"
+    | "opener"
     | "resourceEmpower"
   >
 >;
@@ -59,7 +60,7 @@ export type SkillFields = Partial<
  * - `iaTroca`: troca só as condições de um tipo e deixa as outras como a base ou a bifurcação
  *   anterior deixou (o Escudo Antecipado troca "em chefe" por "no aviso do chefe");
  * - `skill`: fixa (`set`) ou soma (`add`) campos da skill (recurso, impacto, disparo sozinha, a
- *   conjuração e a recarga base);
+ *   conjuração e a recarga base); o `opener` junta os campos de cada mod em vez de trocar;
  * - `semProprio`: os buffs de grupo da skill valem `bonus` a mais e não valem para quem soltou; os
  *   buffs próprios somem (General);
  * - `recargaDaDuracao`: a recarga passa a ser a duração do efeito (Porta-Estandarte); com o efeito
@@ -160,6 +161,13 @@ export type FighterStat =
   /** + no balde dos aumentos de dano do herói (somam entre si), só com arma de duas mãos. */
   | "damage2h"
   | "impact"
+  /**
+   * O golpe básico: × (1 + x) no dano dele (negativo é preço) e + na chance de sair em dobro (soma
+   * com a Cadência do arco). Penetração: pontos planos, somam com a da arma.
+   */
+  | "basic"
+  | "doubleShot"
+  | "penetration"
   /** MDEF, ATQ (o do golpe básico e o das skills) e mana máxima. */
   | "mdef"
   | "atk"
@@ -191,7 +199,8 @@ export type FighterStat =
  * - `alcance`: o golpe básico de duas mãos pega um segundo inimigo com esta fração (Golpes Largos);
  * - `semEscudo`: o escudo deixa de contar na luta (o preço do Sem Escudo, Sem Medo);
  * - `conjura`: depois de `every` usos de `skill`, o uso seguinte sai como a skill `cast` do herói
- *   (com o rank, as bifurcações e os nós dele), sem custo de mana (Ira Divina);
+ *   (com o rank, as bifurcações e os nós dele), sem custo de mana (Ira Divina); com `mods`, esse
+ *   uso leva estes mods a mais (Olho Mortal: a mesma skill, mais forte);
  * - `semSkill`: estas skills não saem na luta, mesmo num slot (o preço do Ancião).
  */
 export type TalentMod =
@@ -206,6 +215,8 @@ export type TalentMod =
         mult?: number;
         chance?: number;
         hands?: 1 | 2;
+        /** Só com arma de até `maxAps` ataques por segundo de base (Peso do Tiro: a besta). */
+        maxAps?: number;
       };
       state?: { id: string; min: number; stat: BuffStat; value: number };
     }
@@ -213,7 +224,13 @@ export type TalentMod =
   | { kind: "skill"; skills: string[]; mods: SkillMod[] }
   | { kind: "alcance"; reach: number }
   | { kind: "semEscudo" }
-  | { kind: "conjura"; skill: string; every: number; cast: string }
+  | {
+      kind: "conjura";
+      skill: string;
+      every: number;
+      cast: string;
+      mods?: SkillMod[];
+    }
   | { kind: "semSkill"; skills: string[] };
 
 export interface NodeDef {

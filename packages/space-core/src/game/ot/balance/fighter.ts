@@ -77,7 +77,13 @@ function buildPatch(
   const kit = KITS_V2[hero.cls];
   if (!kit) throw new Error(`build nova sem kit para a classe ${hero.cls}`);
   const fam = FAMILIES[hero.equipment.arma?.family ?? UNARMED];
-  return compileBuildV2(kit, skills, { hands: fam.hands }, B, perks);
+  return compileBuildV2(
+    kit,
+    skills,
+    { hands: fam.hands, aps: fam.aps },
+    B,
+    perks,
+  );
 }
 
 /** O herói como a build o deixa vestido: sem o escudo quando um nó o tira. */
@@ -102,6 +108,9 @@ function withTracks(d: HeroStats, patch: Patch | null): HeroStats {
     def: d.def * m.def,
     threat: d.threat * m.threat,
     attacksPerSecond: d.attacksPerSecond * m.attackSpeed,
+    ...(patch.penetration !== 0
+      ? { penetration: d.penetration + patch.penetration }
+      : {}),
     ...(m.mdef !== 1 ? { mdef: d.mdef * m.mdef } : {}),
     ...(m.atk !== 1
       ? { atk: d.atk * m.atk, skillAtk: d.skillAtk * m.atk }

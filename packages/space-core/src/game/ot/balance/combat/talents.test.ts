@@ -3877,3 +3877,412 @@ test("IA: a Colheita não gasta a recarga num efeito que já está acabando", ()
   assert.equal(go(3), 1);
   assert.equal(go(5), undefined);
 });
+
+// ------------------------------------------------------------------ Fase 3, peça 10: o que a ficha do Caçador pede
+
+/** O Foco: de 0 a 100, sem ganho nenhum além do que o teste liga. */
+const focusOf = (
+  f: FighterInput,
+  start: number,
+  gain: ResourceInput["gain"] = [],
+): FighterInput =>
+  withRes(f, { id: "foco", max: 100, start, carryPct: 0.5, gain });
+/** A skill que só põe o estado Marcado, uma vez, pela luta toda. */
+const marker = (): SkillDef =>
+  skill("marca", {
+    cooldownMs: ONCE,
+    effects: [{ type: "estado", state: "marcado", durationMs: 600000 }],
+  });
+/** O caçador de referência com estoque de munição: a luta conta cada tiro. */
+const stocked = (family: FamilyId, skills: SkillDef[] = []): FighterInput => {
+  const ref = R.referenceHero("cacador", L);
+  const f = heroFighter(
+    heroOf("cacador", family),
+    referenceSkills("cacador", ref.tier, ref.job, false),
+    { ammo: { stock: { comum: 100000 } } },
+  );
+  return { ...f, skills };
+};
+
+test("estado: Marcado é só o nome, e o bônus de estado vale também pelo DoT do tipo pedido", () => {
+  const shot = (dots: boolean) =>
+    skill("tiro", {
+      hooks: [
+        {
+          on: "bonus",
+          when: "estado",
+          state: "marcado",
+          ...(dots ? { dots: ["sangramento" as const] } : {}),
+          value: 0.4,
+        },
+      ],
+    });
+  const dot = (kind: "sangramento" | "queimadura") =>
+    skill("corte", {
+      cooldownMs: ONCE,
+      effects: [
+        {
+          type: "dot",
+          element: "fisico",
+          coefPerSec: 0.01,
+          durationMs: 600000,
+          kind,
+        },
+      ],
+    });
+  // Quem marca ou fere é outro herói (o primeiro da lista: age antes do tiro do caçador).
+  const go = (first: SkillDef[], dots = true) =>
+    run([
+      fighterOf("guerreiro", first, "martelo"),
+      fighterOf("cacador", [shot(dots)]),
+    ]);
+  // Os eventos gravados saem arredondados: a razão confere até a terceira casa.
+  const tiro = (r: Run) => eventSum(r, "tiro", 1);
+  const base = tiro(go([]));
+  const marked = go([marker()]);
+  near(tiro(marked) / base, 1.4, 0.002, "alvo Marcado");
+  assert.ok(statusOn(marked, "x", 0, "marcado") >= 59, "o estado aparece");
+  assert.equal(healSum(marked, "julgado"), 0, "Marcado não cura quem bate");
+  near(tiro(go([dot("sangramento")])) / base, 1.4, 0.002, "alvo Sangrando");
+  near(tiro(go([dot("queimadura")])) / base, 1, 0.002, "outro tipo de DoT");
+  near(tiro(go([dot("sangramento")], false)) / base, 1, 0.002, "sem o campo");
+  // Marcado e Sangrando: o bônus entra uma vez.
+  near(
+    tiro(go([marker(), dot("sangramento")])) / base,
+    1.4,
+    0.002,
+    "as duas condições",
+  );
+});
+
+test("debuff: Ponto Fraco — o alvo sofre mais chance de crítico de todo herói, no golpe básico e na skill", () => {
+  const weak = skill("ponto-fraco", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "debuff",
+        stat: "criticoRecebido",
+        value: 0.2,
+        durationMs: 600000,
+      },
+    ],
+  });
+  const sharp = skill("ponto-fraco", {
+    cooldownMs: ONCE,
+    effects: [
+      {
+        type: "buff",
+        target: "grupo",
+        stat: "critico",
+        value: 0.2,
+        durationMs: 600000,
+      },
+    ],
+  });
+  // De martelo: a espada revida a cada bloqueio, e o revide não é golpe básico nem skill.
+  const go = (first: SkillDef) =>
+    run([
+      fighterOf("cacador", [first]),
+      fighterOf("guerreiro", [skill("golpe")], "martelo"),
+    ]);
+  const plain = go(idle("ponto-fraco", { cooldownMs: ONCE }));
+  const a = go(weak);
+  const b = go(sharp);
+  // É o mesmo que +20% de chance de crítico em cada herói do grupo.
+  for (const i of [0, 1]) {
+    near(
+      hero(a, i).autoDamage / hero(b, i).autoDamage,
+      1,
+      1e-9,
+      `golpe básico do herói ${i}`,
+    );
+    assert.ok(hero(a, i).autoDamage > hero(plain, i).autoDamage * 1.05);
+  }
+  near(skillDamage(a, 1) / skillDamage(b, 1), 1, 1e-9, "a skill do aliado");
+  assert.ok(skillDamage(a, 1) > skillDamage(plain, 1) * 1.05);
+  assert.ok(statusOn(a, "x", 0, "ponto-fraco") >= 59, "o debuff aparece");
+});
+
+test("buff: Olho do Predador — o buff com `vsState` só conta contra o alvo com o estado", () => {
+  const eye = (vs: boolean) =>
+    skill("foco-mortal", {
+      cooldownMs: ONCE,
+      effects: [
+        {
+          type: "buff",
+          target: "proprio",
+          stat: "critico",
+          value: 0.2,
+          durationMs: 600000,
+          ...(vs ? { vsState: "marcado" as const } : {}),
+        },
+        {
+          type: "buff",
+          target: "proprio",
+          stat: "multCritico",
+          value: 0.5,
+          durationMs: 600000,
+          ...(vs ? { vsState: "marcado" as const } : {}),
+        },
+      ],
+    });
+  const nothing = (id: string) => idle(id, { cooldownMs: ONCE });
+  const go = (first: SkillDef, second: SkillDef) =>
+    run([fighterOf("cacador", [first, second, skill("tiro")])]);
+  const plain = go(nothing("marca"), nothing("foco-mortal"));
+  const unmarked = go(nothing("marca"), eye(true));
+  const marked = go(marker(), eye(true));
+  const always = go(marker(), eye(false));
+  // Sem o estado no alvo, o buff não vale nada.
+  assert.equal(hero(unmarked).autoDamage, hero(plain).autoDamage);
+  assert.equal(skillDamage(unmarked), skillDamage(plain));
+  // Com o estado, vale o mesmo que o buff comum, no golpe básico e na skill.
+  near(hero(marked).autoDamage / hero(always).autoDamage, 1, 1e-9, "básico");
+  near(skillDamage(marked) / skillDamage(always), 1, 1e-9, "skill");
+  assert.ok(hero(marked).autoDamage > hero(plain).autoDamage * 1.1);
+  assert.ok(skillDamage(marked) > skillDamage(plain) * 1.1);
+});
+
+test("skill: `opener` — a primeira vez na sala vem armada, com os efeitos e o impacto a mais", () => {
+  // Pronta: a recarga (e as cargas) que vinha da sala anterior zera.
+  const trap = (extra: Partial<SkillDef> = {}) =>
+    skill("armadilha", { cooldownMs: 20000, ...extra });
+  const casts = (s: SkillDef, carry: Partial<HeroCarry>) => {
+    const f = fighterOf("cacador", [s]);
+    return hero(
+      run([f], [foe()], {
+        maxSeconds: 10,
+        carry: [{ ...startAt(f, 1), ...carry }],
+      }),
+    ).casts.armadilha;
+  };
+  const late = { cooldowns: { armadilha: 15 } };
+  assert.equal(casts(trap(), late), undefined);
+  assert.equal(casts(trap({ opener: { ready: true } }), late), 1);
+  const spent = { ...late, charges: { armadilha: [15, 15] } };
+  assert.equal(casts(trap({ charges: 2 }), spent), undefined);
+  assert.equal(casts(trap({ charges: 2, opener: { ready: true } }), spent), 2);
+
+  // Os efeitos e o impacto a mais entram só na primeira. A recarga é longa de propósito: a janela
+  // de Vulnerável da quebra fecha antes do segundo uso.
+  const go = (opener?: SkillDef["opener"]) =>
+    run(
+      [
+        fighterOf("cacador", [
+          skill("armadilha", {
+            cooldownMs: 10000,
+            ...(opener ? { opener } : {}),
+          }),
+        ]),
+      ],
+      [foe({ posture: { max: 100, growth: 0 } })],
+      { maxSeconds: 25 },
+    );
+  const base = go();
+  const first = go({
+    effects: [{ type: "dano", parts: [{ element: "fisico", coef: 1 }] }],
+    impact: 100,
+  });
+  const n = hero(base).casts.armadilha!;
+  assert.ok(n >= 3, `${n} usos`);
+  assert.equal(hero(first).casts.armadilha, n);
+  near(
+    eventSum(first, "armadilha") / eventSum(base, "armadilha"),
+    (n + 1) / n,
+    0.002,
+    "um golpe a mais, só no primeiro uso",
+  );
+  assert.equal(base.breaks, 0);
+  assert.equal(first.breaks, 1);
+});
+
+test("talento: o nó do golpe básico multiplica o golpe básico e mais nada", () => {
+  const f = focusOf(fighterOf("cacador", [skill("tiro")]), 0, [
+    { on: "golpe", value: 1 },
+  ]);
+  const base = run([f]);
+  const more = run([withTalents(f, { basic: 0.4 })]);
+  const less = run([withTalents(f, { basic: -0.5 })]);
+  near(hero(more).autoDamage / hero(base).autoDamage, 1.4, 1e-9, "+40%");
+  near(hero(less).autoDamage / hero(base).autoDamage, 0.5, 1e-9, "o preço");
+  near(skillDamage(more) / skillDamage(base), 1, 1e-9, "a skill não muda");
+  near(skillDamage(less) / skillDamage(base), 1, 1e-9, "a skill não muda");
+  assert.equal(hero(less).resource!.gained, hero(base).resource!.gained);
+  // O segundo alvo do Alcance também.
+  const wide = { ...f, weapon: { ...f.weapon, reach: 0.5 } };
+  const two = [foe(), foe()];
+  near(
+    hero(run([withTalents(wide, { basic: 0.4 })], two)).autoDamage /
+      hero(run([wide], two)).autoDamage,
+    1.4,
+    1e-9,
+    "com o segundo alvo",
+  );
+});
+
+test("talento: Flecha na Corda — a chance de o golpe básico sair em dobro soma com a Cadência do arco", () => {
+  const shots = (f: FighterInput, talents: Talents = {}) =>
+    hero(run([withTalents(f, talents)]));
+  // A besta não tem Cadência: só o nó.
+  const xbow = stocked("besta");
+  const one = shots(xbow);
+  const twice = shots(xbow, { doubleShot: 0.2 });
+  near(twice.autos / one.autos, 1.2, 0.02, "besta: +20% de tiros");
+  // O segundo é um tiro inteiro: gasta a sua munição.
+  assert.deepEqual(twice.ammoUsed, { comum: twice.autos });
+  // O arco já sai em dobro 10% das vezes: os dois somam.
+  const bow = stocked("arco");
+  near(
+    shots(bow, { doubleShot: 0.2 }).autos / shots(bow).autos,
+    1.3 / 1.1,
+    0.02,
+    "arco: 10% + 20%",
+  );
+});
+
+test("talento: Calibre — as skills listadas ganham com a penetração do herói", () => {
+  const f = fighterOf(
+    "cacador",
+    [skill("tiro-carregado"), skill("outro", { cooldownMs: 3000 })],
+    "besta",
+  );
+  const pen = f.stats.penetration;
+  assert.ok(pen > 0.1, "a besta traz penetração");
+  const base = run([f]);
+  const r = run([
+    withTalents(f, { penScale: { skills: ["tiro-carregado"], per: 0.01 } }),
+  ]);
+  near(
+    eventSum(r, "tiro-carregado") / eventSum(base, "tiro-carregado"),
+    1 + pen,
+    1e-3,
+    "+1% por 1% de penetração",
+  );
+  assert.equal(eventSum(r, "outro"), eventSum(base, "outro"));
+});
+
+test("talento: Sangue na Trilha — o golpe básico deixa o alvo com o estado Sangrando, até o teto de camadas", () => {
+  const bleed = (max: number, state = true): Talents => ({
+    hitBleed: {
+      src: "sangue-na-trilha",
+      ...(state ? { state: "marcado" as const } : {}),
+      coefPerSec: 0.1,
+      seconds: 4,
+      max,
+    },
+  });
+  const total = (r: Run) => eventSum(r, "sangue-na-trilha");
+  // Sem o estado no alvo, nada; sem pedir estado, em qualquer alvo.
+  const bare = fighterOf("cacador");
+  assert.equal(total(run([withTalents(bare, bleed(3))])), 0);
+  assert.ok(total(run([withTalents(bare, bleed(3, false))])) > 0);
+  const f = fighterOf("cacador", [marker()]);
+  const none = run([f]);
+  const one = run([withTalents(f, bleed(1))]);
+  const three = run([withTalents(f, bleed(3))]);
+  assert.ok(total(one) > 0, "o alvo Marcado sangra");
+  // Três camadas valem três vezes uma (menos o começo, em que elas ainda estão subindo).
+  between(total(three) / total(one), 2.8, 3, "três camadas");
+  // É dano de golpe básico, com o tique na cor do sangramento.
+  near(
+    (hero(three).autoDamage - hero(none).autoDamage) / total(three),
+    1,
+    0.01,
+    "entra na conta do golpe básico",
+  );
+  assert.ok(
+    three
+      .frames!.flatMap((x) => x.e)
+      .some(
+        (e) =>
+          e.k === "magia" &&
+          e.s === "sangue-na-trilha" &&
+          e.dt === "sangramento",
+      ),
+  );
+});
+
+test("talento: Passo de Caça — depois de uma skill, o próximo golpe básico sai na hora", () => {
+  // De besta: sem a Cadência do arco, cada tiro é um golpe do relógio.
+  const f = fighterOf(
+    "cacador",
+    [idle("passo", { cooldownMs: 3000 })],
+    "besta",
+  );
+  const base = hero(run([f]));
+  const quick = hero(run([withTalents(f, { swingReset: true })]));
+  assert.equal(quick.casts.passo, base.casts.passo);
+  assert.ok(quick.autos > base.autos, `${quick.autos} contra ${base.autos}`);
+  // No máximo um golpe a mais por skill lançada.
+  assert.ok(quick.autos <= base.autos + quick.casts.passo!);
+});
+
+test("talento: Tempestade de Flechas — com o recurso cheio, os golpes básicos saem em dobro e gastam o recurso", () => {
+  const storm: Talents = { volley: { shots: 5 } };
+  // Cheio no começo e sem ganho: uma rajada de 5 golpes em dobro, e acabou.
+  const full = focusOf(stocked("besta"), 100);
+  const base = hero(run([full]));
+  const once = hero(run([withTalents(full, storm)]));
+  assert.equal(once.autos, base.autos + 5);
+  near(once.resource!.spent, 100, 1e-6, "a rajada gasta o recurso todo");
+  near(once.resource!.end, 0, 1e-6, "e acaba vazia");
+  // O segundo golpe de cada um não gasta munição.
+  assert.deepEqual(once.ammoUsed, { comum: base.autos });
+  near(
+    once.autoDamage / base.autoDamage,
+    once.autos / base.autos,
+    1e-6,
+    "dano",
+  );
+
+  // Com o ganho por golpe, ela volta: enche, gasta em dobro, enche de novo. O golpe da rajada não
+  // enche o recurso (com o ganho de 25 por golpe, encheria no meio dela e nunca acabaria).
+  const filling = focusOf(stocked("besta"), 0, [{ on: "golpe", value: 25 }]);
+  const cycle = hero(run([withTalents(filling, storm)]));
+  assert.ok(cycle.autos > base.autos + 10, "mais de duas rajadas");
+  assert.ok(cycle.autos < base.autos * 1.8, "fora da rajada o golpe é um só");
+  near(
+    cycle.resource!.spent / 20,
+    cycle.autos - base.autos,
+    1e-6,
+    "cada golpe em dobro gasta 1/5 do teto",
+  );
+
+  // Com o recurso preso, a rajada não gasta: dura enquanto ele estiver preso.
+  const hold = skill("folego", {
+    cooldownMs: ONCE,
+    effects: [{ type: "recurso", value: 0, durationMs: 600000 }],
+  });
+  const held = hero(
+    run([withTalents(focusOf(stocked("besta", [hold]), 100), storm)]),
+  );
+  assert.equal(held.autos, base.autos * 2);
+  near(held.resource!.spent, 20, 1e-6, "só o golpe de antes de prender");
+});
+
+test("talento: Rede — mais dano no alvo atordoado ou lento", () => {
+  const net: Talents = { vsSlowed: 0.15 };
+  const slow = skill("gelo", {
+    cooldownMs: ONCE,
+    effects: [
+      { type: "debuff", stat: "velocidade", value: 0.2, durationMs: 600000 },
+    ],
+  });
+  const freeze = skill("gelo", {
+    cooldownMs: ONCE,
+    effects: [{ type: "atordoar", durationMs: 600000 }],
+  });
+  const dmg = (s: SkillDef, talents: Talents, enemy: EnemyInput) =>
+    hero(run([withTalents(fighterOf("cacador", [s]), talents)], [enemy]))
+      .damage;
+  // O primeiro golpe sai antes da skill: a razão fica um fio abaixo.
+  between(dmg(slow, net, foe()) / dmg(slow, {}, foe()), 1.14, 1.15, "lento");
+  between(
+    dmg(freeze, net, minion()) / dmg(freeze, {}, minion()),
+    1.14,
+    1.15,
+    "atordoado",
+  );
+  // Sem lentidão nem atordoamento (o chefe não é atordoado), nada.
+  assert.equal(dmg(freeze, net, foe()), dmg(freeze, {}, foe()));
+});

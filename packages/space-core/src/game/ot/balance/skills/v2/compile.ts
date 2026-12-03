@@ -125,7 +125,13 @@ function applySkillMod(acc: AccV2, mod: SkillMod, ups: number): void {
       acc.ai = structuredClone(mod.ai);
       return;
     case "skill":
-      if (mod.set) Object.assign(acc.fields, structuredClone(mod.set));
+      if (mod.set) {
+        const { opener, ...rest } = structuredClone(mod.set);
+        Object.assign(acc.fields, rest);
+        // A primeira vez da skill junta o que cada mod pede (a recarga pronta de um nó, os
+        // efeitos de outro).
+        if (opener) acc.fields.opener = { ...acc.fields.opener, ...opener };
+      }
       for (const [k, v] of Object.entries(mod.add ?? {})) {
         const key = k as "resourceCost" | "resourceGain" | "impact";
         acc.fields[key] = (acc.fields[key] ?? 0) + v * ups;
@@ -338,6 +344,7 @@ export function compileSkillV2(
     ...(f.charges && f.charges > 1 ? { charges: f.charges } : {}),
     ...(pos(f.impact) ? { impact: f.impact } : {}),
     ...(f.autoCast ? { autoCast: f.autoCast } : {}),
+    ...(f.opener ? { opener: f.opener } : {}),
     effects: live(),
     ...(acc.hooks.length > 0 ? { hooks: acc.hooks } : {}),
   };
@@ -355,6 +362,8 @@ export interface FighterPatch {
   /** Somam no traço da classe. */
   lifesteal: number;
   blockBonus: number;
+  /** + penetração, em pontos planos (0 = nada). */
+  penetration: number;
   /** + na cura causada, no dano sagrado e na potência dos escudos que o herói põe (0 = nada). */
   healBonus: number;
   holyBonus: number;
@@ -421,12 +430,13 @@ function activeNodes(kit: ClassKit, hs: BuildV2, B: Balance): ActiveNode[] {
 
 /**
  * A build inteira para a luta: as skills dos slots compiladas e o que os nós somam no lutador.
- * `hands` é a arma empunhada (os nós de duas mãos só contam com ela).
+ * `hands` é a arma empunhada (os nós de duas mãos só contam com ela) e `aps`, os ataques por
+ * segundo de base dela (o ganho de recurso que pede arma lenta).
  */
 export function compileBuildV2(
   kit: ClassKit,
   hs: HeroSkillsV2,
-  ctx: { hands: 1 | 2 },
+  ctx: { hands: 1 | 2; aps?: number },
   B: Balance = gameBalance,
   extra: Record<string, MechanicMod[]> = {},
 ): FighterPatch {
@@ -436,6 +446,9 @@ export function compileBuildV2(
     threat: 0,
     attackSpeed: 0,
     damage2h: 0,
+    basic: 0,
+    doubleShot: 0,
+    penetration: 0,
     mdef: 0,
     atk: 0,
     mp: 0,
@@ -497,7 +510,12 @@ export function compileBuildV2(
         if (!resource) break;
         if (mod.gainMult)
           resource.gainMult = (resource.gainMult ?? 1) + mod.gainMult * ups;
-        if (mod.gain && (!mod.gain.hands || mod.gain.hands === ctx.hands)) {
+        if (
+          mod.gain &&
+          (!mod.gain.hands || mod.gain.hands === ctx.hands) &&
+          (mod.gain.maxAps === undefined ||
+            (ctx.aps !== undefined && ctx.aps <= mod.gain.maxAps + 1e-9))
+        ) {
           const on = mod.gain.on;
           if (mod.gain.chance !== undefined) {
             // O ganho com chance é um ganho à parte: não se mistura com o certo.
@@ -554,6 +572,9 @@ export function compileBuildV2(
     }
   }
   const damageBonus = ctx.hands === 2 ? add.damage2h : 0;
+  if (add.basic !== 0) talents.basic = (talents.basic ?? 0) + add.basic;
+  if (add.doubleShot !== 0)
+    talents.doubleShot = (talents.doubleShot ?? 0) + add.doubleShot;
   if (impact !== 0) talents.impact = (talents.impact ?? 0) + impact;
   if (add.shieldTime !== 0)
     talents.shieldTime = (talents.shieldTime ?? 0) + add.shieldTime;
@@ -598,7 +619,10 @@ export function compileBuildV2(
           forks: hs.forks[swap.cast] ?? [],
         },
         {
-          nodeMods: skillMods.get(swap.cast) ?? [],
+          nodeMods: [
+            ...(skillMods.get(swap.cast) ?? []),
+            ...(swap.mods ?? []).map((mod) => ({ mod, ups: 1 })),
+          ],
           extra: extra[swap.cast] ?? [],
         },
         B,
@@ -613,6 +637,7 @@ export function compileBuildV2(
     damageMult,
     lifesteal,
     blockBonus,
+    penetration: add.penetration,
     healBonus: add.heal,
     holyBonus: add.holy,
     shieldBonus: add.shield,

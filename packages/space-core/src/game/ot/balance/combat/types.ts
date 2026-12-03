@@ -99,9 +99,10 @@ export type BuffStat =
 
 /**
  * Estado: um efeito com nome que outra skill pode ler (GDD §6). Julgado (Paladino): quem pôs cura
- * um pouco ao bater no alvo; as skills e os nós cobram por ele.
+ * um pouco ao bater no alvo; as skills e os nós cobram por ele. Marcado (Caçador): só o nome, sem
+ * cura; o Tiro Carregado, o Foco Mortal e o tiro básico do caçador cobram por ele.
  */
-export type EnemyState = "julgado";
+export type EnemyState = "julgado" | "marcado";
 
 /** Atributos que um debuff mexe no inimigo. */
 export type DebuffStat =
@@ -109,6 +110,8 @@ export type DebuffStat =
   | "danoCausado"
   /** O inimigo recebe +x de dano de todas as fontes (Marca do Caçador). */
   | "danoRecebido"
+  /** O inimigo sofre +x de chance de crítico de todo herói, no golpe básico e na skill (Ponto Fraco). */
+  | "criticoRecebido"
   /** O inimigo ataca x mais devagar. */
   | "velocidade"
   /** Precisão do inimigo −x (Fumaça, Clarão). */
@@ -243,6 +246,11 @@ export type Effect =
       aura?: boolean;
       /** Só entra se quem soltou empunha arma de duas mãos (o Aparar do Contra-Golpe). */
       requires?: "duasMaos";
+      /**
+       * O buff só conta contra alvo com este estado (Olho do Predador: contra o Marcado). A luta lê
+       * o campo no crítico e no multiplicador de crítico, do golpe básico e da skill.
+       */
+      vsState?: EnemyState;
     }
   | {
       type: "debuff";
@@ -463,6 +471,11 @@ export type SkillHook =
       families?: Family[];
       pct?: number;
       state?: EnemyState;
+      /**
+       * Com `when: "estado"`: vale também se o alvo tem um DoT de um destes tipos, de qualquer herói
+       * (Tiro na Ferida: Sangrando ou Marcado). O bônus entra uma vez, não uma por condição.
+       */
+      dots?: DotKind[];
       value: number;
     }
   /** Cada acerto tira x s da recarga das outras skills (Fluxo). */
@@ -582,6 +595,13 @@ export interface SkillDef {
    * recarga própria (`cooldownMs`), separada da recarga da skill (Última Linha).
    */
   autoCast?: { hpBelow: number; cooldownMs: number };
+  /**
+   * A primeira vez que a skill sai em cada sala. Com `ready`, a recarga (e as cargas) que vinha da
+   * sala anterior zera: a armadilha já está armada. `effects` entram depois dos efeitos da skill e
+   * `impact` soma ao impacto dela, só nessa primeira (Emboscada Perfeita); eles não crescem com o
+   * rank.
+   */
+  opener?: { ready?: boolean; effects?: Effect[]; impact?: number };
   effects: Effect[];
   hooks?: SkillHook[];
 }
@@ -852,6 +872,38 @@ export interface Talents {
   summonRoot?: number;
   /** O inimigo lento ou preso sofre +x de chance de crítico de todo herói (Presa Fácil). */
   slowCrit?: number;
+  /** +x de dano no alvo atordoado ou lento (debuff `velocidade`), no balde dos aumentos (Rede). */
+  vsSlowed?: number;
+  /**
+   * × (1 + x) no dano do golpe básico e do segundo alvo dele (o Alcance). Negativo é preço (Um
+   * Tiro, Uma Morte). Não mexe no que o golpe dá de recurso nem no golpe da segunda lâmina.
+   */
+  basic?: number;
+  /** +x na chance de o golpe básico sair em dobro; soma com a Cadência do arco (Flecha na Corda). */
+  doubleShot?: number;
+  /** As skills listadas causam +`per` de dano por 1% de penetração do herói (Calibre). */
+  penScale?: { skills: string[]; per: number };
+  /**
+   * O golpe básico que acerta deixa o alvo Sangrando: `coefPerSec` do ATQ por segundo por
+   * `seconds`, até `max` camadas (a nova toma o lugar da mais velha). Com `state`, só em alvo com
+   * o estado (Sangue na Trilha: o Marcado). Conta como dano de golpe básico; `src` é o nome da
+   * fonte na tela.
+   */
+  hitBleed?: {
+    src: string;
+    state?: EnemyState;
+    coefPerSec: number;
+    seconds: number;
+    max: number;
+  };
+  /** Depois de lançar uma skill, o próximo golpe básico sai na hora (Passo de Caça). */
+  swingReset?: boolean;
+  /**
+   * Com o recurso cheio começa a rajada: cada golpe básico gasta 1/`shots` do teto do recurso, sai
+   * em dobro e não enche o recurso; o segundo não gasta munição. Acaba quando o recurso não paga o
+   * próximo golpe (Tempestade de Flechas). Com o recurso preso (`resHoldUntil`), a rajada não gasta.
+   */
+  volley?: { shots: number };
   /**
    * Na quebra da Postura, a janela de Vulnerável dura +`seconds` e cada herói vivo cura
    * `healPct` da própria vida por segundo enquanto ela dura (Fúria da Floresta).
