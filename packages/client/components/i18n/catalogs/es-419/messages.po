@@ -920,6 +920,10 @@ msgid "{up} de chance de crítico"
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "{up} de chance de levar crítico"
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "{up} de cura recebida"
 msgstr ""
 
@@ -4479,6 +4483,10 @@ msgid "em alvo com a marca {name}"
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "em alvo sangrando ou com a marca {name}"
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "em até {max} inimigos em linha"
 msgstr ""
 
@@ -6139,6 +6147,10 @@ msgstr ""
 msgid "Let Muchat use its own custom titlebar."
 msgstr ""
 
+#: components/space/game/StatusIcons.tsx
+msgid "leva mais crítico"
+msgstr ""
+
 #: components/space/game/RunPanel.tsx
 msgid "Leva o que rendeu até cair; o grupo segue."
 msgstr ""
@@ -6444,6 +6456,11 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Marca um aliado por {dur}: o golpe que o mataria nesse tempo o deixa com {p} da vida e gasta a marca."
+msgstr ""
+
+#: components/space/game/gameText.ts
+#: components/space/game/skillText.ts
+msgid "Marcado"
 msgstr ""
 
 #. placeholder {0}: planPoints(p)
@@ -7008,6 +7025,10 @@ msgstr ""
 msgid "na Mula"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Na primeira vez em cada sala, também: {what}."
+msgstr ""
+
 #: components/ui/components/features/voice/VoiceChannelPreview.tsx
 msgid "Na sala, fora da chamada"
 msgstr ""
@@ -7367,6 +7388,10 @@ msgstr ""
 
 #: components/space/game/MerchantPanel.tsx
 msgid "no cinto"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "No começo de cada sala sai sozinha, sem custo de mana e fora da vez."
 msgstr ""
 
 #: components/space/game/partyUi.ts
@@ -9673,6 +9698,10 @@ msgstr ""
 msgid "Se falhar: perde o ouro e o minério; o item continua +{0}. Nunca quebra."
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Se matar o alvo, a recarga desta skill zera."
+msgstr ""
+
 #: components/space/game/ItemCard.tsx
 msgid "Se vestir"
 msgstr ""
@@ -9811,6 +9840,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Sempre crítico em alvos abaixo de {p} da vida."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Sempre crítico."
 msgstr ""
 
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsEditor.tsx
@@ -10235,6 +10268,10 @@ msgstr ""
 #. placeholder {0}: stoneFrom()
 #: components/space/game/SmithPanel.tsx
 msgid "Só serve a partir do +{0}: antes disso, falhar não derruba o item."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Só vale contra alvo com a marca {name}."
 msgstr ""
 
 #: components/space/ServerTypePicker.tsx

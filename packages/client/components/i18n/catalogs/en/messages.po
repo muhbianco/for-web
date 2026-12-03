@@ -920,6 +920,10 @@ msgid "{up} de chance de crítico"
 msgstr "{up} de chance de crítico"
 
 #: components/space/game/skillText.ts
+msgid "{up} de chance de levar crítico"
+msgstr "{up} de chance de levar crítico"
+
+#: components/space/game/skillText.ts
 msgid "{up} de cura recebida"
 msgstr "{up} de cura recebida"
 
@@ -4463,6 +4467,10 @@ msgid "em alvo com a marca {name}"
 msgstr "em alvo com a marca {name}"
 
 #: components/space/game/skillText.ts
+msgid "em alvo sangrando ou com a marca {name}"
+msgstr "em alvo sangrando ou com a marca {name}"
+
+#: components/space/game/skillText.ts
 msgid "em até {max} inimigos em linha"
 msgstr "em até {max} inimigos em linha"
 
@@ -6123,6 +6131,10 @@ msgstr "Ler o chat da sala sem sair do mapa"
 msgid "Let Muchat use its own custom titlebar."
 msgstr "Let Muchat use its own custom titlebar."
 
+#: components/space/game/StatusIcons.tsx
+msgid "leva mais crítico"
+msgstr "leva mais crítico"
+
 #: components/space/game/RunPanel.tsx
 msgid "Leva o que rendeu até cair; o grupo segue."
 msgstr "Leva o que rendeu até cair; o grupo segue."
@@ -6429,6 +6441,11 @@ msgstr "Marca todos os inimigos por {dur}: {name}."
 #: components/space/game/skillText.ts
 msgid "Marca um aliado por {dur}: o golpe que o mataria nesse tempo o deixa com {p} da vida e gasta a marca."
 msgstr "Marca um aliado por {dur}: o golpe que o mataria nesse tempo o deixa com {p} da vida e gasta a marca."
+
+#: components/space/game/gameText.ts
+#: components/space/game/skillText.ts
+msgid "Marcado"
+msgstr "Marcado"
 
 #. placeholder {0}: planPoints(p)
 #: components/space/game/BuildPanel.tsx
@@ -6992,6 +7009,10 @@ msgstr "na hora"
 msgid "na Mula"
 msgstr "na Mula"
 
+#: components/space/game/skillText.ts
+msgid "Na primeira vez em cada sala, também: {what}."
+msgstr "Na primeira vez em cada sala, também: {what}."
+
 #: components/ui/components/features/voice/VoiceChannelPreview.tsx
 msgid "Na sala, fora da chamada"
 msgstr "Na sala, fora da chamada"
@@ -7352,6 +7373,10 @@ msgstr "No chefe: {b}."
 #: components/space/game/MerchantPanel.tsx
 msgid "no cinto"
 msgstr "no cinto"
+
+#: components/space/game/skillText.ts
+msgid "No começo de cada sala sai sozinha, sem custo de mana e fora da vez."
+msgstr "No começo de cada sala sai sozinha, sem custo de mana e fora da vez."
 
 #: components/space/game/partyUi.ts
 msgid "no Ferreiro"
@@ -9657,6 +9682,10 @@ msgstr "Se falhar: perde o ouro e o minério e o item cai para +{0}. Nunca quebr
 msgid "Se falhar: perde o ouro e o minério; o item continua +{0}. Nunca quebra."
 msgstr "Se falhar: perde o ouro e o minério; o item continua +{0}. Nunca quebra."
 
+#: components/space/game/skillText.ts
+msgid "Se matar o alvo, a recarga desta skill zera."
+msgstr "Se matar o alvo, a recarga desta skill zera."
+
 #: components/space/game/ItemCard.tsx
 msgid "Se vestir"
 msgstr "Se vestir"
@@ -9796,6 +9825,10 @@ msgstr "Sempre com este perk, para qualquer classe."
 #: components/space/game/skillText.ts
 msgid "Sempre crítico em alvos abaixo de {p} da vida."
 msgstr "Sempre crítico em alvos abaixo de {p} da vida."
+
+#: components/space/game/skillText.ts
+msgid "Sempre crítico."
+msgstr "Sempre crítico."
 
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsEditor.tsx
 msgid "Send a short sound alert to a member in a voice channel"
@@ -10220,6 +10253,10 @@ msgstr "Só quem montou o grupo pode fazer isso."
 #: components/space/game/SmithPanel.tsx
 msgid "Só serve a partir do +{0}: antes disso, falhar não derruba o item."
 msgstr "Só serve a partir do +{0}: antes disso, falhar não derruba o item."
+
+#: components/space/game/skillText.ts
+msgid "Só vale contra alvo com a marca {name}."
+msgstr "Só vale contra alvo com a marca {name}."
 
 #: components/space/ServerTypePicker.tsx
 msgid "Só voz e texto, como um servidor comum. Os canais de voz são chamadas."
