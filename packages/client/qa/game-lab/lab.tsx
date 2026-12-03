@@ -219,6 +219,14 @@ const duelist = (level: number, job: number) => {
   };
   return { ...h, equipment: { ...h.equipment, secundaria: shield } };
 };
+/** Fase 3: eu de mago na build nova (a Sintonia no HUD, o Gelado e o Queimando nos monstros). */
+const partyMage = () =>
+  lobbyOf("masmorra-40", [
+    { id: "u-ana", name: "Ana", cls: "mago", level: 45 },
+    { id: "u-bia", name: "Bia", cls: "guerreiro", level: 44 },
+    { id: "u-duda", name: "Duda", cls: "cacador", level: 44 },
+    { id: "u-caio", name: "Caio", cls: "padre", level: 43 },
+  ]);
 
 /** D75: eu de arco (a aljava no HUD) e outra caçadora no grupo (as flechas no cartão dela). */
 const partyHunter = (extra: Parameters<typeof lobbyOf>[2] = {}) =>
@@ -408,6 +416,32 @@ const SCENARIOS: Scenario[] = [
     label: "Ficha (caçador 300: Atirador de Elite cheio)",
     screen: "hero",
     build: () => world(stateOf(planHunter(300, 150, "atirador-de-elite"))),
+  },
+  {
+    id: "ficha-mago",
+    label: "Ficha (mago 120: Arcanista, 30 pontos livres)",
+    screen: "hero",
+    // Fase 3, peça 9: a Sintonia, as oito skills e as três trilhas.
+    build: () => world(stateOf(planHero("mago", 120, 90, "arcanista", 30))),
+  },
+  {
+    id: "ficha-arcanista",
+    label: "Ficha (mago 300: Arcanista cheio)",
+    screen: "hero",
+    build: () => world(stateOf(planHero("mago", 300, 150, "arcanista"))),
+  },
+  {
+    id: "ficha-piromante",
+    label: "Ficha (mago 300: Piromante cheio)",
+    screen: "hero",
+    build: () => world(stateOf(planHero("mago", 300, 150, "piromante"))),
+  },
+  {
+    id: "ficha-criomante",
+    label: "Ficha (mago 300: Criomante solo cheio)",
+    screen: "hero",
+    build: () =>
+      world(stateOf(planHero("mago", 300, 150, "criomante-solo"))),
   },
   {
     id: "mercador",
@@ -783,6 +817,16 @@ const SCENARIOS: Scenario[] = [
     build: () =>
       world(stateOf(planHero("assassino", 45, 50, "envenenador")), {
         lobbies: { x: partyAssassin() },
+      }),
+    run: { dungeon: "masmorra-40", seek: 12 },
+  },
+  {
+    id: "corrida-mago",
+    label: "Corrida de mago (build nova, Sintonia)",
+    screen: "run",
+    build: () =>
+      world(stateOf(planHero("mago", 45, 40, "criomante-solo")), {
+        lobbies: { x: partyMage() },
       }),
     run: { dungeon: "masmorra-40", seek: 12 },
   },

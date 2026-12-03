@@ -21,6 +21,7 @@ import {
   planPurchases,
   planTargets,
 } from "./plan.ts";
+import type { BuildPlan } from "./schema.ts";
 
 /** Um herói da build antiga, com as mecânicas dadas. */
 function v1(
@@ -281,4 +282,76 @@ test("migração: o tier não passa do que o job dá, e classe que não virou n�
       migrateSkillsV1(waiting, 150, v1(4, []), { hands: 2, shield: false }),
       null,
     );
+});
+
+// --- As opções do plano que o Mago trouxe (D84): as skills primeiro e a especialização que pede
+// uma skill. Valem para qualquer classe; os testes usam o plano do Guerreiro. ---
+
+const isSkillBuy = (t: { kind: string }) =>
+  t.kind === "rank" || t.kind === "bifurcacao";
+
+test("plano: com skillsFirst as compras são as mesmas, e as das skills vêm logo depois do primeiro nó", () => {
+  const usual = KITS_V2.guerreiro!.plans[0]!;
+  const plan: BuildPlan = { ...usual, skillsFirst: true };
+  const a = planTargets(usual, usual.slots);
+  const b = planTargets(plan, plan.slots);
+  const key = (t: unknown) => JSON.stringify(t);
+  assert.deepEqual(b.map(key).sort(), a.map(key).sort());
+  // O primeiro nó da trilha principal continua na frente.
+  assert.deepEqual(b[0], a[0]);
+  assert.ok(!isSkillBuy(b[0]!));
+  // Depois dele, todas as compras de skill, e só então o resto das trilhas.
+  const skillBuys = b.filter(isSkillBuy).length;
+  assert.ok(b.slice(1, 1 + skillBuys).every(isSkillBuy));
+  assert.ok(!b.slice(1 + skillBuys).some(isSkillBuy));
+  // Na ordem de sempre a trilha principal entra no meio das skills.
+  assert.ok(!a.slice(1, 1 + skillBuys).every(isSkillBuy));
+});
+
+test("plano: com skillsFirst o job 66 tem as quatro skills no teto, e o 150 gasta o mesmo", () => {
+  const usual = KITS_V2.guerreiro!.plans[0]!;
+  const plan: BuildPlan = { ...usual, skillsFirst: true };
+  const max = B.cfg.build.rankMax;
+  const hs = planBuild("guerreiro", 66, plan);
+  assert.equal(hs.slots.length, 4);
+  for (const id of hs.slots) {
+    assert.equal(hs.ranks[id], max, id);
+    assert.equal(hs.forks[id]?.length, 2, id);
+  }
+  assert.ok(pointsSpentV2(hs) <= skillPoints(66));
+  // Sem a opção, no mesmo job alguma skill ainda está no meio do caminho.
+  const mid = planBuild("guerreiro", 66, usual);
+  assert.ok(mid.slots.some((id) => (mid.ranks[id] ?? 1) < max));
+  assert.equal(
+    pointsSpentV2(planBuild("guerreiro", 150, plan)),
+    pointsSpentV2(planBuild("guerreiro", 150, usual)),
+  );
+});
+
+test("plano: a especialização com specialIfSlot só entra com a skill no slot", () => {
+  const g = KITS_V2.guerreiro!.plans[0]!;
+  const main = g.tracks[0]!;
+  const [asks, bars, other] = g.slots as [string, string, string];
+  const plan: BuildPlan = {
+    ...g,
+    tracks: [
+      {
+        track: main.track,
+        f: main.f,
+        n: main.n,
+        special: true,
+        specialIfSlot: asks,
+        specialUnlessSlot: bars,
+      },
+    ],
+  };
+  const special = (slots: string[]) =>
+    planTargets(plan, slots).some((t) => t.kind === "especial");
+  assert.equal(special([asks]), true);
+  assert.equal(special([asks, other]), true);
+  // Sem a skill que ela pede, fica de fora, e os pontos sobram para o resto do plano.
+  assert.equal(special([other]), false);
+  assert.equal(special([]), false);
+  // A skill que barra (specialUnlessSlot) vence a que pede.
+  assert.equal(special([asks, bars]), false);
 });

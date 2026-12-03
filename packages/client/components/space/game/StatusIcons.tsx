@@ -45,6 +45,7 @@ const ICON: Record<StatusTone, string> = {
   curse: "skull",
   stun: "flash_on",
   taunt: "campaign",
+  frost: "ac_unit",
 };
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
@@ -77,6 +78,8 @@ function toneText(tone: StatusTone): string {
       return t`atordoado`;
     case "taunt":
       return t`provocado`;
+    case "frost":
+      return t`gelo`;
   }
 }
 
@@ -131,6 +134,12 @@ function statText(stat: string | undefined): string | null {
       return t`a Investida do chefe entra mais fraca`;
     case "criticoRecebido":
       return t`leva mais crítico`;
+    case "escolaLivre":
+      return t`toda magia continua a sequência`;
+    case "custoMana":
+      return t`as skills custam menos mana`;
+    case "escola":
+      return t`magias seguidas do mesmo elemento`;
     default:
       return null;
   }
@@ -175,17 +184,29 @@ export function statusViews(
       st.k === "estado"
         ? st.s === "marcado"
           ? "my_location"
-          : "gavel"
-        : tone === "buff" && authorCls && skill
-          ? skillIcon(authorCls, st.s)
-          : ICON[tone];
+          : tone === "frost"
+            ? ICON.frost
+            : "gavel"
+        : st.st === "escola"
+          ? st.s === "gelo"
+            ? ICON.frost
+            : st.s === "fogo"
+              ? ICON.burn
+              : ICON.mana
+          : tone === "buff" && authorCls && skill
+            ? skillIcon(authorCls, st.s)
+            : ICON[tone];
     const by = st.a !== undefined && members[st.a] ? members[st.a]!.name : null;
     const bits = [
       // A marca não é dano por segundo: é o que as skills e os nós de quem a pôs leem.
       `${name}: ${st.k === "estado" ? t`marca` : toneText(tone)}`,
       statText(st.st),
       st.k === "escudo" && st.v ? t`segura ${num(st.v)}` : null,
-      st.n && st.n > 1 ? t`${st.n} camadas` : null,
+      st.n && st.n > 1
+        ? st.st === "escola"
+          ? t`${st.n} seguidas`
+          : t`${st.n} camadas`
+        : null,
       // 999 é o teto do quadro: o efeito que não tem prazo (aura, proteção contínua).
       st.t >= 999 ? t`enquanto durar` : t`${st.t} s`,
       by && st.k !== "provocado" ? t`de ${by}` : null,

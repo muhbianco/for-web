@@ -15,6 +15,12 @@ import type { HeroStats } from "../formulas.ts";
  */
 export type Element = "fisico" | "magico" | "sagrado";
 
+/**
+ * A escola de uma skill (o elemento da magia do Mago): o que a sequência do recurso (`streak`) e os
+ * nós por escola leem. Não muda a conta do dano: fogo, gelo e arcano são todos dano mágico.
+ */
+export type School = "fogo" | "gelo" | "arcano";
+
 /** Famílias de monstro (§11.2), para bônus de skill. */
 export type Family =
   | "fera"
@@ -95,14 +101,22 @@ export type BuffStat =
   /** O golpe básico sai x mais rápido (Canto da Fera). */
   | "velocidadeAtaque"
   /** A Investida do chefe entra com −x, até 90% (Raízes Profundas). */
-  | "reducaoInvestida";
+  | "reducaoInvestida"
+  /**
+   * Enquanto vale (qualquer valor acima de 0), toda skill com escola continua a sequência do
+   * recurso do herói, seja qual for a escola (Ressonância).
+   */
+  | "escolaLivre"
+  /** As skills de quem tem o buff custam −x de mana (Mente Clara). */
+  | "custoMana";
 
 /**
  * Estado: um efeito com nome que outra skill pode ler (GDD §6). Julgado (Paladino): quem pôs cura
  * um pouco ao bater no alvo; as skills e os nós cobram por ele. Marcado (Caçador): só o nome, sem
- * cura; o Tiro Carregado, o Foco Mortal e o tiro básico do caçador cobram por ele.
+ * cura; o Tiro Carregado, o Foco Mortal e o tiro básico do caçador cobram por ele. Gelado (Mago): vem
+ * sempre com um debuff de lentidão do grupo "gelado"; as skills e os nós de gelo cobram por ele.
  */
-export type EnemyState = "julgado" | "marcado";
+export type EnemyState = "julgado" | "marcado" | "gelado";
 
 /** Atributos que um debuff mexe no inimigo. */
 export type DebuffStat =
@@ -143,6 +157,11 @@ export type Effect =
       jumps?: number;
       /** Soma x da DEF do escudo equipado ao ataque do golpe (Golpe de Escudo). Sem escudo, nada. */
       shieldAtk?: number;
+      /**
+       * Na cadeia: sem inimigo vivo para um salto, esta fração do que o salto causaria volta ao
+       * alvo principal (Sobretensão).
+       */
+      back?: number;
     }
   | {
       type: "dot";
@@ -175,6 +194,16 @@ export type Effect =
        * (Estripar). Sem o campo, o DoT não lê os pontos (o Fogo Sagrado do Julgamento).
        */
       perSpend?: boolean;
+      /**
+       * Ao pôr o DoT, cada alvo sofre na hora esta fração do total dele (por segundo × duração),
+       * como dano contínuo; depois o DoT corre inteiro (Ignição).
+       */
+      upfront?: number;
+      /**
+       * Quando o DoT acaba num inimigo vivo, ele sofre `coef` × MATQ de quem pôs; com `state`, só
+       * o inimigo que está com o estado (Zero Absoluto). O DoT renovado antes do fim não dispara.
+       */
+      end?: { coef: number; state?: EnemyState };
     }
   | {
       type: "cura";
@@ -229,7 +258,18 @@ export type Effect =
        */
       follow?: boolean;
     }
-  | { type: "escudoDeMana"; pct: number; durationMs: number }
+  | {
+      type: "escudoDeMana";
+      pct: number;
+      durationMs: number;
+      /**
+       * Enquanto o escudo dura, esta fração de cada golpe no aliado vivo com menos vida também sai
+       * da mana de quem conjurou (Escudo Prismático).
+       */
+      ally?: number;
+      /** Ao acabar, a mana que o escudo gastou × isto vira dano em todos os inimigos (Implosão). */
+      burst?: number;
+    }
   | {
       type: "buff";
       /**
@@ -265,6 +305,8 @@ export type Effect =
       bossValue?: number;
       durationMs: number;
       targets?: EnemyScope;
+      /** Com `targets: "area"`: no máximo N inimigos, o alvo primeiro (Lança Tripla). */
+      max?: number;
       group?: string;
     }
   | {
@@ -315,6 +357,8 @@ export type Effect =
       state: EnemyState;
       durationMs: number;
       targets?: EnemyScope;
+      /** Com `targets: "area"`: no máximo N inimigos, o alvo primeiro (Lança Tripla). */
+      max?: number;
       healPct?: number;
     }
   /** Quem conjura perde esta fração da própria vida máxima; não mata (Sacrifício). */
@@ -496,7 +540,9 @@ export type SkillHook =
         /** O alvo está com o estado `state` (Sentença Final: Julgado). */
         | "estado"
         /** O alvo está Vulnerável, na janela da quebra de Postura (Ponto Vital). */
-        | "vulneravel";
+        | "vulneravel"
+        /** +`value` por uso anterior desta skill na luta, até `max` usos (Estática). */
+        | "repetido";
       families?: Family[];
       pct?: number;
       state?: EnemyState;
@@ -505,6 +551,7 @@ export type SkillHook =
        * (Tiro na Ferida: Sangrando ou Marcado). O bônus entra uma vez, não uma por condição.
        */
       dots?: DotKind[];
+      max?: number;
       value: number;
     }
   /** Cada acerto tira x s da recarga das outras skills (Fluxo). */
@@ -638,6 +685,14 @@ export interface SkillDef {
    * impacto dela, só nessa primeira (Emboscada Perfeita); eles não crescem com o rank.
    */
   opener?: { auto?: boolean; effects?: Effect[]; impact?: number };
+  /** A escola da skill (fogo, gelo, arcano): o que a sequência do recurso e os nós por escola leem. */
+  school?: School;
+  /**
+   * O que a skill ganha da janela de Vulnerável: com `ready`, a recarga dela zera quando a
+   * Postura de um inimigo quebra; com `instant`, ela sai sem conjuração em alvo Vulnerável
+   * (Impacto Certo).
+   */
+  vulnerable?: { ready?: boolean; instant?: boolean };
   effects: Effect[];
   hooks?: SkillHook[];
 }
@@ -699,6 +754,34 @@ export interface ResourceInput {
   counts?: "efeitos";
   /** Cada ponto do recurso soma `value` no atributo, como um buff próprio (Seiva: +1% de poder). */
   perPoint?: { stat: BuffStat; value: number };
+  /**
+   * O recurso é uma sequência (a Sintonia do Mago) e nada mais o enche: cada skill com escola
+   * (`SkillDef.school`) que o herói lança soma 1 se a escola é a da anterior e recomeça em 1 se é
+   * outra; a skill sem escola não mexe. A que completa `at` sai Sobrecarregada, e a conta volta a
+   * zero: +`bonus` no dano e no dano contínuo dela e o extra da escola. Com `free`, ela não gasta
+   * mana (Economia).
+   */
+  streak?: {
+    at: number;
+    bonus: number;
+    free?: boolean;
+    extras?: Partial<Record<School, StreakExtra>>;
+  };
+}
+
+/** O extra de uma escola na skill Sobrecarregada (`ResourceInput.streak`). */
+export interface StreakExtra {
+  /** Devolve esta fração da mana máxima. */
+  manaPct?: number;
+  /** Atordoa os lacaios que a skill atinge (chefe nunca). */
+  stunMs?: number;
+  /** Bate na Postura do alvo. */
+  impact?: number;
+  /**
+   * Os DoTs deste tipo que o herói tem no alvo passam para os outros inimigos vivos que não os
+   * têm, com o tempo que falta.
+   */
+  spread?: DotKind;
 }
 
 /**
@@ -1016,6 +1099,78 @@ export interface Talents {
    * `seconds`, e ele ganha +`dodge` de esquiva nesse tempo (Distração).
    */
   standIn?: { seconds: number; dodge: number };
+  /** +x no dano das skills de cada escola: soma no bônus da skill, com os ganchos `bonus`. */
+  school?: Partial<Record<School, number>>;
+  /** +x no dano das skills de área (soma com o `areaBonus` da arma). */
+  areaBonus?: number;
+  /** ± na fração do `manaGuard` do herói (o Véu de Mana); o resultado não desce de zero. */
+  veil?: number;
+  /**
+   * As skills mágicas da escola critam com esta fração da chance de crítico do herói (Mente
+   * Afiada). Sem o campo, magia não crita.
+   */
+  schoolCrit?: { school: School; pct: number };
+  /** +`per` de dano por fração de mana que o herói tem acima de `above` (Reserva de Poder). */
+  manaPower?: { above: number; per: number };
+  /**
+   * Enquanto vale o buff de grupo `group` posto por este herói, cada skill de recarga base de
+   * `minCooldownMs` ou mais que um aliado lança devolve `pct` da mana máxima a ele (Condutor Vivo).
+   */
+  castMana?: { group: string; minCooldownMs: number; pct: number };
+  /**
+   * Com a mana em `above` (fração) ou mais, a próxima skill com escola e recarga base de
+   * `minCooldownMs` ou mais gasta `spend` da mana máxima a mais e sai com +`bonus` de dano
+   * (Singularidade).
+   */
+  overflow?: {
+    above: number;
+    minCooldownMs: number;
+    spend: number;
+    bonus: number;
+  };
+  /** O inimigo com o estado causa −`value` de dano (Geada). */
+  stateWeak?: { state: EnemyState; value: number };
+  /**
+   * As lentidões que o herói põe (o debuff de velocidade) valem inteiras no chefe: o `bossValue`
+   * delas não conta (Inverno Eterno).
+   */
+  slowBoss?: boolean;
+  /**
+   * O golpe básico físico que acerta o herói deixa quem bateu no estado por `seconds`, com a
+   * lentidão (`bossSlow` no chefe) no grupo de debuff do estado (Armadura de Gelo).
+   */
+  struckState?: {
+    state: EnemyState;
+    seconds: number;
+    slow: number;
+    bossSlow: number;
+  };
+  /**
+   * A cada `every` skills da escola que o herói lança, a skill `cast` sai de graça: sem custo,
+   * sem recarga e fora da vez. `posture` é a fração da barra de Postura que ela tira do chefe
+   * (Era do Gelo). Irmão do `nthCast`, por escola.
+   */
+  schoolCast?: {
+    school: School;
+    every: number;
+    cast: SkillDef;
+    posture?: number;
+  };
+  /**
+   * O acerto de uma skill da escola renova a duração dos DoTs do tipo que o herói tem no alvo
+   * (Combustível).
+   */
+  feedDots?: { school: School; kind: DotKind };
+  /**
+   * Cada inimigo vivo com um DoT do tipo, deste herói, devolve `pct` da mana máxima dele por
+   * segundo (Calor).
+   */
+  dotMana?: { kind: DotKind; pct: number };
+  /**
+   * Uma vez por corrida, o golpe que mataria o herói não mata: ele causa `coef` × MATQ em todos os
+   * inimigos e fica com `hpPct` da vida e `mpPct` da mana (Fênix).
+   */
+  rebirth?: { coef: number; hpPct: number; mpPct: number };
 }
 
 /** Um herói na luta: os derivados já calculados, o kit na ordem de prioridade e as poções. */

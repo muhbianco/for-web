@@ -80,7 +80,8 @@ function trackTargets(
     }));
   if (
     pt.special &&
-    !(pt.specialUnlessSlot && slots.includes(pt.specialUnlessSlot))
+    !(pt.specialUnlessSlot && slots.includes(pt.specialUnlessSlot)) &&
+    !(pt.specialIfSlot && !slots.includes(pt.specialIfSlot))
   )
     gated.push({
       gate: c.specialGate,
@@ -110,6 +111,7 @@ function trackTargets(
  * As compras do plano, na ordem, para as skills `skills` (as dos slots do herói): o primeiro nó da
  * trilha principal; cada skill até a bifurcação I; a trilha principal até a especialização final;
  * cada skill até a bifurcação II; o resto da principal; as skills no teto; as outras trilhas.
+ * Com `skillsFirst`, as skills vão ao teto logo depois do primeiro nó, e as trilhas vêm depois.
  * `prefer` troca a opção de uma bifurcação (a migração usa a mecânica em que o herói tinha mais ups).
  */
 export function planTargets(
@@ -140,6 +142,16 @@ export function planTargets(
           ]),
     ]);
   const [main, ...others] = plan.tracks.map((t) => trackTargets(t, skills, B));
+  if (plan.skillsFirst)
+    return [
+      ...(main?.head.slice(0, 1) ?? []),
+      ...steps(1, first, 0),
+      ...steps(first, second, 1),
+      ...steps(second, c.rankMax),
+      ...(main?.head.slice(1) ?? []),
+      ...(main?.rest ?? []),
+      ...others.flatMap((t) => [...t.head, ...t.rest]),
+    ];
   return [
     ...(main?.head.slice(0, 1) ?? []),
     ...steps(1, first, 0),

@@ -23,7 +23,8 @@ export type StatusTone =
   | "debuff"
   | "curse"
   | "stun"
-  | "taunt";
+  | "taunt"
+  | "frost";
 
 /** Cores das marcas (sobre o fundo escuro da dungeon; cada uma com borda escura). */
 export const STATUS_COLOR: Record<StatusTone, number> = {
@@ -41,6 +42,8 @@ export const STATUS_COLOR: Record<StatusTone, number> = {
   curse: 0xff5a8a,
   stun: 0xffe14a,
   taunt: 0xff9d3a,
+  /** O Gelado do Mago: o azul claro do gelo, longe do azul da mana e do branco do escudo. */
+  frost: 0x7fe3ff,
 };
 
 /** Bom para quem carrega (herói com buff, cura, escudo); o resto é ruim. */
@@ -76,8 +79,8 @@ export function statusTone(
     case "provocado":
       return "taunt";
     case "estado":
-      // O estado com nome no inimigo: hoje só o Julgado, a marca sagrada do paladino.
-      return "holy";
+      // O estado com nome no inimigo: o Julgado, a marca sagrada do paladino, e o Gelado do mago.
+      return st.s === "gelado" ? "frost" : "holy";
     case "debuff":
       // D71: os DoTs do chefe físico com o ícone do tipo; a Maldição e o Drenar com o de maldição.
       if (st.s === "sangramento") return "bleed";
