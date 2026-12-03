@@ -194,6 +194,8 @@ function ally(cls: ClassId = "cacador"): FighterInput {
 const TRIO: Partial<Record<ClassId, [ClassId, ClassId]>> = {
   padre: ["cacador", "druida"],
   druida: ["paladino", "padre"],
+  // Um tanque no trio: a Distração do Duelista lê o tanque que cai.
+  assassino: ["guerreiro", "padre"],
 };
 
 /** As empunhaduras da classe na bateria: a primeira arma de uma mão (com escudo) e a de duas. */
