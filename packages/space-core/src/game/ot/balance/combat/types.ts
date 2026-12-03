@@ -656,9 +656,10 @@ export interface Talents {
   empowerSplash?: number;
   /**
    * A cura num aliado vai primeiro em quem fica com menos vida depois do golpe anunciado: o Golpe
-   * Pesado no alvo do chefe e o Pulso em todos, já com as defesas de cada um (Triagem).
+   * Pesado no alvo do chefe e o Pulso em todos, já com as defesas de cada um. E a cura direta de
+   * skill num aliado que vai levar o golpe anunciado vale +`bonus` (Triagem).
    */
-  triage?: boolean;
+  triage?: { bonus: number };
   /**
    * A cura direta de skill num aliado estende por estes segundos as curas contínuas que outros
    * heróis puseram nele (Luz Compartilhada).

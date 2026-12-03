@@ -212,7 +212,13 @@ function battery(
   for (const w of cases) {
     const f = heroFighter(heroOf(kit.cls, w.family, w.shield), hs);
     for (const [name, foes] of Object.entries(scenarios(f)))
-      for (const party of [[f], [f, ally()], [f, ally(), ally("padre")]])
+      // O terceiro é quem cura: para o Padre, um druida (a cura de outro herói é o que a Luz
+      // Compartilhada e a Luz sobre Escudo leem).
+      for (const party of [
+        [f],
+        [f, ally()],
+        [f, ally(), ally(kit.cls === "padre" ? "druida" : "padre")],
+      ])
         out.set(
           `${w.family} · ${name} · ${party.length}`,
           fingerprint(fight(party, foes, { maxSeconds: 60, mode: "esperado" })),

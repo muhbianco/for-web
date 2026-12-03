@@ -94,7 +94,7 @@ export const corte = (pct: number): SkillMod => ({ kind: "corte", pct });
 export const custo = (pct: number): SkillMod => ({ kind: "custo", pct });
 export const ajusta = (
   effect: number,
-  set: Record<string, number | boolean | Record<string, number>>,
+  set: Record<string, unknown>,
 ): SkillMod => ({ kind: "ajusta", effect, set });
 
 // ------------------------------------------------------------------ no nó

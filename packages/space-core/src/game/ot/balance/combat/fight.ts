@@ -2338,7 +2338,7 @@ export function fight(
     let bestTank: { q: Hero; lands: number } | null = null;
     let emergency: Hero | null = null;
     // Triagem: entre os que a cura aproveita, quem fica com menos vida depois do golpe anunciado.
-    const triage = h.input.talents?.triage === true;
+    const triage = h.input.talents?.triage !== undefined;
     let doomed: { q: Hero; left: number } | null = null;
     const better = (
       a: { q: Hero; lands: number } | null,
@@ -2882,6 +2882,9 @@ export function fight(
           // A skill que saiu com o recurso cheio vale mais; o Flagelo cobra das curas diretas.
           if (h.empower > 0) amount *= 1 + h.empower;
           if (tl?.scourge) amount *= 1 - tl.scourge.healCut;
+          // Triagem: a cura direta em quem vai levar o golpe anunciado vale mais.
+          if (tl?.triage && src && eff.target === "aliado" && announced(q) > 0)
+            amount *= 1 + tl.triage.bonus;
           cast = amount;
           // Fé Recompensada: curar alguém com a vida baixa dá o recurso.
           if (hr && q.alive && ratio(q) < hr.below) gainRes(h, hr.value);

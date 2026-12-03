@@ -33,7 +33,9 @@ export interface WieldNow {
 
 /**
  * A build recomendada do herói: a primeira que pede a empunhadura dele e, quando ela é a de quem
- * usa certas skills (`forSlots`), só se ele tiver alguma nos slots; sem nenhuma, a de grupo.
+ * usa certas skills (`forSlots`), só se ele tiver alguma nos slots; sem nenhuma, a de grupo. A
+ * build de quem usa certas skills nunca vai para quem não as tem só pela empunhadura, e a que não
+ * pede empunhadura (as do Padre) vale só pelas skills dos slots.
  */
 export function planFor(
   kit: ClassKit,
@@ -45,14 +47,10 @@ export function planFor(
       ? wield.hands === 2
       : p.wield === "escudo"
         ? wield.shield
-        : false;
+        : p.forSlots !== undefined;
   const mine = (p: BuildPlan) =>
     !p.forSlots || p.forSlots.some((id) => slots.includes(id));
-  return (
-    kit.plans.find((p) => fits(p) && mine(p)) ??
-    kit.plans.find(fits) ??
-    kit.plans[0]
-  );
+  return kit.plans.find((p) => fits(p) && mine(p)) ?? kit.plans[0];
 }
 
 /** As compras de uma trilha: até a última porta (`head`) e os fundamentais que sobram (`rest`). */

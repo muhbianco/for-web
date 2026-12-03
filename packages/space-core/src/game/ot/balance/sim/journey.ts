@@ -138,14 +138,17 @@ function growBuild(h: HeroV5, B: Balance): HeroV5 {
   if (!kit || !isV2(h.skills)) return h;
   for (let e = evolveTier(h, B); e.ok; e = evolveTier(h, B)) h = e.hero;
   const arma = h.equipment.arma;
-  const plan = planFor(
-    kit,
-    {
-      hands: arma ? FAMILIES[arma.family].hands : 1,
-      shield: h.equipment.secundaria?.offhand === "escudo",
-    },
-    h.skills.slots,
-  );
+  // A jornada é solo: a classe que tem build de quem caça sozinho (o Padre) veste essa.
+  const plan =
+    kit.plans.find((p) => p.id === kit.solo) ??
+    planFor(
+      kit,
+      {
+        hands: arma ? FAMILIES[arma.family].hands : 1,
+        shield: h.equipment.secundaria?.offhand === "escudo",
+      },
+      h.skills.slots,
+    );
   const built = planBuild(h.cls, h.job, plan, B);
   return { ...h, skills: { ...built, resets: h.skills.resets } };
 }

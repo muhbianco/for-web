@@ -85,7 +85,7 @@ export type SkillMod =
   | {
       kind: "ajusta";
       effect: number;
-      set: Record<string, number | boolean | Record<string, number>>;
+      set: Record<string, unknown>;
     }
   | { kind: "custo"; pct: number }
   | { kind: "ia"; ai: Condition[] }
@@ -294,4 +294,9 @@ export interface ClassKit {
   tracks: [TrackDef, TrackDef, TrackDef];
   /** As builds recomendadas; a primeira é a de grupo, a que vale quando nenhuma outra serve. */
   plans: [BuildPlan, ...BuildPlan[]];
+  /**
+   * A build de quem caça sozinho, quando não é a empunhadura que a escolhe (o Padre): é a que a
+   * jornada solo da calibragem veste.
+   */
+  solo?: string;
 }

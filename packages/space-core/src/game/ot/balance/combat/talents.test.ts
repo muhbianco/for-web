@@ -2416,11 +2416,15 @@ test("talento: Triagem cura primeiro quem fica com menos vida depois do golpe an
   const plain = go({}, 4);
   assert.ok(plain.other > 0 && plain.tank === 0);
   // Com o nó e o golpe anunciado, a cura vai no tanque que vai levá-lo.
-  const triage = go({ triage: true }, 4);
+  const triage = go({ triage: { bonus: 0 } }, 4);
   assert.ok(triage.tank > 0 && triage.other === 0);
+  // E a cura em quem vai levar o golpe vale mais.
+  const boosted = go({ triage: { bonus: 0.25 } }, 4);
+  near(boosted.tank / triage.tank, 1.25, 0.01, "a cura no alvo do golpe");
   // Sem golpe anunciado, o nó não muda nada.
-  const quiet = go({ triage: true }, 1);
+  const quiet = go({ triage: { bonus: 0.25 } }, 1);
   assert.ok(quiet.other > 0 && quiet.tank === 0);
+  assert.equal(quiet.other, plain.other);
 });
 
 test("talento: Luz Compartilhada estende a cura contínua que outro herói pôs", () => {
