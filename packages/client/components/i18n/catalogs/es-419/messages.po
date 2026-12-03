@@ -10229,6 +10229,11 @@ msgstr ""
 msgid "Smart TV: intervalo entre vídeos"
 msgstr ""
 
+#. placeholder {0}: special()
+#: components/space/game/SkillsPanel.tsx
+msgid "Só a padrão inclui: {0}. Uma regra sua fica sem esse caso."
+msgstr ""
+
 #: components/space/game/ArsenalView.tsx
 msgid "só arma: Lendário com +{supremeMin}% a +{supremeMax}% no dano e 2 perks"
 msgstr ""
