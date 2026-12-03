@@ -132,6 +132,8 @@ export interface SkillContentV2 extends Omit<SkillContent, "mechanics"> {
   resourceGain?: number;
   /** Gasto variável: gasta os pontos que o herói tem, até `max`, e vale por ponto (Julgamento). */
   resourceSpend?: { max: number };
+  /** Gasta tudo: +`perPoint` no número principal por ponto acima de `above` (Emboscada). */
+  resourceDump?: { above: number; perPoint: number };
   /** Com o recurso cheio, a skill o gasta, vale mais e sai fora da recarga global (a Graça). */
   resourceEmpower?: { cost: number; bonus: number };
   /**
@@ -177,7 +179,18 @@ export type FighterStat =
   | "hotTime"
   /** + no dano contínuo das skills e + na cura que vem do dano. */
   | "dot"
-  | "leech";
+  | "leech"
+  /** + chance de crítico (pontos planos) e + no multiplicador de crítico (soma). */
+  | "crit"
+  | "critMult"
+  /** × na Fuga e + esquiva (pontos planos). */
+  | "flee"
+  | "dodge"
+  /** + no dano dos venenos (soma com o do traço) e + na duração de todo dano contínuo do herói. */
+  | "poison"
+  | "dotTime"
+  /** + de dano no inimigo que não mira o herói, no balde dos aumentos (negativo é preço). */
+  | "unaware";
 
 /**
  * O que um nó de trilha faz. Num nó fundamental os valores são por rank; nos outros, o valor inteiro.
@@ -186,6 +199,7 @@ export type FighterStat =
  * - `talento`: liga uma regra que a luta lê (`Talents`); com `hands`, só com essa empunhadura;
  * - `recurso`: mexe no recurso de classe (ganho por evento, multiplicador geral, estado por limiar);
  *   com `chance`, é um ganho à parte que só vem nessa proporção, e `hands` pede a empunhadura;
+ *   `max` sobe o teto do recurso (vale o maior);
  * - `contraFamilia`: + de dano contra famílias de monstro;
  * - `skill`: aplica mods em skills da classe (por id);
  * - `alcance`: o golpe básico de duas mãos pega um segundo inimigo com esta fração (Golpes Largos);
@@ -208,6 +222,7 @@ export type TalentMod =
         hands?: 1 | 2;
       };
       state?: { id: string; min: number; stat: BuffStat; value: number };
+      max?: number;
     }
   | { kind: "contraFamilia"; families: Family[]; value: number }
   | { kind: "skill"; skills: string[]; mods: SkillMod[] }
@@ -298,6 +313,11 @@ export interface ClassKit {
   cls: ClassId;
   resource?: ResourceInput & { name: string; text: string };
   passives: PassiveDef[];
+  /**
+   * O que a classe traz sempre na build nova, sem ponto gasto: entra antes dos nós comprados, como
+   * um nó de um rank (a passiva que não cabe no traço, que a build antiga também lê).
+   */
+  innate?: TalentMod[];
   skills: SkillContentV2[];
   tracks: [TrackDef, TrackDef, TrackDef];
   /** As builds recomendadas; a primeira é a de grupo, a que vale quando nenhuma outra serve. */

@@ -127,6 +127,8 @@ export const estado = (
   s: BuffStat,
   value: number,
 ): TalentMod => ({ kind: "recurso", state: { id, min, stat: s, value } });
+/** O teto do recurso de classe sobe para `max`. */
+export const teto = (max: number): TalentMod => ({ kind: "recurso", max });
 export const nasSkills = (skills: string[], mods: SkillMod[]): TalentMod => ({
   kind: "skill",
   skills,

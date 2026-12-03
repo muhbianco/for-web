@@ -209,6 +209,9 @@ export function compileSkillV2(
       ...(content.resourceSpend
         ? { resourceSpend: { ...content.resourceSpend } }
         : {}),
+      ...(content.resourceDump
+        ? { resourceDump: { ...content.resourceDump } }
+        : {}),
       ...(content.resourceEmpower
         ? { resourceEmpower: { ...content.resourceEmpower } }
         : {}),
@@ -365,6 +368,11 @@ export interface FighterPatch {
   hotBonus: number;
   dotBonus: number;
   leechBonus: number;
+  /** + chance de crítico e + esquiva planos; + no multiplicador de crítico; + no dano dos venenos. */
+  critBonus: number;
+  dodgeBonus: number;
+  critMultBonus: number;
+  poisonBonus: number;
   /** × nos derivados. */
   mult: {
     hp: number;
@@ -375,6 +383,7 @@ export interface FighterPatch {
     atk: number;
     mp: number;
     matk: number;
+    flee: number;
   };
   /** O golpe básico pega um segundo inimigo com esta fração (0 = não). */
   reach: number;
@@ -449,6 +458,13 @@ export function compileBuildV2(
     hotTime: 0,
     dot: 0,
     leech: 0,
+    crit: 0,
+    critMult: 0,
+    flee: 0,
+    dodge: 0,
+    poison: 0,
+    dotTime: 0,
+    unaware: 0,
   };
   /** As skills que um nó tira da luta (Ancião). */
   const banned = new Set<string>();
@@ -477,7 +493,9 @@ export function compileBuildV2(
     });
   }
 
-  for (const { mod, ups } of activeNodes(kit, hs, B)) {
+  // O que a classe traz sempre entra antes dos nós comprados.
+  const innate = (kit.innate ?? []).map((mod) => ({ mod, ups: 1 }));
+  for (const { mod, ups } of [...innate, ...activeNodes(kit, hs, B)]) {
     switch (mod.kind) {
       case "stat": {
         const v = mod.value * ups;
@@ -519,6 +537,7 @@ export function compileBuildV2(
           }
         }
         if (mod.state) (resource.states ??= []).push({ ...mod.state });
+        if (mod.max) resource.max = Math.max(resource.max, mod.max);
         break;
       }
       case "skill":
@@ -558,6 +577,9 @@ export function compileBuildV2(
   if (add.shieldTime !== 0)
     talents.shieldTime = (talents.shieldTime ?? 0) + add.shieldTime;
   if (add.hotTime !== 0) talents.hotTime = (talents.hotTime ?? 0) + add.hotTime;
+  if (add.dotTime !== 0) talents.dotTime = (talents.dotTime ?? 0) + add.dotTime;
+  if (add.unaware !== 0)
+    talents.vsUnaware = (talents.vsUnaware ?? 0) + add.unaware;
 
   const skills: SkillDef[] = [];
   for (const id of hs.slots) {
@@ -620,6 +642,10 @@ export function compileBuildV2(
     hotBonus: add.hot,
     dotBonus: add.dot,
     leechBonus: add.leech,
+    critBonus: add.crit,
+    dodgeBonus: add.dodge,
+    critMultBonus: add.critMult,
+    poisonBonus: add.poison,
     mult: {
       hp: 1 + add.hp,
       def: 1 + add.def,
@@ -629,6 +655,7 @@ export function compileBuildV2(
       atk: 1 + add.atk,
       mp: 1 + add.mp,
       matk: 1 + add.matk,
+      flee: 1 + add.flee,
     },
     reach,
     noShield,
