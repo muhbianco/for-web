@@ -274,19 +274,19 @@ test("Combo: 0 a 5, vem do crítico do golpe básico e das geradoras, fica entre
 
 test("Lâmina Envenenada: o golpe, o veneno, Toxina, Veneno Paralisante, Necrose e Lâmina Dupla", () => {
   const base = compiled("lamina-envenenada");
-  assert.equal(blow(base), 0.95);
+  assert.equal(blow(base), 1.55);
   const venom = effect(base, "dot");
-  assert.equal(venom.coefPerSec, 0.13);
+  assert.equal(venom.coefPerSec, 0.21);
   assert.equal(venom.durationMs, 6000);
   assert.equal(venom.poison, true);
   assert.equal(base.cooldownMs, 6000);
   // O rank sobe o golpe e o veneno, 6% por ponto.
   const top = compiled("lamina-envenenada", 10);
-  near(blow(top), 0.95 * main(10), "o golpe no rank 10");
-  near(effect(top, "dot").coefPerSec, 0.13 * main(10), "o veneno no rank 10");
+  near(blow(top), 1.55 * main(10), "o golpe no rank 10");
+  near(effect(top, "dot").coefPerSec, 0.21 * main(10), "o veneno no rank 10");
   const toxin = compiled("lamina-envenenada", 4, ["a"]);
-  near(effect(toxin, "dot").coefPerSec, 0.13 * main(4) * 1.3, "Toxina");
-  near(blow(toxin), 0.95 * main(4), "a Toxina não mexe no golpe");
+  near(effect(toxin, "dot").coefPerSec, 0.21 * main(4) * 1.3, "Toxina");
+  near(blow(toxin), 1.55 * main(4), "a Toxina não mexe no golpe");
   const slow = effect(compiled("lamina-envenenada", 4, ["b"]), "debuff");
   assert.equal(slow.stat, "velocidade");
   assert.equal(slow.value, 0.15);
@@ -299,9 +299,9 @@ test("Lâmina Envenenada: o golpe, o veneno, Toxina, Veneno Paralisante, Necrose
   // Lâmina Dupla: dois golpes de 34% e mais 1 de Combo; o veneno segue.
   const twin = compiled("lamina-envenenada", 8, [null, "b"]);
   assert.equal(effect(twin, "dano").hits, 2);
-  near(blow(twin), 0.54 * main(8), "Lâmina Dupla");
+  near(blow(twin), 0.88 * main(8), "Lâmina Dupla");
   assert.equal(twin.resourceGain, 2);
-  near(effect(twin, "dot").coefPerSec, 0.13 * main(8), "o veneno segue");
+  near(effect(twin, "dot").coefPerSec, 0.21 * main(8), "o veneno segue");
 });
 
 test("apoio: a Esquiva Sombria sobe 3% por rank; o Contra-Ataque, que é dano, sobe 6%", () => {
@@ -329,7 +329,7 @@ test("apoio: a Esquiva Sombria sobe 3% por rank; o Contra-Ataque, que é dano, s
   assert.ok(hook.on === "esquiva" && hook.chance === 0.4);
   const back = hook.on === "esquiva" ? hook.effects[0] : undefined;
   assert.ok(back?.type === "dano");
-  near(back.parts[0]!.coef, main(4), "o Contra-Ataque na taxa de dano");
+  near(back.parts[0]!.coef, 1.65 * main(4), "o Contra-Ataque na taxa de dano");
   assert.equal(
     effect(compiled("esquiva-sombria", 4, ["b"]), "cortaAmeaca").pct,
     0.8,
@@ -349,32 +349,32 @@ test("apoio: a Esquiva Sombria sobe 3% por rank; o Contra-Ataque, que é dano, s
 
 test("Estripar: por ponto de Combo, o golpe e o Sangrando; Evisceração, Hemorragia, Misericórdia e Envenenar a Ferida", () => {
   const base = compiled("estripar");
-  assert.equal(blow(base), 0.16);
+  assert.equal(blow(base), 0.26);
   const bleed = effect(base, "dot");
-  assert.equal(bleed.coefPerSec, 0.035);
+  assert.equal(bleed.coefPerSec, 0.058);
   assert.equal(bleed.durationMs, 8000);
   assert.equal(bleed.kind, "sangramento");
   assert.equal(bleed.perSpend, true, "o Sangrando também vale por ponto");
   assert.equal(bleed.poison, undefined, "sangramento não é veneno");
   assert.equal(base.cooldownMs, 8000);
   const top = compiled("estripar", 10);
-  near(blow(top), 0.16 * main(10), "o golpe no rank 10");
+  near(blow(top), 0.26 * main(10), "o golpe no rank 10");
   near(
     effect(top, "dot").coefPerSec,
-    0.035 * main(10),
+    0.058 * main(10),
     "o Sangrando no rank 10",
   );
   // Evisceração: só o golpe, em dobro. Hemorragia: só o sangramento, mais longo e em dobro.
   const gut = compiled("estripar", 4, ["a"]);
   assert.equal(has(gut, "dot"), false);
-  near(blow(gut), 0.16 * main(4) * 2, "Evisceração");
+  near(blow(gut), 0.26 * main(4) * 2, "Evisceração");
   const bled = compiled("estripar", 4, ["b"]);
   assert.equal(has(bled, "dano"), false);
   const long = effect(bled, "dot");
   assert.equal(long.durationMs, 16_000);
   assert.equal(long.stacks, 2);
   assert.equal(long.perSpend, true);
-  near(long.coefPerSec, 0.035 * main(4), "a Hemorragia não mexe na taxa");
+  near(long.coefPerSec, 0.058 * main(4), "a Hemorragia não mexe na taxa");
   assert.deepEqual(compiled("estripar", 8, [null, "a"]).hooks, [
     { on: "bonus", when: "alvoAbaixo", pct: 0.3, value: 0.5 },
   ]);
@@ -386,18 +386,18 @@ test("Estripar: por ponto de Combo, o golpe e o Sangrando; Evisceração, Hemorr
 
 test("Sequência Letal: os 4 golpes, o impacto, Fúria, Dança Curta, Golpe Final e Fio Envenenado", () => {
   const base = compiled("sequencia-letal");
-  assert.equal(blow(base), 0.5);
+  assert.equal(blow(base), 0.82);
   assert.equal(effect(base, "dano").hits, 4);
   assert.equal(base.impact, 10);
   assert.equal(base.cooldownMs, 10_000);
   near(
     blow(compiled("sequencia-letal", 4, ["a"])),
-    0.5 * main(4) * 1.25,
+    0.82 * main(4) * 1.25,
     "Fúria das Lâminas",
   );
   const short = compiled("sequencia-letal", 4, ["b"]);
   assert.equal(effect(short, "dano").hits, 6);
-  near(blow(short), 0.35 * main(4), "Dança Curta");
+  near(blow(short), 0.58 * main(4), "Dança Curta");
   assert.equal(
     effect(compiled("sequencia-letal", 8, [null, "a"]), "dano").lastHitCritFlat,
     0.3,
@@ -409,7 +409,7 @@ test("Sequência Letal: os 4 golpes, o impacto, Fúria, Dança Curta, Golpe Fina
   assert.ok(hook.on === "acerto" && hook.perHit === true && hook.chance === 1);
   const venom = hook.on === "acerto" ? hook.effects[0] : undefined;
   assert.ok(venom?.type === "dot");
-  near(venom.coefPerSec, 0.01 * main(8), "Fio Envenenado");
+  near(venom.coefPerSec, 0.016 * main(8), "Fio Envenenado");
   assert.equal(venom.durationMs, 10_000);
   assert.equal(venom.poison, true);
   assert.equal(venom.stacks, 6);
@@ -451,7 +451,7 @@ test("apoio: a Cortina de Fumaça é a Guarda, sobe 3% por rank; Névoa, Bomba, 
 test("Nuvem Tóxica: o veneno em área, Nuvem Densa, Gás Paralisante, Névoa Persistente e Contágio", () => {
   const base = compiled("fumaca");
   const cloud = effect(base, "dot");
-  assert.equal(cloud.coefPerSec, 0.11);
+  assert.equal(cloud.coefPerSec, 0.18);
   assert.equal(cloud.durationMs, 12_000);
   assert.equal(cloud.targets, "area");
   assert.equal(cloud.poison, true);
@@ -463,7 +463,7 @@ test("Nuvem Tóxica: o veneno em área, Nuvem Densa, Gás Paralisante, Névoa Pe
   ]);
   near(
     effect(compiled("fumaca", 4, ["a"]), "dot").coefPerSec,
-    0.11 * main(4) * 1.3,
+    0.18 * main(4) * 1.3,
     "Nuvem Densa",
   );
   const gas = compiled("fumaca", 4, ["b"]);
@@ -487,11 +487,11 @@ test("Nuvem Tóxica: o veneno em área, Nuvem Densa, Gás Paralisante, Névoa Pe
 test("Emboscada: o golpe, o Combo gasto, o impacto, Golpe nas Costas, Garrote, Assassinato e Ponto Vital", () => {
   const base = compiled("emboscada");
   const hit = effect(base, "dano");
-  assert.equal(blow(base), 1.4);
+  assert.equal(blow(base), 2.3);
   assert.equal(hit.ambush, true);
   assert.equal(base.impact, 15);
   assert.equal(base.cooldownMs, 20_000);
-  near(blow(compiled("emboscada", 10)), 1.4 * main(10), "o golpe no rank 10");
+  near(blow(compiled("emboscada", 10)), 2.3 * main(10), "o golpe no rank 10");
   assert.equal(effect(compiled("emboscada", 4, ["a"]), "dano").critMult, 0.4);
   // Garrote: troca o golpe pelo atordoamento, não gasta o Combo e não espera por ele.
   const choke = compiled("emboscada", 4, ["b"]);
@@ -520,7 +520,7 @@ test("Emboscada: o golpe, o Combo gasto, o impacto, Golpe nas Costas, Garrote, A
 test("Dança das Lâminas: os 8 golpes, Frenesi, Dança Focada, Lâminas Sangrentas e Tempestade de Aço", () => {
   const base = compiled("danca-das-laminas");
   const hit = effect(base, "dano");
-  assert.equal(blow(base), 0.56);
+  assert.equal(blow(base), 0.92);
   assert.equal(hit.hits, 8);
   assert.equal(hit.critFlat, 0.2);
   assert.equal(hit.targets, "aleatorios");
@@ -531,7 +531,7 @@ test("Dança das Lâminas: os 8 golpes, Frenesi, Dança Focada, Lâminas Sangren
   ]);
   near(
     blow(compiled("danca-das-laminas", 4, ["a"])),
-    0.56 * main(4) * 1.25,
+    0.92 * main(4) * 1.25,
     "Frenesi",
   );
   assert.equal(

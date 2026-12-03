@@ -39,8 +39,8 @@ import {
 /**
  * Assassino, a lâmina oculta (ficha 08c): junta Combo com as geradoras e com o crítico do golpe
  * básico e gasta nos finalizadores. Três caminhos: o golpe na hora certa (Carrasco), o veneno que
- * acumula (Envenenador) e a esquiva de quem caça sozinho (Duelista). Os números partem da ficha e
- * foram calibrados no motor; os desvios dela estão no D86 (`99-lacunas.md`).
+ * acumula (Envenenador) e a esquiva de quem caça sozinho (Duelista). Os números partem da ficha,
+ * foram calibrados no motor (D86) e os de dano subiram 65% com a régua nova (D88, `99-lacunas.md`).
  */
 
 /** A IA dos finalizadores: esperam o Combo. */
@@ -58,7 +58,7 @@ const guarda = (value: number, durationMs: number, aura = false): Effect => ({
 
 /** O veneno fraco do golpe básico (Lâminas Banhadas) e o de cada golpe da Sequência (Fio Envenenado). */
 const VENENO_BANHADO = 0.03;
-const VENENO_DO_FIO = 0.01;
+const VENENO_DO_FIO = 0.016;
 
 const SKILLS: SkillContentV2[] = [
   {
@@ -67,17 +67,17 @@ const SKILLS: SkillContentV2[] = [
     cls: "assassino",
     tier: 1,
     target: "alvo único",
-    text: "Geradora: 95% do ATQ e veneno de 13% do ATQ por segundo, por 6 s. +1 de Combo.",
+    text: "Geradora: 155% do ATQ e veneno de 21% do ATQ por segundo, por 6 s. +1 de Combo.",
     cooldownMs: s(6),
     manaPct: 0.04,
     resourceGain: 1,
     ai: [SEMPRE],
     effects: [
-      { type: "dano", parts: [fis(0.95)] },
+      { type: "dano", parts: [fis(1.55)] },
       {
         type: "dot",
         element: "fisico",
-        coefPerSec: 0.13,
+        coefPerSec: 0.21,
         durationMs: s(6),
         poison: true,
       },
@@ -113,9 +113,9 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "lamina-dupla",
           "Lâmina Dupla",
-          "2 golpes de 54% no lugar de um de 95%, e +1 de Combo (2 no total).",
+          "2 golpes de 88% no lugar de um de 155%, e +1 de Combo (2 no total).",
           [
-            troca(0, { type: "dano", parts: [fis(0.54)], hits: 2 }),
+            troca(0, { type: "dano", parts: [fis(0.88)], hits: 2 }),
             somaNaSkill({ resourceGain: 1 }),
           ],
         ),
@@ -156,14 +156,14 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "contra-ataque",
           "Contra-Ataque",
-          "Cada esquiva do assassino tem 40% de chance de devolver 100% do ATQ.",
+          "Cada esquiva do assassino tem 40% de chance de devolver 165% do ATQ.",
           [
             fixo({
               hooks: [
                 {
                   on: "esquiva",
                   chance: 0.4,
-                  effects: [{ type: "dano", parts: [fis(1)] }],
+                  effects: [{ type: "dano", parts: [fis(1.65)] }],
                 },
               ],
             }),
@@ -206,18 +206,18 @@ const SKILLS: SkillContentV2[] = [
     cls: "assassino",
     tier: 1,
     target: "alvo único",
-    text: "Finalizador: gasta até 5 de Combo. Por ponto: 16% do ATQ e Sangrando de 3,5% do ATQ por segundo, por 8 s. Espera 5 de Combo.",
+    text: "Finalizador: gasta até 5 de Combo. Por ponto: 26% do ATQ e Sangrando de 5,8% do ATQ por segundo, por 8 s. Espera 5 de Combo.",
     cooldownMs: s(8),
     manaPct: 0.05,
     resourceCost: 1,
     resourceSpend: { max: 5 },
     ai: [combo(5)],
     effects: [
-      { type: "dano", parts: [fis(0.16)] },
+      { type: "dano", parts: [fis(0.26)] },
       {
         type: "dot",
         element: "fisico",
-        coefPerSec: 0.035,
+        coefPerSec: 0.058,
         durationMs: s(8),
         kind: "sangramento",
         perSpend: true,
@@ -228,7 +228,7 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "evisceracao",
           "Evisceração",
-          "Só o golpe: 32% do ATQ por ponto, sem o sangramento.",
+          "Só o golpe: 52% do ATQ por ponto, sem o sangramento.",
           [remove(1), potencia([0], 1)],
         ),
         opt(
@@ -270,13 +270,13 @@ const SKILLS: SkillContentV2[] = [
     cls: "assassino",
     tier: 2,
     target: "alvo único",
-    text: "Geradora: 4 golpes de 50% do ATQ. +2 de Combo. Bate na Postura do chefe.",
+    text: "Geradora: 4 golpes de 82% do ATQ. +2 de Combo. Bate na Postura do chefe.",
     cooldownMs: s(10),
     manaPct: 0.07,
     resourceGain: 2,
     impact: 10,
     ai: [SEMPRE],
-    effects: [{ type: "dano", parts: [fis(0.5)], hits: 4 }],
+    effects: [{ type: "dano", parts: [fis(0.82)], hits: 4 }],
     forks: [
       fork(
         opt("furia-das-laminas", "Fúria das Lâminas", "+25% de dano.", [
@@ -285,8 +285,8 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "danca-curta",
           "Dança Curta",
-          "6 golpes de 35% no lugar de 4 de 50%.",
-          [troca(0, { type: "dano", parts: [fis(0.35)], hits: 6 })],
+          "6 golpes de 58% no lugar de 4 de 82%.",
+          [troca(0, { type: "dano", parts: [fis(0.58)], hits: 6 })],
         ),
       ),
       fork(
@@ -299,7 +299,7 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "fio-envenenado",
           "Fio Envenenado",
-          "Cada golpe deixa um veneno fraco: 1% do ATQ por segundo, por 10 s, até 6 no mesmo alvo.",
+          "Cada golpe deixa um veneno fraco: 1,6% do ATQ por segundo, por 10 s, até 6 no mesmo alvo.",
           [
             fixo({
               hooks: [
@@ -383,7 +383,7 @@ const SKILLS: SkillContentV2[] = [
     cls: "assassino",
     tier: 3,
     target: "sala inteira",
-    text: "Veneno em todos os inimigos: 11% do ATQ por segundo, por 12 s. Sai em chefe ou com 2 inimigos ou mais.",
+    text: "Veneno em todos os inimigos: 18% do ATQ por segundo, por 12 s. Sai em chefe ou com 2 inimigos ou mais.",
     cooldownMs: s(20),
     manaPct: 0.08,
     ai: [inimigos(2), SO_EM_CHEFE],
@@ -391,7 +391,7 @@ const SKILLS: SkillContentV2[] = [
       {
         type: "dot",
         element: "fisico",
-        coefPerSec: 0.11,
+        coefPerSec: 0.18,
         durationMs: s(12),
         targets: "area",
         poison: true,
@@ -443,13 +443,13 @@ const SKILLS: SkillContentV2[] = [
     cls: "assassino",
     tier: 3,
     target: "alvo único",
-    text: "Finalizador: 140% do ATQ, e gasta todo o Combo: +20% por ponto. Crítico garantido se o alvo não mira o assassino. Bate na Postura do chefe. Espera 5 de Combo.",
+    text: "Finalizador: 230% do ATQ, e gasta todo o Combo: +20% por ponto. Crítico garantido se o alvo não mira o assassino. Bate na Postura do chefe. Espera 5 de Combo.",
     cooldownMs: s(20),
     manaPct: 0.08,
     impact: 15,
     resourceDump: { above: 0, perPoint: 0.2 },
     ai: [combo(5)],
-    effects: [{ type: "dano", parts: [fis(1.4)], ambush: true }],
+    effects: [{ type: "dano", parts: [fis(2.3)], ambush: true }],
     forks: [
       fork(
         opt(
@@ -498,14 +498,14 @@ const SKILLS: SkillContentV2[] = [
     cls: "assassino",
     tier: 4,
     target: "inimigos aleatórios",
-    text: "8 golpes de 56% do ATQ em inimigos aleatórios, com +20% de chance de crítico. Sai em chefe ou com 3 inimigos ou mais.",
+    text: "8 golpes de 92% do ATQ em inimigos aleatórios, com +20% de chance de crítico. Sai em chefe ou com 3 inimigos ou mais.",
     cooldownMs: s(30),
     manaPct: 0.09,
     ai: [SO_EM_CHEFE, inimigos(3)],
     effects: [
       {
         type: "dano",
-        parts: [fis(0.56)],
+        parts: [fis(0.92)],
         hits: 8,
         critFlat: 0.2,
         targets: "aleatorios",
