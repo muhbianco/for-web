@@ -75,6 +75,9 @@ export function statusTone(
       return "stun";
     case "provocado":
       return "taunt";
+    case "estado":
+      // O estado com nome no inimigo: hoje só o Julgado, a marca sagrada do paladino.
+      return "holy";
     case "debuff":
       // D71: os DoTs do chefe físico com o ícone do tipo; a Maldição e o Drenar com o de maldição.
       if (st.s === "sangramento") return "bleed";

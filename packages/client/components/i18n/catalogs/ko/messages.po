@@ -780,6 +780,10 @@ msgstr ""
 msgid "{ms} ms/s (maior trecho {run} ms)"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "{n} cargas: cada uma recarrega no tempo da recarga, uma depois da outra."
+msgstr ""
+
 #: components/space/game/VaultPanel.tsx
 msgid "{n} itens"
 msgstr ""
@@ -831,6 +835,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "{p} da cura que passar do máximo vira escudo no alvo."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "{p} da sua vida máxima"
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -2209,6 +2217,10 @@ msgstr "차단"
 msgid "Base (fica e vira a Suprema)"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Bater num inimigo com a sua marca cura você em {p} da vida máxima, no máximo uma vez por segundo."
+msgstr ""
+
 #: components/space/game/ChestDialog.tsx
 msgid "Baú"
 msgstr ""
@@ -2443,6 +2455,14 @@ msgstr ""
 #. placeholder {0}: overweightText()
 #: components/space/game/ArsenalView.tsx
 msgid "Cada classe veste o peso dela e os mais leves; um peso acima (◐), com {0}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "cada golpe básico que acerta tem {p} de chance de dar 1 de {r}"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Cada golpe desviado tem {c} de chance de dar 1 de {r}."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -2970,7 +2990,16 @@ msgstr ""
 
 #. placeholder {0}: c.min
 #: components/space/game/gameText.ts
+msgid "Com {0} ou mais de {res}"
+msgstr ""
+
+#. placeholder {0}: c.min
+#: components/space/game/gameText.ts
 msgid "Com {0} ou mais do recurso da classe"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Com {v} de {r}, gasta e sai na hora: não espera a recarga nem entra nela."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -4349,6 +4378,10 @@ msgid "Elmo"
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "em alvo com a marca {name}"
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "em até {max} inimigos em linha"
 msgstr ""
 
@@ -4466,11 +4499,35 @@ msgid "Enquanto a ficha estiver aberta, a próxima corrida do seu grupo espera p
 msgstr ""
 
 #: components/space/game/skillText.ts
-msgid "Enquanto dura, cada bloqueio devolve {a} de dano físico em quem bateu"
+msgid "Enquanto dura, cada bloqueio devolve {a} de dano {kind} em quem bateu"
 msgstr ""
 
 #: components/space/game/skillText.ts
-msgid "Enquanto dura, cada bloqueio devolve {a} de dano físico em todos os inimigos que estão atacando você"
+msgid "Enquanto dura, cada bloqueio devolve {a} de dano {kind} em todos os inimigos que estão atacando você"
+msgstr ""
+
+#: components/space/game/skillText.ts
+#~ msgid "Enquanto dura, cada bloqueio devolve {a} de dano físico em quem bateu"
+#~ msgstr ""
+
+#: components/space/game/skillText.ts
+#~ msgid "Enquanto dura, cada bloqueio devolve {a} de dano físico em todos os inimigos que estão atacando você"
+#~ msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Enquanto dura, cada bloqueio dispara {a} de dano {kind} em todos os inimigos"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Enquanto dura, marca o alvo: {name}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Enquanto dura, marca todos os inimigos: {name}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Enquanto dura, o inimigo com a marca {name} que morre explode: {a} de dano {kind} nos outros."
 msgstr ""
 
 #: components/space/game/NpcDialog.tsx
@@ -5225,6 +5282,18 @@ msgstr ""
 #~ msgid "gasta 1 por ataque básico; as habilidades não gastam"
 #~ msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Gasta de {min} a {max} de {r}: o dano direto e a cura valem por ponto gasto."
+msgstr ""
+
+#: components/space/game/skillText.ts
+#~ msgid "Gasta de {min} a {max} de {r}: o dano e a cura acima são por ponto gasto."
+#~ msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Gastando {min} ou mais de {r}: {what}."
+msgstr ""
+
 #. placeholder {0}: ev().pointsLeft
 #: components/space/game/MasterPanel.tsx
 msgid "Gaste mais {0} pontos de habilidade (aba Habilidades da ficha)"
@@ -5803,6 +5872,11 @@ msgstr ""
 msgid "Joined"
 msgstr ""
 
+#: components/space/game/gameText.ts
+#: components/space/game/skillText.ts
+msgid "Julgado"
+msgstr ""
+
 #: components/ui/components/features/messaging/bars/JumpToBottom.tsx
 msgid "Jump to present"
 msgstr "최근으로 이동하기"
@@ -6233,6 +6307,18 @@ msgstr ""
 
 #: components/space/SpacePage.tsx
 msgid "Mapa do espaço. Setas ou W A S D para andar, clique para ir até um ponto, E usa o objeto ao lado, Enter abre a conversa, + e − para o zoom. Numa sala: P abre o palco, F amplia o palco, M liga e desliga o microfone, Shift+D ensurdece, Shift+S compartilha a tela. A lista de salas tem as mesmas informações."
+msgstr ""
+
+#: components/space/game/StatusIcons.tsx
+msgid "marca"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Marca o alvo por {dur}: {name}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Marca todos os inimigos por {dur}: {name}."
 msgstr ""
 
 #. placeholder {0}: planPoints(p)
@@ -7520,6 +7606,10 @@ msgstr ""
 #~ msgid "O preço é o job e a Proficiência: os dois voltam ao 1, e as habilidades da classe nova começam no tier 1. Ficam o nível, a experiência, o ouro, os itens, as poções, a munição e o minério. Os atributos voltam para você distribuir de novo, sem gastar a redistribuição."
 #~ msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "O protegido cura {h} do que o seu bloqueio tira dos golpes desviados."
+msgstr ""
+
 #: components/space/game/gameText.ts
 msgid "O punhal só vai com arma corpo a corpo de uma mão (adaga ou espada)."
 msgstr ""
@@ -7560,6 +7650,10 @@ msgstr ""
 
 #: components/modal/modals/CreateServer.tsx
 msgid "O servidor foi criado, mas a sala do Idle Hunt não. Crie um canal de voz chamado Idle Hunt."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "o seu dano físico sai como sagrado (bate na DEF mágica, não erra e não é crítico)"
 msgstr ""
 
 #: components/space/game/TvMenu.tsx
@@ -8249,6 +8343,10 @@ msgid "Por {dur}, {p} do dano que os monstros causam em cada aliado que não é 
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "Por {dur}, {p} do dano que os monstros causam no aliado não tanque com menos vida vem para você, com as suas defesas, o seu bloqueio e o seu escudo."
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "Por {dur}, {p} do dano que você recebe sai da mana em vez da vida."
 msgstr ""
 
@@ -8500,6 +8598,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Quando o escudo quebra, {p} do que ele absorveu vira dano sagrado em todos os inimigos."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Quando o escudo quebra, dá {v} de {r}."
 msgstr ""
 
 #: components/space/game/gameText.ts
@@ -9276,6 +9378,22 @@ msgstr ""
 msgid "Salas"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Salta para mais {n} aliados, os de menos vida."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Salta para mais {n} inimigos, com o dano inteiro."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Salta para mais 1 aliado, o de menos vida."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Salta para mais 1 inimigo, com o dano inteiro."
+msgstr ""
+
 #: components/space/DecorPanel.tsx
 msgid "Salvar"
 msgstr ""
@@ -9933,6 +10051,14 @@ msgstr ""
 
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "software"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Soma {p} da DEF do seu escudo ao ataque do golpe."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Soma a DEF do seu escudo ao ataque do golpe."
 msgstr ""
 
 #: components/space/game/GainTab.tsx
@@ -11349,6 +11475,10 @@ msgstr ""
 
 #: components/space/InteractionDialog.tsx
 msgid "Você não tem permissão para usar este objeto aqui."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Você perde {p} da própria vida máxima (não mata)."
 msgstr ""
 
 #. placeholder {0}: gold(h().gold)

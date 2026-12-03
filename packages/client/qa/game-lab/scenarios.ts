@@ -89,7 +89,12 @@ export function grow(
     const skills = h.skills;
     if (isV2(skills)) {
       const kit = KITS_V2[cls];
-      if (kit) h = spendByPlan(h, planFor(kit, heroWield(h.equipment)), keep);
+      if (kit)
+        h = spendByPlan(
+          h,
+          planFor(kit, heroWield(h.equipment), skills.slots),
+          keep,
+        );
       break;
     }
     // Antes do último tier gasta tudo (a evolução pede); no último, guarda `keep` para a tela.
@@ -278,20 +283,21 @@ export function mage45Perks(): HeroV5 {
 }
 
 /**
- * O guerreiro na build nova (Fase 3 do rework): vestido para a build recomendada pedida (a arma dela;
- * de duas mãos, sem escudo), com os slots dela e os pontos gastos na ordem dela, menos `keep` (para
- * a tela ter o que marcar).
+ * O herói de uma classe da build nova (Fase 3 do rework): vestido para a build recomendada pedida
+ * (a arma dela; de duas mãos, sem escudo), com os slots dela e os pontos gastos na ordem dela, menos
+ * `keep` (para a tela ter o que marcar).
  */
-export function warrior(
+export function planHero(
+  cls: ClassId,
   level: number,
   job: number,
   planId: string,
   keep = 0,
 ): HeroV5 {
-  const kit = KITS_V2.guerreiro!;
+  const kit = KITS_V2[cls]!;
   const plan = kit.plans.find((p) => p.id === planId) ?? kit.plans[0];
   // Sem gastar ponto ainda: primeiro a roupa e os slots da build.
-  let h = dress(grow("guerreiro", level, job, { keepSkill: 9999 }));
+  let h = dress(grow(cls, level, job, { keepSkill: 9999 }));
   if (plan.family) {
     const arma = own(
       generateItem(
@@ -324,6 +330,14 @@ export function warrior(
     belt: { hp: "media", mp: "pequena" },
   };
 }
+
+/** O guerreiro na build nova (a primeira classe a ter ficha). */
+export const warrior = (
+  level: number,
+  job: number,
+  planId: string,
+  keep = 0,
+): HeroV5 => planHero("guerreiro", level, job, planId, keep);
 
 /** O caçador do nível 52 (região 2, munição), para o Mercador. */
 export function hunter52(): HeroV5 {

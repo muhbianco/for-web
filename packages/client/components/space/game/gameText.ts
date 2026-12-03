@@ -15,7 +15,11 @@ import type {
   Stat,
 } from "@muchat/space-core/game/ot/balance";
 
-import { balance as B, CLASSES } from "@muchat/space-core/game/ot/balance";
+import {
+  balance as B,
+  CLASSES,
+  KITS_V2,
+} from "@muchat/space-core/game/ot/balance";
 
 import type { AmmoState, DerivedKey } from "./heroModel";
 
@@ -117,7 +121,28 @@ export function statBlurb(s: Stat): string {
  * registro, no medidor e no ícone de efeito (D79: o sangramento do Talho do machado).
  */
 export function weaponSourceName(s: string): string | undefined {
-  return s === "talho" ? t`Talho` : undefined;
+  if (s === "talho") return t`Talho`;
+  // A marca do Paladino (o que ela cura sai com este nome no medidor).
+  if (s === "julgado") return t`Julgado`;
+  // O que um nó de trilha faz sozinho na luta leva o nome do nó (Escudo de Todos, Corpo Fechado).
+  return trackNodeName(s);
+}
+
+let nodeNames: Map<string, string> | null = null;
+function trackNodeName(id: string): string | undefined {
+  if (!nodeNames) {
+    nodeNames = new Map();
+    for (const kit of Object.values(KITS_V2))
+      for (const tr of kit?.tracks ?? [])
+        for (const n of [
+          ...tr.fundamentals,
+          ...tr.notables,
+          tr.special,
+          tr.final,
+        ])
+          nodeNames.set(n.id, n.name);
+  }
+  return nodeNames.get(id);
 }
 
 export function derivedName(k: DerivedKey): string {
@@ -392,7 +417,8 @@ export const CONDITION_KINDS: ConditionKind[] = [
   "sendoAlvo",
 ];
 
-export function conditionText(c: Condition): string {
+/** `res` é o nome do recurso da classe (Fúria, Fé), quando a tela sabe de quem é a skill. */
+export function conditionText(c: Condition, res?: string): string {
   switch (c.kind) {
     case "sempre":
       return t`Sempre`;
@@ -421,7 +447,9 @@ export function conditionText(c: Condition): string {
     case "sendoAlvo":
       return t`Quando sou o alvo`;
     case "recurso":
-      return t`Com ${c.min} ou mais do recurso da classe`;
+      return res
+        ? t`Com ${c.min} ou mais de ${res}`
+        : t`Com ${c.min} ou mais do recurso da classe`;
   }
 }
 

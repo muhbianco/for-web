@@ -290,3 +290,20 @@ test("build nova: a build recomendada marca o que cabe nos pontos livres, sem pa
   // Marcar de novo por cima não acha mais nada que caiba.
   assert.equal(stagePlan(h, r.skills, fit!).bought.length, 0);
 });
+
+test("build nova: a build recomendada do paladino de escudo sai das skills dos slots", () => {
+  const h = newBuildHero(at("paladino", 60, 30))!;
+  const withSlots = (slots: string[]) =>
+    recommendedPlans({ ...h, skills: { ...h.skills, slots } });
+  assert.equal(withSlots([]).plans.length, 4);
+  // Quem não leva skill de proteção de grupo caça sozinho: o Juiz de escudo.
+  assert.equal(
+    withSlots(["golpe-sagrado", "consagracao"]).fit?.id,
+    "juiz-de-escudo",
+  );
+  // Com a Bênção da Égide ou a Devoção num slot, a Égide.
+  assert.equal(
+    withSlots(["golpe-sagrado", "bencao-da-egide"]).fit?.id,
+    "egide-de-regiao",
+  );
+});

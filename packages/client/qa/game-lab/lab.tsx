@@ -58,6 +58,7 @@ import {
   newUid,
   stateOf,
   stuffBag,
+  planHero,
   warrior,
   withClasses,
 } from "./scenarios";
@@ -167,6 +168,15 @@ const partyWarrior = () =>
     { id: "u-bia", name: "Bia", cls: "mago", level: 44 },
   ]);
 
+/** Fase 3: eu de paladino na build nova (a Fé no HUD e a marca Julgado nos monstros). */
+const partyPaladin = () =>
+  lobbyOf("masmorra-40", [
+    { id: "u-ana", name: "Ana", cls: "paladino", level: 45 },
+    { id: "u-caio", name: "Caio", cls: "druida", level: 43 },
+    { id: "u-duda", name: "Duda", cls: "cacador", level: 44 },
+    { id: "u-bia", name: "Bia", cls: "mago", level: 44 },
+  ]);
+
 /** D75: eu de arco (a aljava no HUD) e outra caçadora no grupo (as flechas no cartão dela). */
 const partyHunter = (extra: Parameters<typeof lobbyOf>[2] = {}) =>
   lobbyOf(
@@ -234,6 +244,27 @@ const SCENARIOS: Scenario[] = [
     label: "Ficha (guerreiro 20: build nova sem nenhum ponto gasto)",
     screen: "hero",
     build: () => world(stateOf(warrior(20, 12, "bastiao-de-masmorra", 9999))),
+  },
+  {
+    id: "ficha-paladino",
+    label: "Ficha (paladino 120 de escudo: Juiz de escudo, 30 pontos livres)",
+    screen: "hero",
+    // Fase 3, peça 6: a Fé, o Julgamento de gasto variável e as três trilhas.
+    build: () =>
+      world(stateOf(planHero("paladino", 120, 90, "juiz-de-escudo", 30))),
+  },
+  {
+    id: "ficha-egide",
+    label: "Ficha (paladino 300 de escudo: Égide de Região cheia)",
+    screen: "hero",
+    build: () =>
+      world(stateOf(planHero("paladino", 300, 150, "egide-de-regiao"))),
+  },
+  {
+    id: "ficha-juiz",
+    label: "Ficha (paladino 300 de duas mãos: Juiz solo cheio)",
+    screen: "hero",
+    build: () => world(stateOf(planHero("paladino", 300, 150, "juiz-solo"))),
   },
   {
     id: "mercador",
@@ -559,6 +590,16 @@ const SCENARIOS: Scenario[] = [
     build: () =>
       world(stateOf(warrior(45, 40, "berserker-solo")), {
         lobbies: { x: partyWarrior() },
+      }),
+    run: { dungeon: "masmorra-40", seek: 12 },
+  },
+  {
+    id: "corrida-paladino",
+    label: "Corrida de paladino (build nova, Fé e Julgado)",
+    screen: "run",
+    build: () =>
+      world(stateOf(planHero("paladino", 45, 40, "juiz-de-escudo")), {
+        lobbies: { x: partyPaladin() },
       }),
     run: { dungeon: "masmorra-40", seek: 12 },
   },

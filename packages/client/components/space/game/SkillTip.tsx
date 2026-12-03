@@ -420,7 +420,7 @@ export function SkillCard(props: { info: SkillTipInfo }) {
                     <Show when={k() > 0}>
                       <small>{t`ou`}</small>
                     </Show>
-                    <Chip>{conditionText(c)}</Chip>
+                    <Chip>{conditionText(c, i().resource)}</Chip>
                   </>
                 )}
               </For>

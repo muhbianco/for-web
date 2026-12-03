@@ -6,6 +6,7 @@ import {
   type Effect,
   type Element,
   type EnemyScope,
+  type EnemyState,
   type Family,
   type HeroStats,
   type SkillDef,
@@ -86,7 +87,15 @@ function families(fs: Family[]): string {
   return t`${rest} e ${last}`;
 }
 
-function buffText(stat: BuffStat, v: number): string {
+/** O estado com nome que um efeito põe no inimigo (GDD §6). */
+export function stateName(s: EnemyState): string {
+  switch (s) {
+    case "julgado":
+      return t`Julgado`;
+  }
+}
+
+function buffText(stat: BuffStat, v: number, res?: string): string {
   const up = plus(v);
   const down = minus(v);
   const p = pct(v);
@@ -129,11 +138,19 @@ function buffText(stat: BuffStat, v: number): string {
       return t`${up} de bloqueio`;
     case "penetracao":
       return t`ignora ${p} da defesa do alvo`;
+    case "golpeSagrado":
+      return t`o seu dano físico sai como sagrado (bate na DEF mágica, não erra e não é crítico)`;
+    case "recursoGolpe": {
+      const r = resName(res);
+      return t`cada golpe básico que acerta tem ${p} de chance de dar 1 de ${r}`;
+    }
   }
 }
 
 /** O recurso da classe pelo nome (Fúria); sem nome, "recurso da classe". */
-const resName = (res: string | undefined) => res ?? t`recurso da classe`;
+function resName(res: string | undefined): string {
+  return res ?? t`recurso da classe`;
+}
 
 function debuffText(stat: DebuffStat, v: number): string {
   const up = plus(v);
@@ -199,6 +216,22 @@ export function effectLines(
         const fs = families(e.vsFamilies.families);
         out.push(t`${m} contra ${fs}.`);
       }
+      if (e.jumps) {
+        const n = e.jumps;
+        out.push(
+          n === 1
+            ? t`Salta para mais 1 inimigo, com o dano inteiro.`
+            : t`Salta para mais ${n} inimigos, com o dano inteiro.`,
+        );
+      }
+      if (e.shieldAtk) {
+        const p = pct(e.shieldAtk);
+        out.push(
+          e.shieldAtk === 1
+            ? t`Soma a DEF do seu escudo ao ataque do golpe.`
+            : t`Soma ${p} da DEF do seu escudo ao ataque do golpe.`,
+        );
+      }
       return out;
     }
     case "dot": {
@@ -241,6 +274,14 @@ export function effectLines(
         const p = pct(e.pctMaxHp);
         parts.push(t`${p} da vida máxima`);
       }
+      if (e.pctCasterMaxHp) {
+        // A vida máxima é a sua, não a de quem recebe: com o herói, o número sai pronto.
+        if (d) parts.push(`≈ ${num(e.pctCasterMaxHp * d.hp)}`);
+        else {
+          const p = pct(e.pctCasterMaxHp);
+          parts.push(t`${p} da sua vida máxima`);
+        }
+      }
       const amount = parts.join(" + ");
       out.push(
         e.target === "grupo"
@@ -249,6 +290,14 @@ export function effectLines(
             ? t`Cura você: ${amount}.`
             : t`Cura um aliado: ${amount}.`,
       );
+      if (e.jumps) {
+        const n = e.jumps;
+        out.push(
+          n === 1
+            ? t`Salta para mais 1 aliado, o de menos vida.`
+            : t`Salta para mais ${n} aliados, os de menos vida.`,
+        );
+      }
       if (e.noBonus) out.push(t`Esta cura não usa os seus bônus de cura.`);
       return out;
     }
@@ -307,7 +356,7 @@ export function effectLines(
     }
     case "buff": {
       const dur = secs(e.durationMs);
-      const what = buffText(e.stat, e.value);
+      const what = buffText(e.stat, e.value, res);
       if (e.aura)
         out.push(
           e.target === "grupo"
@@ -383,11 +432,52 @@ export function effectLines(
       const dur = secs(e.durationMs);
       const min = pct(e.minHpPct);
       out.push(
-        t`Por ${dur}, ${p} do dano que os monstros causam em cada aliado que não é tanque vem para você, com as suas defesas, o seu bloqueio e o seu escudo.`,
+        e.single
+          ? t`Por ${dur}, ${p} do dano que os monstros causam no aliado não tanque com menos vida vem para você, com as suas defesas, o seu bloqueio e o seu escudo.`
+          : t`Por ${dur}, ${p} do dano que os monstros causam em cada aliado que não é tanque vem para você, com as suas defesas, o seu bloqueio e o seu escudo.`,
       );
       out.push(
         t`Para de desviar enquanto você estiver abaixo de ${min} da vida.`,
       );
+      if (e.resourceChance) {
+        const c = pct(e.resourceChance);
+        const r = resName(res);
+        out.push(t`Cada golpe desviado tem ${c} de chance de dar 1 de ${r}.`);
+      }
+      if (e.blockHeal) {
+        const h = pct(e.blockHeal);
+        out.push(
+          t`O protegido cura ${h} do que o seu bloqueio tira dos golpes desviados.`,
+        );
+      }
+      return out;
+    }
+    case "estado": {
+      const name = stateName(e.state);
+      if (e.durationMs > 0) {
+        const dur = secs(e.durationMs);
+        out.push(
+          e.targets === "area"
+            ? t`Marca todos os inimigos por ${dur}: ${name}.`
+            : t`Marca o alvo por ${dur}: ${name}.`,
+        );
+      } else
+        out.push(
+          e.targets === "area"
+            ? t`Enquanto dura, marca todos os inimigos: ${name}.`
+            : t`Enquanto dura, marca o alvo: ${name}.`,
+        );
+      if (e.healPct) {
+        const p = pct(e.healPct);
+        out.push(
+          t`Bater num inimigo com a sua marca cura você em ${p} da vida máxima, no máximo uma vez por segundo.`,
+        );
+      }
+      return out;
+    }
+    case "sacrificio": {
+      const p = pct(e.pctMaxHp);
+      out.push(t`Você perde ${p} da própria vida máxima (não mata).`);
       return out;
     }
     case "reviver": {
@@ -486,10 +576,15 @@ export function hookLine(
                       const p = pct(h.pct ?? 0);
                       return t`contra alvos abaixo de ${p} da vida`;
                     })()
-                  : (() => {
-                      const fs = families(h.families ?? []);
-                      return t`contra ${fs}`;
-                    })();
+                  : h.when === "estado"
+                    ? (() => {
+                        const name = stateName(h.state ?? "julgado");
+                        return t`em alvo com a marca ${name}`;
+                      })()
+                    : (() => {
+                        const fs = families(h.families ?? []);
+                        return t`contra ${fs}`;
+                      })();
       return healing ? t`${v} de cura ${when}.` : t`${v} de dano ${when}.`;
     }
     case "fluxo": {
@@ -520,11 +615,21 @@ export function hookLine(
       return t`${p} da cura que passar do máximo vira escudo no alvo.`;
     }
     case "escudoQuebra": {
-      if (h.pct <= 0) return null;
-      const p = pct(h.pct);
-      return h.targets === "area"
-        ? t`Quando o escudo quebra, ${p} do que ele absorveu vira dano sagrado em todos os inimigos.`
-        : t`Quando o escudo quebra, ${p} do que ele absorveu vira dano sagrado em quem bateu.`;
+      const parts: string[] = [];
+      if (h.pct > 0) {
+        const p = pct(h.pct);
+        parts.push(
+          h.targets === "area"
+            ? t`Quando o escudo quebra, ${p} do que ele absorveu vira dano sagrado em todos os inimigos.`
+            : t`Quando o escudo quebra, ${p} do que ele absorveu vira dano sagrado em quem bateu.`,
+        );
+      }
+      if (h.resource) {
+        const v = num(h.resource);
+        const r = resName(res);
+        parts.push(t`Quando o escudo quebra, dá ${v} de ${r}.`);
+      }
+      return parts.length > 0 ? parts.join(" ") : null;
     }
     case "escudoDivide": {
       if (h.pct <= 0) return null;
@@ -538,11 +643,15 @@ export function hookLine(
     }
     case "contraGolpe": {
       if (h.coef <= 0) return null;
-      const a = scaled(h.coef, "fisico", d);
+      const el = h.element ?? "fisico";
+      const a = scaled(h.coef, el, d);
+      const kind = elementName(el);
       const parts = [
-        h.all
-          ? t`Enquanto dura, cada bloqueio devolve ${a} de dano físico em todos os inimigos que estão atacando você`
-          : t`Enquanto dura, cada bloqueio devolve ${a} de dano físico em quem bateu`,
+        h.area
+          ? t`Enquanto dura, cada bloqueio dispara ${a} de dano ${kind} em todos os inimigos`
+          : h.all
+            ? t`Enquanto dura, cada bloqueio devolve ${a} de dano ${kind} em todos os inimigos que estão atacando você`
+            : t`Enquanto dura, cada bloqueio devolve ${a} de dano ${kind} em quem bateu`,
       ];
       if (h.stunMs) {
         const sd = secs(h.stunMs);
@@ -580,6 +689,26 @@ export function hookLine(
       const c = pct(h.chance);
       return t`${c} de chance de não gastar mana.`;
     }
+    case "gasto": {
+      const r = resName(res);
+      const min = num(h.min);
+      const parts =
+        h.effects.length > 0 ? [sub(h.effects).replace(/\.$/, "")] : [];
+      if (h.impact) {
+        const v = num(h.impact);
+        parts.push(t`tira ${v} da Postura do chefe`);
+      }
+      if (parts.length === 0) return null;
+      const what = parts.join("; ");
+      return t`Gastando ${min} ou mais de ${r}: ${what}.`;
+    }
+    case "explode": {
+      if (h.coef <= 0) return null;
+      const a = scaled(h.coef, h.element, d);
+      const kind = elementName(h.element);
+      const name = stateName(h.state);
+      return t`Enquanto dura, o inimigo com a marca ${name} que morre explode: ${a} de dano ${kind} nos outros.`;
+    }
   }
 }
 
@@ -608,9 +737,27 @@ export function skillLines(
     out.push(
       t`Zera ${r} ao sair (pede ${min}): ${p} de dano a mais por ponto acima de ${above}.`,
     );
+  } else if (def.resourceSpend) {
+    const min = num(def.resourceCost ?? 1);
+    const max = num(def.resourceSpend.max);
+    out.push(
+      t`Gasta de ${min} a ${max} de ${r}: o dano direto e a cura valem por ponto gasto.`,
+    );
   } else if (def.resourceCost) {
     const v = num(def.resourceCost);
     out.push(t`Gasta ${v} de ${r}.`);
+  }
+  if (def.resourceRefresh) {
+    const v = num(def.resourceRefresh);
+    out.push(
+      t`Com ${v} de ${r}, gasta e sai na hora: não espera a recarga nem entra nela.`,
+    );
+  }
+  if (def.charges && def.charges > 1) {
+    const n = def.charges;
+    out.push(
+      t`${n} cargas: cada uma recarrega no tempo da recarga, uma depois da outra.`,
+    );
   }
   if (def.resourceGain) {
     const v = num(def.resourceGain);
@@ -647,7 +794,10 @@ export function skillLines(
         h.chance > 0 &&
         h.effects.some((e) => e.type === "atordoar"),
     ) ||
-    (def.hooks ?? []).some((h) => h.on === "contraGolpe" && !!h.stunMs);
+    (def.hooks ?? []).some((h) => h.on === "contraGolpe" && !!h.stunMs) ||
+    (def.hooks ?? []).some(
+      (h) => h.on === "gasto" && h.effects.some((e) => e.type === "atordoar"),
+    );
   if (stuns) out.push(t`O chefe nunca é atordoado.`);
   return out;
 }
@@ -710,6 +860,8 @@ export function skillIcon(cls: ClassId, id: string): string {
       return "link";
     case "recurso":
       return "bolt";
+    case "estado":
+      return "gavel";
   }
   return "star";
 }

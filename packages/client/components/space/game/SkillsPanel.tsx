@@ -36,6 +36,7 @@ import {
   useCommands,
 } from "./gameUi";
 import {
+  type ClassResource,
   type OldBuildHero,
   type SkillRow,
   type SpendTarget,
@@ -428,6 +429,8 @@ export function SlotsSection(props: {
   selected: string | null;
   locked: boolean;
   item: (id: string) => SlotItem | null;
+  /** Nome do recurso da classe, para a condição "com N ou mais de…". */
+  resource?: string;
   onSelect: (id: string) => void;
   onSlots: (next: string[]) => void;
 }) {
@@ -476,7 +479,9 @@ export function SlotsSection(props: {
                       </SkillTip>
                       <AiLine>
                         <For each={x().ai}>
-                          {(c) => <Chip>{conditionText(c)}</Chip>}
+                          {(c) => (
+                            <Chip>{conditionText(c, props.resource)}</Chip>
+                          )}
                         </For>
                         <Show when={!x().custom}>
                           <Muted>{t`(padrão)`}</Muted>
@@ -532,6 +537,8 @@ export function AiSection(props: {
   custom: boolean;
   fallback: Condition[];
   locked: boolean;
+  /** O recurso da classe (Fúria, Fé): abre a condição "com N ou mais" no editor. */
+  resource?: ClassResource;
   onSave: (c: Condition[] | null) => void;
 }) {
   const { t } = useLingui();
@@ -561,7 +568,7 @@ export function AiSection(props: {
                   <Show when={i() > 0}>
                     <Muted>{t`ou`}</Muted>
                   </Show>
-                  <Chip>{conditionText(c)}</Chip>
+                  <Chip>{conditionText(c, props.resource?.name)}</Chip>
                 </>
               )}
             </For>
@@ -574,6 +581,7 @@ export function AiSection(props: {
         <AiEditor
           start={props.ai}
           fallback={props.fallback}
+          resource={props.resource}
           onCancel={() => setEditing(false)}
           onSave={(c) => {
             props.onSave(c);
@@ -635,6 +643,7 @@ function Up(props: {
 function AiEditor(props: {
   start: Condition[];
   fallback: Condition[];
+  resource?: ClassResource;
   onSave: (c: Condition[] | null) => void;
   onCancel: () => void;
 }) {
@@ -644,6 +653,26 @@ function AiEditor(props: {
   );
   const set = (i: number, c: Condition) =>
     setList(list().map((x, j) => (j === i ? c : x)));
+  // A condição do recurso só existe para a classe que tem um; o número de partida é o que a skill
+  // já usa, ou a metade do teto.
+  const kinds = (): ConditionKind[] =>
+    props.resource ? [...CONDITION_KINDS, "recurso"] : CONDITION_KINDS;
+  const fresh = (k: ConditionKind): Condition => {
+    if (k !== "recurso" || !props.resource) return defaultCondition(k);
+    const own = props.fallback.find((c) => c.kind === "recurso");
+    return own
+      ? { ...own }
+      : {
+          kind: "recurso",
+          min: Math.max(1, Math.ceil(props.resource.max / 2)),
+        };
+  };
+  const maxOf = (c: Condition) =>
+    c.kind === "inimigos"
+      ? 20
+      : c.kind === "recurso"
+        ? (props.resource?.max ?? 100)
+        : 4;
   return (
     <EditBox>
       <Index each={list()}>
@@ -656,13 +685,13 @@ function AiEditor(props: {
               aria-label={t`Condição ${i + 1}`}
               value={c().kind}
               onChange={(e) =>
-                set(i, defaultCondition(e.currentTarget.value as ConditionKind))
+                set(i, fresh(e.currentTarget.value as ConditionKind))
               }
             >
-              <For each={CONDITION_KINDS}>
+              <For each={kinds()}>
                 {(k) => (
                   <option value={k}>
-                    {conditionText(defaultCondition(k))}
+                    {conditionText(fresh(k), props.resource?.name)}
                   </option>
                 )}
               </For>
@@ -692,21 +721,18 @@ function AiEditor(props: {
                 <input
                   type="number"
                   min={1}
-                  max={
-                    c().kind === "inimigos"
-                      ? 20
-                      : c().kind === "recurso"
-                        ? 100
-                        : 4
-                  }
+                  max={maxOf(c())}
                   value={(c() as { min: number }).min}
                   aria-label={t`Quantos no mínimo`}
                   onChange={(e) =>
                     set(i, {
                       ...c(),
-                      min: Math.max(
-                        1,
-                        Math.floor(Number(e.currentTarget.value)) || 1,
+                      min: Math.min(
+                        maxOf(c()),
+                        Math.max(
+                          1,
+                          Math.floor(Number(e.currentTarget.value)) || 1,
+                        ),
                       ),
                     } as Condition)
                   }
@@ -757,7 +783,9 @@ function AiEditor(props: {
       </Row>
       <Muted>
         {t`Padrão desta skill`}:{" "}
-        {props.fallback.map((c) => conditionText(c)).join(" ou ")}
+        {props.fallback
+          .map((c) => conditionText(c, props.resource?.name))
+          .join(" ou ")}
       </Muted>
     </EditBox>
   );

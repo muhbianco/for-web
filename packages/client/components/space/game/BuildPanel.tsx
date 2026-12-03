@@ -45,6 +45,7 @@ import {
   buildCost,
   buildRows,
   buildTracks,
+  classResource,
   derivedOf,
   num,
   recommendedPlans,
@@ -233,6 +234,7 @@ export function BuildPanel(props: {
         slots={slots()}
         selected={sel()}
         locked={busy()}
+        resource={resourceName(props.hero.cls)}
         item={(id) => {
           const r = rows().find((x) => x.content.id === id);
           return r
@@ -605,6 +607,7 @@ function Detail(props: {
           custom={!!props.hero.skills.ai[s().id]}
           fallback={s().ai}
           locked={props.locked}
+          resource={classResource(props.hero.cls)}
           onSave={props.onSaveAi}
         />
       </Show>

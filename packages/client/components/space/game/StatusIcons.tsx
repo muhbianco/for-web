@@ -154,16 +154,21 @@ export function statusViews(
             ? t`Atordoado`
             : st.k === "provocado"
               ? t`Provocado`
-              : (skill?.name ??
-                weaponSourceName(st.s) ??
-                (st.k === "escudo" ? t`Escudo` : st.s));
+              : st.k === "estado"
+                ? (weaponSourceName(st.s) ?? st.s)
+                : (skill?.name ??
+                  weaponSourceName(st.s) ??
+                  (st.k === "escudo" ? t`Escudo` : st.s));
     const icon =
-      tone === "buff" && authorCls && skill
-        ? skillIcon(authorCls, st.s)
-        : ICON[tone];
+      st.k === "estado"
+        ? "gavel"
+        : tone === "buff" && authorCls && skill
+          ? skillIcon(authorCls, st.s)
+          : ICON[tone];
     const by = st.a !== undefined && members[st.a] ? members[st.a]!.name : null;
     const bits = [
-      `${name}: ${toneText(tone)}`,
+      // A marca não é dano por segundo: é o que as skills e os nós de quem a pôs leem.
+      `${name}: ${st.k === "estado" ? t`marca` : toneText(tone)}`,
       statText(st.st),
       st.k === "escudo" && st.v ? t`segura ${num(st.v)}` : null,
       st.n && st.n > 1 ? t`${st.n} camadas` : null,

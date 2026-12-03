@@ -700,6 +700,17 @@ export function skillBudget(h: OldBuildHero, skills = h.skills) {
 export const resourceName = (cls: ClassId): string | undefined =>
   KITS_V2[cls]?.resource?.name;
 
+/** O recurso como o editor de IA precisa: o nome e o teto da condição "com N ou mais". */
+export interface ClassResource {
+  name: string;
+  max: number;
+}
+
+export function classResource(cls: ClassId): ClassResource | undefined {
+  const r = KITS_V2[cls]?.resource;
+  return r ? { name: r.name, max: r.max } : undefined;
+}
+
 /** A skill de base (rank 1, sem nada escolhido), para quem assiste a corrida de outro. */
 export function baseSkillDef(cls: ClassId, id: string): SkillDef | null {
   const v2 = KITS_V2[cls]?.skills.find((s) => s.id === id);
@@ -790,14 +801,20 @@ export function stageBuildSpend(
   return spendV2(h.cls, h.job, draft, target);
 }
 
-/** As builds recomendadas da classe e a que serve à arma que o herói empunha agora. */
+/**
+ * As builds recomendadas da classe e a que serve ao herói agora: a da arma que ele empunha e, entre
+ * as dela, a de quem usa as skills que ele tem nos slots (a mesma regra da migração).
+ */
 export function recommendedPlans(h: NewBuildHero): {
   plans: BuildPlan[];
   fit: BuildPlan | null;
 } {
   const kit = KITS_V2[h.cls];
   if (!kit) return { plans: [], fit: null };
-  return { plans: kit.plans, fit: planFor(kit, heroWield(h.equipment)) };
+  return {
+    plans: kit.plans,
+    fit: planFor(kit, heroWield(h.equipment), h.skills.slots),
+  };
 }
 
 /**
