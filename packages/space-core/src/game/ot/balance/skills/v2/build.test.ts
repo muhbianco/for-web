@@ -369,8 +369,16 @@ test("redistribuir: a 1ª é grátis, depois ouro fixo; os slots e a IA ficam", 
 });
 
 test("classe que ainda não virou não tem build nova", () => {
-  const hs = freshHeroSkillsV2("cacador");
-  assert.deepEqual(hs.ranks, {});
-  const r = spendV2("cacador", 150, hs, rank("tiro-perfurante"));
-  assert.ok(!r.ok && r.error === "classe-sem-kit");
+  // Com as sete classes na build nova (Fase 3, peças 9 a 11), o teste tira o kit de uma classe
+  // e devolve no fim.
+  const kit = KITS_V2.cacador;
+  delete KITS_V2.cacador;
+  try {
+    const hs = freshHeroSkillsV2("cacador");
+    assert.deepEqual(hs.ranks, {});
+    const r = spendV2("cacador", 150, hs, rank("tiro-perfurante"));
+    assert.ok(!r.ok && r.error === "classe-sem-kit");
+  } finally {
+    if (kit) KITS_V2.cacador = kit;
+  }
 });

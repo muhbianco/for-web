@@ -838,15 +838,15 @@ export function hookLine(
                       })()
                     : h.when === "vulneravel"
                       ? t`em alvo Vulnerável (a Postura do chefe quebrada)`
-                    : h.when === "repetido"
-                      ? (() => {
-                          const n = h.max ?? 0;
-                          return t`por uso anterior desta skill na luta, até ${n} usos`;
-                        })()
-                      : (() => {
-                          const fs = families(h.families ?? []);
-                          return t`contra ${fs}`;
-                        })();
+                      : h.when === "repetido"
+                        ? (() => {
+                            const n = h.max ?? 0;
+                            return t`por uso anterior desta skill na luta, até ${n} usos`;
+                          })()
+                        : (() => {
+                            const fs = families(h.families ?? []);
+                            return t`contra ${fs}`;
+                          })();
       return healing ? t`${v} de cura ${when}.` : t`${v} de dano ${when}.`;
     }
     case "fluxo": {

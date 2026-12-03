@@ -699,7 +699,7 @@ import {
   spendSkillPoint,
 } from "./hero.ts";
 import { isV2, pointsSpentV2 } from "./skills/v2/build.ts";
-import { hasKitV2 } from "./skills/v2/index.ts";
+import { hasKitV2, KITS_V2 } from "./skills/v2/index.ts";
 
 /** Um guerreiro como o banco guarda hoje: na build antiga, com pontos gastos e os slots dele. */
 function oldWarrior(job = 150): HeroV5 {
@@ -726,8 +726,25 @@ function oldWarrior(job = 150): HeroV5 {
   return { ...h, level: 500, job, skills };
 }
 
+/**
+ * Com as sete classes na build nova (Fase 3, peças 9 a 11), a build antiga só existe em documento
+ * que ainda não foi lido. Para exercitar o caminho da classe sem kit, o teste tira o kit de uma
+ * classe e devolve no fim.
+ */
+function withoutKit<T>(cls: HeroV5["cls"], run: () => T): T {
+  const kit = KITS_V2[cls];
+  delete KITS_V2[cls];
+  try {
+    return run();
+  } finally {
+    if (kit) KITS_V2[cls] = kit;
+  }
+}
+
 test("build nova: herói novo de classe que já virou nasce nela; as outras seguem na antiga", () => {
   for (const cls of CLASS_IDS) {
+    // Fase 3 fechada: toda classe de hoje já virou.
+    assert.ok(hasKitV2(cls), cls);
     const h = createHero(cls, id);
     assert.equal(isV2(h.skills), hasKitV2(cls), cls);
     // A classe nova que entra pela tela Classes, igual.
@@ -735,11 +752,20 @@ test("build nova: herói novo de classe que já virou nasce nela; as outras segu
     const sw = ok(switchClass(createHero(other, id), cls, id)).hero;
     assert.equal(isV2(sw.skills), hasKitV2(cls), cls);
   }
+  // A classe sem kit segue nascendo na build antiga, criada ou trocada pela tela Classes.
+  withoutKit("cacador", () => {
+    assert.ok(!hasKitV2("cacador"));
+    assert.ok(!isV2(createHero("cacador", id).skills));
+    const sw = ok(switchClass(createHero("guerreiro", id), "cacador", id)).hero;
+    assert.ok(!isV2(sw.skills));
+  });
+  assert.ok(hasKitV2("cacador"));
 });
 
 test("build nova: os comandos de uma build recusam a outra, e slots e IA valem nas duas", () => {
   const w = createHero("guerreiro", id);
-  const m = createHero("cacador", id);
+  // O documento que ainda não foi lido: a build antiga de uma classe que já virou.
+  const m = oldWarrior();
   const rank = { kind: "rank", skill: "golpe-provocador" } as const;
   assert.equal(
     (spendSkillPoint(w, "golpe-provocador", "potencia") as { error: string })
@@ -846,9 +872,10 @@ test("build nova: a leitura migra o herói antigo, guarda a build antiga e a apa
 });
 
 test("build nova: a classe guardada também migra, e a build antiga guardada é de cada classe", () => {
-  // O guerreiro antigo fica guardado e a conta joga de caçador.
+  // O guerreiro antigo fica guardado e a conta joga de caçador, que entra na build nova.
   const account = ok(switchClass(oldWarrior(120), "cacador", id)).hero;
   assert.equal(account.cls, "cacador");
+  assert.ok(isV2(account.skills));
   assert.ok(!isV2(account.roster!.guerreiro!.skills));
   const read = fitHeroSkills(account, B, 5);
   assert.equal(read.changed, true);
@@ -856,8 +883,8 @@ test("build nova: a classe guardada também migra, e a build antiga guardada é 
   const saved = h.roster!.guerreiro!;
   assert.ok(isV2(saved.skills));
   assert.equal(saved.skillsV1At, 5);
-  // O caçador em uso não ganhou a build antiga do guerreiro.
-  assert.ok(!isV2(h.skills));
+  // O caçador em uso segue como estava e não ganhou a build antiga do guerreiro.
+  assert.deepEqual(h.skills, account.skills);
   assert.equal(h.skillsV1, undefined);
   assert.equal(checkHero(JSON.parse(JSON.stringify(h))).ok, true);
   // Trocando: o guerreiro entra com a dele, e ao sair ela vai junto.
