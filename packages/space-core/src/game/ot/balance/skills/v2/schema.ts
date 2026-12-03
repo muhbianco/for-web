@@ -291,6 +291,11 @@ export interface PlanTrack {
    * não daria nada (o Corpo Fechado e a Devoção).
    */
   specialUnlessSlot?: string;
+  /**
+   * A especialização só entra quando o herói tem esta skill num slot: o preço dela pede o que a
+   * skill mostra (o Poder Bruto tira o Véu de Mana, e só vai para quem leva a skill de grupo).
+   */
+  specialIfSlot?: string;
   final?: boolean;
 }
 
@@ -320,6 +325,13 @@ export interface BuildPlan {
   forks: Record<string, [ForkPick, ForkPick]>;
   /** As trilhas em ordem de prioridade: a primeira é a principal. */
   tracks: PlanTrack[];
+  /**
+   * As skills primeiro: depois do primeiro nó da trilha principal, as skills dos slots vão até a
+   * bifurcação I, depois até a II e depois ao teto, e só então vem o resto das trilhas. Para a
+   * build em que o dano vem das skills e não do golpe básico (as do mago): o rank é o que mais
+   * pesa por ponto, e o herói no meio do caminho não fica com as magias no rank 4.
+   */
+  skillsFirst?: boolean;
 }
 
 /** O kit de uma classe na build nova: 8 skills, 3 trilhas, o recurso e as passivas. */
