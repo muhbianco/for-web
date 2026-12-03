@@ -72,6 +72,10 @@ export const iaTroca = (from: Condition["kind"], to: Condition): SkillMod => ({
   from,
   to,
 });
+export const iaMais = (...ai: Condition[]): SkillMod => ({
+  kind: "iaMais",
+  ai,
+});
 export const ajustaGancho = (
   hook: number,
   set: Record<string, number | boolean>,

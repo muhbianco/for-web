@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { fight } from "../../combat/fight.ts";
 import type {
+  Condition,
   Effect,
   EnemyInput,
   FighterInput,
@@ -25,9 +26,10 @@ import {
   trackBuild,
 } from "./build.ts";
 import { compileBuildV2, compileSkillV2 } from "./compile.ts";
+import { ia, iaMais } from "./dsl.ts";
 import { KITS_V2 } from "./index.ts";
 import { migrateSkillsV1, planBuild, planFor } from "./plan.ts";
-import type { ForkPick, SkillContentV2 } from "./schema.ts";
+import type { ForkPick, SkillContentV2, SkillMod } from "./schema.ts";
 
 /**
  * A ficha do Assassino (08c) na build nova: o Combo, as oito skills, o que sobe na taxa de apoio,
@@ -504,6 +506,10 @@ test("Emboscada: o golpe, o Combo gasto, o impacto, Golpe nas Costas, Garrote, A
     { kind: "recurso", min: 5 },
     { kind: "alvoAbaixo", pct: 0.15 },
   ]);
+  // Com o Garrote, o Assassinato não o faz voltar a esperar o Combo: ele segue saindo sempre.
+  assert.deepEqual(compiled("emboscada", 8, ["b", "a"]).condition, [
+    { kind: "sempre" },
+  ]);
   const vital = compiled("emboscada", 8, [null, "b"]);
   assert.deepEqual(vital.hooks, [
     { on: "bonus", when: "vulneravel", value: 0.5 },
@@ -645,6 +651,42 @@ test("Sentença de Morte: a Emboscada dobra abaixo de 25% da vida e não espera 
     { kind: "alvoAbaixo", pct: 0.25 },
   ]);
   assert.equal(skillOf(both, "emboscada").hooks?.length, 2);
+  // Com o Garrote, a Sentença também não o prende ao Combo (ele não gasta Combo nenhum).
+  const choke = patch(
+    build(LAST, {
+      rank: 8,
+      forks: { emboscada: ["b", null] },
+      tree: { carrasco: { final: true } },
+    }),
+  );
+  assert.deepEqual(skillOf(choke, "emboscada").condition, [{ kind: "sempre" }]);
+});
+
+test("iaMais: soma um caso à regra de IA, troca o do mesmo tipo e não mexe em quem sai sempre", () => {
+  const base = content("emboscada");
+  const wait: Condition = { kind: "recurso", min: 5 };
+  const low = (pct: number): Condition => ({ kind: "alvoAbaixo", pct });
+  const rule = (...mods: SkillMod[]) =>
+    compileSkillV2(
+      base,
+      { rank: 1 },
+      { nodeMods: mods.map((mod) => ({ mod, ups: 1 })) },
+    ).condition;
+  assert.deepEqual(rule(iaMais(low(0.15))), [wait, low(0.15)]);
+  // O mesmo tipo de novo: vale o que veio depois, sem repetir a condição.
+  assert.deepEqual(rule(iaMais(low(0.15)), iaMais(low(0.25))), [
+    wait,
+    low(0.25),
+  ]);
+  // As condições valem por "ou": sobre "sempre" não há o que somar.
+  assert.deepEqual(rule(ia({ kind: "sempre" }), iaMais(low(0.25))), [
+    { kind: "sempre" },
+  ]);
+  // O `ia` segue trocando a regra inteira, e a ficha da skill não é alterada.
+  assert.deepEqual(rule(iaMais(low(0.25)), ia({ kind: "sempre" })), [
+    { kind: "sempre" },
+  ]);
+  assert.deepEqual(base.ai, [wait]);
 });
 
 test("Envenenador: veneno, duração, velocidade, ATQ, os notáveis e a Praga", () => {

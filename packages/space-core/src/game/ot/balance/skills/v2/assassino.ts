@@ -17,6 +17,7 @@ import {
   fork,
   ganho,
   ia,
+  iaMais,
   naSkill,
   nasSkills,
   node,
@@ -475,7 +476,8 @@ const SKILLS: SkillContentV2[] = [
           "Se a Emboscada mata o alvo, o Combo gasto volta e a recarga zera. Abaixo de 15% da vida do alvo ela sai sem esperar o Combo.",
           [
             fixo({ hooks: [{ on: "abate", reset: true, refund: true }] }),
-            ia(combo(5), { kind: "alvoAbaixo", pct: 0.15 }),
+            // Soma o caso, não troca a regra: com o Garrote ela segue saindo sempre.
+            iaMais({ kind: "alvoAbaixo", pct: 0.15 }),
           ],
         ),
         opt(
@@ -619,7 +621,7 @@ const CARRASCO: TrackDef = {
           fixo({
             hooks: [{ on: "bonus", when: "alvoAbaixo", pct: 0.25, value: 1 }],
           }),
-          ia(combo(5), { kind: "alvoAbaixo", pct: 0.25 }),
+          iaMais({ kind: "alvoAbaixo", pct: 0.25 }),
         ],
       ),
     ],

@@ -58,6 +58,10 @@ export type SkillFields = Partial<
  * - `ia`: troca a IA padrão da skill (a Absolvição cura quem precisa em vez de esperar 3 de Fé);
  * - `iaTroca`: troca só as condições de um tipo e deixa as outras como a base ou a bifurcação
  *   anterior deixou (o Escudo Antecipado troca "em chefe" por "no aviso do chefe");
+ * - `iaMais`: soma condições à regra em vez de trocar a regra inteira: a do mesmo tipo é trocada,
+ *   as outras ficam, e sobre "sempre" não soma nada (as condições valem por "ou"). Para a escolha
+ *   que só abre mais um caso (o Assassinato, a Sentença de Morte) não desfazer a de outra
+ *   bifurcação (o Garrote, que sai sempre);
  * - `skill`: fixa (`set`) ou soma (`add`) campos da skill (recurso, impacto, disparo sozinha, a
  *   conjuração e a recarga base);
  * - `semProprio`: os buffs de grupo da skill valem `bonus` a mais e não valem para quem soltou; os
@@ -90,6 +94,7 @@ export type SkillMod =
   | { kind: "custo"; pct: number }
   | { kind: "ia"; ai: Condition[] }
   | { kind: "iaTroca"; from: Condition["kind"]; to: Condition }
+  | { kind: "iaMais"; ai: Condition[] }
   | {
       kind: "skill";
       set?: SkillFields;

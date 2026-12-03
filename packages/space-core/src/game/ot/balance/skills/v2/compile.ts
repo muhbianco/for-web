@@ -118,6 +118,18 @@ function applySkillMod(acc: AccV2, mod: SkillMod, ups: number): void {
         c.kind === mod.from ? structuredClone(mod.to) : structuredClone(c),
       );
       return;
+    case "iaMais": {
+      const ai = structuredClone(acc.ai ?? acc.baseAi);
+      // As condições valem por "ou": quem já sai sempre não ganha caso novo.
+      if (!ai.some((c) => c.kind === "sempre"))
+        for (const c of mod.ai) {
+          const i = ai.findIndex((x) => x.kind === c.kind);
+          if (i >= 0) ai[i] = structuredClone(c);
+          else ai.push(structuredClone(c));
+        }
+      acc.ai = ai;
+      return;
+    }
     case "custo":
       acc.manaCut += mod.pct * ups;
       return;
