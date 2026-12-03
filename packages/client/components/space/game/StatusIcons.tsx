@@ -123,6 +123,12 @@ function statText(stat: string | undefined): string | null {
       return t`recebe menos dano com a vida baixa`;
     case "anjo":
       return t`o golpe que mataria deixa de pé`;
+    case "espinhos":
+      return t`quem bate leva dano de volta`;
+    case "velocidadeAtaque":
+      return t`golpe básico mais rápido`;
+    case "reducaoInvestida":
+      return t`a Investida do chefe entra mais fraca`;
     default:
       return null;
   }

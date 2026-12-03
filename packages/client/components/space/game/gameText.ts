@@ -441,7 +441,13 @@ export function conditionText(c: Condition, res?: string): string {
     case "meuHpAbaixo":
       return t`Minha vida abaixo de ${Math.round(c.pct * 100)}%`;
     case "chefePreparando":
-      return t`Chefe preparando golpe`;
+      return c.charge
+        ? t`Chefe preparando golpe ou Investida`
+        : t`Chefe preparando golpe`;
+    case "colher":
+      return c.min <= 1
+        ? t`Com um efeito para colher`
+        : t`Com ${c.min}+ efeitos para colher`;
     case "perdiAggro":
       return t`Perdi o monstro`;
     case "sendoAlvo":

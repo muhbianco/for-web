@@ -146,6 +146,10 @@ function buffText(stat: BuffStat, v: number, res?: string): string {
     }
     case "reducaoFerido":
       return t`${down} de dano recebido, de novo, em quem está abaixo de 30% da vida`;
+    case "velocidadeAtaque":
+      return t`golpe básico ${p} mais rápido`;
+    case "reducaoInvestida":
+      return t`${down} de dano da Investida do chefe`;
   }
 }
 
@@ -283,6 +287,18 @@ export function effectLines(
           t`Enquanto queima, cada inimigo atingido cura você em ${p} da vida máxima por segundo.`,
         );
       }
+      if (e.leech) {
+        const p = pct(e.leech);
+        out.push(t`${p} de cada tique cura o aliado com menos vida.`);
+      }
+      if (e.spread) {
+        const n = e.spread;
+        out.push(
+          n === 1
+            ? t`Pega também em mais 1 inimigo.`
+            : t`Pega também em mais ${n} inimigos.`,
+        );
+      }
       return out;
     }
     case "cura": {
@@ -337,6 +353,16 @@ export function effectLines(
         const n = e.stacks;
         out.push(t`Acumula até ${n} vezes no mesmo aliado.`);
       }
+      if (e.delayMs) {
+        const wait = secs(e.delayMs);
+        out.push(t`Só começa a curar depois de ${wait}.`);
+      }
+      if (e.reseed) {
+        const p = pct(e.reseed);
+        out.push(
+          t`Ao acabar, ou ao ser colhida, pula para o herói com menos vida com ${p} da duração; a que pulou não pula de novo.`,
+        );
+      }
       return out;
     }
     case "escudo": {
@@ -389,7 +415,9 @@ export function effectLines(
             ? e.excludeCaster
               ? t`Bônus nos aliados enquanto você estiver de pé: ${what}.`
               : t`Bônus no grupo todo enquanto você estiver de pé: ${what}.`
-            : t`Bônus em você enquanto estiver de pé: ${what}.`,
+            : e.target === "aliado"
+              ? t`Bônus no herói mais visado enquanto você estiver de pé: ${what}.`
+              : t`Bônus em você enquanto estiver de pé: ${what}.`,
         );
       else
         out.push(
@@ -397,7 +425,9 @@ export function effectLines(
             ? e.excludeCaster
               ? t`Bônus nos aliados por ${dur}: ${what}.`
               : t`Bônus no grupo todo por ${dur}: ${what}.`
-            : t`Bônus em você por ${dur}: ${what}.`,
+            : e.target === "aliado"
+              ? t`Bônus no herói mais visado por ${dur}: ${what}.`
+              : t`Bônus em você por ${dur}: ${what}.`,
         );
       if (e.requires === "duasMaos") out.push(t`Só com arma de duas mãos.`);
       return out;
@@ -440,11 +470,19 @@ export function effectLines(
     }
     case "provocar": {
       const dur = secs(e.durationMs);
-      out.push(
-        e.scope === "sala"
-          ? t`Provoca a sala inteira por ${dur}: todos passam a atacar você.`
-          : t`Provoca o alvo por ${dur}: ele passa a atacar você.`,
-      );
+      if (e.to === "tanque")
+        out.push(
+          e.scope === "sala"
+            ? t`Vira a sala inteira para o tanque por ${dur}; sem tanque de pé, para você.`
+            : t`Vira o alvo para o tanque por ${dur}; sem tanque de pé, para você.`,
+        );
+      else
+        out.push(
+          e.scope === "sala"
+            ? t`Provoca a sala inteira por ${dur}: todos passam a atacar você.`
+            : t`Provoca o alvo por ${dur}: ele passa a atacar você.`,
+        );
+      if (e.minions) out.push(t`Não pega no chefe.`);
       return out;
     }
     case "cortaAmeaca": {
@@ -568,6 +606,73 @@ export function effectLines(
         const dur = secs(e.durationMs);
         out.push(t`Por ${dur}, nada gasta ${r}.`);
       }
+      return out;
+    }
+    case "espinhos": {
+      const amount = matkPart(e.coefMatk, d);
+      const dur = secs(e.durationMs);
+      if (e.aura)
+        out.push(
+          e.target === "grupo"
+            ? t`Enquanto você estiver de pé, quem bater em um herói leva ${amount} em dano mágico, no máximo uma vez por segundo por protegido.`
+            : t`Enquanto você e o protegido estiverem de pé, quem bater no herói mais visado leva ${amount} em dano mágico, no máximo uma vez por segundo.`,
+        );
+      else
+        out.push(
+          e.target === "grupo"
+            ? t`Por ${dur}, quem bater em um herói leva ${amount} em dano mágico, no máximo uma vez por segundo por protegido.`
+            : t`Por ${dur}, quem bater no herói mais visado leva ${amount} em dano mágico, no máximo uma vez por segundo.`,
+        );
+      if (e.all)
+        out.push(t`O retorno pega todos os inimigos que miram o protegido.`);
+      if (e.healCoef) {
+        const h = matkPart(e.healCoef, d);
+        out.push(
+          t`Cada golpe sofrido cura o protegido em ${h}, no máximo uma vez por segundo.`,
+        );
+      }
+      if (e.guard) {
+        const g = minus(e.guard);
+        out.push(t`O protegido sofre ${g} de dano.`);
+      }
+      if (e.threat) {
+        const th = plus(e.threat);
+        out.push(t`O protegido gera ${th} de ameaça.`);
+      }
+      out.push(t`A ameaça do retorno é do protegido.`);
+      return out;
+    }
+    case "colheita": {
+      const p = pct(e.mult);
+      out.push(
+        e.onlyDots
+          ? t`Os seus DoTs entregam de uma vez ${p} do que ainda faltava, e acabam.`
+          : t`As suas curas contínuas e os seus DoTs entregam de uma vez ${p} do que ainda faltava, e acabam.`,
+      );
+      if (!e.onlyDots)
+        out.push(
+          t`A cura só é colhida em quem a aproveita; a que fica segue curando.`,
+        );
+      out.push(
+        t`Só colhe o efeito que ainda tem pelo menos metade do tempo pela frente.`,
+      );
+      if (e.replant) {
+        const c = pct(e.replant.chance);
+        const q = pct(e.replant.pct);
+        out.push(
+          t`Cada efeito colhido tem ${c} de chance de voltar com ${q} da duração.`,
+        );
+      }
+      return out;
+    }
+    case "sementes": {
+      const n = e.count;
+      const above = pct(e.above);
+      const amount = matkPart(e.coefMatk, d);
+      const dur = secs(e.durationMs);
+      out.push(
+        t`Por ${dur}, os próximos ${n} golpes que tirarem mais de ${above} da vida de um herói curam esse herói em ${amount}.`,
+      );
       return out;
     }
   }

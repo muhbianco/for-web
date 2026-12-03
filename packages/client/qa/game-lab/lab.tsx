@@ -186,6 +186,15 @@ const partyPriest = () =>
     { id: "u-caio", name: "Caio", cls: "mago", level: 43 },
   ]);
 
+/** Fase 3: eu de druida na build nova (a Seiva no HUD, a cura contínua e os Espinhos). */
+const partyDruid = () =>
+  lobbyOf("masmorra-40", [
+    { id: "u-ana", name: "Ana", cls: "druida", level: 45 },
+    { id: "u-bia", name: "Bia", cls: "guerreiro", level: 44 },
+    { id: "u-duda", name: "Duda", cls: "cacador", level: 44 },
+    { id: "u-caio", name: "Caio", cls: "mago", level: 43 },
+  ]);
+
 /** D75: eu de arco (a aljava no HUD) e outra caçadora no grupo (as flechas no cartão dela). */
 const partyHunter = (extra: Parameters<typeof lobbyOf>[2] = {}) =>
   lobbyOf(
@@ -295,6 +304,27 @@ const SCENARIOS: Scenario[] = [
     screen: "hero",
     build: () =>
       world(stateOf(planHero("padre", 300, 150, "inquisidor-solo"))),
+  },
+  {
+    id: "ficha-druida",
+    label: "Ficha (druida 120: Bosque, 30 pontos livres)",
+    screen: "hero",
+    // Fase 3, peça 8: a Seiva, as oito skills e as três trilhas.
+    build: () => world(stateOf(planHero("druida", 120, 90, "bosque", 30))),
+  },
+  {
+    id: "ficha-espinheiro",
+    label: "Ficha (druida 300: Espinheiro solo cheio)",
+    screen: "hero",
+    build: () =>
+      world(stateOf(planHero("druida", 300, 150, "espinheiro-solo"))),
+  },
+  {
+    id: "ficha-guardiao",
+    label: "Ficha (druida 300: Guardião de Região cheio)",
+    screen: "hero",
+    build: () =>
+      world(stateOf(planHero("druida", 300, 150, "guardiao-de-regiao"))),
   },
   {
     id: "mercador",
@@ -640,6 +670,16 @@ const SCENARIOS: Scenario[] = [
     build: () =>
       world(stateOf(planHero("padre", 45, 40, "luz-de-masmorra")), {
         lobbies: { x: partyPriest() },
+      }),
+    run: { dungeon: "masmorra-40", seek: 12 },
+  },
+  {
+    id: "corrida-druida",
+    label: "Corrida de druida (build nova, Seiva)",
+    screen: "run",
+    build: () =>
+      world(stateOf(planHero("druida", 45, 40, "bosque")), {
+        lobbies: { x: partyDruid() },
       }),
     run: { dungeon: "masmorra-40", seek: 12 },
   },

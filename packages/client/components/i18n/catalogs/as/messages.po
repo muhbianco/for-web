@@ -729,6 +729,10 @@ msgid "{down} de dano causado"
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "{down} de dano da Investida do chefe"
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "{down} de dano dos golpes certeiros"
 msgstr ""
 
@@ -847,6 +851,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "{p} da vida máxima"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "{p} de cada tique cura o aliado com menos vida."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -1340,6 +1348,10 @@ msgstr ""
 msgid "A aljava só vai com arco ou besta."
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "A ameaça do retorno é do protegido."
+msgstr ""
+
 #: components/space/game/SmithPanel.tsx
 msgid "A base é a arma vestida: forjar fica para quando a corrida acabar (ou escolha uma base da mochila)."
 msgstr ""
@@ -1369,6 +1381,10 @@ msgstr ""
 msgid "A cura é fixa pela faixa do seu nível; as três curam o mesmo por segundo. O tamanho que vai no cinto você troca no Equipamento."
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "A cura só é colhida em quem a aproveita; a que fica segue curando."
+msgstr ""
+
 #: components/space/game/RankView.tsx
 msgid "A dungeon mais difícil que cada grupo venceu junto, em todos os servidores do Muchat. Empate: quem chegou antes."
 msgstr ""
@@ -1391,6 +1407,10 @@ msgstr ""
 
 #: components/space/game/ArsenalView.tsx
 msgid "A família define mãos, alcance, velocidade e o atributo que escala o dano. Golpe é o ATQ do ataque básico; Skill, o ATQ que as habilidades físicas usam."
+msgstr ""
+
+#: components/space/game/StatusIcons.tsx
+msgid "a Investida do chefe entra mais fraca"
 msgstr ""
 
 #. placeholder {0}: l.stopped_detail ?? "?"
@@ -1836,6 +1856,10 @@ msgid "Antes → depois"
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "Ao acabar, ou ao ser colhida, pula para o herói com menos vida com {p} da duração; a que pulou não pula de novo."
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "Ao acertar, {c} de chance, em outro inimigo: {s}"
 msgstr ""
 
@@ -1986,6 +2010,10 @@ msgstr ""
 
 #: components/space/game/ClassPicker.tsx
 msgid "As regras mudaram (atributos, habilidades, itens e dungeons novas) e todo mundo começa do zero: nível 1, o mesmo kit inicial e nenhum ouro. Escolha a classe para começar."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "As suas curas contínuas e os seus DoTs entregam de uma vez {p} do que ainda faltava, e acabam."
 msgstr ""
 
 #. placeholder {0}: chest()?.log.length ?? 0
@@ -2317,6 +2345,14 @@ msgid "Bônus no grupo todo por {dur}: {what}."
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "Bônus no herói mais visado enquanto você estiver de pé: {what}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Bônus no herói mais visado por {dur}: {what}."
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "Bônus nos aliados enquanto você estiver de pé: {what}."
 msgstr ""
 
@@ -2466,6 +2502,10 @@ msgid "Cada classe veste o peso dela e os mais leves; um peso acima (◐), com {
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "Cada efeito colhido tem {c} de chance de voltar com {q} da duração."
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "Cada efeito tirado dá {v} de {r}."
 msgstr ""
 
@@ -2479,6 +2519,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Cada golpe desviado tem {c} de chance de dar 1 de {r}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Cada golpe sofrido cura o protegido em {h}, no máximo uma vez por segundo."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -2815,6 +2859,10 @@ msgstr ""
 msgid "Chefe preparando golpe"
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Chefe preparando golpe ou Investida"
+msgstr ""
+
 #: components/space/game/ArsenalView.tsx
 msgid "Chefes: dano em área e por segundo"
 msgstr ""
@@ -3014,6 +3062,11 @@ msgstr ""
 msgid "Com {0} ou mais do recurso da classe"
 msgstr ""
 
+#. placeholder {0}: c.min
+#: components/space/game/gameText.ts
+msgid "Com {0}+ efeitos para colher"
+msgstr ""
+
 #: components/space/game/skillText.ts
 msgid "Com {v} de {r}, gasta e sai fora da recarga global: a cura e o escudo desta skill valem {b}."
 msgstr ""
@@ -3044,6 +3097,10 @@ msgstr ""
 
 #: components/space/game/BuildPanel.tsx
 msgid "Com os pontos marcados"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Com um efeito para colher"
 msgstr ""
 
 #. placeholder {0}: c().titles[0]
@@ -4570,6 +4627,14 @@ msgstr ""
 msgid "Enquanto queima, cada inimigo atingido cura você em {p} da vida máxima por segundo."
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Enquanto você e o protegido estiverem de pé, quem bater no herói mais visado leva {amount} em dano mágico, no máximo uma vez por segundo."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Enquanto você estiver de pé, quem bater em um herói leva {amount} em dano mágico, no máximo uma vez por segundo por protegido."
+msgstr ""
+
 #: components/space/SpacePage.tsx
 msgid "ensurdecido"
 msgstr ""
@@ -5414,6 +5479,14 @@ msgstr ""
 
 #: components/space/game/ArsenalView.tsx
 msgid "Golpe"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "golpe básico {p} mais rápido"
+msgstr ""
+
+#: components/space/game/StatusIcons.tsx
+msgid "golpe básico mais rápido"
 msgstr ""
 
 #: components/space/game/gameText.ts
@@ -7650,6 +7723,14 @@ msgstr ""
 msgid "O protegido cura {h} do que o seu bloqueio tira dos golpes desviados."
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "O protegido gera {th} de ameaça."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "O protegido sofre {g} de dano."
+msgstr ""
+
 #: components/space/game/gameText.ts
 msgid "O punhal só vai com arma corpo a corpo de uma mão (adaga ou espada)."
 msgstr ""
@@ -7682,6 +7763,10 @@ msgstr ""
 
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "O relógio de áudio deste computador está atrasando o seu microfone"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "O retorno pega todos os inimigos que miram o protegido."
 msgstr ""
 
 #: components/modal/modals/CreateServer.tsx
@@ -7878,6 +7963,10 @@ msgstr ""
 #. placeholder {0}: skillPointsUsed(h())
 #: components/space/game/MasterPanel.tsx
 msgid "Os ranks, as bifurcações e as trilhas voltam ao início e os {0} pontos ficam livres. Os slots e a IA ficam."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Os seus DoTs entregam de uma vez {p} do que ainda faltava, e acabam."
 msgstr ""
 
 #: components/space/game/GearPanel.tsx
@@ -8107,6 +8196,14 @@ msgstr ""
 #. placeholder {0}: h().stones
 #: components/space/game/SmithPanel.tsx
 msgid "Pedras de Proteção: {0}"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Pega também em mais {n} inimigos."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Pega também em mais 1 inimigo."
 msgstr ""
 
 #: components/space/game/ChestDialog.tsx
@@ -8392,6 +8489,18 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Por {dur}, nada gasta {r}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Por {dur}, os próximos {n} golpes que tirarem mais de {above} da vida de um herói curam esse herói em {amount}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Por {dur}, quem bater em um herói leva {amount} em dano mágico, no máximo uma vez por segundo por protegido."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Por {dur}, quem bater no herói mais visado leva {amount} em dano mágico, no máximo uma vez por segundo."
 msgstr ""
 
 #. placeholder {0}: Math.round(d().lead_s)
@@ -8682,6 +8791,10 @@ msgstr ""
 
 #: components/space/game/StatusIcons.tsx
 msgid "queimadura"
+msgstr ""
+
+#: components/space/game/StatusIcons.tsx
+msgid "quem bate leva dano de volta"
 msgstr ""
 
 #: components/space/DecorPanel.tsx
@@ -10051,6 +10164,10 @@ msgstr ""
 msgid "só arma: Lendário com +{supremeMin}% a +{supremeMax}% no dano e 2 perks"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Só colhe o efeito que ainda tem pelo menos metade do tempo pela frente."
+msgstr ""
+
 #: components/space/game/ArsenalView.tsx
 msgid "Só com arco ou besta. Não refina."
 msgstr ""
@@ -10061,6 +10178,10 @@ msgstr ""
 
 #: components/space/game/ArsenalView.tsx
 msgid "Só com arma mágica de 1 mão. Não refina."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Só começa a curar depois de {wait}."
 msgstr ""
 
 #: components/space/game/gameText.ts
@@ -11408,6 +11529,14 @@ msgstr "পুৰণি বাৰ্তাসমূহ দৰ্শন কৰা
 #. placeholder {0}: ores()
 #: components/space/game/SmithPanel.tsx
 msgid "Vira {0}"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Vira a sala inteira para o tanque por {dur}; sem tanque de pé, para você."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Vira o alvo para o tanque por {dur}; sem tanque de pé, para você."
 msgstr ""
 
 #: components/space/game/gameText.ts
