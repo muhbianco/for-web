@@ -42,8 +42,8 @@ import {
  * Caçador, o atirador (ficha 08c): o tiro básico enche o Foco, e o Foco paga o tiro pesado ou vira
  * uma tempestade de flechas. Três jeitos de jogar: o tiro que decide (Atirador de Elite), o tiro
  * que não para (Batedor) e o terreno preparado (Armadilheiro). Os números partem da ficha e foram
- * calibrados no motor contra o caçador da build antiga; os desvios dela estão no D85
- * (`99-lacunas.md`).
+ * calibrados no motor contra o caçador da build antiga (D85); com a régua nova (D88) as skills de
+ * dano subiram 80% e o Batedor ganhou no tiro básico, para chegar à linha do mago (`99-lacunas.md`).
  */
 
 /** As skills de tiro, as que gastam Foco e as armadilhas: é por esses grupos que os nós falam. */
@@ -64,12 +64,12 @@ const TODAS = [
 const ARMADILHAS = ["armadilha-explosiva", "armadilha-de-gelo"];
 
 /** Os coeficientes de base (rank 1) das skills de dano. */
-const RAJADA = 0.5;
-const CHUVA = 0.35;
-const CARREGADO = 1;
-const PERFURANTE = 1.8;
-const EXPLOSIVA = 0.5;
-const GELO = 1;
+const RAJADA = 0.9;
+const CHUVA = 0.63;
+const CARREGADO = 1.8;
+const PERFURANTE = 3.2;
+const EXPLOSIVA = 0.9;
+const GELO = 1.8;
 
 /** A Exposição da Marca: o alvo sofre mais dano de todo o grupo. */
 const exposta = (value: number, durationMs: number): Effect => ({
@@ -88,7 +88,7 @@ const SKILLS: SkillContentV2[] = [
     cls: "cacador",
     tier: 1,
     target: "alvo único",
-    text: "Dois tiros de 50% do ATQ.",
+    text: "Dois tiros de 90% do ATQ.",
     cooldownMs: s(6),
     manaPct: 0.04,
     ai: [SEMPRE],
@@ -104,7 +104,7 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "flecha-certeira",
           "Flecha Certeira",
-          "Um tiro só, de 100% do ATQ, com +15% de chance de crítico.",
+          "Um tiro só, de 180% do ATQ, com +15% de chance de crítico.",
           [
             troca(0, {
               type: "dano",
@@ -144,7 +144,7 @@ const SKILLS: SkillContentV2[] = [
     cls: "cacador",
     tier: 1,
     target: "sala inteira",
-    text: "35% do ATQ em todos os inimigos.",
+    text: "63% do ATQ em todos os inimigos.",
     cooldownMs: s(12),
     manaPct: 0.08,
     ai: [inimigos(3)],
@@ -155,14 +155,14 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "flechas-farpadas",
           "Flechas Farpadas",
-          "Deixa todos Sangrando: 12% do ATQ por segundo, por 4 s. Passa a sair também contra um alvo só.",
+          "Deixa todos Sangrando: 22% do ATQ por segundo, por 4 s. Passa a sair também contra um alvo só.",
           [
             fixo({
               effects: [
                 {
                   type: "dot",
                   element: "fisico",
-                  coefPerSec: 0.12,
+                  coefPerSec: 0.22,
                   durationMs: s(4),
                   targets: "area",
                   kind: "sangramento",
@@ -206,7 +206,7 @@ const SKILLS: SkillContentV2[] = [
     cls: "cacador",
     tier: 1,
     target: "alvo único",
-    text: "Gasta 50 de Foco: um tiro de 100% do ATQ.",
+    text: "Gasta 50 de Foco: um tiro de 180% do ATQ.",
     cooldownMs: s(4),
     manaPct: 0.03,
     resourceCost: 50,
@@ -326,7 +326,7 @@ const SKILLS: SkillContentV2[] = [
     cls: "cacador",
     tier: 2,
     target: "sala inteira",
-    text: "50% do ATQ em todos os inimigos; quem pisou nela fica Sangrando: 12% do ATQ por segundo, por 6 s.",
+    text: "90% do ATQ em todos os inimigos; quem pisou nela fica Sangrando: 22% do ATQ por segundo, por 6 s.",
     cooldownMs: s(14),
     manaPct: 0.07,
     ai: [SEMPRE],
@@ -335,7 +335,7 @@ const SKILLS: SkillContentV2[] = [
       {
         type: "dot",
         element: "fisico",
-        coefPerSec: 0.12,
+        coefPerSec: 0.22,
         durationMs: s(6),
         targets: "alvo",
         kind: "sangramento",
@@ -349,9 +349,9 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "armadilha-de-urso",
           "Armadilha de Urso",
-          "Num alvo só: 105% do ATQ, e prende o lacaio por 3 s. Bate na Postura do chefe.",
+          "Num alvo só: 190% do ATQ, e prende o lacaio por 3 s. Bate na Postura do chefe.",
           [
-            troca(0, { type: "dano", parts: [fis(1.05)] }),
+            troca(0, { type: "dano", parts: [fis(1.9)] }),
             fixo({
               effects: [
                 {
@@ -400,7 +400,7 @@ const SKILLS: SkillContentV2[] = [
     cls: "cacador",
     tier: 3,
     target: "primeiro inimigo",
-    text: "100% do ATQ no primeiro inimigo, atordoado por 2 s. O chefe não é atordoado: fica 20% mais lento por 4 s.",
+    text: "180% do ATQ no primeiro inimigo, atordoado por 2 s. O chefe não é atordoado: fica 20% mais lento por 4 s.",
     cooldownMs: s(20),
     manaPct: 0.08,
     ai: [SEMPRE],
@@ -525,7 +525,7 @@ const SKILLS: SkillContentV2[] = [
     cls: "cacador",
     tier: 4,
     target: "linha (até 3)",
-    text: "Gasta 50 de Foco: 180% do ATQ com 50% de penetração, em até 3 inimigos em linha.",
+    text: "Gasta 50 de Foco: 320% do ATQ com 50% de penetração, em até 3 inimigos em linha.",
     cooldownMs: s(30),
     manaPct: 0.1,
     resourceCost: 50,
@@ -552,7 +552,7 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "flecha-negra",
           "Flecha Negra",
-          "Metade do dano na hora, e o alvo e mais dois ficam Sangrando: 25% do ATQ por segundo, por 8 s.",
+          "Metade do dano na hora, e o alvo e mais dois ficam Sangrando: 45% do ATQ por segundo, por 8 s.",
           [
             potencia([0], -0.5),
             fixo({
@@ -696,11 +696,11 @@ const BATEDOR: TrackDef = {
   cls: "cacador",
   text: "O tiro que não para: arco, dano constante.",
   fundamentals: [
-    node("batedor-velocidade", "Mão Leve", "+0,5% de velocidade de ataque.", [
-      stat("attackSpeed", 0.005),
+    node("batedor-velocidade", "Mão Leve", "+1,5% de velocidade de ataque.", [
+      stat("attackSpeed", 0.015),
     ]),
-    node("batedor-tiro", "Flecha Boa", "+0,6% no dano do tiro básico.", [
-      stat("basic", 0.006),
+    node("batedor-tiro", "Flecha Boa", "+2% no dano do tiro básico.", [
+      stat("basic", 0.02),
     ]),
     node("batedor-sangramento", "Ponta Serrilhada", "+3% no dano contínuo.", [
       stat("dot", 0.03),
@@ -721,19 +721,19 @@ const BATEDOR: TrackDef = {
     node(
       "flecha-na-corda",
       "Flecha na Corda",
-      "+3% de chance de o tiro básico sair em dobro.",
-      [stat("doubleShot", 0.03)],
+      "+12% de chance de o tiro básico sair em dobro.",
+      [stat("doubleShot", 0.12)],
     ),
     node(
       "sangue-na-trilha",
       "Sangue na Trilha",
-      "O tiro básico em alvo Marcado deixa Sangrando: 1,5% do ATQ por segundo, por 4 s, até 3 vezes.",
+      "O tiro básico em alvo Marcado deixa Sangrando: 5% do ATQ por segundo, por 4 s, até 3 vezes.",
       [
         talento({
           hitBleed: {
             src: "sangue-na-trilha",
             state: "marcado",
-            coefPerSec: 0.015,
+            coefPerSec: 0.05,
             seconds: 4,
             max: 3,
           },

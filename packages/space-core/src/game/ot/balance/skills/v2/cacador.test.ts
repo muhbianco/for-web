@@ -268,21 +268,21 @@ test("Foco: 0 a 100, 5 por tiro básico e mais 2 no crítico, metade passa de sa
 test("Rajada Dupla: os dois tiros, Rajada Tripla, Flecha Certeira, Flecha Perfurante e Ritmo", () => {
   const base = compiled("rajada-dupla");
   assert.deepEqual(base.effects, [
-    { type: "dano", parts: [{ element: "fisico", coef: 0.5 }], hits: 2 },
+    { type: "dano", parts: [{ element: "fisico", coef: 0.9 }], hits: 2 },
   ]);
   assert.equal(base.cooldownMs, 6000);
   assert.equal(base.resourceCost, undefined);
-  near(coef(compiled("rajada-dupla", 10)), 0.5 * main(10), "6% por rank");
+  near(coef(compiled("rajada-dupla", 10)), 0.9 * main(10), "6% por rank");
   // Rajada Tripla: um terceiro tiro, menor.
   const triple = compiled("rajada-dupla", 4, ["a"]);
   assert.equal(effect(triple, "dano").hits, 2);
-  near(coef(triple, 1), 0.5 * 0.75 * main(4), "o terceiro tiro");
+  near(coef(triple, 1), 0.9 * 0.75 * main(4), "o terceiro tiro");
   assert.equal(effect(triple, "dano", 1).hits, undefined);
   // Flecha Certeira: um tiro só, maior que os dois juntos, com crítico.
   const sure = compiled("rajada-dupla", 4, ["b"]);
   assert.equal(sure.effects.length, 1);
   assert.equal(effect(sure, "dano").hits, undefined);
-  near(coef(sure), 0.5 * 2 * main(4), "a Flecha Certeira");
+  near(coef(sure), 0.9 * 2 * main(4), "a Flecha Certeira");
   assert.equal(effect(sure, "dano").critFlat, 0.15);
   const pierce = compiled("rajada-dupla", 8, [null, "a"]);
   assert.equal(pierce.hooks?.length, 1);
@@ -298,7 +298,7 @@ test("Chuva de Flechas: a área, Saraivada, Flechas Farpadas, Céu Fechado e Bar
   assert.deepEqual(base.effects, [
     {
       type: "dano",
-      parts: [{ element: "fisico", coef: 0.35 }],
+      parts: [{ element: "fisico", coef: 0.63 }],
       targets: "area",
     },
   ]);
@@ -306,13 +306,13 @@ test("Chuva de Flechas: a área, Saraivada, Flechas Farpadas, Céu Fechado e Bar
   assert.deepEqual(base.condition, [{ kind: "inimigos", min: 3 }]);
   near(
     coef(compiled("chuva-de-flechas", 4, ["a"])),
-    0.35 * main(4) * 1.3,
+    0.63 * main(4) * 1.3,
     "Saraivada",
   );
   // Flechas Farpadas: o Sangrando em todos, e a Chuva passa a sair contra um alvo só.
   const barbed = compiled("chuva-de-flechas", 4, ["b"]);
   const bleed = effect(barbed, "dot");
-  near(bleed.coefPerSec, 0.12 * main(4), "o Sangrando das Farpadas");
+  near(bleed.coefPerSec, 0.22 * main(4), "o Sangrando das Farpadas");
   assert.equal(bleed.durationMs, 4000);
   assert.equal(bleed.targets, "area");
   assert.equal(bleed.kind, "sangramento");
@@ -321,7 +321,7 @@ test("Chuva de Flechas: a área, Saraivada, Flechas Farpadas, Céu Fechado e Bar
   // Barragem: três ondas de 57%, e a lentidão.
   const barrage = compiled("chuva-de-flechas", 8, [null, "b"]);
   assert.equal(effect(barrage, "dano").hits, 3);
-  near(coef(barrage), 0.35 * main(8) * 0.57, "a onda da Barragem");
+  near(coef(barrage), 0.63 * main(8) * 0.57, "a onda da Barragem");
   const slow = effect(barrage, "debuff");
   assert.equal(slow.stat, "velocidade");
   assert.equal(slow.value, 0.2);
@@ -333,20 +333,20 @@ test("Chuva de Flechas: a área, Saraivada, Flechas Farpadas, Céu Fechado e Bar
 test("Tiro Carregado: gasta 50 de Foco; Tiro de Precisão, Tiro Rápido, Atravessar e Tiro na Ferida", () => {
   const base = compiled("tiro-carregado");
   assert.deepEqual(base.effects, [
-    { type: "dano", parts: [{ element: "fisico", coef: 1 }] },
+    { type: "dano", parts: [{ element: "fisico", coef: 1.8 }] },
   ]);
   assert.equal(base.resourceCost, 50);
   assert.equal(base.cooldownMs, 4000);
-  near(coef(compiled("tiro-carregado", 10)), main(10), "6% por rank");
+  near(coef(compiled("tiro-carregado", 10)), 1.8 * main(10), "6% por rank");
   // Tiro de Precisão: espera 80 e gasta tudo, com 2% por ponto acima de 50.
   const aimed = compiled("tiro-carregado", 4, ["a"]);
   assert.equal(aimed.resourceCost, 80);
   assert.deepEqual(aimed.resourceDump, { above: 50, perPoint: 0.02 });
-  near(coef(aimed), main(4), "a Precisão não mexe no tiro de base");
+  near(coef(aimed), 1.8 * main(4), "a Precisão não mexe no tiro de base");
   // Tiro Rápido: mais barato e menor.
   const quick = compiled("tiro-carregado", 4, ["b"]);
   assert.equal(quick.resourceCost, 30);
-  near(coef(quick), main(4) * 0.55, "Tiro Rápido");
+  near(coef(quick), 1.8 * main(4) * 0.55, "Tiro Rápido");
   const through = effect(compiled("tiro-carregado", 8, [null, "a"]), "dano");
   assert.equal(through.penetration, 0.3);
   assert.deepEqual(through.targets, { kind: "linha", max: 3 });
@@ -415,27 +415,27 @@ test("Armadilha Explosiva: a explosão na sala e o Sangrando em quem pisou; Camp
   const base = compiled("armadilha-explosiva");
   assert.deepEqual(effect(base, "dano"), {
     type: "dano",
-    parts: [{ element: "fisico", coef: 0.5 }],
+    parts: [{ element: "fisico", coef: 0.9 }],
     targets: "area",
   });
   const bleed = effect(base, "dot");
-  assert.equal(bleed.coefPerSec, 0.12);
+  assert.equal(bleed.coefPerSec, 0.22);
   assert.equal(bleed.durationMs, 6000);
   assert.equal(bleed.targets, "alvo");
   assert.equal(bleed.kind, "sangramento");
   assert.equal(base.cooldownMs, 14_000);
   const top = compiled("armadilha-explosiva", 10);
-  near(coef(top), 0.5 * main(10), "a explosão no rank 10");
+  near(coef(top), 0.9 * main(10), "a explosão no rank 10");
   near(
     effect(top, "dot").coefPerSec,
-    0.12 * main(10),
+    0.22 * main(10),
     "o Sangrando no rank 10",
   );
   assert.equal(compiled("armadilha-explosiva", 4, ["a"]).charges, 2);
   // Armadilha de Urso: num alvo só, prende o lacaio e bate na Postura; o Sangrando fica.
   const bear = compiled("armadilha-explosiva", 4, ["b"]);
   assert.equal(effect(bear, "dano").targets, undefined);
-  near(coef(bear), 1.05 * main(4), "Armadilha de Urso");
+  near(coef(bear), 1.9 * main(4), "Armadilha de Urso");
   const held = effect(bear, "atordoar");
   assert.equal(held.durationMs, 3000);
   assert.equal(held.max, 1);
@@ -460,7 +460,7 @@ test("Armadilha Explosiva: a explosão na sala e o Sangrando em quem pisou; Camp
 test("Armadilha de Gelo: o primeiro inimigo atordoado e o chefe lento; Estilhaços, Gelo Eterno, Terreno Gelado e Preparado", () => {
   const base = compiled("armadilha-de-gelo");
   assert.equal(effect(base, "dano").targets, "primeiro");
-  assert.equal(coef(base), 1);
+  assert.equal(coef(base), 1.8);
   const stun = effect(base, "atordoar");
   assert.equal(stun.durationMs, 2000);
   assert.equal(stun.max, 1);
@@ -471,7 +471,7 @@ test("Armadilha de Gelo: o primeiro inimigo atordoado e o chefe lento; Estilhaç
   assert.equal(slow.durationMs, 4000);
   assert.equal(base.cooldownMs, 20_000);
   const top = compiled("armadilha-de-gelo", 10);
-  near(coef(top), main(10), "o golpe no rank 10");
+  near(coef(top), 1.8 * main(10), "o golpe no rank 10");
   assert.equal(effect(top, "atordoar").durationMs, 2000);
   assert.equal(
     effect(compiled("armadilha-de-gelo", 4, ["a"]), "atordoar").max,
@@ -542,7 +542,7 @@ test("Tiro Perfurante: gasta 50 de Foco e atravessa a linha; Disparo Fatal, Flec
   assert.deepEqual(base.effects, [
     {
       type: "dano",
-      parts: [{ element: "fisico", coef: 1.8 }],
+      parts: [{ element: "fisico", coef: 3.2 }],
       penetration: 0.5,
       targets: { kind: "linha", max: 3 },
     },
@@ -554,13 +554,13 @@ test("Tiro Perfurante: gasta 50 de Foco e atravessa a linha; Disparo Fatal, Flec
     { kind: "inimigos", min: 3 },
   ]);
   const fatal = compiled("tiro-perfurante", 4, ["a"]);
-  near(coef(fatal), 1.8 * main(4) * 1.25, "Disparo Fatal");
+  near(coef(fatal), 3.2 * main(4) * 1.25, "Disparo Fatal");
   assert.deepEqual(fatal.hooks, [{ on: "criticoAbaixo", pct: 0.3 }]);
   // Flecha Negra: metade na hora, e o Sangrando no alvo e em mais dois.
   const black = compiled("tiro-perfurante", 4, ["b"]);
-  near(coef(black), 1.8 * main(4) * 0.5, "a Flecha Negra na hora");
+  near(coef(black), 3.2 * main(4) * 0.5, "a Flecha Negra na hora");
   const bleed = effect(black, "dot");
-  near(bleed.coefPerSec, 1.8 * 0.14 * main(4), "o Sangrando da Flecha Negra");
+  near(bleed.coefPerSec, 3.2 * 0.14 * main(4), "o Sangrando da Flecha Negra");
   assert.equal(bleed.durationMs, 8000);
   assert.equal(bleed.kind, "sangramento");
   assert.equal(bleed.spread, 2);
@@ -582,9 +582,9 @@ test("Atirador de Elite: os fundamentais, o Peso do Tiro só de besta, a Cabeça
   near(f.critBonus, 0.03, "crítico");
   near(f.critMultBonus, 0.03, "multiplicador de crítico");
   // A Mão Firme: só nos tiros que gastam Foco.
-  near(coef(skillOf(f, "tiro-carregado")), 1.1, "Tiro Carregado");
-  near(coef(skillOf(f, "tiro-perfurante")), 1.8 * 1.1, "Tiro Perfurante");
-  assert.equal(coef(skillOf(f, "rajada-dupla")), 0.5);
+  near(coef(skillOf(f, "tiro-carregado")), 1.8 * 1.1, "Tiro Carregado");
+  near(coef(skillOf(f, "tiro-perfurante")), 3.2 * 1.1, "Tiro Perfurante");
+  assert.equal(coef(skillOf(f, "rajada-dupla")), 0.9);
   const notables = build(SHOTS, { tree: { [track]: NOTABLES } });
   const n = patch(notables, BESTA);
   // Peso do Tiro: +20% de Foco, só com arma de 0,7 ataque por segundo ou menos.
@@ -619,9 +619,9 @@ test("Atirador de Elite: os fundamentais, o Peso do Tiro só de besta, a Cabeça
   // Um Tiro, Uma Morte: +35% nos tiros de Foco, −5% no tiro básico.
   const special = patch(build(SHOTS, { tree: { [track]: { s: true } } }));
   assert.equal(special.talents?.basic, -0.05);
-  near(coef(skillOf(special, "tiro-carregado")), 1.35, "o especial");
-  near(coef(skillOf(special, "tiro-perfurante")), 1.8 * 1.35, "o especial");
-  assert.equal(coef(skillOf(special, "rajada-dupla")), 0.5);
+  near(coef(skillOf(special, "tiro-carregado")), 1.8 * 1.35, "o especial");
+  near(coef(skillOf(special, "tiro-perfurante")), 3.2 * 1.35, "o especial");
+  assert.equal(coef(skillOf(special, "rajada-dupla")), 0.9);
   // Olho Mortal: depois de três, o quarto Tiro Carregado é o mesmo tiro com crítico garantido.
   const final = patch(
     build(SHOTS, { rank: 10, tree: { [track]: { final: true } } }),
@@ -637,19 +637,19 @@ test("Atirador de Elite: os fundamentais, o Peso do Tiro só de besta, a Cabeça
 
 test("Batedor: os fundamentais, os notáveis, a Chuva Constante sem os tiros de Foco e a Tempestade de Flechas", () => {
   const f = patch(build(FIRST, { tree: { batedor: FUNDAMENTALS } }));
-  near(f.mult.attackSpeed, 1.025, "velocidade de ataque");
-  near(f.talents!.basic!, 0.03, "o tiro básico");
+  near(f.mult.attackSpeed, 1.075, "velocidade de ataque");
+  near(f.talents!.basic!, 0.1, "o tiro básico");
   near(f.dotBonus, 0.15, "o dano contínuo");
   // O Tiro em Sequência: só a Rajada e a Chuva.
-  near(coef(skillOf(f, "rajada-dupla")), 0.5 * 1.05, "a Rajada");
-  near(coef(skillOf(f, "chuva-de-flechas")), 0.35 * 1.05, "a Chuva");
-  assert.equal(coef(skillOf(f, "tiro-carregado")), 1);
+  near(coef(skillOf(f, "rajada-dupla")), 0.9 * 1.05, "a Rajada");
+  near(coef(skillOf(f, "chuva-de-flechas")), 0.63 * 1.05, "a Chuva");
+  assert.equal(coef(skillOf(f, "tiro-carregado")), 1.8);
   const n = patch(build(FIRST, { tree: { batedor: NOTABLES } }));
-  assert.equal(n.talents?.doubleShot, 0.03);
+  assert.equal(n.talents?.doubleShot, 0.12);
   assert.deepEqual(n.talents?.hitBleed, {
     src: "sangue-na-trilha",
     state: "marcado",
-    coefPerSec: 0.015,
+    coefPerSec: 0.05,
     seconds: 4,
     max: 3,
   });
@@ -681,10 +681,10 @@ test("Armadilheiro: os fundamentais, as armadilhas que saem sozinhas, a Rede, a 
   for (const s of f.skills) near(s.ownCooldownCut ?? 0, 0.05, s.id);
   const bomb = skillOf(f, "armadilha-explosiva");
   const ice = skillOf(f, "armadilha-de-gelo");
-  near(coef(bomb), 0.5 * 1.15, "a Pólvora na explosão");
-  near(effect(bomb, "dot").coefPerSec, 0.12 * 1.15, "a Pólvora no Sangrando");
-  near(coef(ice), 1.15, "a Pólvora no gelo");
-  assert.equal(coef(skillOf(f, "tiro-perfurante")), 1.8);
+  near(coef(bomb), 0.9 * 1.15, "a Pólvora na explosão");
+  near(effect(bomb, "dot").coefPerSec, 0.22 * 1.15, "a Pólvora no Sangrando");
+  near(coef(ice), 1.8 * 1.15, "a Pólvora no gelo");
+  assert.equal(coef(skillOf(f, "tiro-perfurante")), 3.2);
   // Nó Firme: o atordoamento e a lentidão duram mais; o Sangrando, não.
   near(effect(ice, "atordoar").durationMs, 2300, "o atordoamento");
   near(effect(ice, "debuff").durationMs, 4600, "a lentidão");
@@ -712,14 +712,14 @@ test("Armadilheiro: os fundamentais, as armadilhas que saem sozinhas, a Rede, a 
   const special = patch(build(MIXED, { tree: { armadilheiro: { s: true } } }));
   assert.equal(special.talents?.basic, -0.2);
   const big = skillOf(special, "armadilha-explosiva");
-  near(coef(big), 0.5 * 1.4, "a explosão");
-  near(effect(big, "dot").coefPerSec, 0.12 * 1.4, "o Sangrando");
-  near(coef(skillOf(special, "armadilha-de-gelo")), 1.4, "o gelo");
+  near(coef(big), 0.9 * 1.4, "a explosão");
+  near(effect(big, "dot").coefPerSec, 0.22 * 1.4, "o Sangrando");
+  near(coef(skillOf(special, "armadilha-de-gelo")), 1.8 * 1.4, "o gelo");
   near(big.ownCooldownCut ?? 0, 0.25, "a recarga das armadilhas");
   const volley = skillOf(special, "rajada-dupla");
-  near(coef(volley), 0.5 * 0.8, "a Rajada");
+  near(coef(volley), 0.9 * 0.8, "a Rajada");
   assert.equal(volley.ownCooldownCut ?? 0, 0);
-  near(coef(skillOf(special, "tiro-carregado")), 0.8, "o Tiro Carregado");
+  near(coef(skillOf(special, "tiro-carregado")), 1.8 * 0.8, "o Tiro Carregado");
   // Emboscada Perfeita: a primeira vez de cada armadilha na sala.
   const ambush = {
     effects: [
@@ -803,10 +803,10 @@ test("o lutador da build nova leva o Foco, as duas mãos e o que as trilhas dão
   );
   near(
     f.stats.attacksPerSecond,
-    plain.stats.attacksPerSecond * 1.025,
+    plain.stats.attacksPerSecond * 1.075,
     "velocidade de ataque",
   );
-  near(f.talents!.basic!, 0.03, "o tiro básico");
+  near(f.talents!.basic!, 0.1, "o tiro básico");
   assert.equal(plain.talents, undefined);
   assert.equal(plain.critBonus, undefined);
   assert.equal(plain.dotBonus, undefined);
