@@ -551,11 +551,13 @@ const SCENARIOS: Scenario[] = [
   },
   {
     id: "ferreiro-suprema",
-    label: "Ferreiro (Arma Suprema: 5 espadas Lendárias iguais)",
+    label: "Ferreiro (Arma Suprema: espadas iguais e uma de antes)",
     screen: "npc",
     npc: "ferreiro",
     // D68 (27/11/2026): 5 espadas Lendárias do iL 200 (uma vestida, de +9, e uma de +7 na mochila) e
-    // 2 do iL 190 (grupo incompleto), para a forja da Suprema.
+    // 2 do iL 190 (grupo incompleto), para a forja da Suprema. D111: a receita é de 3, então o grupo
+    // do iL 200 sobra (dá para escolher quais somem) e o do 190 fica em "2 de 3"; a Suprema de antes
+    // (sem `inputs`) está na mochila para a aba Desmontar mostrar que ela segue valendo 5.
     build: () => {
       const h = grow("guerreiro", 200, 30);
       let seed = 11;
@@ -582,6 +584,14 @@ const SCENARIOS: Scenario[] = [
         sword(200, 0),
         sword(190, 0),
         sword(190, 3),
+        {
+          ...sword(200, 4),
+          supreme: { power: 0.12 },
+          perks: [
+            { skill: "grito-de-guerra", value: 0.5 },
+            { skill: "golpe-provocador", value: 0.1 },
+          ],
+        },
         ...h.bag,
       ];
       return world(

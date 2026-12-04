@@ -55,8 +55,11 @@ interface ItemCommon {
 export interface WeaponItem extends ItemCommon {
   slot: "arma";
   family: FamilyId;
-  /** D68 Arma Suprema (items/supreme.ts): o a mais no dano base da arma (0,10–0,20). */
-  supreme?: { power: number };
+  /**
+   * D68 Arma Suprema (items/supreme.ts): o a mais no dano base da arma (0,10–0,20) e, desde a D111,
+   * quantas Lendárias a forja consumiu (sem o campo, a arma é de antes: `supreme.legacyInputs`).
+   */
+  supreme?: { power: number; inputs?: number };
 }
 
 export interface OffhandItem extends ItemCommon {

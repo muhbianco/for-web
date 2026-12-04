@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { PROTOCOL_VERSION } from "../../../../protocol/messages.ts";
 import { Rng } from "../../../rng.ts";
 import { randomSource } from "../combat/fight.ts";
 import type { ItemInstance, WeaponItem } from "../equipment.ts";
@@ -12,10 +13,12 @@ import { buyBackPrice } from "../npcs/merchant.ts";
 import { generateItem } from "./generate.ts";
 import { itemPerks } from "./legendary.ts";
 import { dismantle } from "./smith.ts";
-import { isSupreme, rollSupremePower, supremeRecipeError } from "./supreme.ts";
+import { RpgSmithSupremeCmd } from "../protocol.ts";
+import { isSupreme, rollSupremePower, supremeRecipeError, supremeWorth } from "./supreme.ts";
 import { itemTooltip } from "./view.ts";
 
-// D68 Arma Suprema (27/11/2026): 5 lendárias iguais no Ferreiro viram uma, com +10–20% de poder e 2 perks.
+// D68 Arma Suprema (27/11/2026): lendárias iguais no Ferreiro viram uma, com +10–20% de poder e 2 perks.
+// D111 (04/12/2026): são 3, não 5; a arma guarda quantas a forja consumiu, e a de antes segue valendo 5.
 
 let n = 0;
 const id = () => `s${++n}`;
@@ -28,17 +31,20 @@ const sword = (ilvl = 200, seed = 1, rarity: "lendario" | "epico" = "lendario"):
   ({ ...generateItem({ slot: "arma", family: "espada" }, ilvl, rarity, rng(seed), B), uid: id() }) as OwnedItem;
 const hero = (bag: OwnedItem[]): HeroV5 => ({ ...createHero("guerreiro", id), level: 200, bag });
 
-test("Suprema: a base fica (afixos, 1º perk), ganha o poder e o 2º perk; as outras 4 somem", () => {
-  const five = [1, 2, 3, 4, 5].map((s) => sword(200, s));
-  const base = { ...five[0]!, refine: 7, perks: [{ skill: "grito-de-guerra", value: 0.5 }] } as OwnedItem;
-  const h = hero([base, ...five.slice(1), sword(200, 9, "epico")]);
-  const r = ok(forgeSupreme(h, base.uid, five.slice(1).map((x) => x.uid), rng(3)));
-  assert.equal(r.hero.bag.length, 2, "a mochila não perdeu exatamente as 4");
+test("Suprema: 3 lendárias iguais; a base fica (afixos, 1º perk), ganha o poder e o 2º perk; as outras 2 somem", () => {
+  assert.equal(B.cfg.supreme.inputs, 3);
+  const three = [1, 2, 3].map((s) => sword(200, s));
+  const base = { ...three[0]!, refine: 7, perks: [{ skill: "grito-de-guerra", value: 0.5 }] } as OwnedItem;
+  const h = hero([base, ...three.slice(1), sword(200, 9, "epico")]);
+  const r = ok(forgeSupreme(h, base.uid, three.slice(1).map((x) => x.uid), rng(3)));
+  assert.equal(r.hero.bag.length, 2, "a mochila não perdeu exatamente as 2");
   const got = r.hero.bag.find((x) => x.uid === base.uid)! as WeaponItem;
   assert.ok(isSupreme(got));
   assert.deepEqual(got.affixes, base.affixes);
-  // O refino: o maior das 5 (+7, a base) menos 30%, para baixo: +4.
+  // O refino: o maior das 3 (+7, a base) menos 30%, para baixo: +4.
   assert.equal(got.refine, 4);
+  // A arma guarda quantas a forja consumiu (é o que ela vale no desmonte e na venda).
+  assert.equal(got.supreme!.inputs, 3);
   const p = itemPerks(got);
   assert.equal(p.length, 2);
   assert.deepEqual(p[0], itemPerks(base)[0]);
@@ -63,29 +69,29 @@ test("Suprema: a base fica (afixos, 1º perk), ganha o poder e o 2º perk; as ou
   assert.notEqual(again[1]!.skill, again[0]!.skill);
 });
 
-test("Suprema: o refino é o maior das 5 menos 30% (+10 → +7, +9 → +6), venha da base ou das que somem", () => {
-  const five = [1, 2, 3, 4, 5].map((s) => sword(200, s));
+test("Suprema: o refino é o maior das 3 menos 30% (+10 → +7, +9 → +6), venha da base ou das que somem", () => {
+  const three = [1, 2, 3].map((s) => sword(200, s));
   const forge = (refines: number[]) => {
-    const items = five.map((x, i) => ({ ...x, refine: refines[i]! }) as OwnedItem);
+    const items = three.map((x, i) => ({ ...x, refine: refines[i]! }) as OwnedItem);
     const r = ok(forgeSupreme(hero(items), items[0]!.uid, items.slice(1).map((x) => x.uid), rng(9)));
     return r.hero.bag.find((x) => x.uid === items[0]!.uid)!.refine;
   };
-  assert.equal(forge([0, 10, 0, 0, 0]), 7, "a de +10 era das que somem");
-  assert.equal(forge([10, 0, 0, 0, 0]), 7, "a de +10 era a base");
-  assert.equal(forge([2, 9, 9, 3, 0]), 6);
-  assert.equal(forge([0, 0, 0, 0, 0]), 0);
-  assert.equal(forge([1, 1, 1, 1, 1]), 0);
+  assert.equal(forge([0, 10, 0]), 7, "a de +10 era das que somem");
+  assert.equal(forge([10, 0, 0]), 7, "a de +10 era a base");
+  assert.equal(forge([2, 9, 3]), 6);
+  assert.equal(forge([0, 0, 0]), 0);
+  assert.equal(forge([1, 1, 1]), 0);
 });
 
 test("Suprema: a base pode estar vestida; as outras, só da mochila", () => {
-  const five = [1, 2, 3, 4, 5].map((s) => sword(300, s));
-  const h: HeroV5 = { ...hero(five.slice(1)), level: 300, equipment: { arma: five[0]! as never } };
-  const r = ok(forgeSupreme(h, five[0]!.uid, five.slice(1).map((x) => x.uid), rng(4)));
+  const three = [1, 2, 3].map((s) => sword(300, s));
+  const h: HeroV5 = { ...hero(three.slice(1)), level: 300, equipment: { arma: three[0]! as never } };
+  const r = ok(forgeSupreme(h, three[0]!.uid, three.slice(1).map((x) => x.uid), rng(4)));
   assert.ok(isSupreme(r.hero.equipment.arma));
   assert.equal(r.hero.bag.length, 0);
-  // Vestida como uma das 4: recusa.
-  const h2: HeroV5 = { ...hero([five[0]!, ...five.slice(2)]), equipment: { arma: five[1]! as never } };
-  assert.deepEqual(forgeSupreme(h2, five[0]!.uid, five.slice(1).map((x) => x.uid), rng()), {
+  // Vestida como uma das 2 que somem: recusa.
+  const h2: HeroV5 = { ...hero([three[0]!, ...three.slice(2)]), equipment: { arma: three[1]! as never } };
+  assert.deepEqual(forgeSupreme(h2, three[0]!.uid, three.slice(1).map((x) => x.uid), rng()), {
     ok: false,
     error: "suprema-fora-da-mochila",
   });
@@ -93,20 +99,29 @@ test("Suprema: a base pode estar vestida; as outras, só da mochila", () => {
 
 test("Suprema: a receita recusa família ou iL diferente, épico, Suprema de ingrediente e quantidade errada", () => {
   const five = [1, 2, 3, 4, 5].map((s) => sword(200, s));
-  const uids = five.slice(1).map((x) => x.uid);
+  const [a, b, c] = five as [OwnedItem, OwnedItem, OwnedItem, OwnedItem, OwnedItem];
+  const uids = [b.uid, c.uid];
   const err = (bag: OwnedItem[], base: string, others: string[]) => forgeSupreme(hero(bag), base, others, rng());
   const axe = { ...generateItem({ slot: "arma", family: "machado" }, 200, "lendario", rng(7), B), uid: id() } as OwnedItem;
-  assert.deepEqual(err([five[0]!, five[1]!, five[2]!, five[3]!, axe], five[0]!.uid, [five[1]!.uid, five[2]!.uid, five[3]!.uid, axe.uid]), { ok: false, error: "suprema-armas-diferentes" });
+  assert.deepEqual(err([a, b, axe], a.uid, [b.uid, axe.uid]), { ok: false, error: "suprema-armas-diferentes" });
   const low = sword(190, 6);
-  assert.deepEqual(err([five[0]!, five[1]!, five[2]!, five[3]!, low], five[0]!.uid, [five[1]!.uid, five[2]!.uid, five[3]!.uid, low.uid]), { ok: false, error: "suprema-armas-diferentes" });
+  assert.deepEqual(err([a, b, low], a.uid, [b.uid, low.uid]), { ok: false, error: "suprema-armas-diferentes" });
   const epic = sword(200, 8, "epico");
-  assert.deepEqual(err([five[0]!, five[1]!, five[2]!, five[3]!, epic], five[0]!.uid, [five[1]!.uid, five[2]!.uid, five[3]!.uid, epic.uid]), { ok: false, error: "suprema-nao-lendaria" });
-  const sup = { ...five[4]!, supreme: { power: 0.1 } } as OwnedItem;
-  assert.deepEqual(err([...five.slice(0, 4), sup], five[0]!.uid, [five[1]!.uid, five[2]!.uid, five[3]!.uid, sup.uid]), { ok: false, error: "suprema-nao-lendaria" });
-  assert.deepEqual(err(five, five[0]!.uid, uids.slice(0, 3)), { ok: false, error: "suprema-quantidade" });
-  assert.deepEqual(err(five, five[0]!.uid, [five[0]!.uid, ...uids.slice(0, 3)]), { ok: false, error: "suprema-quantidade" });
+  assert.deepEqual(err([a, b, epic], a.uid, [b.uid, epic.uid]), { ok: false, error: "suprema-nao-lendaria" });
+  const sup = { ...c, supreme: { power: 0.1, inputs: 3 } } as OwnedItem;
+  assert.deepEqual(err([a, b, sup], a.uid, [b.uid, sup.uid]), { ok: false, error: "suprema-nao-lendaria" });
+  // A quantidade: uma a menos, a base repetida entre as que somem e as 4 da receita de antes (o
+  // cliente antigo) dão o erro da receita, e nada some da mochila.
+  assert.deepEqual(err(five, a.uid, [b.uid]), { ok: false, error: "suprema-quantidade" });
+  assert.deepEqual(err(five, a.uid, [a.uid, b.uid]), { ok: false, error: "suprema-quantidade" });
+  assert.deepEqual(err(five, a.uid, five.slice(1).map((x) => x.uid)), { ok: false, error: "suprema-quantidade" });
   assert.deepEqual(err(five, "nada", uids), { ok: false, error: "item-nao-encontrado" });
-  assert.equal(supremeRecipeError(five[0]!, five.slice(1), B), null);
+  assert.equal(supremeRecipeError(a, [b, c], B), null);
+  assert.equal(supremeRecipeError(a, five.slice(1), B), "suprema-quantidade");
+  // O fio aceita de 1 a 8 uids (quem diz quantas é a receita) e recusa a lista vazia.
+  const cmd = (n: number) =>
+    RpgSmithSupremeCmd.safeParse({ v: PROTOCOL_VERSION, t: "rpg.smith.supreme", id: "1", d: { npc: "ferreiro", base: "x", uids: Array.from({ length: n }, (_, i) => `u${i}`) } }).success;
+  assert.deepEqual([0, 1, 2, 4, 8, 9].map(cmd), [false, true, true, true, true, false]);
 });
 
 test("Suprema: o poder sai de 10% a 20% em passos de 1%, média 15%", () => {
@@ -124,12 +139,26 @@ test("Suprema: o poder sai de 10% a 20% em passos de 1%, média 15%", () => {
   assert.ok(Math.abs(sum / N - 0.15) < 0.002, `média ${sum / N}`);
 });
 
-test("Suprema: desmontar e vender valem as 5 lendárias; o lendário comum tem 1 perk", () => {
+test("Suprema: desmontar e vender valem as lendárias que a forja consumiu (3; a de antes da D111, 5); o lendário comum tem 1 perk", () => {
   const s = sword(200, 1);
-  const sup = { ...s, supreme: { power: 0.15 } } as OwnedItem;
-  assert.equal(dismantle(sup).essence, 5 * dismantle(s).essence);
-  assert.equal(dismantle(sup).ore.count, 5 * dismantle(s).ore.count);
-  assert.equal(buyBackPrice(sup), 5 * buyBackPrice(s));
+  // A de hoje guarda as 3; a de antes não tem o campo e segue valendo as 5 que custou.
+  const sup = { ...s, supreme: { power: 0.15, inputs: 3 } } as OwnedItem;
+  const old = { ...s, supreme: { power: 0.15 } } as OwnedItem;
+  assert.equal(supremeWorth(s), 1);
+  assert.equal(supremeWorth(sup), 3);
+  assert.equal(supremeWorth(old), 5);
+  assert.equal(dismantle(sup).essence, 3 * dismantle(s).essence);
+  assert.equal(dismantle(sup).ore.count, 3 * dismantle(s).ore.count);
+  assert.equal(buyBackPrice(sup), 3 * buyBackPrice(s));
+  assert.equal(dismantle(old).essence, 5 * dismantle(s).essence);
+  assert.equal(dismantle(old).ore.count, 5 * dismantle(s).ore.count);
+  assert.equal(buyBackPrice(old), 5 * buyBackPrice(s));
+  // As duas passam no esquema do herói gravado; um número fora da faixa, não.
+  for (const w of [sup, old]) {
+    const check = checkHero(hero([w]));
+    assert.ok(check.ok, check.ok ? "" : check.reason);
+  }
+  assert.equal(checkHero(hero([{ ...s, supreme: { power: 0.15, inputs: 1 } } as OwnedItem])).ok, false);
   const two = [
     { skill: "golpe-provocador", value: 0.1 },
     { skill: "grito-de-guerra", value: 0.5 },

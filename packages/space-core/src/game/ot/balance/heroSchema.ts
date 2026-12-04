@@ -68,8 +68,15 @@ const item = z.union([
     ...common,
     slot: z.literal("arma"),
     family: z.enum(FAMILY_IDS),
-    // D68 Arma Suprema: o a mais no dano base (0,10–0,20 hoje; o teto do schema é folga).
-    supreme: z.object({ power: z.number().min(0).max(1) }).strict().optional(),
+    // D68 Arma Suprema: o a mais no dano base (0,10–0,20 hoje; o teto do schema é folga). D111:
+    // quantas Lendárias a forja consumiu (a arma de antes não tem o campo).
+    supreme: z
+      .object({
+        power: z.number().min(0).max(1),
+        inputs: z.number().int().min(2).max(9).optional(),
+      })
+      .strict()
+      .optional(),
   }),
   z.object({
     ...common,

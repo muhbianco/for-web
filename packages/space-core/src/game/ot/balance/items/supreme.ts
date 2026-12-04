@@ -7,11 +7,15 @@ import type { RandomSource } from "./generate.ts";
  * suprema… criada com 5 armas iguais e do mesmo level no ferreiro… dá em média 15% a mais de poder, e
  * nela sim vem o segundo perk, que também pode ser roletado"):
  *   - receita: `supreme.inputs` armas Lendárias da mesma família e do mesmo iL, nenhuma Suprema;
- *   - a base escolhida fica (afixos, nome, 1º perk); as outras são consumidas; o refino é o maior das
- *     5 menos 30% (`supremeRefine`);
+ *   - a base escolhida fica (afixos, nome, 1º perk); as outras são consumidas; o refino é o maior
+ *     das armas da forja menos 30% (`supremeRefine`);
  *   - `power`: o a mais no dano base da arma (ATQ/MATQ), sorteado em `supreme.power` (média 15%);
  *   - 2 perks (o 2º sorteado na forja, e rolável no Ferreiro como o 1º).
  * Fora do limite (o perfil de calibragem continua o Lendário) e fora do drop: só sai da forja.
+ *
+ * D111 (04/12/2026): a receita é de 3 armas, não de 5 (o dono, sobre o desenho do rework: "vamos no
+ * que vc escreveu"). A arma guarda quantas a forja consumiu, e é isso que ela vale no desmonte e na
+ * venda: a Suprema de antes (sem o campo) segue valendo 5.
  */
 
 /** O a mais de poder da arma (0 se não é Suprema). */
@@ -19,8 +23,19 @@ export function supremePower(item: ItemInstance | undefined): number {
   return item?.slot === "arma" && item.supreme ? item.supreme.power : 0;
 }
 
-export function isSupreme(item: ItemInstance | undefined): item is WeaponItem & { supreme: { power: number } } {
+export function isSupreme(
+  item: ItemInstance | undefined,
+): item is WeaponItem & { supreme: { power: number; inputs?: number } } {
   return supremePower(item) > 0;
+}
+
+/**
+ * Quantas Lendárias o item vale no desmonte e na venda: as que a forja da Suprema consumiu (a de
+ * antes da D111 não guarda o número e vale `legacyInputs`); 1 em qualquer outro item.
+ */
+export function supremeWorth(item: ItemInstance | undefined, B: Balance = gameBalance): number {
+  if (!isSupreme(item)) return 1;
+  return item.supreme.inputs ?? B.cfg.supreme.legacyInputs;
 }
 
 /** Quantos perks o item pode ter: 2 na Suprema, 1 no resto (o 2º perk saiu dos outros itens). */

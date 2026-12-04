@@ -352,13 +352,15 @@ export const RpgSmithPerkCmd = cmd(
     .strict(),
 );
 /**
- * Ferreiro: forjar a Arma Suprema (D68): a `base` (vestida ou na mochila) e as outras 4 lendárias da
- * mesma família e iL, na mochila. Não na corrida.
+ * Ferreiro: forjar a Arma Suprema (D68): a `base` (vestida ou na mochila) e as outras lendárias da
+ * mesma família e iL, na mochila. Quantas, quem diz é a receita (`supreme.inputs − 1`, D111: 2): o fio
+ * só põe o teto, e o cliente antigo que manda 4 leva o erro da receita, não um comando recusado.
+ * Não na corrida.
  */
 export const RpgSmithSupremeCmd = cmd(
   "rpg.smith.supreme",
   z
-    .object({ npc, base: ref, uids: z.array(ref).length(4) })
+    .object({ npc, base: ref, uids: z.array(ref).min(1).max(8) })
     .strict(),
 );
 /**

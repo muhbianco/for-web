@@ -1076,8 +1076,8 @@ export function rerollPerk(
 /**
  * D68 Forjar a Arma Suprema (27/11/2026; items/supreme.ts): a base (vestida ou na mochila) e as outras
  * `supreme.inputs − 1` lendárias da mesma família e iL, na mochila. A base fica com afixos, nome e o
- * 1º perk; o refino é o maior das 5 menos 30%; ganha o poder sorteado e o 2º perk (numa skill diferente
- * do 1º). As outras somem.
+ * 1º perk; o refino é o maior das armas da forja menos 30%; ganha o poder sorteado e o 2º perk (numa
+ * skill diferente do 1º). As outras somem. A arma guarda quantas a forja consumiu (D111).
  * Sem custo além das armas. Tudo ou nada.
  */
 export function forgeSupreme(
@@ -1107,7 +1107,12 @@ export function forgeSupreme(
     perks.push(rollPerk(h.cls, perks.map((p) => p.skill), rng));
   const gone = new Set(uids);
   const refine = supremeRefine([base, ...others], B);
-  const next: OwnedItem = { ...base, refine, supreme: { power }, perks };
+  const next: OwnedItem = {
+    ...base,
+    refine,
+    supreme: { power, inputs: others.length + 1 },
+    perks,
+  };
   return done(
     replaceItem({ ...h, bag: h.bag.filter((x) => !gone.has(x.uid)) }, baseUid, next),
     { power, perk: perks[perks.length - 1]! },

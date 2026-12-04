@@ -1,7 +1,7 @@
 import type { RarityId } from "../content.ts";
 import type { ItemInstance } from "../equipment.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
-import { isSupreme } from "./supreme.ts";
+import { supremeWorth } from "./supreme.ts";
 import type { AffixId } from "../content.ts";
 import {
   type Material,
@@ -200,8 +200,8 @@ export function dismantle(
   ore: { material: Material; count: number };
   essence: number;
 } {
-  // D68: a Suprema vale as lendárias que a forja consumiu.
-  const n = isSupreme(item) ? B.cfg.supreme.inputs : 1;
+  // D68: a Suprema vale as lendárias que a forja dela consumiu (D111: 3, ou 5 na de antes).
+  const n = supremeWorth(item, B);
   return {
     ore: { material: materialOf(item.ilvl), count: DISMANTLE[item.rarity] * n },
     essence:

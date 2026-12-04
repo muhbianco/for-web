@@ -715,6 +715,7 @@ function PerkBox(props: {
 }) {
   const { t } = useLingui();
   const cfg = B.cfg.legendaryPerks;
+  const need = B.cfg.supreme.inputs;
   const perks = () => itemPerks(props.item);
   const slots = () => Math.max(1, perks().length);
   const className = () => CLASSES[props.cls].titles[1];
@@ -770,7 +771,7 @@ function PerkBox(props: {
       </For>
       <Show when={!isSupreme(props.item)}>
         <Muted>
-          {t`O 2º perk só existe na Arma Suprema: junte 5 armas Lendárias iguais na aba Arma Suprema.`}
+          {t`O 2º perk só existe na Arma Suprema: junte ${need} armas Lendárias iguais na aba Arma Suprema.`}
         </Muted>
       </Show>
       <Costs>
@@ -796,11 +797,12 @@ function PerkBox(props: {
 
 /**
  * D68 A forja da Arma Suprema: as armas Lendárias (vestida e mochila) agrupadas por família e iL, com
- * o quanto falta para 5. No grupo escolhido, a base (fica, com afixos, nome e o 1º perk) e as 4 que
- * somem ficam em grades separadas, para não haver dúvida de qual é qual. O refino da Suprema é o maior
- * das 5 menos 30% (+10 → +7): a prévia mostra o número antes de forjar. A escolha começa pronta (base:
- * a vestida, senão a de mais refino; a de mais refino do grupo sempre entra; o resto, as de menos
- * refino) e o aviso aponta lendário com nome entre as que somem. Forjar pede o segundo toque.
+ * o quanto falta para a receita (`supreme.inputs`; 3 desde a D111, eram 5). No grupo escolhido, a base
+ * (fica, com afixos, nome e o 1º perk) e as que somem ficam em grades separadas, para não haver dúvida
+ * de qual é qual. O refino da Suprema é o maior das armas da forja menos 30% (+10 → +7): a prévia
+ * mostra o número antes de forjar. A escolha começa pronta (base: a vestida, senão a de mais refino; a
+ * de mais refino do grupo sempre entra; o resto, as de menos refino) e o aviso aponta lendário com
+ * nome entre as que somem. Forjar pede o segundo toque.
  */
 function SupremeForge(props: {
   hero: HeroV5;
@@ -876,13 +878,13 @@ function SupremeForge(props: {
       if (x.legendary) out.add(t`uma das que somem é um lendário com nome`);
     return [...out];
   };
-  /** O refino que a Suprema vai ter (o maior das 5 escolhidas menos 30%) e o maior delas. */
+  /** O refino que a Suprema vai ter (o maior das escolhidas menos 30%) e o maior delas. */
   const refineOut = () => {
     const b = group()?.items.find((x) => x.uid === base());
-    const five = [...(b ? [b] : []), ...eaten()];
+    const picked = [...(b ? [b] : []), ...eaten()];
     return {
-      top: Math.max(0, ...five.map((x) => x.refine)),
-      out: supremeRefine(five),
+      top: Math.max(0, ...picked.map((x) => x.refine)),
+      out: supremeRefine(picked),
     };
   };
   const range = () => `${pct(p.min)} a +${pct(p.max)}`;
@@ -921,9 +923,11 @@ function SupremeForge(props: {
                     />
                   </Meter>
                   <small>
-                    {n() >= need
-                      ? t`${n()} de ${need}: pronto`
-                      : t`${n()} de ${need}`}
+                    {n() > need
+                      ? t`${n()} iguais (pede ${need}): pronto`
+                      : n() === need
+                        ? t`${n()} de ${need}: pronto`
+                        : t`${n()} de ${need}`}
                   </small>
                 </GroupBtn>
               );

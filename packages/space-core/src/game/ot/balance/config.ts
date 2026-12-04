@@ -501,16 +501,23 @@ export const BALANCE = {
   /**
    * D68 Arma Suprema (27/11/2026; items/supreme.ts): `inputs` armas Lendárias da mesma família e do
    * mesmo iL viram uma; `power` é o a mais no dano base da arma (sorteado de `min` a `max`, em
-   * passos de `step`: média 15%); `maxPerks` perks. Desmontar e vender valem as `inputs` lendárias.
+   * passos de `step`: média 15%); `maxPerks` perks. Desmontar e vender valem as lendárias que a
+   * forja daquela arma consumiu (`supremeWorth`).
+   *
+   * D111 (04/12/2026): a receita desceu de 5 para 3. Juntar 5 iguais pedia de 138 a 169 lendários
+   * (29 a 35 h de chefe de Região em grupo de 5) e prendia o herói a uma família de arma; com 3 são
+   * de 83 a 101 (17 a 21 h). A arma forjada guarda quantas entraram (`supreme.inputs` no item); a
+   * que não tem o campo é de antes e vale `legacyInputs`.
    */
   supreme: {
-    inputs: 5,
+    inputs: 3,
+    legacyInputs: 5,
     power: { min: 0.1, max: 0.2, step: 0.01 },
     maxPerks: 2,
     /**
      * O refino da Suprema (27/11/2026, o dono: "o refino maior entre as armas consumidas deve ser
-     * levado para a suprema, mas com uma punição de 30%: +10 volta pra +7"): o maior das 5 × isto,
-     * para baixo.
+     * levado para a suprema, mas com uma punição de 30%: +10 volta pra +7"): o maior das armas da
+     * forja × isto, para baixo.
      */
     refineKeep: 0.7,
   },
