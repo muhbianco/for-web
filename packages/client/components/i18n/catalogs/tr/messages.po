@@ -4403,6 +4403,10 @@ msgstr ""
 msgid "e até 20 itens da mochila:"
 msgstr ""
 
+#: components/space/game/SkillTip.tsx
+msgid "é este que vale"
+msgstr ""
+
 #. placeholder {0}: more()
 #: components/space/game/ChestDialog.tsx
 msgid "e mais {0}"
@@ -5423,8 +5427,8 @@ msgstr ""
 
 #. placeholder {0}: perks().length
 #: components/space/game/SkillTip.tsx
-msgid "fortalecida por {0} perks"
-msgstr ""
+#~ msgid "fortalecida por {0} perks"
+#~ msgstr ""
 
 #: components/space/game/SkillTip.tsx
 msgid "fortalecida por 1 perk"
@@ -7278,6 +7282,10 @@ msgstr ""
 msgid "Não pega no chefe."
 msgstr ""
 
+#: components/space/game/SkillTip.tsx
+msgid "não soma"
+msgstr ""
+
 #. placeholder {0}: props.hero.level
 #: components/space/game/ClassesDialog.tsx
 msgid "Nasce no nível {0} da conta, no job 1 e na proficiência 1, com os pontos de atributo livres para distribuir e o kit inicial vestido. Com o \"escolher o melhor\" ligado, veste o que servir melhor da mochila."
@@ -7814,6 +7822,10 @@ msgstr ""
 msgid "O Mercador paga 10% do preço base; o refino não entra no preço."
 msgstr ""
 
+#: components/space/game/SkillTip.tsx
+msgid "O mesmo perk em mais de um item não soma: vale o maior."
+msgstr ""
+
 #: components/space/AudioCheck.tsx
 msgid "O microfone foi bloqueado. Libere o acesso nas permissões do navegador (ícone ao lado do endereço), do aplicativo do PC ou do Android e teste de novo. Você também pode entrar só ouvindo."
 msgstr ""
@@ -8092,8 +8104,8 @@ msgid "Os itens somem para sempre. Toque de novo"
 msgstr ""
 
 #: components/space/game/SkillTip.tsx
-msgid "Os perks somam entre os itens."
-msgstr ""
+#~ msgid "Os perks somam entre os itens."
+#~ msgstr ""
 
 #: components/space/game/BuildPanel.tsx
 #: components/space/game/SkillsPanel.tsx
