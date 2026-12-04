@@ -71,9 +71,18 @@ msgstr ""
 msgid "({0} marcados em {1} subidas)"
 msgstr ""
 
+#. placeholder {0}: done()
+#: components/space/game/SmithPanel.tsx
+msgid "({0} trocas já feitas nesta peça)"
+msgstr ""
+
 #. placeholder {0}: num(hero()!.proficiency - d()!.proficiencyEffective)
 #: components/space/game/HeroSheet.tsx
 msgid "(+{0} guardada)"
+msgstr ""
+
+#: components/space/game/SmithPanel.tsx
+msgid "(1 troca já feita nesta peça)"
 msgstr ""
 
 #: components/space/game/SkillsPanel.tsx
@@ -457,7 +466,9 @@ msgid "{0} min"
 msgstr ""
 
 #. placeholder {0}: c().ore.count
+#. placeholder {0}: cost().ore.count
 #. placeholder {1}: c().ore.material
+#. placeholder {1}: cost().ore.material
 #: components/space/game/SmithPanel.tsx
 msgid "{0} minério de {1}"
 msgstr ""
@@ -1766,6 +1777,10 @@ msgstr ""
 
 #: components/space/game/ArsenalView.tsx
 msgid "Afixo"
+msgstr ""
+
+#: components/space/game/SmithPanel.tsx
+msgid "Afixo trocado"
 msgstr ""
 
 #: components/space/game/SmithPanel.tsx
@@ -5140,6 +5155,7 @@ msgstr ""
 msgid "Equilibrado (recomendado)"
 msgstr ""
 
+#: components/space/game/gameText.ts
 #: components/space/game/HeroSheet.tsx
 #: components/space/game/MerchantPanel.tsx
 msgid "Equipamento"
@@ -5373,6 +5389,10 @@ msgid "Essa pessoa não pode entrar nessa sala."
 msgstr ""
 
 #: components/space/game/gameText.ts
+msgid "Esse afixo não existe nesta peça."
+msgstr ""
+
+#: components/space/game/gameText.ts
 msgid "Esse grupo não existe mais."
 msgstr ""
 
@@ -5425,6 +5445,15 @@ msgstr ""
 
 #: components/space/game/SmithPanel.tsx
 msgid "Esta peça está vestida: refinar, reforjar e rolar perk nela ficam para quando a corrida acabar. As da mochila valem agora."
+msgstr ""
+
+#. placeholder {0}: done()
+#: components/space/game/SmithPanel.tsx
+msgid "Esta peça já foi reencantada {0} vezes: chegou ao limite."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Esta peça já foi reencantada o máximo de vezes."
 msgstr ""
 
 #: components/space/SmartTv.tsx
@@ -9930,6 +9959,10 @@ msgstr ""
 msgid "Reduced"
 msgstr "Dovt"
 
+#: components/space/game/SmithPanel.tsx
+msgid "Reencantar"
+msgstr ""
+
 #: components/space/DecorPanel.tsx
 msgid "Refazer"
 msgstr ""
@@ -11989,6 +12022,11 @@ msgstr "Trendande GIF'ar"
 msgid "Trilhas da classe"
 msgstr ""
 
+#. placeholder {0}: options()
+#: components/space/game/SmithPanel.tsx
+msgid "Troca um afixo só, por outro sorteado entre os {0} que esta peça aceita e ainda não tem. Os outros afixos ficam. O preço dobra a cada troca na mesma peça."
+msgstr ""
+
 #. placeholder {0}: a().changes.length
 #: components/space/game/GearPanel.tsx
 msgid "Trocado: {0} peças."
@@ -11996,6 +12034,10 @@ msgstr ""
 
 #: components/space/game/GearPanel.tsx
 msgid "Trocado."
+msgstr ""
+
+#: components/space/game/SmithPanel.tsx
+msgid "Trocar"
 msgstr ""
 
 #: components/space/game/TvMenu.tsx
@@ -12016,6 +12058,10 @@ msgstr ""
 
 #: components/space/game/SmithPanel.tsx
 msgid "Trocar este perk? Toque de novo"
+msgstr ""
+
+#: components/space/game/SmithPanel.tsx
+msgid "Trocar este? Toque de novo"
 msgstr ""
 
 #: components/space/game/GearPanel.tsx

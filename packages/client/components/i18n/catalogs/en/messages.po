@@ -71,10 +71,19 @@ msgstr "· afixos +{0}%"
 msgid "({0} marcados em {1} subidas)"
 msgstr "({0} marcados em {1} subidas)"
 
+#. placeholder {0}: done()
+#: components/space/game/SmithPanel.tsx
+msgid "({0} trocas já feitas nesta peça)"
+msgstr "({0} trocas já feitas nesta peça)"
+
 #. placeholder {0}: num(hero()!.proficiency - d()!.proficiencyEffective)
 #: components/space/game/HeroSheet.tsx
 msgid "(+{0} guardada)"
 msgstr "(+{0} guardada)"
+
+#: components/space/game/SmithPanel.tsx
+msgid "(1 troca já feita nesta peça)"
+msgstr "(1 troca já feita nesta peça)"
 
 #: components/space/game/SkillsPanel.tsx
 msgid "(a padrão da skill)"
@@ -457,7 +466,9 @@ msgid "{0} min"
 msgstr "{0} min"
 
 #. placeholder {0}: c().ore.count
+#. placeholder {0}: cost().ore.count
 #. placeholder {1}: c().ore.material
+#. placeholder {1}: cost().ore.material
 #: components/space/game/SmithPanel.tsx
 msgid "{0} minério de {1}"
 msgstr "{0} minério de {1}"
@@ -1767,6 +1778,10 @@ msgstr "Afiada"
 #: components/space/game/ArsenalView.tsx
 msgid "Afixo"
 msgstr "Afixo"
+
+#: components/space/game/SmithPanel.tsx
+msgid "Afixo trocado"
+msgstr "Afixo trocado"
 
 #: components/space/game/SmithPanel.tsx
 msgid "Afixos novos"
@@ -5140,6 +5155,7 @@ msgstr "Épico"
 msgid "Equilibrado (recomendado)"
 msgstr "Equilibrado (recomendado)"
 
+#: components/space/game/gameText.ts
 #: components/space/game/HeroSheet.tsx
 #: components/space/game/MerchantPanel.tsx
 msgid "Equipamento"
@@ -5373,6 +5389,10 @@ msgid "Essa pessoa não pode entrar nessa sala."
 msgstr "Essa pessoa não pode entrar nessa sala."
 
 #: components/space/game/gameText.ts
+msgid "Esse afixo não existe nesta peça."
+msgstr "Esse afixo não existe nesta peça."
+
+#: components/space/game/gameText.ts
 msgid "Esse grupo não existe mais."
 msgstr "Esse grupo não existe mais."
 
@@ -5426,6 +5446,15 @@ msgstr "Esta mecânica libera num tier acima."
 #: components/space/game/SmithPanel.tsx
 msgid "Esta peça está vestida: refinar, reforjar e rolar perk nela ficam para quando a corrida acabar. As da mochila valem agora."
 msgstr "Esta peça está vestida: refinar, reforjar e rolar perk nela ficam para quando a corrida acabar. As da mochila valem agora."
+
+#. placeholder {0}: done()
+#: components/space/game/SmithPanel.tsx
+msgid "Esta peça já foi reencantada {0} vezes: chegou ao limite."
+msgstr "Esta peça já foi reencantada {0} vezes: chegou ao limite."
+
+#: components/space/game/gameText.ts
+msgid "Esta peça já foi reencantada o máximo de vezes."
+msgstr "Esta peça já foi reencantada o máximo de vezes."
 
 #: components/space/SmartTv.tsx
 msgid "Esta sala não tem uma TV."
@@ -9930,6 +9959,10 @@ msgstr "Redução mágica"
 msgid "Reduced"
 msgstr "Reduced"
 
+#: components/space/game/SmithPanel.tsx
+msgid "Reencantar"
+msgstr "Reencantar"
+
 #: components/space/DecorPanel.tsx
 msgid "Refazer"
 msgstr "Refazer"
@@ -11989,6 +12022,11 @@ msgstr "Trending GIFs"
 msgid "Trilhas da classe"
 msgstr "Trilhas da classe"
 
+#. placeholder {0}: options()
+#: components/space/game/SmithPanel.tsx
+msgid "Troca um afixo só, por outro sorteado entre os {0} que esta peça aceita e ainda não tem. Os outros afixos ficam. O preço dobra a cada troca na mesma peça."
+msgstr "Troca um afixo só, por outro sorteado entre os {0} que esta peça aceita e ainda não tem. Os outros afixos ficam. O preço dobra a cada troca na mesma peça."
+
 #. placeholder {0}: a().changes.length
 #: components/space/game/GearPanel.tsx
 msgid "Trocado: {0} peças."
@@ -11997,6 +12035,10 @@ msgstr "Trocado: {0} peças."
 #: components/space/game/GearPanel.tsx
 msgid "Trocado."
 msgstr "Trocado."
+
+#: components/space/game/SmithPanel.tsx
+msgid "Trocar"
+msgstr "Trocar"
 
 #: components/space/game/TvMenu.tsx
 msgid "Trocar a dungeon"
@@ -12017,6 +12059,10 @@ msgstr "Trocar de classe para o treino no Dojô; o tempo treinado entra na class
 #: components/space/game/SmithPanel.tsx
 msgid "Trocar este perk? Toque de novo"
 msgstr "Trocar este perk? Toque de novo"
+
+#: components/space/game/SmithPanel.tsx
+msgid "Trocar este? Toque de novo"
+msgstr "Trocar este? Toque de novo"
 
 #: components/space/game/GearPanel.tsx
 msgid "Trocar mesmo assim"
