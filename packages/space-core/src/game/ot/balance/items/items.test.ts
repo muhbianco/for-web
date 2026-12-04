@@ -9,6 +9,7 @@ import { heroFighter } from "../fighter.ts";
 import { balance as B } from "../formulas.ts";
 import { reference as R } from "../reference.ts";
 import { referenceSkills } from "../sim/encounters.ts";
+import { referenceBuild } from "../sim/referenceBuild.ts";
 import { compileSkillV2 } from "../skills/v2/compile.ts";
 import { KITS_V2 } from "../skills/v2/index.ts";
 import { planBuild } from "../skills/v2/plan.ts";
@@ -370,6 +371,42 @@ test("auto-equipar: troca pelo que dá mais dano; não mexe em colar/anel; +7 s�
     autoEquip(hero, hs, [weak]).changes.length,
     0,
     "trocou por um pior",
+  );
+});
+
+test("auto-equipar: o Alquimista não cura por magia, e a nota dele sobe com o dano (Fase 5)", () => {
+  // A nota de suporte media a cura pelo MATQ. A dele sai da poção que arremessa, que não lê o
+  // equipamento dele: com a conta antiga o automático trocava a adaga por um cetro e a DES por INT.
+  const b = referenceBuild("alquimista", 150, "grupo");
+  const hero = b.hero;
+  const dagger = hero.equipment.arma!;
+  assert.equal(dagger.family, "adaga");
+  const scepter: ItemInstance = { ...dagger, family: "cetro" };
+  assert.equal(
+    autoEquip(hero, b.skills, [scepter]).changes.length,
+    0,
+    "trocou a adaga por um cetro igual",
+  );
+  const better: ItemInstance = { ...dagger, refine: dagger.refine + 2 };
+  assert.equal(autoEquip(hero, b.skills, [better]).equipment.arma, better);
+
+  const helm = hero.equipment.elmo!;
+  const bare: BalanceHero = {
+    ...hero,
+    equipment: { ...hero.equipment, elmo: { ...helm, affixes: [] } },
+  };
+  const withInt: ItemInstance = {
+    ...helm,
+    affixes: [{ id: "INT", value: 20 }],
+  };
+  const withDes: ItemInstance = {
+    ...helm,
+    affixes: [{ id: "DES", value: 20 }],
+  };
+  assert.equal(
+    autoEquip(bare, b.skills, [withInt, withDes]).equipment.elmo,
+    withDes,
+    "preferiu INT a DES",
   );
 });
 

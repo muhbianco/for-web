@@ -18,7 +18,8 @@ import type { AnyHeroSkills } from "../skills/v2/build.ts";
  * parte — o próprio motor de luta mede o dano por segundo contra um alvo do nível do herói.
  * - DPS: dano por segundo.
  * - Tanque: 0,7 × HP efetivo + 0,3 × ameaça/s, normalizados pelo equipamento atual.
- * - Suporte: 0,7 × cura/s + 0,3 × HP efetivo, normalizados.
+ * - Suporte: 0,7 × cura/s + 0,3 × HP efetivo, normalizados. No Alquimista, que não cura por magia,
+ *   o dano por segundo fica no lugar da cura.
  * Colar e anel ficam de fora; item com refino ≥ +7 nunca sai do corpo sem confirmação.
  */
 
@@ -39,7 +40,10 @@ export interface HeroScore {
   dps: number;
   threatPerSecond: number;
   effectiveHp: number;
-  /** Cura/s é proporcional a MATQ × (1 + bônus de cura) com o mesmo kit. */
+  /**
+   * Cura/s é proporcional a MATQ × (1 + bônus de cura) com o mesmo kit. Na classe que arremessa
+   * (o Alquimista), é o dano por segundo: a cura dele não vem do equipamento.
+   */
   healPower: number;
 }
 
@@ -74,7 +78,11 @@ export function scoreHero(
     threatPerSecond: dps * d.threat,
     effectiveHp: d.hp / (1 - B.heroPhysicalReduction(d.def, hero.level)),
     // Com o bastão (Harmonia, D79) a cura lê o maior entre o MATQ e o ATQ de skill: `healAtk`.
-    healPower: d.healAtk * (1 + (f.healBonus ?? 0)),
+    // A classe que arremessa (o Alquimista) não cura por magia: a cura dele é a poção, que não lê
+    // o equipamento dele. O que o item dele muda é o dano, e é o dano que entra na nota (Fase 5).
+    healPower: CLASSES[hero.cls].thrown
+      ? dps
+      : d.healAtk * (1 + (f.healBonus ?? 0)),
   };
 }
 

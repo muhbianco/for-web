@@ -1077,7 +1077,10 @@ export const BALANCE = {
         anel: ["VIT", "hpPct", "FOR", "atkPct"],
       },
       // Fase 5 do rework (04/12/2026): a cura dele é a poção, que cresce com a VIT de quem bebe e
-      // não com atributo dele; o que o afixo dele compra é dano (DES) e ficar de pé (VIT).
+      // não com atributo dele; o que o afixo dele compra é dano (DES) e ficar de pé (VIT). Conferido
+      // com o script depois que a nota de suporte dele passou a medir dano (`autoequip.ts`): ele
+      // também põe a DES primeiro em todo slot, e o resto varia com o nível entre VIT, vida, ATQ e
+      // Aceleração. O plano ficou como estava.
       alquimista: {
         arma: ["DES", "atkPct", "hastePct"],
         secundaria: ["VIT", "DES", "defPct"],

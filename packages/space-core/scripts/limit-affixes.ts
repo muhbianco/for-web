@@ -30,6 +30,8 @@ import {
   createReference,
 } from "../src/game/ot/balance/reference.ts";
 import { referenceSkills } from "../src/game/ot/balance/sim/encounters.ts";
+import { referenceBuild } from "../src/game/ot/balance/sim/referenceBuild.ts";
+import { LEGACY_CLASS_IDS } from "../src/game/ot/balance/skills/index.ts";
 
 const arg = (k: string, d: string) => {
   const i = process.argv.indexOf(`--${k}`);
@@ -46,14 +48,12 @@ for (const L of LEVELS) {
     });
     for (const it of Object.values(hero.equipment))
       if (it) (it as ItemInstance).affixes = [];
-    const hs = referenceSkills(
-      cls,
-      B.tierFor(hero.job),
-      hero.job,
-      false,
-      B,
-      "gabarito",
-    );
+    // As sete classes de antes seguem medidas com o kit do gabarito (é com ele que o plano delas
+    // foi escolhido, e o plano entra na calibragem). As classes da Fase 5 não têm kit antigo: a
+    // nota delas sai da build recomendada de grupo.
+    const hs = LEGACY_CLASS_IDS.includes(cls)
+      ? referenceSkills(cls, B.tierFor(hero.job), hero.job, false, B, "gabarito")
+      : referenceBuild(cls, L, "grupo", B).skills;
     const role = CLASSES[cls].role;
     const plan: Record<string, string[]> = {};
     for (const slot of GEAR_SLOTS) {

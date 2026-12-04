@@ -24,6 +24,7 @@ import { render } from "solid-js/web";
 import type { SpaceView } from "@muchat/space-client";
 import type { NewsWire, NpcKind } from "@muchat/space-core";
 import {
+  CLASS_IDS,
   LEGENDARIES,
   createHero,
   generateItem,
@@ -122,12 +123,15 @@ const NEWS: NewsWire = {
 const newsView = {
   news: async () => NEWS,
   setNewsUnread: () => {},
+  // O laboratório abre as nove classes, como o servidor de desenvolvimento.
+  gameClasses: () => CLASS_IDS,
 } as unknown as SpaceView;
 /** A estante do Arsenal não busca as novidades: se buscar, o cenário acusa. */
 const shelfView = {
   news: () =>
     Promise.reject(new Error("a estante do Arsenal não busca as novidades")),
   setNewsUnread: () => {},
+  gameClasses: () => CLASS_IDS,
 } as unknown as SpaceView;
 
 interface Scenario {
