@@ -514,6 +514,11 @@ msgstr "{0} pontos"
 msgid "{0} pontos de atributo"
 msgstr "{0} pontos de atributo"
 
+#. placeholder {0}: s.spent
+#: components/space/game/BuildPanel.tsx
+msgid "{0} pontos gastos"
+msgstr "{0} pontos gastos"
+
 #. placeholder {0}: budget().free - budget().room
 #: components/space/game/SkillsPanel.tsx
 msgid "{0} pontos não cabem mais neste tier: evolua no Mestre da evolução para abrir mais."
@@ -903,6 +908,10 @@ msgstr "{pct}% do tempo real (atrasando)"
 #: components/space/game/ClassPicker.tsx
 msgid "{pieces} peças {rarity}{refine} (arma: {0})"
 msgstr "{pieces} peças {rarity}{refine} (arma: {0})"
+
+#: components/space/game/gameText.ts
+msgid "{res} no máximo"
+msgstr "{res} no máximo"
 
 #: components/space/game/skillText.ts
 msgid "{rest} e {last}"
@@ -1476,6 +1485,10 @@ msgstr "A Potência chegou ao teto do seu tier. Evolua no Mestre."
 msgid "A Proficiência efetiva é limitada pelo nível (10 × nível + 250); o resto fica guardado."
 msgstr "A Proficiência efetiva é limitada pelo nível (10 × nível + 250); o resto fica guardado."
 
+#: components/space/game/gameText.ts
+msgid "A regra que a build dá à skill."
+msgstr "A regra que a build dá à skill."
+
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "A reprodução neste computador está engasgando"
 msgstr "A reprodução neste computador está engasgando"
@@ -1740,6 +1753,10 @@ msgstr "Alguém"
 msgid "Alguém do grupo ainda não tem o nível desta dungeon."
 msgstr "Alguém do grupo ainda não tem o nível desta dungeon."
 
+#: components/space/game/gameText.ts
+msgid "Alguém em perigo"
+msgstr "Alguém em perigo"
+
 #: components/space/SpacePage.tsx
 msgid "Alguém está apresentando"
 msgstr "Alguém está apresentando"
@@ -1773,6 +1790,10 @@ msgstr "Aliado caído"
 #: components/space/game/gameText.ts
 msgid "Aliado com mana abaixo de {0}%"
 msgstr "Aliado com mana abaixo de {0}%"
+
+#: components/space/game/gameText.ts
+msgid "Aliado sem mana"
+msgstr "Aliado sem mana"
 
 #: components/space/game/gameText.ts
 msgid "Aljava"
@@ -2032,6 +2053,14 @@ msgstr "Arsenal"
 #: components/space/game/SmithPanel.tsx
 msgid "As {0} armas somem para sempre. Toque de novo"
 msgstr "As {0} armas somem para sempre. Toque de novo"
+
+#: components/space/game/BuildPanel.tsx
+msgid "As explosões desta build ficam soltas."
+msgstr "As explosões desta build ficam soltas."
+
+#: components/space/game/BuildPanel.tsx
+msgid "As explosões voltam a segurar pelo tanque."
+msgstr "As explosões voltam a segurar pelo tanque."
 
 #. placeholder {0}: props.place
 #: components/space/chat/ChatComposer.tsx
@@ -2430,9 +2459,18 @@ msgstr "Buffer"
 msgid "Bug Tracker"
 msgstr "Bug Tracker"
 
+#. placeholder {0}: s.slot + 1
+#: components/space/game/BuildPanel.tsx
+msgid "Build {0}"
+msgstr "Build {0}"
+
 #: components/space/game/BuildPanel.tsx
 msgid "Builds recomendadas"
 msgstr "Builds recomendadas"
+
+#: components/space/game/BuildPanel.tsx
+msgid "Builds salvas"
+msgstr "Builds salvas"
 
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "Built-in browser noise suppression only."
@@ -2537,6 +2575,10 @@ msgstr "Cada canal de voz agora é uma sala. Entre na sala para conversar e saia
 #: components/space/game/ClassesDialog.tsx
 msgid "Cada classe é um herói seu: job, proficiência, atributos, habilidades e o equipamento vestido são dela. O nível, o ouro, a mochila, o cofre e as poções são da conta. Trocar não desveste nada."
 msgstr "Cada classe é um herói seu: job, proficiência, atributos, habilidades e o equipamento vestido são dela. O nível, o ouro, a mochila, o cofre e as poções são da conta. Trocar não desveste nada."
+
+#: components/space/game/BuildPanel.tsx
+msgid "Cada classe guarda duas builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
+msgstr "Cada classe guarda duas builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
 
 #. placeholder {0}: overweightText()
 #: components/space/game/ArsenalView.tsx
@@ -3325,6 +3367,10 @@ msgstr "Confirmar {0} pontos"
 msgid "Confirmar: qualquer um pode pegar"
 msgstr "Confirmar: qualquer um pode pegar"
 
+#: components/space/game/BuildPanel.tsx
+msgid "Confirme ou desfaça os pontos marcados antes de trocar de build."
+msgstr "Confirme ou desfaça os pontos marcados antes de trocar de build."
+
 #: components/space/game/skillText.ts
 msgid "Conjuração de {c}: o efeito cai depois desse tempo."
 msgstr "Conjuração de {c}: o efeito cai depois desse tempo."
@@ -3762,6 +3808,18 @@ msgstr "Cura o grupo todo: {amount}."
 #: components/space/game/StatusIcons.tsx
 msgid "cura por segundo"
 msgstr "cura por segundo"
+
+#: components/space/game/gameText.ts
+msgid "Cura quando rende, em quem aproveita mais, sem a vez do tanque."
+msgstr "Cura quando rende, em quem aproveita mais, sem a vez do tanque."
+
+#: components/space/game/gameText.ts
+msgid "Cura quando rende; o tanque vem primeiro quando precisa."
+msgstr "Cura quando rende; o tanque vem primeiro quando precisa."
+
+#: components/space/game/gameText.ts
+msgid "Cura quem perdeu vida bastante para a cura não sobrar."
+msgstr "Cura quem perdeu vida bastante para a cura não sobrar."
 
 #: components/space/game/skillText.ts
 msgid "Cura um aliado: {amount}."
@@ -4560,6 +4618,10 @@ msgstr "Em grupo"
 msgid "em inimigos sorteados a cada golpe"
 msgstr "em inimigos sorteados a cada golpe"
 
+#: components/space/game/gameText.ts
+msgid "Em perigo"
+msgstr "Em perigo"
+
 #: components/space/game/skillText.ts
 msgid "em todos os inimigos"
 msgstr "em todos os inimigos"
@@ -4568,6 +4630,10 @@ msgstr "em todos os inimigos"
 #: components/space/game/ArsenalView.tsx
 msgid "Em todos, a cada {0} s"
 msgstr "Em todos, a cada {0} s"
+
+#: components/space/game/BuildPanel.tsx
+msgid "em uso"
+msgstr "em uso"
 
 #: components/space/game/ClassesDialog.tsx
 msgid "Em uso"
@@ -4991,6 +5057,10 @@ msgstr "Especial"
 msgid "Especialização final"
 msgstr "Especialização final"
 
+#: components/space/game/gameText.ts
+msgid "Espera o recurso da classe encher antes de gastar."
+msgstr "Espera o recurso da classe encher antes de gastar."
+
 #. placeholder {0}: s.waiting.map((w) => w.name).join(", ")
 #: components/space/game/PartyDock.tsx
 msgid "esperando {0}"
@@ -5173,6 +5243,15 @@ msgstr "Evoluir agora? Toque de novo"
 #: components/space/game/MasterPanel.tsx
 msgid "Evoluir para {0}"
 msgstr "Evoluir para {0}"
+
+#: components/space/game/SkillsPanel.tsx
+msgid "Explosão solta: sai mesmo com a ameaça perto da do tanque, e o monstro pode virar para você. Vale para todas as explosões desta build."
+msgstr "Explosão solta: sai mesmo com a ameaça perto da do tanque, e o monstro pode virar para você. Vale para todas as explosões desta build."
+
+#. placeholder {0}: Math.round(b().guard * 100)
+#: components/space/game/SkillsPanel.tsx
+msgid "Explosão: espera quando a sua ameaça passa de {0}% da do tanque. Vale para todas as explosões desta build."
+msgstr "Explosão: espera quando a sua ameaça passa de {0}% da do tanque. Vale para todas as explosões desta build."
 
 #: components/modal/modals/LinkWarning.tsx
 msgid "External links can be dangerous!"
@@ -5593,6 +5672,10 @@ msgstr "Go to the Stoat Lounge"
 msgid "Golpe"
 msgstr "Golpe"
 
+#: components/space/game/gameText.ts
+msgid "Golpe anunciado"
+msgstr "Golpe anunciado"
+
 #: components/space/game/skillText.ts
 msgid "golpe básico {p} mais rápido"
 msgstr "golpe básico {p} mais rápido"
@@ -5657,6 +5740,10 @@ msgstr "Group Name"
 msgid "Grupo"
 msgstr "Grupo"
 
+#: components/space/game/gameText.ts
+msgid "Grupo ferido"
+msgstr "Grupo ferido"
+
 #: components/space/game/SmithPanel.tsx
 msgid "Grupos de armas Lendárias"
 msgstr "Grupos de armas Lendárias"
@@ -5664,6 +5751,14 @@ msgstr "Grupos de armas Lendárias"
 #: components/space/game/TvMenu.tsx
 msgid "Grupos nesta TV"
 msgstr "Grupos nesta TV"
+
+#: components/space/game/gameText.ts
+msgid "Guarda para a sala do chefe."
+msgstr "Guarda para a sala do chefe."
+
+#: components/space/game/gameText.ts
+msgid "Guarda para quando o chefe prepara o golpe."
+msgstr "Guarda para quando o chefe prepara o golpe."
 
 #: components/space/game/GearPanel.tsx
 msgid "Guardado na mochila."
@@ -6935,6 +7030,10 @@ msgstr "montando"
 msgid "montando · {0}/{1}"
 msgstr "montando · {0}/{1}"
 
+#: components/space/game/SkillsPanel.tsx
+msgid "Montar a regra"
+msgstr "Montar a regra"
+
 #: components/app/interface/settings/user/appearance/AppearanceMenu.tsx
 msgid "More Contrast"
 msgstr "More Contrast"
@@ -8199,6 +8298,10 @@ msgstr "Pacotes"
 msgid "Pacotes por segundo"
 msgstr "Pacotes por segundo"
 
+#: components/space/game/gameText.ts
+msgid "Padrão da build"
+msgstr "Padrão da build"
+
 #: components/space/game/SkillsPanel.tsx
 msgid "Padrão desta skill"
 msgstr "Padrão desta skill"
@@ -8878,6 +8981,10 @@ msgstr "qualquer peça"
 msgid "Quando a cura rende"
 msgstr "Quando a cura rende"
 
+#: components/space/game/gameText.ts
+msgid "Quando a cura rende, sem a vez do tanque"
+msgstr "Quando a cura rende, sem a vez do tanque"
+
 #: components/space/game/skillText.ts
 msgid "Quando a Postura de um inimigo quebra, a recarga desta skill zera."
 msgstr "Quando a Postura de um inimigo quebra, a recarga desta skill zera."
@@ -9006,6 +9113,10 @@ msgstr "Quem foi mais longe, sozinho e em grupo"
 #: components/space/game/skillText.ts
 msgid "Quem foi purificado fica imune ao mesmo efeito por {dur}."
 msgstr "Quem foi purificado fica imune ao mesmo efeito por {dur}."
+
+#: components/space/game/gameText.ts
+msgid "Quem mais precisa"
+msgstr "Quem mais precisa"
 
 #: components/space/SmartTv.tsx
 msgid "Quem pode controlar a TV escolhe um vídeo."
@@ -9267,6 +9378,10 @@ msgstr "recupera vida"
 msgid "recurso da classe"
 msgstr "recurso da classe"
 
+#: components/space/game/gameText.ts
+msgid "Recurso no máximo"
+msgstr "Recurso no máximo"
+
 #: components/space/game/MasterPanel.tsx
 msgid "Redistribuir"
 msgstr "Redistribuir"
@@ -9343,6 +9458,14 @@ msgstr "Register"
 #: components/modal/modals/AddBot.tsx
 msgid "Registered since <0/>"
 msgstr "Registered since <0/>"
+
+#: components/space/game/SkillsPanel.tsx
+msgid "Regra sua"
+msgstr "Regra sua"
+
+#: components/space/game/SkillsPanel.tsx
+msgid "Regras prontas"
+msgstr "Regras prontas"
 
 #: components/app/menus/UserContextMenu.tsx
 msgid "Reject friend request"
@@ -9708,6 +9831,10 @@ msgstr "sala {0} de 4"
 msgid "Sala {0} de 4"
 msgstr "Sala {0} de 4"
 
+#: components/space/game/gameText.ts
+msgid "Sala cheia"
+msgstr "Sala cheia"
+
 #: components/space/game/RunPanel.tsx
 msgid "Sala do chefe"
 msgstr "Sala do chefe"
@@ -9872,6 +9999,10 @@ msgstr "segura {0}"
 msgid "Segura os monstros com muita vida e cura um pouco a cada golpe."
 msgstr "Segura os monstros com muita vida e cura um pouco a cada golpe."
 
+#: components/space/game/SkillsPanel.tsx
+msgid "Segura pelo tanque"
+msgstr "Segura pelo tanque"
+
 #: components/space/DecorPanel.tsx
 msgid "Selecionado"
 msgstr "Selecionado"
@@ -9908,6 +10039,10 @@ msgstr "Select your language"
 #: components/space/game/ArsenalView.tsx
 msgid "sem"
 msgstr "sem"
+
+#: components/space/game/SkillsPanel.tsx
+msgid "sem a vez do tanque"
+msgstr "sem a vez do tanque"
 
 #: components/space/SpacePage.tsx
 msgid "sem acesso à lista"
@@ -10378,6 +10513,18 @@ msgstr "só arma: Lendário com +{supremeMin}% a +{supremeMax}% no dano e 2 perk
 msgid "Só colhe o efeito que ainda tem pelo menos metade do tempo pela frente."
 msgstr "Só colhe o efeito que ainda tem pelo menos metade do tempo pela frente."
 
+#: components/space/game/gameText.ts
+msgid "Só com 2 ou mais aliados abaixo de 60% da vida."
+msgstr "Só com 2 ou mais aliados abaixo de 60% da vida."
+
+#: components/space/game/gameText.ts
+msgid "Só com 3 ou mais inimigos de pé."
+msgstr "Só com 3 ou mais inimigos de pé."
+
+#: components/space/game/gameText.ts
+msgid "Só com a minha vida abaixo de 50%."
+msgstr "Só com a minha vida abaixo de 50%."
+
 #: components/space/game/ArsenalView.tsx
 msgid "Só com arco ou besta. Não refina."
 msgstr "Só com arco ou besta. Não refina."
@@ -10389,6 +10536,22 @@ msgstr "Só com arma de duas mãos."
 #: components/space/game/ArsenalView.tsx
 msgid "Só com arma mágica de 1 mão. Não refina."
 msgstr "Só com arma mágica de 1 mão. Não refina."
+
+#: components/space/game/gameText.ts
+msgid "Só com um aliado abaixo de 40% da vida."
+msgstr "Só com um aliado abaixo de 40% da vida."
+
+#: components/space/game/gameText.ts
+msgid "Só com um aliado abaixo de 50% da mana."
+msgstr "Só com um aliado abaixo de 50% da mana."
+
+#: components/space/game/gameText.ts
+msgid "Só com um aliado caído."
+msgstr "Só com um aliado caído."
+
+#: components/space/game/gameText.ts
+msgid "Só com um aliado sob maldição."
+msgstr "Só com um aliado sob maldição."
 
 #: components/space/game/skillText.ts
 msgid "Só começa a curar depois de {wait}."
@@ -10417,6 +10580,14 @@ msgstr "Só o que a classe usa"
 #: components/space/InteractionDialog.tsx
 msgid "Só páginas https podem ser mostradas aqui."
 msgstr "Só páginas https podem ser mostradas aqui."
+
+#: components/space/game/gameText.ts
+msgid "Só quando um monstro está batendo em mim."
+msgstr "Só quando um monstro está batendo em mim."
+
+#: components/space/game/gameText.ts
+msgid "Só quando um monstro está batendo em quem não é tanque."
+msgstr "Só quando um monstro está batendo em quem não é tanque."
 
 #: components/space/game/TvMenu.tsx
 msgid "Só quem lidera o grupo troca a dungeon"
@@ -10494,6 +10665,10 @@ msgstr "Sorte: crítico, esquiva perfeita e um pouco de tudo."
 #: components/space/game/SmithPanel.tsx
 msgid "Sorteia os afixos de novo. A raridade, o refino e o efeito lendário ficam; os afixos de agora se perdem."
 msgstr "Sorteia os afixos de novo. A raridade, o refino e o efeito lendário ficam; os afixos de agora se perdem."
+
+#: components/space/game/gameText.ts
+msgid "Sou o alvo"
+msgstr "Sou o alvo"
 
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "Sound louder than the marker is sent to others; anything quieter is muted. Speak normally and check that the bar passes the marker."
@@ -10730,6 +10905,10 @@ msgstr "Tamanho da poção de {0}"
 #: components/space/game/TvMenu.tsx
 msgid "Tanque"
 msgstr "Tanque"
+
+#: components/space/game/gameText.ts
+msgid "Tanque primeiro"
+msgstr "Tanque primeiro"
 
 #: components/space/game/BankPanel.tsx
 msgid "Taxa"
@@ -11330,6 +11509,10 @@ msgstr "Um vídeo por vez; intervalo de {0} min entre vídeos nesta sala."
 msgid "uma das que somem é um lendário com nome"
 msgstr "uma das que somem é um lendário com nome"
 
+#: components/space/game/SkillsPanel.tsx
+msgid "Uma regra montada por você, fora das prontas."
+msgstr "Uma regra montada por você, fora das prontas."
+
 #: components/app/interface/settings/user/Support.tsx
 msgid "Uma vez"
 msgstr "Uma vez"
@@ -11427,6 +11610,10 @@ msgstr "Upload Files"
 #: components/ui/components/features/messaging/composition/picker/GifPicker.tsx
 msgid "Upload to Gifbox"
 msgstr "Upload to Gifbox"
+
+#: components/space/game/gameText.ts
+msgid "Usa assim que a recarga volta."
+msgstr "Usa assim que a recarga volta."
 
 #: components/space/SpacePage.tsx
 msgid "Usar aqui"
@@ -11545,6 +11732,7 @@ msgstr "Valor inválido."
 #~ msgid "Vão para a mochila (a classe nova não veste): {0} do que você usa agora."
 #~ msgstr "Vão para a mochila (a classe nova não veste): {0} do que você usa agora."
 
+#: components/space/game/BuildPanel.tsx
 #: components/space/SpacePage.tsx
 msgid "vazia"
 msgstr "vazia"
