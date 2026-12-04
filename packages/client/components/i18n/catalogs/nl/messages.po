@@ -372,6 +372,11 @@ msgstr ""
 msgid "{0} files exceed the maximum size limit of {maxSizeFormatted} and were not uploaded."
 msgstr "{0} bestanden overschrijden de maximale groottelimiet van {maxSizeFormatted} en zijn niet geüpload."
 
+#. placeholder {0}: n()
+#: components/space/game/SmithPanel.tsx
+msgid "{0} iguais (pede {need}): pronto"
+msgstr ""
+
 #. placeholder {0}: users()[0]!.username
 #: components/app/interface/channels/text/CompositionInfo.tsx
 msgid "{0} is typing…"
@@ -8008,7 +8013,15 @@ msgstr ""
 #. placeholder {3}: Math.round(B.cfg.supreme.power.max * 100)
 #. placeholder {4}: B.cfg.supreme.inputs
 #: components/space/game/ArsenalView.tsx
-msgid "No Ferreiro, {0} armas Lendárias da mesma família e do mesmo nível de item viram uma Arma Suprema: a base fica (afixos, nome e o 1º perk), o refino é o maior das {1} menos 30% (+10 vira +7), ganha de +{2}% a +{3}% de poder no dano da arma (média de 15%) e um 2º perk sorteado, que rola como o 1º. É o único item com 2 perks. Desmontar ou vender rende as {4} lendárias."
+#~ msgid "No Ferreiro, {0} armas Lendárias da mesma família e do mesmo nível de item viram uma Arma Suprema: a base fica (afixos, nome e o 1º perk), o refino é o maior das {1} menos 30% (+10 vira +7), ganha de +{2}% a +{3}% de poder no dano da arma (média de 15%) e um 2º perk sorteado, que rola como o 1º. É o único item com 2 perks. Desmontar ou vender rende as {4} lendárias."
+#~ msgstr ""
+
+#. placeholder {0}: B.cfg.supreme.inputs
+#. placeholder {1}: B.cfg.supreme.inputs
+#. placeholder {2}: Math.round(B.cfg.supreme.power.min * 100)
+#. placeholder {3}: Math.round(B.cfg.supreme.power.max * 100)
+#: components/space/game/ArsenalView.tsx
+msgid "No Ferreiro, {0} armas Lendárias da mesma família e do mesmo nível de item viram uma Arma Suprema: a base fica (afixos, nome e o 1º perk), o refino é o maior das {1} menos 30% (+10 vira +7), ganha de +{2}% a +{3}% de poder no dano da arma (média de 15%) e um 2º perk sorteado, que rola como o 1º. É o único item com 2 perks. Desmontar ou vender rende as lendárias que a forja consumiu."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -8148,8 +8161,12 @@ msgid "Nv {0}"
 msgstr ""
 
 #: components/space/game/SmithPanel.tsx
-msgid "O 2º perk só existe na Arma Suprema: junte 5 armas Lendárias iguais na aba Arma Suprema."
+msgid "O 2º perk só existe na Arma Suprema: junte {need} armas Lendárias iguais na aba Arma Suprema."
 msgstr ""
+
+#: components/space/game/SmithPanel.tsx
+#~ msgid "O 2º perk só existe na Arma Suprema: junte 5 armas Lendárias iguais na aba Arma Suprema."
+#~ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "O aliado protegido causa {more} de dano por {allyDur}."
