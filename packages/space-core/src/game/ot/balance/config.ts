@@ -515,6 +515,14 @@ export const BALANCE = {
     refineKeep: 0.7,
   },
 
+  /**
+   * Reencantar (Fase 6, D104): trocar UM afixo da peça por outro sorteado. O ouro é `gold` × o ouro
+   * de um lacaio do nível do item (o Reforjar, que troca todos, custa 30) e dobra (`growth`) a
+   * cada troca na mesma peça; `max` é o teto de trocas por peça (na 12ª o preço já é 2.048 vezes
+   * o da primeira).
+   */
+  reenchant: { gold: 60, ore: 5, growth: 2, max: 12 },
+
   /** §10: Mercador. */
   merchant: {
     /** Equipamento Comum do tier: 20 × ouroLacaio(iL). */

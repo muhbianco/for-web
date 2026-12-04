@@ -2,11 +2,14 @@ import type { RarityId } from "../content.ts";
 import type { ItemInstance } from "../equipment.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import { isSupreme } from "./supreme.ts";
+import type { AffixId } from "../content.ts";
 import {
   type Material,
   type RandomSource,
   affixCount,
+  allowedAffixes,
   materialOf,
+  rollAffixValue,
   rollAffixes,
 } from "./generate.ts";
 
@@ -14,7 +17,8 @@ import {
  * O Ferreiro (spec §9.6 e §10), com a regra do spec inteira (decisão do dono de 25/11/2026, D3):
  * refina arma, armadura e escudo; até o +4 é certo; a falha do +5 ao +7 perde só o ouro e o minério;
  * do +8 ao +10 a falha também derruba 1 nível, a não ser que se gaste uma Pedra de Proteção. Nunca
- * destrói o item. Reforjar sorteia os afixos de novo; desmontar vira minério.
+ * destrói o item. Reforjar sorteia os afixos de novo; Reencantar troca um só (Fase 6); desmontar
+ * vira minério.
  */
 
 export interface RefineCost {
@@ -123,6 +127,58 @@ export function reforge(
     item.rarity,
   );
   return { ...item, affixes };
+}
+
+/**
+ * Reencantar (Fase 6, 09-rework-itens.md seção 4): troca UM afixo da peça por outro, sorteado entre
+ * os que o slot aceita e a peça não tem (o que sai não volta na mesma troca). Os outros afixos, a
+ * raridade, o refino e os perks ficam. Cada troca na mesma peça custa o dobro da anterior: é a
+ * saída para quem achou a peça quase certa, não um jeito de escolher os afixos todos.
+ */
+export function reenchantOptions(item: ItemInstance): AffixId[] {
+  const have = new Set(item.affixes.map((a) => a.id));
+  const offhand = item.slot === "secundaria" ? item.offhand : undefined;
+  return allowedAffixes(item.slot, offhand).filter((id) => !have.has(id));
+}
+
+/** O custo da próxima troca nesta peça; `null` quando ela já chegou ao teto de trocas. */
+export function reenchantCost(
+  item: ItemInstance,
+  B: Balance = gameBalance,
+): RefineCost | null {
+  const r = B.cfg.reenchant;
+  const done = item.reenchants ?? 0;
+  if (done >= r.max) return null;
+  return {
+    gold: Math.round(r.gold * B.lacaioGold(item.ilvl) * r.growth ** done),
+    ore: { material: materialOf(item.ilvl), count: r.ore },
+  };
+}
+
+export type ReenchantError = "sem-afixo" | "reencanto-no-maximo";
+
+/** A troca do afixo `index`. Quem chama já cobrou o custo (reenchantCost). */
+export function reenchant(
+  item: ItemInstance,
+  index: number,
+  rng: RandomSource,
+  B: Balance = gameBalance,
+): { ok: true; item: ItemInstance } | { ok: false; error: ReenchantError } {
+  if ((item.reenchants ?? 0) >= B.cfg.reenchant.max)
+    return { ok: false, error: "reencanto-no-maximo" };
+  const pool = reenchantOptions(item);
+  if (!item.affixes[index] || pool.length === 0)
+    return { ok: false, error: "sem-afixo" };
+  const id = pool[Math.floor(rng.next() * pool.length)]!;
+  const value = rollAffixValue(id, item.ilvl, rng, B, item.rarity);
+  return {
+    ok: true,
+    item: {
+      ...item,
+      affixes: item.affixes.map((a, i) => (i === index ? { id, value } : a)),
+      reenchants: (item.reenchants ?? 0) + 1,
+    },
+  };
 }
 
 /**

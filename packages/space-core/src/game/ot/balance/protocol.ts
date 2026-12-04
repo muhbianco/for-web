@@ -315,15 +315,19 @@ export const RpgShopSellManyCmd = cmd(
     })
     .strict(),
 );
-/** Ferreiro: refinar (com a Pedra de Proteção opcional), reforjar ou desmontar. */
+/**
+ * Ferreiro: refinar (com a Pedra de Proteção opcional), reforjar, reencantar (o afixo `affix`, pela
+ * posição na peça; Fase 6) ou desmontar.
+ */
 export const RpgSmithCmd = cmd(
   "rpg.smith",
   z
     .object({
       npc,
-      action: z.enum(["refinar", "reforjar", "desmontar"]),
+      action: z.enum(["refinar", "reforjar", "reencantar", "desmontar"]),
       uid: ref,
       protect: z.boolean().optional(),
+      affix: z.number().int().min(0).max(5).optional(),
     })
     .strict(),
 );

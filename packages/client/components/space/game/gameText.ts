@@ -153,6 +153,8 @@ export function statBlurb(s: Stat): string {
  */
 export function weaponSourceName(s: string): string | undefined {
   if (s === "talho") return t`Talho`;
+  // A cura do afixo "Vida ao bloquear ou esquivar" (Fase 6).
+  if (s === "equipamento") return t`Equipamento`;
   // O Dano Adiado do Monge: o que a dívida cobra por segundo.
   if (s === "divida") return t`Dívida (Dano Adiado)`;
   // A marca do Paladino (o que ela cura sai com este nome no medidor).
@@ -799,6 +801,10 @@ export function errorText(code?: string, reason?: string): string {
       return t`Este lendário já tem 2 perks.`;
     case "nao-refinavel":
       return t`Este item não pode ser refinado.`;
+    case "sem-afixo":
+      return t`Esse afixo não existe nesta peça.`;
+    case "reencanto-no-maximo":
+      return t`Esta peça já foi reencantada o máximo de vezes.`;
     case "no-maximo":
       return t`O item já está no +10.`;
     case "confirmacao":

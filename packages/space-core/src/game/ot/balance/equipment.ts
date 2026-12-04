@@ -48,6 +48,8 @@ interface ItemCommon {
   legendary?: string;
   /** Os perks rolados no Ferreiro (items/perks.ts); sem eles, vale o de origem do lendário. */
   perks?: ItemPerk[];
+  /** Quantas vezes a peça já foi reencantada no Ferreiro (Fase 6): o preço dobra a cada uma. */
+  reenchants?: number;
 }
 
 export interface WeaponItem extends ItemCommon {

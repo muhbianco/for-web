@@ -37,6 +37,8 @@ import {
 } from "./items/supreme.ts";
 import {
   dismantle,
+  reenchant,
+  reenchantCost,
   refineAttempt,
   refineCostOf,
   reforge,
@@ -1006,6 +1008,36 @@ export function reforgeItem(
     ores: { ...h.ores, [cost.ore.material]: ore - cost.ore.count },
   };
   return done(replaceItem(paid, uid, { ...reforge(item, rng, B), uid }));
+}
+
+/**
+ * Reencantar (Fase 6): troca o afixo `index` do item por outro sorteado. Cobra ouro e minério, e o
+ * ouro dobra a cada troca na mesma peça. Como o Reforjar, a peça vestida espera a corrida acabar
+ * (quem confere é o servidor).
+ */
+export function reenchantItem(
+  h: HeroV5,
+  uid: string,
+  index: number,
+  rng: RandomSource,
+  B: Balance = gameBalance,
+) {
+  const item = findItem(h, uid);
+  if (!item) return fail("item-nao-encontrado" as const);
+  const cost = reenchantCost(item, B);
+  if (!cost) return fail("reencanto-no-maximo" as const);
+  if (!item.affixes[index]) return fail("sem-afixo" as const);
+  if (cost.gold > h.gold) return fail("sem-ouro" as const);
+  const ore = h.ores[cost.ore.material] ?? 0;
+  if (ore < cost.ore.count) return fail("sem-minerio" as const);
+  const r = reenchant(item, index, rng, B);
+  if (!r.ok) return fail(r.error);
+  const paid: HeroV5 = {
+    ...h,
+    gold: h.gold - cost.gold,
+    ores: { ...h.ores, [cost.ore.material]: ore - cost.ore.count },
+  };
+  return done(replaceItem(paid, uid, { ...r.item, uid }));
 }
 
 /**

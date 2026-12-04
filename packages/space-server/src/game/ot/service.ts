@@ -56,6 +56,7 @@ import {
   raiseAttributes,
   randomSource,
   refineItem,
+  reenchantItem,
   reforgeItem,
   rerollPerk,
   forgeSupreme,
@@ -934,8 +935,8 @@ export class RpgService {
       case "rpg.smith": {
         if (!near(cmd.d.npc, "ferreiro")) return;
         const roll = drawn();
-        // Refinar e reforjar a peça vestida mexem no poder e esperam a corrida; da mochila, valem
-        // (28/11/2026). Desmontar é só da mochila.
+        // Refinar, reforjar e reencantar a peça vestida mexem no poder e esperam a corrida; da
+        // mochila, valem (28/11/2026). Desmontar é só da mochila.
         return act(
           (d) =>
             cmd.d.action !== "desmontar" && wornInRun(d, cmd.d.uid)
@@ -946,7 +947,9 @@ export class RpgService {
                     ? refineItem(d.hero, cmd.d.uid, roll(), cmd.d.protect ?? false)
                     : cmd.d.action === "reforjar"
                       ? reforgeItem(d.hero, cmd.d.uid, roll())
-                      : dismantleItem(d.hero, cmd.d.uid),
+                      : cmd.d.action === "reencantar"
+                        ? reenchantItem(d.hero, cmd.d.uid, cmd.d.affix ?? 0, roll())
+                        : dismantleItem(d.hero, cmd.d.uid),
                 ),
           "rpg smith",
         );

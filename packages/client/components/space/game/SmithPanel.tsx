@@ -21,6 +21,8 @@ import {
   perkClass,
   perkRangeText,
   perkText,
+  reenchantCost,
+  reenchantOptions,
   refinable,
   refineCostOf,
   reforgeCost,
@@ -65,6 +67,7 @@ type Outcome =
       to: number;
     }
   | { kind: "reforjou"; before: Affix[] }
+  | { kind: "reencantou"; before: Affix; index: number }
   | null;
 
 /**
@@ -357,6 +360,23 @@ export function SmithPanel(props: {
                     if (r?.ok) setOutcome({ kind: "reforjou", before });
                   }}
                 />
+                <ReenchantBox
+                  item={it()}
+                  gold={h().gold}
+                  ore={ore(reforgeCost(it()).ore.material)}
+                  busy={cmd.busy()}
+                  onPick={async (index) => {
+                    const before = it().affixes[index];
+                    if (!before) return;
+                    const r = await cmd.run("rpg.smith", {
+                      npc: props.npc,
+                      action: "reencantar",
+                      uid: it().uid,
+                      affix: index,
+                    });
+                    if (r?.ok) setOutcome({ kind: "reencantou", before, index });
+                  }}
+                />
               </Show>
             }
           >
@@ -595,6 +615,87 @@ function ReforgeBox(props: {
         onConfirm={props.onConfirm}
       />
     </Panel>
+  );
+}
+
+/**
+ * Reencantar (Fase 6): troca um afixo só. Cada afixo da peça tem o seu botão; o preço é o mesmo
+ * para qualquer um deles e dobra a cada troca na mesma peça.
+ */
+function ReenchantBox(props: {
+  item: OwnedItem;
+  gold: number;
+  ore: number;
+  busy: boolean;
+  onPick: (index: number) => void;
+}) {
+  const { t } = useLingui();
+  const c = () => reenchantCost(props.item);
+  const lines = () => itemTooltip(props.item).affixes;
+  const options = () => reenchantOptions(props.item).length;
+  const done = () => props.item.reenchants ?? 0;
+  const ok = () => {
+    const x = c();
+    return (
+      !!x && x.gold <= props.gold && x.ore.count <= props.ore && options() > 0
+    );
+  };
+  return (
+    <Show when={props.item.affixes.length > 0}>
+      <Panel>
+        <strong>{t`Reencantar`}</strong>
+        <Muted>
+          {t`Troca um afixo só, por outro sorteado entre os ${options()} que esta peça aceita e ainda não tem. Os outros afixos ficam. O preço dobra a cada troca na mesma peça.`}
+        </Muted>
+        <Show
+          when={c()}
+          fallback={
+            <Muted role="note">
+              {t`Esta peça já foi reencantada ${done()} vezes: chegou ao limite.`}
+            </Muted>
+          }
+        >
+          {(cost) => (
+            <>
+              <Costs>
+                <span data-ok={cost().gold <= props.gold ? "" : undefined}>
+                  {cost().gold <= props.gold ? "✓" : "✗"}{" "}
+                  <Gold n={gold(cost().gold)} />
+                  <Show when={done() > 0}>
+                    <Muted>
+                      {" "}
+                      {done() === 1
+                        ? t`(1 troca já feita nesta peça)`
+                        : t`(${done()} trocas já feitas nesta peça)`}
+                    </Muted>
+                  </Show>
+                </span>
+                <span data-ok={cost().ore.count <= props.ore ? "" : undefined}>
+                  {cost().ore.count <= props.ore ? "✓" : "✗"}{" "}
+                  {t`${cost().ore.count} minério de ${cost().ore.material}`}
+                  <Muted> {t`(você tem ${props.ore})`}</Muted>
+                </span>
+              </Costs>
+              <For each={lines()}>
+                {(a, i) => (
+                  <AffixRow>
+                    <span>{a.text}</span>
+                    <Confirm
+                      tone="primary"
+                      size="sm"
+                      disabled={props.busy || !ok()}
+                      label={t`Trocar`}
+                      confirm={t`Trocar este? Toque de novo`}
+                      onConfirm={() => props.onPick(i())}
+                    />
+                  </AffixRow>
+                )}
+              </For>
+            </>
+          )}
+        </Show>
+      </Panel>
+    </Show>
   );
 }
 
@@ -1013,6 +1114,28 @@ function Result(props: {
 }) {
   const { t } = useLingui();
   const o = props.outcome;
+  if (o.kind === "reencantou") {
+    const was = () =>
+      itemTooltip({ ...(props.item as OwnedItem), affixes: [o.before] })
+        .affixes[0]?.text;
+    const now = () =>
+      props.item ? itemTooltip(props.item).affixes[o.index]?.text : undefined;
+    return (
+      <Flash data-kind="ok" role="status">
+        <strong>{t`Afixo trocado`}</strong>
+        <Pair>
+          <div>
+            <Muted>{t`Antes`}</Muted>
+            <span>{was()}</span>
+          </div>
+          <div>
+            <Muted>{t`Agora`}</Muted>
+            <span>{now()}</span>
+          </div>
+        </Pair>
+      </Flash>
+    );
+  }
   if (o.kind === "reforjou") {
     const now = () => (props.item ? itemTooltip(props.item).affixes : []);
     const was = () =>
@@ -1140,6 +1263,19 @@ const Flash = styled("div", {
         animation: "gameShake 320ms ease-in-out",
       },
     },
+  },
+});
+const AffixRow = styled("div", {
+  base: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "8px",
+    minHeight: "44px",
+    fontSize: "0.92em",
+    borderTop: "1px solid rgba(255, 255, 255, 0.08)",
+    paddingTop: "6px",
+    "& > span": { flex: 1, minWidth: 0 },
   },
 });
 const Pair = styled("div", {

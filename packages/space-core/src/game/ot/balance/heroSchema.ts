@@ -60,6 +60,8 @@ const common = {
     )
     .max(2)
     .optional(),
+  // Fase 6: as trocas de afixo já feitas no Ferreiro (o preço dobra a cada uma).
+  reenchants: z.number().int().min(0).max(64).optional(),
 };
 const item = z.union([
   z.object({

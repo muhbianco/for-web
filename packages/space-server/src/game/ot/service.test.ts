@@ -1044,7 +1044,7 @@ test("Ferreiro na corrida: desmonta, refina e reforja da mochila; a peça vestid
   const bag = t.s.hero()!.hero.bag;
   assert.ok(!bag.some((x) => x.uid === a!.uid || x.uid === b!.uid), "desmontou os dois");
   const weapon = t.s.hero()!.hero.equipment.arma!;
-  for (const action of ["refinar", "reforjar"] as const) {
+  for (const action of ["refinar", "reforjar", "reencantar"] as const) {
     // Da mochila, o Ferreiro trabalha (a recusa, se houver, é de ouro ou minério, não da corrida).
     const r = await t.send("rpg.smith", { npc: "ferreiro-1", action, uid: c!.uid });
     assert.ok(
@@ -1054,6 +1054,7 @@ test("Ferreiro na corrida: desmonta, refina e reforja da mochila; a peça vestid
     const w = await t.send("rpg.smith", { npc: "ferreiro-1", action, uid: weapon.uid });
     assert.deepEqual(t.s.errors(w), [{ code: "rpg_invalid", reason: "in_run_worn" }], action);
   }
+  t.clock.advance(2000); // o balde de comandos (4/s) enche de novo
   const perk = await t.send("rpg.smith.perk", { npc: "ferreiro-1", uid: weapon.uid });
   assert.deepEqual(t.s.errors(perk), [{ code: "rpg_invalid", reason: "in_run_worn" }]);
   // A corrida fecha bem por cima do desmonte.

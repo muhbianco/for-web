@@ -43,6 +43,7 @@ import {
   planTransfer,
   raiseAttributes,
   refineItem,
+  reenchantItem,
   reforgeItem,
   rerollPerk,
   respecAttributes,
@@ -458,7 +459,11 @@ export class LabServer implements TvLink {
               )
             : d.action === "reforjar"
               ? reforgeItem(h, String(d.uid), { next: Math.random })
-              : dismantleItem(h, String(d.uid)),
+              : d.action === "reencantar"
+                ? reenchantItem(h, String(d.uid), Number(d.affix ?? 0), {
+                    next: Math.random,
+                  })
+                : dismantleItem(h, String(d.uid)),
         );
       case "rpg.smith.perk":
         return this.apply(
