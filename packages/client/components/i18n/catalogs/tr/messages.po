@@ -1212,6 +1212,10 @@ msgstr ""
 msgid "⚠ {0}: {1}{target}"
 msgstr ""
 
+#: components/space/game/TvMenu.tsx
+msgid "✓ alguém tem na build ativa · • alguém tem no kit, fora da build ativa · ✗ ninguém do grupo tem"
+msgstr ""
+
 #: components/space/game/BuildPanel.tsx
 msgid "✓ comprado"
 msgstr ""
@@ -1761,6 +1765,10 @@ msgstr ""
 msgid "Aguardando quem lidera começar a próxima."
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Aguentar"
+msgstr ""
+
 #: components/space/game/DungeonDetail.tsx
 msgid "Ainda não concluída"
 msgstr ""
@@ -2127,6 +2135,14 @@ msgstr "Rolleri Atayabilme"
 
 #: components/space/game/BuildPanel.tsx
 msgid "assinatura de grupo"
+msgstr ""
+
+#: components/space/game/TvMenu.tsx
+msgid "Assinaturas de grupo"
+msgstr ""
+
+#: components/space/game/TvMenu.tsx
+msgid "Assinaturas:"
 msgstr ""
 
 #. placeholder {0}: focusMember().name
@@ -2778,6 +2794,7 @@ msgstr "Sunucular silinene veya aktarılana kadar hesap silinemez"
 msgid "Cannot edit this message."
 msgstr "Bu mesaj düzenlenemez."
 
+#: components/space/game/gameText.ts
 #: components/space/game/StatusIcons.tsx
 msgid "Carapaça"
 msgstr ""
@@ -3533,6 +3550,10 @@ msgstr "Bir dile katkıda bulun"
 msgid "Controlado por {0}"
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Controlar a sala"
+msgstr ""
+
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsEditor.tsx
 msgid "Controlar a Smart TV"
 msgstr ""
@@ -3842,12 +3863,20 @@ msgid "Cura contínua no grupo todo por {dur}: {amount} por segundo."
 msgstr ""
 
 #: components/space/game/gameText.ts
+msgid "Cura contínua ou de grupo."
+msgstr ""
+
+#: components/space/game/gameText.ts
 msgid "Cura direta, escudos e ressurreição: mantém o grupo de pé."
 msgstr ""
 
 #: components/space/game/BuildPanel.tsx
 #: components/space/game/SkillsPanel.tsx
 msgid "Cura esperada"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Cura forte num aliado, reviver ou impedir a queda."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -3937,6 +3966,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Dano contínuo por {dur}: {per} de dano {el} por segundo {where}."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Dano em área, lentidão ou atordoamento nos lacaios e invocados."
 msgstr ""
 
 #: components/space/game/BuildPanel.tsx
@@ -5090,6 +5123,10 @@ msgstr ""
 msgid "escudo de mana"
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Escudo ou redução de dano para o grupo inteiro."
+msgstr ""
+
 #: components/space/game/ArsenalView.tsx
 msgid "Escudo, focus, aljava e punhal."
 msgstr ""
@@ -5306,6 +5343,10 @@ msgstr ""
 #. placeholder {0}: Math.round(b().guard * 100)
 #: components/space/game/SkillsPanel.tsx
 msgid "Explosão: espera quando a sua ameaça passa de {0}% da do tanque. Vale para todas as explosões desta build."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Exposição"
 msgstr ""
 
 #: components/modal/modals/LinkWarning.tsx
@@ -5808,6 +5849,10 @@ msgid "Grupos nesta TV"
 msgstr ""
 
 #: components/space/game/gameText.ts
+msgid "Guarda"
+msgstr ""
+
+#: components/space/game/gameText.ts
 msgid "Guarda para a sala do chefe."
 msgstr ""
 
@@ -5995,6 +6040,10 @@ msgstr "Yasa dışı hackleme veya korsanlık"
 msgid "Impersonation"
 msgstr "Kimlik sahtekarlığı"
 
+#: components/space/game/gameText.ts
+msgid "Ímpeto"
+msgstr ""
+
 #: src/AndroidNag.tsx
 msgid "In the meantime, install Stoat from Google Play for a faster, smoother experience designed for Android."
 msgstr "Bu arada, Android için tasarlanmış daha hızlı ve sorunsuz bir deneyim için Google Play'den Stoat uygulamasını yükleyin."
@@ -6025,6 +6074,10 @@ msgstr ""
 
 #: components/space/DecorPanel.tsx
 msgid "Interativos"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Interceptar"
 msgstr ""
 
 #: components/app/interface/settings/user/appearance/AppearanceMenu.tsx
@@ -6648,6 +6701,10 @@ msgstr ""
 #: components/space/game/RunHud.tsx
 #: components/space/game/RunPanel.tsx
 msgid "Mana de {0}"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Mana para o grupo."
 msgstr ""
 
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsEditor.tsx
@@ -7825,6 +7882,10 @@ msgstr ""
 msgid "o alvo"
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "O alvo sofre mais dano de todos."
+msgstr ""
+
 #. placeholder {0}: v.who
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "O áudio de {0} está saindo atrasado do computador de origem"
@@ -7896,6 +7957,10 @@ msgstr ""
 msgid "O chefe nunca é atordoado."
 msgstr ""
 
+#: components/space/game/TvMenu.tsx
+msgid "O chefe pede:"
+msgstr ""
+
 #: components/space/game/RunPanel.tsx
 msgid "O chefe prepara"
 msgstr ""
@@ -7946,6 +8011,10 @@ msgstr ""
 msgid "O grupo caiu"
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "O grupo causa mais dano."
+msgstr ""
+
 #: components/space/game/RunPanel.tsx
 msgid "O grupo conseguiu"
 msgstr ""
@@ -7956,6 +8025,10 @@ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "O grupo está cheio."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "O grupo sofre menos dano."
 msgstr ""
 
 #: components/space/game/gameText.ts
@@ -8096,6 +8169,10 @@ msgstr ""
 #: components/space/game/BankPanel.tsx
 #~ msgid "O que não couber na mochila no fim da corrida vem para cá. Guarde aqui o que quiser poupar: não tem limite."
 #~ msgstr ""
+
+#: components/space/game/TvMenu.tsx
+msgid "O que o chefe pede"
+msgstr ""
 
 #: components/space/game/AttributesPanel.tsx
 msgid "O que os atributos dão"
@@ -9052,6 +9129,10 @@ msgstr ""
 msgid "Pronto: o servidor agora é Espaço com avatares."
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Proteger o grupo"
+msgstr ""
+
 #: components/i18n/errors.tsx
 msgid "Provided email or password is wrong."
 msgstr "Girilen e-mail veya şifre yanlış."
@@ -9087,6 +9168,10 @@ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "Punhal"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Purificar"
 msgstr ""
 
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
@@ -9212,6 +9297,10 @@ msgstr ""
 #. placeholder {0}: p().broken
 #: components/space/game/RunPanel.tsx
 msgid "Quebrada: Vulnerável por {0} s"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Quebrar a Postura"
 msgstr ""
 
 #: components/space/game/StatusIcons.tsx
@@ -9527,6 +9616,10 @@ msgstr ""
 msgid "Recurso no máximo"
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Recursos"
+msgstr ""
+
 #: components/space/game/MasterPanel.tsx
 msgid "Redistribuir"
 msgstr ""
@@ -9766,6 +9859,10 @@ msgstr "Kurtarma Kodlarını Sıfırla"
 #: components/app/interface/settings/user/bots/ViewBot.tsx
 msgid "Reset Token"
 msgstr "Token'i Sıfırla"
+
+#: components/space/game/gameText.ts
+msgid "Resgatar"
+msgstr ""
 
 #: components/ui/components/features/profiles/ProfileBadges.tsx
 msgid "Responsibly disclosed security issues"
@@ -10152,6 +10249,10 @@ msgstr ""
 msgid "Segura pelo tanque"
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Segurar o Golpe Pesado: a defesa do tanque na hora, ou um escudo em quem o chefe mira."
+msgstr ""
+
 #: components/space/DecorPanel.tsx
 msgid "Selecionado"
 msgstr ""
@@ -10187,6 +10288,10 @@ msgstr "Dilinizi seçin"
 
 #: components/space/game/ArsenalView.tsx
 msgid "sem"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Sem \"{missing}\" no grupo: {mechanic} vai depender de \"{fallback}\"."
 msgstr ""
 
 #: components/space/game/SkillsPanel.tsx
@@ -10252,6 +10357,10 @@ msgstr ""
 
 #: components/space/game/RunPanel.tsx
 msgid "Sem recompensa."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Sem resposta para {mechanic}: ninguém do grupo tem \"{missing}\" na build ativa."
 msgstr ""
 
 #: components/space/game/TvMenu.tsx
@@ -10598,6 +10707,10 @@ msgstr ""
 
 #: components/space/game/ArsenalView.tsx
 msgid "Skill"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Skill de impacto alto (ou martelo) para encher a barra de Postura."
 msgstr ""
 
 #: components/space/game/BuildPanel.tsx
@@ -11003,6 +11116,10 @@ msgstr "Bağış yaparak projeyi destekleyin - teşekkürler!"
 msgid "Suprema"
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Sustentar"
+msgstr ""
+
 #: components/ui/components/features/voice/callCard/VoiceCallCardPreview.tsx
 msgid "Switch to this voice channel"
 msgstr "Bu ses kanalına geç"
@@ -11400,6 +11517,10 @@ msgstr ""
 msgid "Tirar a condição"
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Tirar de um aliado o golpe mirado nele."
+msgstr ""
+
 #: components/space/game/SkillsPanel.tsx
 msgid "Tirar do slot"
 msgstr ""
@@ -11407,6 +11528,10 @@ msgstr ""
 #. placeholder {0}: c.current.refine
 #: components/space/game/GearPanel.tsx
 msgid "Tirar o +{0}? Toque de novo"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Tirar o dano por segundo que o chefe põe."
 msgstr ""
 
 #: components/space/game/AttributesPanel.tsx
