@@ -697,8 +697,9 @@ import {
   spendBuildPoint,
   spendBuildPoints,
   spendSkillPoint,
+  swapBuild,
 } from "./hero.ts";
-import { isV2, pointsSpentV2 } from "./skills/v2/build.ts";
+import { isV2, pointsSpentV2, savedBuildV2 } from "./skills/v2/build.ts";
 import { hasKitV2, KITS_V2 } from "./skills/v2/index.ts";
 
 /** Um guerreiro como o banco guarda hoje: na build antiga, com pontos gastos e os slots dele. */
@@ -902,5 +903,59 @@ test("build nova: documento com mais pontos gastos que o job dá é recusado", (
   assert.match(
     (checkHero(cheat) as { reason: string }).reason,
     /skills acima dos pontos do job/,
+  );
+});
+
+// ------------------------------------------------------------ as duas builds salvas (D92)
+
+test("builds salvas: a troca não custa nada, vai e volta do banco e acompanha a classe", () => {
+  const one = fitHeroSkills(oldWarrior(), B, 1).hero;
+  assert.ok(isV2(one.skills));
+  const two = ok(swapBuild(one, 1)).hero;
+  assert.ok(isV2(two.skills));
+  assert.equal(two.gold, one.gold);
+  assert.equal(two.skills.resets, one.skills.resets);
+  assert.equal(pointsSpentV2(two.skills), 0);
+  assert.equal(pointsSpentV2(savedBuildV2(two.skills, 0)!), 149);
+  // A segunda build gasta os mesmos pontos do job, por conta própria.
+  const rank = { kind: "rank", skill: "golpe-provocador" } as const;
+  const spent = ok(spendBuildPoints(two, [rank, rank, rank])).hero;
+  assert.ok(isV2(spent.skills));
+  assert.equal(pointsSpentV2(spent.skills), 3);
+  // O documento com as duas builds passa na validação, vai e volta do banco e não muda na leitura.
+  const checked = checkHero(JSON.parse(JSON.stringify(spent)));
+  assert.equal(checked.ok, true, JSON.stringify(checked));
+  assert.deepEqual((checked as { hero: HeroV5 }).hero, spent);
+  assert.equal(fitHeroSkills(spent, B, 2).changed, false);
+  // A luta usa a build em uso.
+  assert.equal(heroRunFighter(spent).skills.length, 4);
+  // Voltar devolve a primeira inteira.
+  const back = ok(swapBuild(spent, 0)).hero;
+  assert.ok(isV2(back.skills));
+  assert.deepEqual(back.skills.ranks, one.skills.ranks);
+  assert.deepEqual(back.skills.tree, one.skills.tree);
+  assert.deepEqual(back.skills.slots, one.skills.slots);
+  assert.equal(pointsSpentV2(savedBuildV2(back.skills, 1)!), 3);
+  // As builds são da classe: trocar de classe e voltar traz as duas.
+  const away = ok(switchClass(spent, "cacador", id)).hero;
+  assert.deepEqual(away.roster!.guerreiro!.skills, spent.skills);
+  const home = ok(switchClass(away, "guerreiro", id)).hero;
+  assert.deepEqual(home.skills, spent.skills);
+});
+
+test("builds salvas: recusas (a vaga em uso, a build antiga) e a guardada acima dos pontos", () => {
+  const one = fitHeroSkills(oldWarrior(), B, 1).hero;
+  assert.equal((swapBuild(one, 0) as { error: string }).error, "vaga-ativa");
+  assert.equal((swapBuild(one, 2) as { error: string }).error, "vaga-invalida");
+  assert.equal(
+    (swapBuild(oldWarrior(), 1) as { error: string }).error,
+    "build-antiga",
+  );
+  // A build guardada tem 149 pontos; com o job 100 no documento, ela passa do que o job dá.
+  const two = ok(swapBuild(one, 1)).hero;
+  const cheat = JSON.parse(JSON.stringify({ ...two, job: 100 }));
+  assert.match(
+    (checkHero(cheat) as { reason: string }).reason,
+    /build guardada acima dos pontos do job/,
   );
 });

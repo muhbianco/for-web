@@ -73,6 +73,7 @@ import {
   simulateRun,
   spendBuildPoints,
   spendSkillPoint,
+  swapBuild,
   switchClass,
   unequipItem,
   usesAmmo,
@@ -763,6 +764,8 @@ export class RpgService {
           undefined,
           POWER,
         );
+      case "rpg.build.swap":
+        return act((d) => apply(d, swapBuild(d.hero, cmd.d.to)), undefined, POWER);
       case "rpg.skill.slots":
         return act((d) => apply(d, setSkillSlots(d.hero, cmd.d.slots)), undefined, POWER);
       case "rpg.skill.ai":

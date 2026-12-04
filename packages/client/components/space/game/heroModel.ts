@@ -25,6 +25,7 @@ import {
   type Tier,
   type TrackBuild,
   type TrackDef,
+  activeBuildSlot,
   AMMO_BY_PRICE,
   AMMO_GRADES,
   ammoInUse,
@@ -33,6 +34,7 @@ import {
   autoEquipBag,
   balance as B,
   balanceHero,
+  BUILD_SLOTS,
   cannotEquip,
   CLASSES,
   compileSkill,
@@ -68,6 +70,7 @@ import {
   potionPrice,
   previewSkillV2,
   roleScore,
+  savedBuildV2,
   scoreHero,
   skillManaCostFor,
   skillPoints,
@@ -819,6 +822,37 @@ export function buildBudget(h: NewBuildHero, skills = h.skills) {
     final: finalTrack(skills),
     rules: B.cfg.build,
   };
+}
+
+/** Uma vaga de build salva na tela: a ativa, a guardada (com os pontos gastos nela) ou a vazia. */
+export interface BuildSlotRow {
+  slot: number;
+  active: boolean;
+  /** A vaga que nunca foi usada: ao trocar para ela, a build começa em branco. */
+  empty: boolean;
+  /** Os pontos gastos na build da vaga (0 na vazia). */
+  spent: number;
+}
+
+/** As vagas de build da classe em uso (GDD §8): a ativa e a outra. */
+export function buildSlots(h: NewBuildHero): BuildSlotRow[] {
+  const active = activeBuildSlot(h.skills);
+  const rows: BuildSlotRow[] = [];
+  for (let slot = 0; slot < BUILD_SLOTS; slot++) {
+    const saved = savedBuildV2(h.skills, slot);
+    rows.push({
+      slot,
+      active: slot === active,
+      empty: slot !== active && !saved,
+      spent:
+        slot === active
+          ? pointsSpentV2(h.skills)
+          : saved
+            ? pointsSpentV2(saved)
+            : 0,
+    });
+  }
+  return rows;
 }
 
 /** Marca uma compra no rascunho (a mesma regra do servidor): o rascunho novo ou o motivo. */

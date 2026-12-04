@@ -44,6 +44,7 @@ import {
   buildBudget,
   buildCost,
   buildRows,
+  buildSlots,
   buildTracks,
   classResource,
   derivedOf,
@@ -133,6 +134,7 @@ export function BuildPanel(props: {
   const tracksBefore = createMemo(() => buildTracks(props.hero, base()));
   const budget = createMemo(() => buildBudget(props.hero, draft()));
   const plans = createMemo(() => recommendedPlans(props.hero));
+  const saves = createMemo(() => buildSlots(props.hero));
   const staged = createMemo(() => log().reduce((n, x) => n + buildCost(x), 0));
   const row = () => rows().find((r) => r.content.id === sel()) ?? null;
   const old = () => before().find((r) => r.content.id === sel()) ?? null;
@@ -190,6 +192,11 @@ export function BuildPanel(props: {
   const setSlots = (next: string[]) => {
     setOk(null);
     void cmd.run("rpg.skill.slots", { slots: next });
+  };
+  /** Troca de build salva: só sem ponto marcado (o que está marcado é da build em uso). */
+  const swap = (to: number) => {
+    setOk(null);
+    void cmd.run("rpg.build.swap", { to });
   };
   const aiOf = (r: BuildSkillRow): Condition[] =>
     props.hero.skills.ai[r.content.id] ?? r.ai;
@@ -249,6 +256,41 @@ export function BuildPanel(props: {
         onSelect={setSel}
         onSlots={setSlots}
       />
+
+      <Section aria-label={t`Builds salvas`}>
+        <h3>{t`Builds salvas`}</h3>
+        <Muted>
+          {t`Cada classe guarda duas builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres.`}
+        </Muted>
+        <Row>
+          <For each={saves()}>
+            {(s) => (
+              <Btn
+                type="button"
+                data-size="sm"
+                aria-pressed={s.active}
+                disabled={!s.active && (busy() || log().length > 0)}
+                onClick={() => {
+                  if (!s.active) swap(s.slot);
+                }}
+              >
+                {t`Build ${s.slot + 1}`}
+                {" · "}
+                {s.active
+                  ? t`em uso`
+                  : s.empty
+                    ? t`vazia`
+                    : t`${s.spent} pontos gastos`}
+              </Btn>
+            )}
+          </For>
+        </Row>
+        <Show when={log().length > 0}>
+          <Muted>
+            {t`Confirme ou desfaça os pontos marcados antes de trocar de build.`}
+          </Muted>
+        </Show>
+      </Section>
 
       <Section aria-label={t`Builds recomendadas`}>
         <h3>{t`Builds recomendadas`}</h3>

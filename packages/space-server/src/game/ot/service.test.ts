@@ -600,6 +600,44 @@ test("build nova: o guerreiro gravado na build antiga migra ao ser lido, grava u
   assert.deepEqual(later.s.hero()!.hero.skills, after);
 });
 
+test("builds salvas (D92): a troca vale fora da corrida, fica gravada e espera na corrida", async () => {
+  const t = setup();
+  await t.send("rpg.class", { cls: "guerreiro" });
+  edit(t, "U1", (h) => ({ ...h, job: 10 }));
+  await t.send("rpg.open");
+  const rank = { kind: "rank", skill: "golpe-provocador" };
+  const spend = await t.send("rpg.build.spend", { targets: [rank, rank] });
+  assert.deepEqual(t.s.errors(spend), []);
+  const swap = await t.send("rpg.build.swap", { to: 1 });
+  assert.deepEqual(t.s.errors(swap), []);
+  const two = t.s.hero()!.hero.skills;
+  assert.ok(isV2(two));
+  assert.equal(two.active, 1);
+  assert.equal(pointsSpentV2(two), 0, "a vaga nova começa em branco");
+  assert.equal(pointsSpentV2(two.saved![0]!), 2, "a primeira fica guardada");
+  // A vaga que já está em uso é recusada, e nada muda.
+  const same = await t.send("rpg.build.swap", { to: 1 });
+  assert.deepEqual(t.s.errors(same), [
+    { code: "rpg_invalid", reason: "vaga-ativa" },
+  ]);
+  // Lido de novo do banco, o herói tem as duas builds.
+  const again = setup({ store: t.store, runStore: t.runStore });
+  await again.send("rpg.open");
+  assert.deepEqual(again.s.hero()!.hero.skills, two);
+  // Na corrida a troca espera, como tudo o que mexe no poder do herói.
+  t.clock.advance(3000);
+  await t.send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });
+  await t.send("rpg.lobby.start");
+  t.clock.advance(LOBBY.countdownMs);
+  await t.tick();
+  assert.ok(t.s.hero()!.run, "na corrida");
+  const inRun = await t.send("rpg.build.swap", { to: 0 });
+  assert.deepEqual(t.s.errors(inRun), [
+    { code: "rpg_invalid", reason: "in_run" },
+  ]);
+  assert.deepEqual(t.s.hero()!.hero.skills, two);
+});
+
 test("build nova: a corrida do guerreiro diz o que cada skill pede de Fúria e leva a Fúria no quadro", async () => {
   const t = setup();
   await t.send("rpg.class", { cls: "guerreiro" });

@@ -23,6 +23,7 @@ import {
   BUILD_BATCH_MAX,
 } from "./hero.ts";
 import type { Material } from "./items/generate.ts";
+import { BUILD_SLOTS } from "./skills/v2/build.ts";
 import type { RunMeter } from "./run/meter.ts";
 import type { RunFrame, RunOutcome } from "./run/simulate.ts";
 
@@ -112,6 +113,19 @@ export const RpgBuildSpendCmd = cmd(
   "rpg.build.spend",
   z
     .object({ targets: z.array(buildTarget).min(1).max(BUILD_BATCH_MAX) })
+    .strict(),
+);
+/** Troca de build salva (GDD §8): a vaga que passa a ser a ativa. Fora da corrida, sem custo. */
+export const RpgBuildSwapCmd = cmd(
+  "rpg.build.swap",
+  z
+    .object({
+      to: z
+        .number()
+        .int()
+        .min(0)
+        .max(BUILD_SLOTS - 1),
+    })
     .strict(),
 );
 /** Os 4 slots, em ordem de prioridade. */
@@ -464,6 +478,7 @@ export const RpgCommand = z.discriminatedUnion("t", [
   RpgAttrsCmd,
   RpgSkillSpendCmd,
   RpgBuildSpendCmd,
+  RpgBuildSwapCmd,
   RpgSkillSlotsCmd,
   RpgRankCmd,
   RpgSkillAiCmd,

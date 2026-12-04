@@ -7,6 +7,7 @@ import {
   freshHeroSkills,
   generateItem,
   raiseAttributes,
+  swapBuildV2,
 } from "@muchat/space-core/game/ot/balance";
 
 import {
@@ -18,6 +19,7 @@ import {
   buildBudget,
   buildCost,
   buildRows,
+  buildSlots,
   buildTracks,
   derivedOf,
   evolveCheck,
@@ -285,6 +287,28 @@ test("build nova: um rank marcado sobe o número e a mana; o nó de vida entra n
   assert.ok(hp.ok);
   if (hp.ok)
     assert.ok(derivedOf({ ...h, skills: hp.skills }).hp > derivedOf(h).hp);
+});
+
+test("builds salvas: a tela mostra a vaga em uso, a guardada com os pontos dela e a vazia", () => {
+  const h = newBuildHero(at("guerreiro", 60, 30))!;
+  // Herói de antes da troca existir: a build dele é a vaga 1, a outra está vazia.
+  assert.deepEqual(buildSlots(h), [
+    { slot: 0, active: true, empty: false, spent: 0 },
+    { slot: 1, active: false, empty: true, spent: 0 },
+  ]);
+  const spent = stagePlan(h, h.skills, recommendedPlans(h).fit!).skills;
+  const cost = buildBudget(h, spent).spent;
+  assert.ok(cost > 0);
+  const r = swapBuildV2(h.cls, spent, 1);
+  assert.ok(r.ok);
+  const two = newBuildHero({ ...h, skills: r.skills })!;
+  const rows = buildSlots(two);
+  assert.deepEqual(rows, [
+    { slot: 0, active: false, empty: false, spent: cost },
+    { slot: 1, active: true, empty: false, spent: 0 },
+  ]);
+  // Na vaga nova todos os pontos do job estão livres de novo.
+  assert.equal(buildBudget(two).free, 29);
 });
 
 test("build nova: a build recomendada marca o que cabe nos pontos livres, sem passar", () => {

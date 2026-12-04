@@ -71,6 +71,7 @@ import {
   isV2,
   resetSkillsV2,
   setSlotsV2,
+  swapBuildV2,
   spendV2,
 } from "./skills/v2/build.ts";
 import { hasKitV2 } from "./skills/v2/index.ts";
@@ -509,6 +510,16 @@ export function setSkillSlots(h: HeroV5, slots: string[]) {
   const r = isV2(h.skills)
     ? setSlotsV2(h.cls, h.skills, slots)
     : setSlots(h.cls, h.skills, slots);
+  return r.ok ? done({ ...h, skills: r.skills }) : fail(r.error);
+}
+
+/**
+ * Troca de build salva (GDD §8): a ativa fica guardada na vaga dela e a da outra vaga vira a ativa.
+ * Sem custo, fora da corrida (quem confere a corrida é o servidor). Só na classe que já tem a build nova.
+ */
+export function swapBuild(h: HeroV5, to: number) {
+  if (!isV2(h.skills)) return fail("build-antiga" as const);
+  const r = swapBuildV2(h.cls, h.skills, to);
   return r.ok ? done({ ...h, skills: r.skills }) : fail(r.error);
 }
 

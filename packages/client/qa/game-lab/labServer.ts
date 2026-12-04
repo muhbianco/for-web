@@ -59,6 +59,7 @@ import {
   spendSkillPoint,
   startDojo,
   stopDojo,
+  swapBuild,
   switchClass,
   unequipItem,
   usesAmmo,
@@ -286,6 +287,7 @@ export class LabServer implements TvLink {
       "rpg.attrs",
       "rpg.skill.spend",
       "rpg.build.spend",
+      "rpg.build.swap",
       "rpg.skill.slots",
       "rpg.skill.ai",
       "rpg.master",
@@ -331,6 +333,8 @@ export class LabServer implements TvLink {
         );
       case "rpg.build.spend":
         return this.apply(re, spendBuildPoints(h, d.targets as never));
+      case "rpg.build.swap":
+        return this.apply(re, swapBuild(h, Number(d.to)));
       case "rpg.skill.slots":
         return this.apply(re, setSkillSlots(h, d.slots as string[]));
       case "rpg.skill.ai":

@@ -27,7 +27,7 @@ import { MATERIALS } from "./items/generate.ts";
 import { LEGENDARIES } from "./items/legendary.ts";
 import { PERKS } from "./items/perks.ts";
 import { skillPoints, skillPointsSpent } from "./skills/tree.ts";
-import { isV2, pointsSpentV2 } from "./skills/v2/build.ts";
+import { BUILD_SLOTS, isV2, pointsSpentV2 } from "./skills/v2/build.ts";
 
 /**
  * Validação do herói v5 lido do banco (Fase 8). Um documento que não passa NÃO é consertado em
@@ -119,9 +119,7 @@ const skillsV1 = z.object({
   resets: z.number().int().min(0),
 });
 /** A build nova (Fase 3 do rework): rank, bifurcações e trilhas. As regras confere `fitHeroSkills`. */
-const skillsV2 = z.object({
-  v: z.literal(2),
-  tier,
+const buildV2 = {
   ranks: z.record(z.string(), z.number().int().min(1).max(10)),
   forks: z.record(
     z.string(),
@@ -138,7 +136,20 @@ const skillsV2 = z.object({
   ),
   slots: z.array(z.string()).max(4),
   ai: skillAi,
+};
+const skillsV2 = z.object({
+  v: z.literal(2),
+  tier,
+  ...buildV2,
   resets: z.number().int().min(0),
+  // As duas builds salvas (GDD §8): a vaga da ativa e as guardadas, pelo número da vaga.
+  active: z
+    .number()
+    .int()
+    .min(0)
+    .max(BUILD_SLOTS - 1)
+    .optional(),
+  saved: z.array(z.object(buildV2).nullable()).max(BUILD_SLOTS).optional(),
 });
 
 /** O que é de cada classe (28/11/2026): o da classe em uso fica no herói; o das outras, em `roster`. */
@@ -275,6 +286,10 @@ function classProblem(h: HeroV5, B: Balance): string | null {
     ? pointsSpentV2(h.skills, B)
     : skillPointsSpent(h.skills);
   if (spent > skillPoints(h.job, B)) return "skills acima dos pontos do job";
+  if (isV2(h.skills))
+    for (const b of h.skills.saved ?? [])
+      if (b && pointsSpentV2(b, B) > skillPoints(h.job, B))
+        return "build guardada acima dos pontos do job";
   for (const [slot, it] of Object.entries(h.equipment)) {
     if (!it || it.slot !== slot) return `slot ${slot}`;
     const others = { ...h.equipment } as Record<string, unknown>;

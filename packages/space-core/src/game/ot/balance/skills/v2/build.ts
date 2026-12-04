@@ -49,12 +49,22 @@ export interface BuildV2 {
   ai: Record<string, Condition[]>;
 }
 
+/** Quantas builds a classe guarda (GDD §8): a ativa e a outra. Uma terceira vaga ainda não existe. */
+export const BUILD_SLOTS = 2;
+
 export interface HeroSkillsV2 extends BuildV2 {
   /** O que distingue da build antiga (`HeroSkills`), que não tem o campo. */
   v: 2;
   tier: Tier;
-  /** Quantas redistribuições já fez (a 1ª é grátis). */
+  /** Quantas redistribuições já fez (a 1ª é grátis). Vale para a classe, não por build. */
   resets: number;
+  /** A vaga da build ativa, de 0 a `BUILD_SLOTS` − 1 (sem o campo, a 0). */
+  active?: number;
+  /**
+   * As builds guardadas, pelo número da vaga. A vaga da ativa e a que nunca foi usada ficam `null`
+   * (a ativa mora nos campos de cima). Sem o campo, nenhuma guardada.
+   */
+  saved?: (BuildV2 | null)[];
 }
 
 /** As duas builds convivem até a última classe virar: quem lê pergunta qual é. */
@@ -90,6 +100,8 @@ export type TreeErrorV2 =
   | "slot-invalido"
   | "slot-repetido"
   | "slots-demais";
+
+export type SwapErrorV2 = "classe-sem-kit" | "vaga-invalida" | "vaga-ativa";
 
 export type EvolveErrorV2 =
   | "classe-sem-kit"
@@ -179,17 +191,65 @@ export function freshHeroSkillsV2(cls: ClassId): HeroSkillsV2 {
     resets: 0,
   };
   const kit = KITS_V2[cls];
-  if (kit) learnNewSkills(kit, hs);
+  if (kit) learnNewSkills(kit, hs.tier, hs);
   return hs;
 }
 
 /** Aprende de graça (rank 1) o que o tier liberou e põe nos slots livres, na ordem da ficha. */
-function learnNewSkills(kit: ClassKit, hs: HeroSkillsV2): void {
-  for (const s of learnableSkillsV2(kit, hs.tier)) {
-    if (hs.ranks[s.id]) continue;
-    hs.ranks[s.id] = 1;
-    if (hs.slots.length < MAX_SLOTS) hs.slots.push(s.id);
+function learnNewSkills(kit: ClassKit, tier: Tier, b: BuildV2): void {
+  for (const s of learnableSkillsV2(kit, tier)) {
+    if (b.ranks[s.id]) continue;
+    b.ranks[s.id] = 1;
+    if (b.slots.length < MAX_SLOTS) b.slots.push(s.id);
   }
+}
+
+/** Só a build (o que troca de vaga), numa cópia que não divide nada com o original. */
+function buildOf(b: BuildV2): BuildV2 {
+  const tree: BuildV2["tree"] = {};
+  for (const [id, t] of Object.entries(b.tree))
+    tree[id] = { f: [...t.f], n: [...t.n], s: t.s, final: t.final };
+  const forks: BuildV2["forks"] = {};
+  for (const [id, p] of Object.entries(b.forks)) forks[id] = [...p];
+  const ai: BuildV2["ai"] = {};
+  for (const [id, c] of Object.entries(b.ai)) ai[id] = c.map((x) => ({ ...x }));
+  return { ranks: { ...b.ranks }, forks, tree, slots: [...b.slots], ai };
+}
+
+/** A vaga da build ativa (o documento sem o campo, ou com um número que não é vaga, está na 0). */
+export function activeBuildSlot(hs: HeroSkillsV2): number {
+  const a = hs.active ?? 0;
+  return Number.isInteger(a) && a >= 0 && a < BUILD_SLOTS ? a : 0;
+}
+
+/** A build guardada numa vaga; `null` na vaga da ativa e na que nunca foi usada. */
+export function savedBuildV2(hs: HeroSkillsV2, slot: number): BuildV2 | null {
+  if (slot === activeBuildSlot(hs)) return null;
+  return hs.saved?.[slot] ?? null;
+}
+
+/**
+ * Troca de build salva (GDD §8): a ativa vai para a vaga dela e a da vaga pedida vira a ativa. Não
+ * custa nada e não gasta a redistribuição. A vaga que nunca foi usada começa em branco: as skills do
+ * tier no rank 1, nada escolhido, os slots na ordem da ficha e a IA padrão.
+ */
+export function swapBuildV2(
+  cls: ClassId,
+  hs: HeroSkillsV2,
+  to: number,
+): Result<SwapErrorV2> {
+  const kit = KITS_V2[cls];
+  if (!kit) return { ok: false, error: "classe-sem-kit" };
+  if (!Number.isInteger(to) || to < 0 || to >= BUILD_SLOTS)
+    return { ok: false, error: "vaga-invalida" };
+  const from = activeBuildSlot(hs);
+  if (to === from) return { ok: false, error: "vaga-ativa" };
+  const saved: (BuildV2 | null)[] = [];
+  for (let i = 0; i < BUILD_SLOTS; i++) saved.push(savedBuildV2(hs, i));
+  saved[from] = buildOf(hs);
+  const next = saved[to] ?? cleared(kit, { slots: [], ai: {} }, hs.tier);
+  saved[to] = null;
+  return { ok: true, skills: { ...hs, ...buildOf(next), active: to, saved } };
 }
 
 /** A porta de um nó: quantos pontos a trilha precisa ter. */
@@ -352,27 +412,49 @@ export function evolveV2(
     ranks: { ...hs.ranks },
     slots: [...hs.slots],
   };
-  learnNewSkills(kit, out);
+  learnNewSkills(kit, next, out);
+  // A build guardada aprende as mesmas skills: o tier é da classe, não da build.
+  if (hs.saved)
+    out.saved = hs.saved.map((b) => {
+      if (!b) return null;
+      const copy = buildOf(b);
+      learnNewSkills(kit, next, copy);
+      return copy;
+    });
   return { ok: true, skills: out };
 }
 
 /** A build zerada no tier: todas as skills do tier no rank 1, nada escolhido, os slots que valem. */
 function cleared(
   kit: ClassKit,
-  hs: HeroSkillsV2,
+  b: Pick<BuildV2, "slots" | "ai">,
   tier: Tier,
-  resets: number,
-): HeroSkillsV2 {
+): BuildV2 {
   const allowed = learnableSkillsV2(kit, tier).map((s) => s.id);
   const ranks: Record<string, number> = {};
   for (const id of allowed) ranks[id] = 1;
-  const slots = hs.slots.filter((id) => allowed.includes(id));
+  const slots = b.slots.filter((id) => allowed.includes(id));
   for (const id of allowed)
     if (slots.length < MAX_SLOTS && !slots.includes(id)) slots.push(id);
   const ai: BuildV2["ai"] = {};
-  for (const [id, c] of Object.entries(hs.ai))
+  for (const [id, c] of Object.entries(b.ai))
     if (allowed.includes(id)) ai[id] = c;
-  return { v: 2, tier, ranks, forks: {}, tree: {}, slots, ai, resets };
+  return { ranks, forks: {}, tree: {}, slots, ai };
+}
+
+/** A build cabe nas regras do tier e do job: só skills do tier, todas elas, e o gasto dentro dos pontos. */
+function buildFits(
+  kit: ClassKit,
+  job: number,
+  tier: Tier,
+  b: BuildV2,
+  B: Balance,
+): boolean {
+  const allowed = learnableSkillsV2(kit, tier).map((s) => s.id);
+  if (Object.keys(b.ranks).some((id) => !allowed.includes(id))) return false;
+  if (allowed.some((id) => !b.ranks[id])) return false;
+  if (pointsSpentV2(b, B) > skillPoints(job, B)) return false;
+  return !(finalTrack(b) !== null && job < B.cfg.build.finalJob);
 }
 
 /**
@@ -389,17 +471,34 @@ export function fitSkillsToJobV2(
   const kit = KITS_V2[cls];
   if (!kit) return { skills: hs, changed: false };
   const tier = Math.min(hs.tier, B.tierFor(job)) as Tier;
-  const allowed = learnableSkillsV2(kit, tier).map((s) => s.id);
-  const above = Object.keys(hs.ranks).some((id) => !allowed.includes(id));
-  const missing = allowed.some((id) => !hs.ranks[id]);
-  const over = pointsSpentV2(hs, B) > skillPoints(job, B);
-  const earlyFinal = finalTrack(hs) !== null && job < B.cfg.build.finalJob;
-  if (tier === hs.tier && !above && !missing && !over && !earlyFinal)
-    return { skills: hs, changed: false };
-  return { skills: cleared(kit, hs, tier, hs.resets), changed: true };
+  let out = hs;
+  if (tier !== hs.tier || !buildFits(kit, job, tier, hs, B))
+    out = { ...out, ...cleared(kit, hs, tier), tier };
+  // As builds guardadas seguem a mesma regra, cada uma por si: a que saiu das regras volta em branco
+  // (com os slots e a IA dela); as outras não mudam. As vagas ficam no formato certo.
+  if (hs.saved !== undefined || hs.active !== undefined) {
+    const active = activeBuildSlot(hs);
+    let touched = hs.active !== active || hs.saved?.length !== BUILD_SLOTS;
+    const saved: (BuildV2 | null)[] = [];
+    for (let i = 0; i < BUILD_SLOTS; i++) {
+      const b = i === active ? null : (hs.saved?.[i] ?? null);
+      if ((hs.saved?.[i] ?? null) !== b) touched = true;
+      if (b && !buildFits(kit, job, tier, b, B)) {
+        saved.push(cleared(kit, b, tier));
+        touched = true;
+      } else saved.push(b);
+    }
+    if (touched) out = { ...out, active, saved };
+  }
+  return out === hs
+    ? { skills: hs, changed: false }
+    : { skills: out, changed: true };
 }
 
-/** Redistribuir no Mestre: a 1ª é grátis; depois, o ouro fixo (D25). Os slots e a IA ficam. */
+/**
+ * Redistribuir no Mestre: a 1ª é grátis; depois, o ouro fixo (D25). Os slots e a IA ficam. Só a
+ * build ativa volta em branco: a guardada fica como está.
+ */
 export function resetSkillsV2(
   cls: ClassId,
   hs: HeroSkillsV2,
@@ -408,7 +507,10 @@ export function resetSkillsV2(
   const kit = KITS_V2[cls];
   const cost = B.respecCost(hs.resets);
   if (!kit) return { skills: { ...hs, resets: hs.resets + 1 }, cost };
-  return { skills: cleared(kit, hs, hs.tier, hs.resets + 1), cost };
+  return {
+    skills: { ...hs, ...cleared(kit, hs, hs.tier), resets: hs.resets + 1 },
+    cost,
+  };
 }
 
 /** A trilha pelo id, para a tela e para os testes. */
