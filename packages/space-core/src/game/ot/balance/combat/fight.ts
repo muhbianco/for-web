@@ -391,6 +391,8 @@ interface Hero {
   absorbed: number;
   dodges: number;
   blocks: number;
+  /** O impacto que ele pôs na Postura dos inimigos (o que encheu a barra). */
+  impact: number;
 }
 
 interface Enemy {
@@ -630,6 +632,7 @@ export function fight(
       absorbed: 0,
       dodges: 0,
       blocks: 0,
+      impact: 0,
     };
   }
   /**
@@ -1933,6 +1936,7 @@ export function fight(
       tag,
     );
     const died = e.alive && e.hp - amount <= 0;
+    const landedOn = Math.min(amount, Math.max(0, e.hp));
     // Flagelo: parte do dano das skills (o golpe básico fica de fora) vira cura no grupo.
     const scourge =
       tl?.scourge && source !== "auto"
@@ -1944,6 +1948,11 @@ export function fight(
     total += amount;
     h.damage += amount;
     gainThreat(h, e, amount * h.ch.threat);
+    // Postura (Fase 4): todo dano enche a barra — dano igual a `hpPerBar` da vida máxima vale uma
+    // barra do tamanho inicial. O impacto das skills soma por cima.
+    const ps = e.input.posture;
+    if (ps?.hpPerBar && e.alive && landedOn > 0)
+      addImpact(h, e, (ps.max * landedOn) / (ps.hpPerBar * e.input.hp));
     if (scourge > 0) {
       const alive = aliveHeroes();
       const was = source;
@@ -2045,7 +2054,10 @@ export function fight(
   const addImpact = (h: Hero, e: Enemy, v: number) => {
     const p = e.input.posture;
     if (!p || !e.alive || v <= 0 || e.vulnerableUntil > t) return;
-    e.posture += v * (1 + (h.input.talents?.impact ?? 0));
+    const put =
+      v * (1 + (h.input.talents?.impact ?? 0)) * (h.input.impactMult ?? 1);
+    e.posture += put;
+    h.impact += put;
     if (e.posture + 1e-9 < e.postureMax) return;
     // O que passou da barra fica para a próxima (até metade dela): todo ponto de impacto conta, e
     // um bônus pequeno de impacto não some no degrau.
@@ -2053,6 +2065,7 @@ export function fight(
     e.postureMax *= 1 + (p.growth ?? cfg.posture.growth);
     e.posture = Math.min(over, e.postureMax / 2);
     breaks++;
+    announce(e, "quebra");
     // Fúria da Floresta: a janela dura mais.
     let longer = 0;
     for (const q of growers)
@@ -3265,6 +3278,33 @@ export function fight(
       }
       case "colher":
         return { ok: reapCount(h, s) >= c.min };
+      case "chefeVulneravel": {
+        const e = focus(h);
+        return {
+          ok:
+            (e !== null && e.vulnerableUntil > t) ||
+            !enemies.some((x) => x.alive && x.input.posture !== undefined),
+        };
+      }
+      case "aliadoAlvoAnunciado": {
+        let ally: Hero | null = null;
+        let worst = 0;
+        for (const q of heroes) {
+          if (q === h || !q.alive) continue;
+          const hit = announced(q);
+          if (hit > worst) {
+            worst = hit;
+            ally = q;
+          }
+        }
+        return ally ? { ok: true, ally } : { ok: false };
+      }
+      case "invocados": {
+        let n = 0;
+        for (let k = roomEnemies; k < enemies.length; k++)
+          if (enemies[k]!.alive) n++;
+        return { ok: n >= (c.min ?? 1) };
+      }
     }
   };
 
@@ -4526,7 +4566,8 @@ export function fight(
       addImpact(
         h,
         e,
-        (posture * e.postureMax) / (1 + (h.input.talents?.impact ?? 0)),
+        (posture * e.postureMax) /
+          ((1 + (h.input.talents?.impact ?? 0)) * (h.input.impactMult ?? 1)),
       );
     h.castBonus = keep.bonus;
     h.surge = keep.surge;
@@ -5611,6 +5652,7 @@ export function fight(
       absorbed: h.absorbed,
       dodges: h.dodges,
       blocks: h.blocks,
+      ...(tracksPosture ? { impact: h.impact } : {}),
       ...(h.input.resource
         ? {
             resource: {

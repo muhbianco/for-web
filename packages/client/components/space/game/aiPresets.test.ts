@@ -139,6 +139,34 @@ test("regras prontas: a skill de área tem sala cheia; a que gasta o recurso, re
   assert.ok(!ids("paladino", "julgamento").includes("recurso-cheio"));
 });
 
+test("regras prontas da Fase 4: guardar para a quebra, aliado na mira e lacaios do chefe", () => {
+  // O golpe grande (no rank que o deixa grande) e o bônus de dano podem esperar a janela.
+  const big = aiPresets(
+    previewSkillV2(KITS_V2.mago!.skills.find((s) => s.id === "meteoro")!, {
+      rank: 10,
+    }),
+  );
+  assert.deepEqual(big.find((p) => p.id === "na-quebra")?.conditions, [
+    { kind: "chefeVulneravel" },
+  ]);
+  assert.ok(ids("guerreiro", "estandarte-de-guerra").includes("na-quebra"));
+  // O golpe comum não ganha a regra.
+  assert.ok(!ids("mago", "seta-arcana").includes("na-quebra"));
+  // Quem protege os outros abre com o aliado na mira do golpe anunciado.
+  const guard = aiPresets(def("padre", "bencao"));
+  assert.equal(guard[1]!.id, "aliado-na-mira");
+  assert.deepEqual(guard[1]!.conditions, [{ kind: "aliadoAlvoAnunciado" }]);
+  // A defesa de quem usa não: nela o alvo é o próprio herói.
+  assert.ok(!ids("guerreiro", "muralha-de-ferro").includes("aliado-na-mira"));
+  // A skill de área pode esperar os lacaios; a de um alvo só, não.
+  const area = aiPresets(def("mago", "nevasca"));
+  assert.deepEqual(area.find((p) => p.id === "lacaios")?.conditions, [
+    { kind: "invocados" },
+  ]);
+  assert.ok(!ids("mago", "lanca-de-gelo").includes("lacaios"));
+  assert.equal(activeAiPreset(big, [{ kind: "chefeVulneravel" }]), "na-quebra");
+});
+
 test("regras prontas: qual está valendo", () => {
   const list = aiPresets(def("guerreiro", "golpe-provocador"));
   assert.equal(activeAiPreset(list, undefined), "padrao");

@@ -16,6 +16,7 @@ import {
   type RpgHeroState,
   type RpgLobbyView,
   type RpgRunMemberEnd,
+  balance as B,
   CLASSES,
   FOE_BASE,
   buyBackPrice,
@@ -181,8 +182,19 @@ export default function RunPanel(props: {
       level: e?.level ?? 0,
       statuses: f.u?.x[tg.i],
       aim: aimOf(tg.i),
+      posture: postureOf(tg.i),
     };
   };
+  /**
+   * A Postura do inimigo `i` (Fase 4): quanto da barra já encheu e, com ela quebrada, quantos
+   * segundos de Vulnerável faltam. Sem barra e sem janela, null.
+   */
+  function postureOf(i: number): { pct: number; broken: number } | null {
+    const f = frame();
+    const broken = f?.u?.x[i]?.find((s) => s.s === "vulneravel")?.t ?? 0;
+    const pct = f?.pp?.[i] ?? -1;
+    return pct < 0 && broken <= 0 ? null : { pct: Math.max(0, pct), broken };
+  }
   /** Quem o monstro mira agora (o nome do herói), pela ameaça do quadro (26/11/2026). */
   function aimOf(i: number): string | null {
     const g = frame()?.g?.[i];
@@ -368,6 +380,7 @@ export default function RunPanel(props: {
           max: b.max,
           aim: aimOf(bossIndex()),
           statuses: frame()?.u?.x[bossIndex()],
+          posture: postureOf(bossIndex()),
           boss: true,
         };
       const tg = end() ? null : targetView();
@@ -388,7 +401,8 @@ export default function RunPanel(props: {
               </Show>
               <Show when={v().boss}>{bossBuffs()}</Show>
               <StatusIcons
-                list={v().statuses}
+                // O Vulnerável já está escrito ao lado da barra de Postura.
+                list={v().statuses?.filter((s) => s.s !== "vulneravel")}
                 members={run().members}
                 own={null}
                 label={t`Efeitos em ${v().name}`}
@@ -407,6 +421,50 @@ export default function RunPanel(props: {
             >
               <span style={{ width: `${pctOf(v().hp, v().max)}%` }} />
             </Meter>
+            <Show when={v().posture}>
+              {(p) => (
+                <div>
+                  <Meter
+                    data-posture=""
+                    data-broken={p().broken > 0 ? "" : undefined}
+                    role="meter"
+                    aria-label={t`Postura de ${v().name}`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={p().broken > 0 ? 100 : p().pct}
+                    aria-valuetext={
+                      p().broken > 0
+                        ? t`Quebrada: Vulnerável por ${p().broken} s`
+                        : t`${p().pct}% até quebrar`
+                    }
+                    title={t`Postura: todo dano enche a barra e o impacto das skills enche mais. Cheia, o chefe fica Vulnerável.`}
+                  >
+                    {/* Quebrada, a barra esvazia com a janela (o que falta dos segundos de Vulnerável). */}
+                    <span
+                      style={{
+                        width: `${
+                          p().broken > 0
+                            ? Math.min(
+                                100,
+                                (100 * p().broken) /
+                                  B.cfg.posture.vulnerableSeconds,
+                              )
+                            : p().pct
+                        }%`,
+                      }}
+                    />
+                  </Meter>
+                  <small
+                    data-broken={p().broken > 0 ? "" : undefined}
+                    title={p().broken > 0 ? mechanicHint("quebra") : undefined}
+                  >
+                    {p().broken > 0
+                      ? t`◆ Vulnerável ${p().broken} s`
+                      : t`Postura`}
+                  </small>
+                </div>
+              )}
+            </Show>
           </FoeStrip>
         )}
       </Show>
@@ -651,9 +709,19 @@ export default function RunPanel(props: {
                   {(m) => (
                     <For each={[m().at]}>
                       {() => (
-                        <Banner data-warn="">
-                          <small>{t`O chefe prepara`}</small>
-                          <strong>⚠ {mechanicName(m().s)}</strong>
+                        <Banner
+                          data-warn={m().s === "quebra" ? undefined : ""}
+                          data-good={m().s === "quebra" ? "" : undefined}
+                        >
+                          <small>
+                            {m().s === "quebra"
+                              ? t`O grupo conseguiu`
+                              : t`O chefe prepara`}
+                          </small>
+                          <strong>
+                            {m().s === "quebra" ? "◆" : "⚠"}{" "}
+                            {mechanicName(m().s)}
+                          </strong>
                           <em>
                             {mechanicHint(m().s)}
                             {m().b !== undefined && m().b! < FOE_BASE
@@ -1365,6 +1433,11 @@ const Meter = styled("div", {
     "&[data-low] > span": { background: "#ff5a3c" },
     "&[data-mana] > span": { background: "#3d6bff" },
     "&[data-foe] > span": { background: "#c4161f" },
+    "&[data-posture] > span": { background: "#d9a53a" },
+    "&[data-broken] > span": {
+      background: "#fff3c4",
+      boxShadow: "0 0 6px rgba(255, 233, 150, 0.9)",
+    },
     "&[data-boss]": {
       height: "9px",
       boxShadow: "0 0 0 1px rgba(255, 138, 122, 0.6)",
@@ -1484,6 +1557,20 @@ const FoeStrip = styled("div", {
     },
     "& small": { opacity: 0.8, flexShrink: 0 },
     "& [role=meter]": { height: "5px" },
+    "& [role=meter][data-posture]": { height: "3px", flex: "1 1 auto" },
+    "& [role=meter][data-posture] + small": {
+      fontSize: "0.62rem",
+      letterSpacing: "0.04em",
+      color: "#e2b84a",
+    },
+    "& [role=meter][data-posture] + small[data-broken]": {
+      opacity: 1,
+      fontWeight: 800,
+      color: "#fff3c4",
+      "@media (prefers-reduced-motion: no-preference)": {
+        animation: "gamePulse 0.9s ease-in-out infinite",
+      },
+    },
   },
 });
 /** No pé da cena, por cima do chão (os heróis e os monstros ficam do meio para cima). */
@@ -1696,6 +1783,8 @@ const Banner = styled("div", {
     "&[data-boss] strong": { color: "#ffd2c8" },
     "&[data-warn] small": { color: "#ffa64d" },
     "&[data-warn] strong": { color: "#ffd49a" },
+    "&[data-good] small": { color: "#e8c35a" },
+    "&[data-good] strong": { color: "#fff3c4" },
     "&[data-dead] strong": { color: "#ff8a7a" },
   },
 });

@@ -283,6 +283,7 @@ export function heroFighter(
           },
         }
       : {}),
+    ...(fam.impactMult ? { impactMult: fam.impactMult } : {}),
     ...identity,
     ...(effectRes > 0 ? { effectRes } : {}),
     potions: opts.potions ?? {

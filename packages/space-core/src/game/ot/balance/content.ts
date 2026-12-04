@@ -389,6 +389,8 @@ export const FamilySchema = z.object({
    */
   stunChance: z.number().optional(),
   stunMs: z.number().positive().optional(),
+  /** Fase 4 do rework: o impacto do herói na Postura do chefe × isto (o martelo dobra). */
+  impactMult: z.number().positive().optional(),
   healBonus: z.number().optional(),
   critMultBonus: z.number().optional(),
   critRatingMult: z.number().optional(),
@@ -489,6 +491,7 @@ export const FAMILIES: Record<FamilyId, FamilyDef> = {
     kind: "melee",
     stunChance: 0.05,
     stunMs: 1000,
+    impactMult: 2,
   },
   maca: {
     id: "maca",

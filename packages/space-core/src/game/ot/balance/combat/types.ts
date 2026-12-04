@@ -501,7 +501,16 @@ export type Condition =
    * contínuas dele em quem aproveita a cura, com pelo menos metade do tempo pela frente (ela não
    * gasta a recarga num efeito que já está acabando).
    */
-  | { kind: "colher"; min: number };
+  | { kind: "colher"; min: number }
+  /**
+   * Fase 4 do rework, a regra "guardar para a quebra": o alvo do herói está Vulnerável (a Postura
+   * dele quebrou). Sem inimigo vivo com barra de Postura não há o que esperar, e vale sempre.
+   */
+  | { kind: "chefeVulneravel" }
+  /** Um aliado (não o próprio herói) é o alvo de um golpe anunciado; a skill vai nele. */
+  | { kind: "aliadoAlvoAnunciado" }
+  /** Há `min` ou mais invocados vivos (sem o campo, 1). */
+  | { kind: "invocados"; min?: number };
 
 /**
  * Efeitos de adereço que agem durante a luta (os que só mudam números entram já somados no efeito).
@@ -1254,6 +1263,11 @@ export interface FighterInput {
    * `chance` de atordoar o alvo por `durationMs`. Lacaio e elite; chefe nunca é atordoado.
    */
   weaponStun?: { chance: number; durationMs: number };
+  /**
+   * Especial do martelo na Postura (Fase 4 do rework): o impacto de tudo o que este herói faz vale
+   * × isto na barra do chefe. Sem o campo, 1.
+   */
+  impactMult?: number;
   /** O recurso de classe (Fase 3 do rework); sem o campo, o herói não tem e nada muda. */
   resource?: ResourceInput;
   /** Os nós de trilha que a luta lê (Fase 3 do rework); sem o campo, nenhum. */
@@ -1333,7 +1347,12 @@ export interface EnemyInput {
    * Postura: o impacto das skills enche a barra e, cheia, o inimigo fica Vulnerável e a barra volta
    * `growth` maior (padrão: o da configuração). Sem o campo, o inimigo não tem Postura.
    */
-  posture?: { max: number; growth?: number };
+  /**
+   * `hpPerBar` (Fase 4 do rework): todo dano dos heróis também enche a barra — dano igual a esta
+   * fração da vida máxima do inimigo vale uma barra do tamanho inicial (`max`). Sem o campo, só o
+   * impacto das skills enche.
+   */
+  posture?: { max: number; growth?: number; hpPerBar?: number };
   /** Auto-ataque mágico (lacaios mágicos a partir da região 2). */
   magicAuto?: boolean;
   /** Golpe Pesado: múltiplo do golpe, certeiro, no alvo. */
@@ -1466,6 +1485,11 @@ export interface FighterResult {
   absorbed: number;
   dodges: number;
   blocks: number;
+  /**
+   * O impacto que este herói pôs na Postura dos inimigos (só quando algum tem a barra): o que encheu
+   * de verdade, já com os nós de impacto e o martelo; o que caiu no inimigo Vulnerável não conta.
+   */
+  impact?: number;
   /** O recurso de classe nesta luta: quanto entrou, quanto as skills gastaram e com quanto acabou. */
   resource?: { gained: number; spent: number; end: number };
   /** Ameaça no fim, em cada inimigo (na ordem de `enemiesLeft`, invocados no fim). */
@@ -1499,7 +1523,9 @@ export type MechanicEvent =
   | "invocacao"
   | "dreno"
   | "investida"
-  | "fase";
+  | "fase"
+  /** Fase 4 do rework: a Postura do chefe quebrou (ele fica Vulnerável). */
+  | "quebra";
 
 /**
  * Um evento da luta para a tela da corrida (Fase 8). Dano e cura vêm somados por segundo, por autor,

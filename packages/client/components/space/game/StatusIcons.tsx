@@ -173,13 +173,15 @@ export function statusViews(
           ? mechanicName("dreno")
           : st.k === "atordoado"
             ? t`Atordoado`
-            : st.k === "provocado"
-              ? t`Provocado`
-              : st.k === "estado"
-                ? (weaponSourceName(st.s) ?? st.s)
-                : (skill?.name ??
-                  weaponSourceName(st.s) ??
-                  (st.k === "escudo" ? t`Escudo` : st.s));
+            : st.s === "vulneravel"
+              ? t`Vulnerável`
+              : st.k === "provocado"
+                ? t`Provocado`
+                : st.k === "estado"
+                  ? (weaponSourceName(st.s) ?? st.s)
+                  : (skill?.name ??
+                    weaponSourceName(st.s) ??
+                    (st.k === "escudo" ? t`Escudo` : st.s));
     const icon =
       st.k === "estado"
         ? st.s === "marcado"

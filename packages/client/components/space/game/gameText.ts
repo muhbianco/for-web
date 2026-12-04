@@ -377,6 +377,8 @@ export function mechanicName(m: MechanicEvent): string {
       return t`Investida`;
     case "fase":
       return t`Fase nova`;
+    case "quebra":
+      return t`Postura quebrada`;
   }
 }
 
@@ -403,6 +405,11 @@ export function mechanicHint(m: MechanicEvent): string {
       return t`Golpe forte em alguém que não é o tanque.`;
     case "fase":
       return t`O chefe ficou mais forte e mais rápido.`;
+    case "quebra": {
+      const seconds = B.cfg.posture.vulnerableSeconds;
+      const more = Math.round(B.cfg.posture.vulnerableBonus * 100);
+      return t`O chefe fica Vulnerável por ${seconds} s: não age, sofre ${more}% a mais e perde o golpe que preparava.`;
+    }
   }
 }
 
@@ -422,6 +429,9 @@ export const CONDITION_KINDS: ConditionKind[] = [
   "aliadoAmaldicoado",
   "aliadoCaido",
   "chefePreparando",
+  "aliadoAlvoAnunciado",
+  "chefeVulneravel",
+  "invocados",
   "perdiAggro",
   "sendoAlvo",
 ];
@@ -469,6 +479,16 @@ export function conditionText(c: Condition, res?: string): string {
         : t`Com ${c.min} ou mais do recurso da classe`;
     case "alvoAbaixo":
       return t`Alvo abaixo de ${Math.round(c.pct * 100)}% da vida`;
+    case "chefeVulneravel":
+      return t`Chefe Vulnerável (Postura quebrada)`;
+    case "aliadoAlvoAnunciado":
+      return t`Aliado na mira do golpe anunciado`;
+    case "invocados": {
+      const min = c.min ?? 1;
+      return min <= 1
+        ? t`Com lacaios do chefe de pé`
+        : t`${min}+ lacaios do chefe de pé`;
+    }
   }
 }
 
@@ -486,6 +506,8 @@ export function defaultCondition(kind: ConditionKind): Condition {
       return { kind, pct: 0.4 };
     case "recurso":
       return { kind, min: 50 };
+    case "invocados":
+      return { kind, min: 1 };
     default:
       return { kind } as Condition;
   }
@@ -584,6 +606,21 @@ export function aiPresetText(
       return {
         name: t`Aliado sem mana`,
         hint: t`Só com um aliado abaixo de 50% da mana.`,
+      };
+    case "na-quebra":
+      return {
+        name: t`Guardar para a quebra`,
+        hint: t`No chefe, só com a Postura quebrada (ele Vulnerável). Onde não há barra de Postura, usa sempre.`,
+      };
+    case "aliado-na-mira":
+      return {
+        name: t`Aliado na mira`,
+        hint: t`Só quando o golpe que o chefe anuncia vai cair num aliado.`,
+      };
+    case "lacaios":
+      return {
+        name: t`Lacaios do chefe`,
+        hint: t`Guarda para quando o chefe chama lacaios.`,
       };
   }
 }

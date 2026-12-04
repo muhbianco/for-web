@@ -485,8 +485,17 @@ export function planSecond(p: PlanInput): Plan {
         break;
       }
       case "mecanica":
-        // O chefe anuncia (a tela escreve qual): um brilho escuro nele.
-        push({ k: "burst", at: Math.round(start + j * step), who: e.a, el: "morte" }, 200);
+        // O chefe anuncia (a tela escreve qual): um brilho escuro nele. A Postura quebrada é do
+        // grupo: o brilho sai claro.
+        push(
+          {
+            k: "burst",
+            at: Math.round(start + j * step),
+            who: e.a,
+            el: e.s === "quebra" ? "sagrado" : "morte",
+          },
+          200,
+        );
         break;
       case "cataclismo":
         // O buff do chefe que cresce (D24): uma chama nele a cada marca.

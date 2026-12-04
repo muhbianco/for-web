@@ -121,6 +121,12 @@ export function feedLine(
         ? { text: t`${who(ev.a)} bebeu mana (+${num(ev.v)})`, tone: "heal" }
         : { text: t`${who(ev.a)} bebeu vida (+${num(ev.v)})`, tone: "heal" };
     case "mecanica": {
+      // A quebra da Postura é do grupo, não do chefe: a linha sai como coisa boa.
+      if (ev.s === "quebra")
+        return {
+          text: t`◆ ${who(ev.a)}: ${mechanicName(ev.s)}`,
+          tone: "good",
+        };
       const target = ev.b === undefined ? "" : ` → ${who(ev.b)}`;
       return {
         text: t`⚠ ${who(ev.a)}: ${mechanicName(ev.s)}${target}`,

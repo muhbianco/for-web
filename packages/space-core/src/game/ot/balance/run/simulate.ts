@@ -62,8 +62,16 @@ import { rewardsFor } from "./rewards.ts";
  * Sem ele o Cataclismo do chefe vinha antes de esse herói matá-lo e a jornada solo empacava entre o 50
  * e o 90 em cinco das sete classes. O golpe sozinho desce onde preciso e o Cataclismo sozinho espera
  * por ele; o golpe e o Cataclismo dos grupos, as Masmorras, as Regiões e a tabela de monstros não mudam.
+ *
+ * 38 (04/12/2026, D96, Fase 4 do rework): todo chefe de Masmorra e de Região tem a barra de Postura.
+ * Todo dano dos heróis enche a barra (metade da vida do chefe em dano = uma barra do tamanho inicial)
+ * e o impacto das skills soma por cima; cheia, o chefe fica Vulnerável (não age, sofre mais, perde o
+ * golpe que preparava) e a barra volta 30% maior. O martelo dobra o que o herói põe na barra. A IA
+ * ganha três condições (chefe Vulnerável, aliado na mira do golpe anunciado, lacaios do chefe de pé)
+ * e a luta anuncia a quebra. O aperto das Masmorras e das Regiões foi regerado com a barra; as
+ * Caçadas e a tabela de monstros não mudam.
  */
-export const ENGINE_VERSION = 37;
+export const ENGINE_VERSION = 38;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

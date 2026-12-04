@@ -122,9 +122,21 @@ export const BALANCE = {
   /**
    * Postura do chefe (Fase 4 do rework; o núcleo entra na Fase 3). A barra cheia deixa o inimigo
    * Vulnerável por `vulnerableSeconds` (não age e sofre +`vulnerableBonus`) e volta `growth` maior.
-   * O tamanho da barra de cada chefe é do conteúdo das Masmorras (Fase 4): hoje nenhum tem.
+   *
+   * Fase 4 (D96): todo chefe de Masmorra e de Região tem a barra. `bossMax` é o tamanho dela em pontos
+   * de impacto, igual em todo nível e em todo tamanho de grupo (o impacto das skills é em pontos
+   * fixos). `hpPerBar`: todo dano dos heróis enche a barra — dano igual a esta fração da vida máxima
+   * do chefe vale uma barra do tamanho inicial; com 0,5 o grupo que só bate quebra uma vez, na metade
+   * da vida, e a segunda barra (30% maior) já não fecha só com dano. Quem leva impacto nas skills
+   * quebra antes e mais vezes.
    */
-  posture: { growth: 0.3, vulnerableSeconds: 6, vulnerableBonus: 0.25 },
+  posture: {
+    growth: 0.3,
+    vulnerableSeconds: 6,
+    vulnerableBonus: 0.25,
+    bossMax: { masmorra: 600, regional: 600 },
+    hpPerBar: 0.5,
+  },
 
   /** §5: regeneração. HP em combate só pela VIT (`vit`) e pelos buffs. */
   regen: {

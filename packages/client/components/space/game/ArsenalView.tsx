@@ -233,6 +233,7 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
   const supremeAvg = (B.cfg.supreme.power.min + B.cfg.supreme.power.max) / 2;
   // D71: o chefe (a tabela "Chefes: dano em área e por segundo").
   const mech = B.cfg.bossMechanics;
+  const posture = B.cfg.posture;
   const mon = B.cfg.monsters;
   const dots = mech.dots;
   const pulseShare = mon.pulsePct * mech.pulseMult;
@@ -641,6 +642,9 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
         </TableWrap>
         <Muted>
           {t`Invocação (chefes a partir do nível ${mech.summonFrom}): a cada ${mech.summon.everySeconds} s, ${mech.summon.count} lacaios (${mech.summon.countBySize[4] ?? mech.summon.count} em grupos de 4 ou 5) que nascem atrás de quem não é tanque. Os heróis de dano largam o chefe para matá-los; o tanque e o suporte ficam no chefe.`}
+        </Muted>
+        <Muted>
+          {t`Postura: todo chefe de Masmorra e de Região tem uma barra de Postura sob a vida. Todo dano enche a barra (metade da vida dele em dano vale uma barra cheia) e o impacto das skills de quebra e de controle enche mais; o martelo dobra o que o herói põe nela. Cheia, o chefe fica Vulnerável por ${posture.vulnerableSeconds} s: não age, sofre ${pct(posture.vulnerableBonus)} a mais e perde o golpe que preparava. A barra volta ${pct(posture.growth)} maior a cada quebra.`}
         </Muted>
       </Group>
 

@@ -199,8 +199,10 @@ test("aviso: as outras mecânicas com contador também avisam antes de disparar"
   const fired = new Set(
     all.flatMap((ev) => (ev.k === "mecanica" ? [ev.s] : [])),
   );
-  // A troca de fase não tem contador: acontece quando a vida do chefe cruza o limiar.
+  // A troca de fase não tem contador: acontece quando a vida do chefe cruza o limiar. A quebra da
+  // Postura também não: é o grupo que a faz (D96).
   fired.delete("fase");
+  fired.delete("quebra");
   assert.ok(fired.size >= 3, [...fired].join(", "));
   for (const s of fired) assert.ok(warned.has(s), `${s} disparou sem aviso`);
 });

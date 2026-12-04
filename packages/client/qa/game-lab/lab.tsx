@@ -956,6 +956,24 @@ const SCENARIOS: Scenario[] = [
     run: { dungeon: "masmorra-70", seek: "chefe" },
   },
   {
+    id: "corrida-postura",
+    label: "Corrida (chefe: a Postura quebra)",
+    screen: "run",
+    // Fase 4 do rework: grupo bem acima da Masmorra, para a barra encher e quebrar na tela.
+    build: () =>
+      world(stateOf(grow("mago", 75, 45)), {
+        lobbies: {
+          x: lobbyOf("masmorra-40", [
+            { id: "u-ana", name: "Ana", cls: "mago", level: 75 },
+            { id: "u-bia", name: "Bia", cls: "guerreiro", level: 75 },
+            { id: "u-caio", name: "Caio", cls: "padre", level: 75 },
+            { id: "u-duda", name: "Duda", cls: "cacador", level: 75 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-40", seek: "chefe" },
+  },
+  {
     id: "corrida-fim",
     label: "Corrida (fim)",
     screen: "run",

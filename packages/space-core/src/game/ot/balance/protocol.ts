@@ -169,6 +169,13 @@ export const conditionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("perdiAggro") }),
   z.object({ kind: z.literal("sendoAlvo") }),
   z.object({ kind: z.literal("recurso"), min: z.number().min(0).max(1000) }),
+  // Fase 4 do rework: o chefe Vulnerável, o aliado na mira do golpe anunciado e os invocados.
+  z.object({ kind: z.literal("chefeVulneravel") }),
+  z.object({ kind: z.literal("aliadoAlvoAnunciado") }),
+  z.object({
+    kind: z.literal("invocados"),
+    min: z.number().int().min(1).max(10).optional(),
+  }),
 ]);
 /** A IA de uma skill: até 3 condições (vale se qualquer uma valer), ou null para a padrão. */
 export const RpgSkillAiCmd = cmd(

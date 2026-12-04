@@ -34,7 +34,10 @@ export type AiPresetId =
   | "perdi-o-monstro"
   | "amaldicoado"
   | "aliado-caido"
-  | "sem-mana";
+  | "sem-mana"
+  | "na-quebra"
+  | "aliado-na-mira"
+  | "lacaios";
 
 export interface AiPreset {
   id: AiPresetId;
@@ -167,6 +170,10 @@ export function isBurst(cls: ClassId, def: SkillDef): boolean {
   );
 }
 
+/** O golpe grande (o mesmo corte da explosão, sem olhar a classe): vale guardar para a janela. */
+const isBig = (def: SkillDef): boolean =>
+  skillTotalMultiplier(def) >= B.cfg.threat.burstMultiplierFrom;
+
 const P = (id: AiPresetId, ...conditions: Condition[]): AiPreset => ({
   id,
   conditions,
@@ -206,6 +213,8 @@ export function aiPresets(def: SkillDef, resourceMax?: number): AiPreset[] {
   if (k.mana) add(P("sem-mana", { kind: "aliadoComMpAbaixo", pct: 0.5 }));
   if (k.taunt) add(P("perdi-o-monstro", { kind: "perdiAggro" }));
   if (k.allyGuard) {
+    // Quem protege os outros sabe em quem o golpe anunciado vai cair (Fase 4).
+    add(P("aliado-na-mira", { kind: "aliadoAlvoAnunciado" }));
     add(P("golpe-anunciado", { kind: "chefePreparando" }));
     add(P("alguem-em-perigo", { kind: "aliadoAbaixo", pct: 0.4 }));
   }
@@ -214,18 +223,26 @@ export function aiPresets(def: SkillDef, resourceMax?: number): AiPreset[] {
     add(P("golpe-anunciado", { kind: "chefePreparando" }));
     add(P("sou-o-alvo", { kind: "sendoAlvo" }));
   }
-  if (k.damage || k.control) {
-    if (k.area) add(P("sala-cheia", { kind: "inimigos", min: 3 }));
-    add(P("chefe", { kind: "soEmChefe" }));
-  } else if (k.boost) add(P("chefe", { kind: "soEmChefe" }));
   const spends =
     (def.resourceCost ?? 0) > 0 ||
     !!def.resourceDump ||
     !!def.resourceSpend ||
     !!def.resourceEmpower;
-  // Só no golpe: a cura que espera o recurso cheio deixaria de olhar quem precisa dela.
-  if (k.damage && spends && resourceMax)
-    add(P("recurso-cheio", { kind: "recurso", min: resourceMax }));
+  if (k.damage || k.control) {
+    if (k.area) add(P("sala-cheia", { kind: "inimigos", min: 3 }));
+    // O golpe grande pode esperar a janela da Postura quebrada (Fase 4).
+    if (k.damage && isBig(def))
+      add(P("na-quebra", { kind: "chefeVulneravel" }));
+    // Só no golpe: a cura que espera o recurso cheio deixaria de olhar quem precisa dela.
+    if (k.damage && spends && resourceMax)
+      add(P("recurso-cheio", { kind: "recurso", min: resourceMax }));
+    if (k.area) add(P("lacaios", { kind: "invocados" }));
+    add(P("chefe", { kind: "soEmChefe" }));
+  } else if (k.boost) {
+    // O bônus de dano rende mais dentro da janela.
+    add(P("na-quebra", { kind: "chefeVulneravel" }));
+    add(P("chefe", { kind: "soEmChefe" }));
+  }
   return [
     { id: "padrao", conditions: null },
     ...out,

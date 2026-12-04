@@ -309,6 +309,11 @@ export function createMonsters(
         ...(physical ? { magic: false } : {}),
       },
       ...(variant ? { variant } : {}),
+      // Fase 4 (D96): a barra de Postura, do mesmo tamanho em todo nível e em todo grupo.
+      posture: {
+        max: cfg.posture.bossMax.masmorra,
+        hpPerBar: cfg.posture.hpPerBar,
+      },
       cataclysm: {
         atSeconds: o.edge?.cataclysmAt ?? mon.cataclysmAtSeconds,
         pct: mon.cataclysmPct,
@@ -328,6 +333,7 @@ export function createMonsters(
       buster: { ...c.buster!, mult: mon.regionalBusterMult },
       pulse: { ...c.pulse!, raw: c.pulse!.raw * mon.regionalPulseMult },
       archetype: "regional",
+      posture: { ...c.posture!, max: cfg.posture.bossMax.regional },
       phase: { ...mech.phase },
       finalPhase: { ...mech.regionalFinal },
     };
