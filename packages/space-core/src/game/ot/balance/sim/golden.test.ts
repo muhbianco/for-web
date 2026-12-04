@@ -24,11 +24,15 @@ import {
  * Mudou de propósito (regra de luta, conteúdo, tabela gerada)? Suba o `ENGINE_VERSION` e regrave os
  * dois hashes: `GOLDEN_PRINT=1 node --test src/game/ot/balance/sim/golden.test.ts` imprime os novos.
  * O hash só olha os campos listados aqui, com 10 algarismos: campo novo no resultado não o muda.
+ *
+ * D99 (04/12/2026): o quadro ganhou `ip` (o impacto de cada herói na Postura, por segundo). O
+ * resultado das corridas é o mesmo (`runs` não mudou) e o motor segue no 39; só o hash dos
+ * quadros foi regravado.
  */
 const GOLDEN = {
   engine: 39,
   runs: "99108e3efd8a0b63",
-  frames: "ed1248107259d620",
+  frames: "a45ba0c8ab189b14",
 };
 
 const num = (x: number): number => Number(x.toPrecision(10));

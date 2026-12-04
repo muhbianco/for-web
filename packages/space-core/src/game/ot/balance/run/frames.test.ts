@@ -183,6 +183,40 @@ test("medidor: dano, dano recebido e cura de cada herói somam os eventos; quadr
   assert.ok(half.dmg[2]! < m.dmg[2]!);
 });
 
+test("medidor: a Postura de cada herói soma o que a luta devolve, e as quebras batem (D99)", () => {
+  const d = dungeonById("masmorra-70")!;
+  const r = simulateRun(d, party(REF, 70), { mode: "esperado", record: true });
+  const f = r.frames!;
+  const m = meterOf(f, 4);
+  const total = r.rooms.reduce(
+    (acc, room) => acc.map((v, i) => v + (room.heroes[i]!.impact ?? 0)),
+    [0, 0, 0, 0],
+  );
+  // Cada luta fecha com o próprio total arredondado a uma casa: meio décimo por sala, no máximo.
+  total.forEach((v, i) =>
+    assert.ok(
+      Math.abs(m.impact[i]! - v) <= 0.05 * r.rooms.length + 1e-6,
+      `${i}: ${m.impact[i]} × ${v}`,
+    ),
+  );
+  assert.ok(Math.min(...m.impact) > 0, "todo mundo que bate enche a barra");
+  const breaks = r.rooms.reduce((a, room) => a + (room.breaks ?? 0), 0);
+  assert.ok(breaks >= 1, "o grupo de referência quebra a Postura do chefe");
+  assert.equal(m.breaks, breaks);
+  // Só o chefe tem barra: as salas antes dele não mandam o campo.
+  const last = f.at(-1)!.st;
+  assert.ok(f.every((x) => x.st === last || x.ip === undefined));
+  // No segundo em que ninguém pôs nada (a janela do Vulnerável), o campo não vem.
+  assert.ok(f.some((x) => x.st === last && x.pp && x.ip === undefined));
+  // Quem chega no meio leva a parte que já passou.
+  const half = meterOf(f, 4, f.length - 5);
+  assert.ok(half.impact[0]! <= m.impact[0]!);
+  // O medidor de um servidor anterior (sem a Postura) começa do zero, sem quebrar a conta.
+  const old = cloneMeter({ ...m, impact: undefined, breaks: undefined } as never);
+  assert.deepEqual(old.impact, [0, 0, 0, 0]);
+  assert.equal(old.breaks, 0);
+});
+
 test("o erro do herói aparece nos quadros (ataque básico e skill), sem mudar a corrida (26/11/2026)", () => {
   // Precisão baixa contra a Fuga dos monstros: o herói erra; antes o golpe sumia da tela.
   const d = dungeonById("masmorra-70")!;

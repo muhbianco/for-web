@@ -18,6 +18,10 @@ export interface RunMeter {
   dmgBy: Record<string, number>[];
   /** A cura de cada herói por origem: o id da skill, ou "pocao". */
   healBy: Record<string, number>[];
+  /** Fase 4 (D99): o que cada herói pôs na Postura dos chefes, em pontos da barra. */
+  impact: number[];
+  /** Quantas vezes a Postura quebrou na corrida. */
+  breaks: number;
 }
 
 export function emptyMeter(heroes: number): RunMeter {
@@ -28,6 +32,8 @@ export function emptyMeter(heroes: number): RunMeter {
     heal: Array.from({ length: heroes }, () => 0),
     dmgBy: Array.from({ length: heroes }, () => ({})),
     healBy: Array.from({ length: heroes }, () => ({})),
+    impact: Array.from({ length: heroes }, () => 0),
+    breaks: 0,
   };
 }
 
@@ -43,7 +49,9 @@ export function addFrame(m: RunMeter, f: RunFrame): void {
   if (f.s <= m.s) return;
   m.s = f.s;
   const n = m.dmg.length;
+  if (f.ip) for (let i = 0; i < n; i++) m.impact[i]! += f.ip[i] ?? 0;
   for (const ev of f.e) {
+    if (ev.k === "mecanica" && ev.s === "quebra") m.breaks++;
     if (ev.k !== "golpe" && ev.k !== "magia") continue;
     if (!(ev.v > 0)) continue;
     if (ev.k === "magia" && ev.cura) {
@@ -84,5 +92,11 @@ export function cloneMeter(m: RunMeter): RunMeter {
     heal: [...m.heal],
     dmgBy: m.dmgBy.map((x) => ({ ...x })),
     healBy: m.healBy.map((x) => ({ ...x })),
+    // O medidor que vem de um servidor anterior à Fase 4 não traz a Postura: começa do zero.
+    impact:
+      Array.isArray(m.impact) && m.impact.length === m.dmg.length
+        ? [...m.impact]
+        : m.dmg.map(() => 0),
+    breaks: typeof m.breaks === "number" ? m.breaks : 0,
   };
 }

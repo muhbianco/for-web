@@ -1715,6 +1715,11 @@ export interface FightFrame {
    * algum inimigo tem.
    */
   pp?: number[];
+  /**
+   * O impacto que cada herói pôs na Postura dos inimigos neste segundo, em pontos da barra (uma
+   * casa). Só vem no segundo em que alguém pôs; é o que o medidor da corrida soma (Fase 4, D99).
+   */
+  ip?: number[];
   /** A linha do tempo do segundo, em ordem (só com `FightOptions.timeline`). */
   ev?: TimelineEvent[];
 }

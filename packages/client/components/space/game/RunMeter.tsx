@@ -18,7 +18,7 @@ import { dungeonName } from "./partyUi";
 import { runCast } from "./runUi";
 import { useWide, useWindowDrag } from "./windowDrag";
 
-type Tab = "dmg" | "taken" | "heal" | "threat" | "gain";
+type Tab = "dmg" | "taken" | "heal" | "posture" | "threat" | "gain";
 
 /** A cor da barra de ameaça pelo nível (o número em % vai junto: a cor nunca é o único sinal). */
 const AGGRO_COLOR: Record<AggroLevel, string> = {
@@ -52,7 +52,9 @@ function clock(s: number): string {
  * grupo; clicar no herói abre de onde veio (skill a skill). Embaixo, o dano e a cura do grupo
  * por segundo e o tempo da corrida. A aba Ameaça (26/11/2026) mostra cada monstro vivo da sala, quem
  * ele mira e quem está mais perto de puxar, com a barra até o ponto da troca de alvo. A aba Ganho
- * (27/11/2026) mostra o XP e o ouro por hora de cada DG nas corridas do herói (`GainTab`).
+ * (27/11/2026) mostra o XP e o ouro por hora de cada DG nas corridas do herói (`GainTab`). A aba
+ * Postura (Fase 4, D99) aparece quando a corrida tem chefe com barra: quanto cada herói pôs nela e
+ * quantas vezes ela quebrou.
  */
 export default function RunMeter(props: {
   state: RunState;
@@ -76,7 +78,32 @@ export default function RunMeter(props: {
   const m = () => props.state.meter;
   const secs = () => Math.max(1, m().s);
   const values = () =>
-    tab() === "dmg" ? m().dmg : tab() === "taken" ? m().taken : m().heal;
+    tab() === "dmg"
+      ? m().dmg
+      : tab() === "taken"
+        ? m().taken
+        : tab() === "posture"
+          ? m().impact
+          : m().heal;
+  /** Só o dano e a cura abrem de onde veio (skill a skill). */
+  const expandable = () => tab() === "dmg" || tab() === "heal";
+  /** A aba Postura: quando o chefe na tela tem barra, ou o grupo já pôs algo numa. */
+  const hasPosture = createMemo(
+    () =>
+      m().breaks > 0 ||
+      m().impact.some((v) => v > 0) ||
+      (props.state.frame?.pp?.some((v) => v >= 0) ?? false),
+  );
+  // Num memo: a lista só é refeita quando a aba Postura entra, não a cada segundo da corrida
+  // (refazer os botões tiraria o foco de quem navega pelo teclado).
+  const tabItems = createMemo(() => [
+    { id: "dmg" as const, label: t`Dano` },
+    { id: "taken" as const, label: t`Recebido` },
+    { id: "heal" as const, label: t`Cura` },
+    ...(hasPosture() ? [{ id: "posture" as const, label: t`Postura` }] : []),
+    { id: "threat" as const, label: t`Ameaça` },
+    ...(props.link ? [{ id: "gain" as const, label: t`Ganho` }] : []),
+  ]);
   const rows = createMemo(() => {
     const v = values();
     const total = v.reduce((a, b) => a + b, 0);
@@ -157,13 +184,7 @@ export default function RunMeter(props: {
           setTab(v);
           setOpen(null);
         }}
-        items={[
-          { id: "dmg", label: t`Dano` },
-          { id: "taken", label: t`Recebido` },
-          { id: "heal", label: t`Cura` },
-          { id: "threat", label: t`Ameaça` },
-          ...(props.link ? [{ id: "gain" as const, label: t`Ganho` }] : []),
-        ]}
+        items={tabItems()}
       />
       <Show when={tab() === "threat"}>
         <Show
@@ -241,8 +262,8 @@ export default function RunMeter(props: {
             <li>
               <Row
                 type="button"
-                aria-expanded={tab() !== "taken" ? open() === r.i : undefined}
-                disabled={tab() === "taken"}
+                aria-expanded={expandable() ? open() === r.i : undefined}
+                disabled={!expandable()}
                 data-me={r.mem.user_id === props.myId ? "" : undefined}
                 onClick={() => setOpen(open() === r.i ? null : r.i)}
                 style={{ "--c": CLASS_COLOR[r.mem.cls] }}
@@ -255,11 +276,16 @@ export default function RunMeter(props: {
                 <span data-num="">
                   {num(r.v)}{" "}
                   <small>
-                    ({num(r.v / secs())}/s · {Math.round(r.share * 100)}%)
+                    <Show
+                      when={tab() !== "posture"}
+                      fallback={<>({Math.round(r.share * 100)}%)</>}
+                    >
+                      ({num(r.v / secs())}/s · {Math.round(r.share * 100)}%)
+                    </Show>
                   </small>
                 </span>
               </Row>
-              <Show when={open() === r.i && tab() !== "taken"}>
+              <Show when={open() === r.i && expandable()}>
                 <Sources>
                   <For each={sources(r.i)}>
                     {(s) => (
@@ -277,6 +303,14 @@ export default function RunMeter(props: {
           )}
         </For>
       </List>
+      <Show when={tab() === "posture"}>
+        <Empty>
+          {m().breaks > 0
+            ? t`Postura quebrada ${m().breaks}× nesta corrida.`
+            : t`A Postura ainda não quebrou nesta corrida.`}{" "}
+          {t`Os pontos são o quanto cada um encheu a barra do chefe: todo dano enche, e o impacto das skills soma por cima.`}
+        </Empty>
+      </Show>
       </Show>
       <Show when={tab() !== "gain"}>
       <Foot>

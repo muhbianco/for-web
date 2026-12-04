@@ -773,6 +773,8 @@ export function fight(
   const kills: KillEvent[] = [];
   const recorded = new Set<number>();
   // ------------------------------------------------------------ gravador da tela (Fase 8)
+  /** O impacto de cada herói já mandado nos quadros (com uma casa): o quadro leva só o que entrou. */
+  const impactSent: number[] = [];
   const rec = opts.record
     ? {
         frames: [] as FightFrame[],
@@ -934,6 +936,16 @@ export function fight(
       rec.flow.clear();
     }
     const u = statusesAt(second);
+    // Fase 4 (D99): o que cada herói pôs na Postura neste segundo; a soma dos quadros fecha com o
+    // total da luta porque a conta anda pelo total já arredondado, não segundo a segundo.
+    const ip = tracksPosture
+      ? heroes.map((h, i) => {
+          const total = Math.round(h.impact * 10) / 10;
+          const v = Math.round((total - (impactSent[i] ?? 0)) * 10) / 10;
+          impactSent[i] = total;
+          return v;
+        })
+      : undefined;
     rec.frames.push({
       s: second,
       h: heroes.map((h) => Math.max(0, Math.round(h.hp))),
@@ -959,6 +971,7 @@ export function fight(
             ),
           }
         : {}),
+      ...(ip && ip.some((v) => v > 0) ? { ip } : {}),
       ...(ev ? { ev } : {}),
     });
   };
