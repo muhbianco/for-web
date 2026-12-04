@@ -136,6 +136,8 @@ const buildV2 = {
   ),
   slots: z.array(z.string()).max(4),
   ai: skillAi,
+  // D94: a build que solta as explosões (sem o campo, segura pela ameaça do tanque).
+  burstFree: z.boolean().optional(),
 };
 const skillsV2 = z.object({
   v: z.literal(2),

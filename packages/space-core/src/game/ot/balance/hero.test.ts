@@ -692,6 +692,7 @@ import {
   BUILD_BATCH_MAX,
   SKILLS_V1_KEEP_MS,
   fitHeroSkills,
+  setBurstHold,
   setSkillAi,
   setSkillSlots,
   spendBuildPoint,
@@ -957,5 +958,34 @@ test("builds salvas: recusas (a vaga em uso, a build antiga) e a guardada acima 
   assert.match(
     (checkHero(cheat) as { reason: string }).reason,
     /build guardada acima dos pontos do job/,
+  );
+});
+
+// ------------------------------------------------------------ a regra de papel das explosões (D94)
+
+test("regra das explosões: liga e desliga na build em uso, passa na validação e chega à luta", () => {
+  const one = fitHeroSkills(oldWarrior(), B, 1).hero;
+  assert.ok(isV2(one.skills));
+  assert.equal(one.skills.burstFree, undefined);
+  assert.equal(heroRunFighter(one).burstFree, undefined);
+  const free = ok(setBurstHold(one, false)).hero;
+  assert.ok(isV2(free.skills));
+  assert.equal(free.skills.burstFree, true);
+  assert.equal(heroRunFighter(free).burstFree, true);
+  // O documento passa na validação, vai e volta do banco e não muda na leitura.
+  const checked = checkHero(JSON.parse(JSON.stringify(free)));
+  assert.equal(checked.ok, true, JSON.stringify(checked));
+  assert.deepEqual((checked as { hero: HeroV5 }).hero, free);
+  assert.equal(fitHeroSkills(free, B, 2).changed, false);
+  // A outra build salva começa segurando; voltar traz a regra da primeira.
+  const two = ok(swapBuild(free, 1)).hero;
+  assert.equal(heroRunFighter(two).burstFree, undefined);
+  assert.equal(heroRunFighter(ok(swapBuild(two, 0)).hero).burstFree, true);
+  // Segurar de novo apaga o campo; a build antiga não tem a regra.
+  const held = ok(setBurstHold(free, true)).hero;
+  assert.equal("burstFree" in held.skills, false);
+  assert.equal(
+    (setBurstHold(oldWarrior(), false) as { error: string }).error,
+    "build-antiga",
   );
 });

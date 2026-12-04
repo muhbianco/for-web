@@ -47,6 +47,12 @@ export interface BuildV2 {
   slots: string[];
   /** IA escolhida pelo jogador para a skill (sem entrada = a padrão). */
   ai: Record<string, Condition[]>;
+  /**
+   * A regra de papel das explosões (D94): com `true`, a skill de dano grande sai mesmo com a ameaça
+   * do herói perto da do tanque. Sem o campo, segura. É escolha de como jogar, como os slots e a IA:
+   * a redistribuição não mexe nela.
+   */
+  burstFree?: boolean;
 }
 
 /** Quantas builds a classe guarda (GDD §8): a ativa e a outra. Uma terceira vaga ainda não existe. */
@@ -213,7 +219,14 @@ function buildOf(b: BuildV2): BuildV2 {
   for (const [id, p] of Object.entries(b.forks)) forks[id] = [...p];
   const ai: BuildV2["ai"] = {};
   for (const [id, c] of Object.entries(b.ai)) ai[id] = c.map((x) => ({ ...x }));
-  return { ranks: { ...b.ranks }, forks, tree, slots: [...b.slots], ai };
+  return {
+    ranks: { ...b.ranks },
+    forks,
+    tree,
+    slots: [...b.slots],
+    ai,
+    ...(b.burstFree ? { burstFree: true } : {}),
+  };
 }
 
 /** A vaga da build ativa (o documento sem o campo, ou com um número que não é vaga, está na 0). */
@@ -249,7 +262,12 @@ export function swapBuildV2(
   saved[from] = buildOf(hs);
   const next = saved[to] ?? cleared(kit, { slots: [], ai: {} }, hs.tier);
   saved[to] = null;
-  return { ok: true, skills: { ...hs, ...buildOf(next), active: to, saved } };
+  // A regra das explosões é da build: a da que sai não pode sobrar na que entra.
+  const { burstFree: _leaving, ...rest } = hs;
+  return {
+    ok: true,
+    skills: { ...rest, ...buildOf(next), active: to, saved },
+  };
 }
 
 /** A porta de um nó: quantos pontos a trilha precisa ter. */
@@ -427,7 +445,7 @@ export function evolveV2(
 /** A build zerada no tier: todas as skills do tier no rank 1, nada escolhido, os slots que valem. */
 function cleared(
   kit: ClassKit,
-  b: Pick<BuildV2, "slots" | "ai">,
+  b: Pick<BuildV2, "slots" | "ai" | "burstFree">,
   tier: Tier,
 ): BuildV2 {
   const allowed = learnableSkillsV2(kit, tier).map((s) => s.id);
@@ -439,7 +457,14 @@ function cleared(
   const ai: BuildV2["ai"] = {};
   for (const [id, c] of Object.entries(b.ai))
     if (allowed.includes(id)) ai[id] = c;
-  return { ranks, forks: {}, tree: {}, slots, ai };
+  return {
+    ranks,
+    forks: {},
+    tree: {},
+    slots,
+    ai,
+    ...(b.burstFree ? { burstFree: true } : {}),
+  };
 }
 
 /** A build cabe nas regras do tier e do job: só skills do tier, todas elas, e o gasto dentro dos pontos. */

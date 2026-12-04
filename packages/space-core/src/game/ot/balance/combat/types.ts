@@ -482,8 +482,9 @@ export type Condition =
   /**
    * Cura inteligente (D25): a cura desta skill rende em alguém. Compara a cura estimada com o HP que
    * falta em cada aliado (descontado o HoT que já vai entrar); o tanque vem primeiro quando precisa.
+   * Com `anyone` (D94, a regra de papel à mostra), o tanque não tem vez: vai em quem a cura mais rende.
    */
-  | { kind: "precisaCura" }
+  | { kind: "precisaCura"; anyone?: boolean }
   | { kind: "aliadoAmaldicoado" }
   | { kind: "aliadoCaido" }
   | { kind: "meuHpAbaixo"; pct: number }
@@ -1208,6 +1209,11 @@ export interface FighterInput {
   cls: ClassId;
   stats: HeroStats;
   role: "tanque" | "suporte" | "dps";
+  /**
+   * A build solta as explosões (D94): a skill de dano grande sai mesmo com a ameaça do herói perto
+   * da do tanque. Sem o campo, segura (`threat.burstGuard`).
+   */
+  burstFree?: boolean;
   skills: SkillDef[];
   /**
    * Rank de Potência (+5% por rank acima do 1) aplicado na hora da luta. Skills já compiladas com a

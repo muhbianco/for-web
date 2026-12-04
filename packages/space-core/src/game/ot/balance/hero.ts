@@ -523,6 +523,19 @@ export function swapBuild(h: HeroV5, to: number) {
   return r.ok ? done({ ...h, skills: r.skills }) : fail(r.error);
 }
 
+/**
+ * A regra de papel das explosões (D94): segurar pela ameaça do tanque (o padrão) ou soltar. Vale para
+ * a build em uso; só na classe que já tem a build nova.
+ */
+export function setBurstHold(h: HeroV5, hold: boolean) {
+  if (!isV2(h.skills)) return fail("build-antiga" as const);
+  const { burstFree: _was, ...rest } = h.skills;
+  return done({
+    ...h,
+    skills: hold ? rest : { ...rest, burstFree: true },
+  });
+}
+
 /** A IA de uma skill: as condições do jogador, ou `null` para voltar à padrão. */
 export function setSkillAi(
   h: HeroV5,

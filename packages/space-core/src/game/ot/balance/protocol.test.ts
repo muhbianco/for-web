@@ -41,7 +41,13 @@ test("os comandos novos passam com os dados certos", () => {
     ["rpg.skill.slots", { slots: ["curar", "santuario"] }],
     ["rpg.build.swap", { to: 1 }],
     ["rpg.build.swap", { to: 0 }],
+    ["rpg.build.hold", { hold: false }],
+    ["rpg.build.hold", { hold: true }],
     ["rpg.skill.ai", { skill: "curar", conditions: [{ kind: "precisaCura" }] }],
+    [
+      "rpg.skill.ai",
+      { skill: "curar", conditions: [{ kind: "precisaCura", anyone: true }] },
+    ],
     ["rpg.skill.ai", { skill: "curar", conditions: null }],
     ["rpg.master", { npc: "mestre-1", action: "evoluir" }],
     ["rpg.equip", { uid: "i1" }],
@@ -105,6 +111,13 @@ test("dados errados e comandos antigos são recusados; o que não é rpg. passa 
     ["rpg.build.swap", { to: 0.5 }],
     ["rpg.build.swap", {}],
     ["rpg.build.swap", { to: 1, extra: true }],
+    ["rpg.build.hold", {}],
+    ["rpg.build.hold", { hold: 1 }],
+    ["rpg.build.hold", { hold: true, extra: true }],
+    [
+      "rpg.skill.ai",
+      { skill: "curar", conditions: [{ kind: "precisaCura", anyone: "sim" }] },
+    ],
     ["rpg.build.spend", { targets: [] }],
     ["rpg.build.spend", { target: { kind: "rank", skill: "redemoinho" } }],
     [

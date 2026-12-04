@@ -24,6 +24,7 @@ import {
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
+import { aiPresets, isBurst } from "./aiPresets";
 import { GAME_UP } from "./gameTheme";
 import {
   type GameLink,
@@ -399,6 +400,15 @@ export function BuildPanel(props: {
                 });
                 if (res?.ok) setOk(t`IA salva.`);
               }}
+              onBurstHold={async (hold) => {
+                const res = await cmd.run("rpg.build.hold", { hold });
+                if (res?.ok)
+                  setOk(
+                    hold
+                      ? t`As explosões voltam a segurar pelo tanque.`
+                      : t`As explosões desta build ficam soltas.`,
+                  );
+              }}
             />
           )}
         </Show>
@@ -506,6 +516,7 @@ function Detail(props: {
   onSpend: (t: SpendTargetV2) => void;
   onSlot: () => void;
   onSaveAi: (c: Condition[] | null) => void;
+  onBurstHold: (hold: boolean) => void;
 }) {
   const { t } = useLingui();
   const s = () => props.row.content;
@@ -654,6 +665,16 @@ function Detail(props: {
           fallback={props.row.ai}
           locked={props.locked}
           resource={classResource(props.hero.cls)}
+          presets={aiPresets(n().def, classResource(props.hero.cls)?.max)}
+          burst={
+            isBurst(props.hero.cls, n().def)
+              ? {
+                  hold: !props.hero.skills.burstFree,
+                  guard: B.cfg.threat.burstGuard,
+                  onSet: props.onBurstHold,
+                }
+              : undefined
+          }
           onSave={props.onSaveAi}
         />
       </Show>

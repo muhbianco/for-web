@@ -128,6 +128,14 @@ export const RpgBuildSwapCmd = cmd(
     })
     .strict(),
 );
+/**
+ * A regra de papel das explosões (D94): com `hold` a skill de dano grande segura quando a ameaça do
+ * herói chega perto da do tanque (o padrão); sem, sai sempre. Vale para a build em uso.
+ */
+export const RpgBuildHoldCmd = cmd(
+  "rpg.build.hold",
+  z.object({ hold: z.boolean() }).strict(),
+);
 /** Os 4 slots, em ordem de prioridade. */
 export const RpgSkillSlotsCmd = cmd(
   "rpg.skill.slots",
@@ -150,7 +158,10 @@ export const conditionSchema = z.discriminatedUnion("kind", [
     min: z.number().int().min(1).max(4),
   }),
   z.object({ kind: z.literal("aliadoComMpAbaixo"), pct }),
-  z.object({ kind: z.literal("precisaCura") }),
+  z.object({
+    kind: z.literal("precisaCura"),
+    anyone: z.boolean().optional(),
+  }),
   z.object({ kind: z.literal("aliadoAmaldicoado") }),
   z.object({ kind: z.literal("aliadoCaido") }),
   z.object({ kind: z.literal("meuHpAbaixo"), pct }),
@@ -479,6 +490,7 @@ export const RpgCommand = z.discriminatedUnion("t", [
   RpgSkillSpendCmd,
   RpgBuildSpendCmd,
   RpgBuildSwapCmd,
+  RpgBuildHoldCmd,
   RpgSkillSlotsCmd,
   RpgRankCmd,
   RpgSkillAiCmd,

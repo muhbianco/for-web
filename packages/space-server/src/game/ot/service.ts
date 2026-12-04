@@ -68,6 +68,7 @@ import {
   sellItems,
   setAmmo,
   setBelt,
+  setBurstHold,
   setSkillAi,
   setSkillSlots,
   simulateRun,
@@ -766,6 +767,8 @@ export class RpgService {
         );
       case "rpg.build.swap":
         return act((d) => apply(d, swapBuild(d.hero, cmd.d.to)), undefined, POWER);
+      case "rpg.build.hold":
+        return act((d) => apply(d, setBurstHold(d.hero, cmd.d.hold)), undefined, POWER);
       case "rpg.skill.slots":
         return act((d) => apply(d, setSkillSlots(d.hero, cmd.d.slots)), undefined, POWER);
       case "rpg.skill.ai":

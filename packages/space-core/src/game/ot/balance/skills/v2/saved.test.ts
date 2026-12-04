@@ -133,6 +133,19 @@ test("builds salvas: redistribuir zera só a build em uso", () => {
   assert.equal(pointsSpentV2(savedBuildV2(r.skills, 0)!), 6);
 });
 
+// D94: a regra de papel das explosões é escolha de como jogar, como os slots e a IA.
+test("builds salvas: a regra das explosões é de cada build, não vaza na troca e passa pela redistribuição", () => {
+  const free: HeroSkillsV2 = { ...built(), burstFree: true };
+  const two = swap(free, 1);
+  assert.equal(two.burstFree, undefined, "a build nova começa segurando");
+  assert.equal(savedBuildV2(two, 0)!.burstFree, true);
+  const back = swap(two, 0);
+  assert.equal(back.burstFree, true);
+  assert.equal(savedBuildV2(back, 1)!.burstFree, undefined);
+  assert.equal(resetSkillsV2(CLS, back).skills.burstFree, true);
+  assert.equal(fitSkillsToJobV2(CLS, 30, back).changed, false);
+});
+
 test("builds salvas: evoluir de tier ensina as skills novas nas duas builds", () => {
   const two = swap(built(), 1);
   const r = evolveV2(CLS, 45, two);

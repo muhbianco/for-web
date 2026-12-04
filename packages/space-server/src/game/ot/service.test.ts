@@ -615,6 +615,14 @@ test("builds salvas (D92): a troca vale fora da corrida, fica gravada e espera n
   assert.equal(two.active, 1);
   assert.equal(pointsSpentV2(two), 0, "a vaga nova começa em branco");
   assert.equal(pointsSpentV2(two.saved![0]!), 2, "a primeira fica guardada");
+  // D94: a regra das explosões vale para a build em uso e fica gravada com ela.
+  const loose = await t.send("rpg.build.hold", { hold: false });
+  assert.deepEqual(t.s.errors(loose), []);
+  assert.equal((t.s.hero()!.hero.skills as { burstFree?: boolean }).burstFree, true);
+  assert.equal(two.saved![0]!.burstFree, undefined);
+  const hold = await t.send("rpg.build.hold", { hold: true });
+  assert.deepEqual(t.s.errors(hold), []);
+  assert.deepEqual(t.s.hero()!.hero.skills, two);
   // A vaga que já está em uso é recusada, e nada muda.
   const same = await t.send("rpg.build.swap", { to: 1 });
   assert.deepEqual(t.s.errors(same), [

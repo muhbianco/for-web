@@ -3122,7 +3122,12 @@ export function fight(
     );
   };
 
-  const healPlan = (h: Hero, s: SkillDef): { ok: boolean; ally?: Hero } => {
+  const healPlan = (
+    h: Hero,
+    s: SkillDef,
+    /** D94: sem a vez do tanque (a regra "em quem mais precisa"). */
+    anyone = false,
+  ): { ok: boolean; ally?: Hero } => {
     const useful = cfg.skills.healMinUseful;
     const need = (q: Hero) => Math.max(0, maxHp(q) - q.hp - pendingHot(q));
     const group = s.effects.some(
@@ -3186,7 +3191,8 @@ export function fight(
     if (doomed) return { ok: true, ally: doomed.q };
     if (emergency && !(bestTank && ratio(bestTank.q) <= ratio(emergency)))
       return { ok: true, ally: emergency };
-    const pick = (cfg.skills.healTankFirst ? bestTank : null) ?? best;
+    const pick =
+      (cfg.skills.healTankFirst && !anyone ? bestTank : null) ?? best;
     return pick ? { ok: true, ally: pick.q } : { ok: false };
   };
 
@@ -3197,7 +3203,7 @@ export function fight(
   ): { ok: boolean; ally?: Hero } => {
     switch (c.kind) {
       case "precisaCura":
-        return healPlan(h, s);
+        return healPlan(h, s, c.anyone === true);
       case "sempre":
         return { ok: true };
       case "soEmChefe":
@@ -3341,6 +3347,8 @@ export function fight(
 
   const burstHeld = (h: Hero, s: SkillDef): boolean => {
     if (h.input.role === "tanque") return false;
+    // D94: a build que solta as explosões aceita tomar o monstro do tanque.
+    if (h.input.burstFree) return false;
     if (skillTotalMultiplier(s) < cfg.threat.burstMultiplierFrom) return false;
     const e = focus();
     if (!e) return false;

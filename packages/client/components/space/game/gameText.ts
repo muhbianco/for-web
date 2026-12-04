@@ -21,6 +21,7 @@ import {
   KITS_V2,
 } from "@muchat/space-core/game/ot/balance";
 
+import type { AiPresetId } from "./aiPresets";
 import type { AmmoState, DerivedKey } from "./heroModel";
 
 /**
@@ -441,7 +442,9 @@ export function conditionText(c: Condition, res?: string): string {
     case "aliadoComMpAbaixo":
       return t`Aliado com mana abaixo de ${Math.round(c.pct * 100)}%`;
     case "precisaCura":
-      return t`Quando a cura rende`;
+      return c.anyone
+        ? t`Quando a cura rende, sem a vez do tanque`
+        : t`Quando a cura rende`;
     case "aliadoAmaldicoado":
       return t`Aliado amaldiçoado`;
     case "aliadoCaido":
@@ -485,6 +488,103 @@ export function defaultCondition(kind: ConditionKind): Condition {
       return { kind, min: 50 };
     default:
       return { kind } as Condition;
+  }
+}
+
+/**
+ * As regras de IA prontas (D94): o nome que vai no botão e, em `hint`, o que a regra faz. `res` é
+ * o nome do recurso da classe, para a regra que espera ele encher.
+ */
+export function aiPresetText(
+  id: AiPresetId,
+  res?: string,
+): { name: string; hint: string } {
+  switch (id) {
+    case "padrao":
+      return {
+        name: t`Padrão da build`,
+        hint: t`A regra que a build dá à skill.`,
+      };
+    case "sempre":
+      return {
+        name: t`Sempre`,
+        hint: t`Usa assim que a recarga volta.`,
+      };
+    case "chefe":
+      return {
+        name: t`Só no chefe`,
+        hint: t`Guarda para a sala do chefe.`,
+      };
+    case "sala-cheia":
+      return {
+        name: t`Sala cheia`,
+        hint: t`Só com 3 ou mais inimigos de pé.`,
+      };
+    case "recurso-cheio":
+      return {
+        name: res ? t`${res} no máximo` : t`Recurso no máximo`,
+        hint: t`Espera o recurso da classe encher antes de gastar.`,
+      };
+    case "cura-rende":
+      return {
+        name: t`Quando a cura rende`,
+        hint: t`Cura quem perdeu vida bastante para a cura não sobrar.`,
+      };
+    case "cura-tanque-primeiro":
+      return {
+        name: t`Tanque primeiro`,
+        hint: t`Cura quando rende; o tanque vem primeiro quando precisa.`,
+      };
+    case "cura-quem-precisa":
+      return {
+        name: t`Quem mais precisa`,
+        hint: t`Cura quando rende, em quem aproveita mais, sem a vez do tanque.`,
+      };
+    case "alguem-em-perigo":
+      return {
+        name: t`Alguém em perigo`,
+        hint: t`Só com um aliado abaixo de 40% da vida.`,
+      };
+    case "grupo-ferido":
+      return {
+        name: t`Grupo ferido`,
+        hint: t`Só com 2 ou mais aliados abaixo de 60% da vida.`,
+      };
+    case "em-perigo":
+      return {
+        name: t`Em perigo`,
+        hint: t`Só com a minha vida abaixo de 50%.`,
+      };
+    case "golpe-anunciado":
+      return {
+        name: t`Golpe anunciado`,
+        hint: t`Guarda para quando o chefe prepara o golpe.`,
+      };
+    case "sou-o-alvo":
+      return {
+        name: t`Sou o alvo`,
+        hint: t`Só quando um monstro está batendo em mim.`,
+      };
+    case "perdi-o-monstro":
+      return {
+        name: t`Perdi o monstro`,
+        hint: t`Só quando um monstro está batendo em quem não é tanque.`,
+      };
+    case "amaldicoado":
+      return {
+        name: t`Aliado amaldiçoado`,
+        hint: t`Só com um aliado sob maldição.`,
+      };
+    case "aliado-caido":
+      return {
+        name: t`Aliado caído`,
+        hint: t`Só com um aliado caído.`,
+      };
+    case "sem-mana":
+      return {
+        name: t`Aliado sem mana`,
+        hint: t`Só com um aliado abaixo de 50% da mana.`,
+      };
   }
 }
 

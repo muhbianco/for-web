@@ -229,6 +229,8 @@ export function heroFighter(
   return {
     cls: hero.cls,
     role: c.role,
+    // D94: a regra de papel das explosões é da build em uso.
+    ...(isV2(skills) && skills.burstFree ? { burstFree: true } : {}),
     stats: ammo ? (ammo.loads[0]?.stats ?? ammo.empty) : derived(hero.ammo),
     ...(ammo ? { ammo } : {}),
     // A build antiga sai sem perk de lendário: eles são escritos contra as skills novas (D90).

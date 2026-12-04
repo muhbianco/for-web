@@ -16,9 +16,11 @@ import {
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
+import { type AiPreset, activeAiPreset } from "./aiPresets";
 import {
   type ConditionKind,
   CONDITION_KINDS,
+  aiPresetText,
   conditionText,
   defaultCondition,
 } from "./gameText";
@@ -539,10 +541,23 @@ export function AiSection(props: {
   locked: boolean;
   /** O recurso da classe (Fúria, Fé): abre a condição "com N ou mais" no editor. */
   resource?: ClassResource;
+  /**
+   * As regras prontas da skill (D94), a padrão da build primeiro. Com elas, escolher a regra é um
+   * toque e o editor de condições vira o modo avançado; sem elas (ficha antiga), só o editor.
+   */
+  presets?: AiPreset[];
+  /**
+   * A skill é uma explosão num herói que não é tanque (D94): a regra de papel que segura a skill
+   * pela ameaça do tanque fica à mostra, com a chave que solta. `guard` é a fração da ameaça do
+   * tanque a partir da qual ela segura. A chave vale para a build inteira.
+   */
+  burst?: { hold: boolean; guard: number; onSet: (hold: boolean) => void };
   onSave: (c: Condition[] | null) => void;
 }) {
   const { t } = useLingui();
   const [editing, setEditing] = createSignal(false);
+  const active = () =>
+    activeAiPreset(props.presets ?? [], props.custom ? props.ai : undefined);
   return (
     <AiBox>
       <Row>
@@ -551,13 +566,49 @@ export function AiSection(props: {
           <Btn
             type="button"
             data-size="sm"
+            data-tone={props.presets ? "quiet" : undefined}
             disabled={props.locked}
             onClick={() => setEditing(true)}
           >
-            {t`Editar`}
+            {props.presets ? t`Montar a regra` : t`Editar`}
           </Btn>
         </Show>
       </Row>
+      <Show when={props.presets && !editing()}>
+        <PresetRow role="group" aria-label={t`Regras prontas`}>
+          <For each={props.presets}>
+            {(p) => {
+              const text = () => aiPresetText(p.id, props.resource?.name);
+              return (
+                <Btn
+                  type="button"
+                  data-size="sm"
+                  aria-pressed={active() === p.id}
+                  title={text().hint}
+                  disabled={props.locked}
+                  onClick={() => {
+                    if (active() !== p.id) props.onSave(p.conditions);
+                  }}
+                >
+                  {text().name}
+                </Btn>
+              );
+            }}
+          </For>
+          <Show when={active() === null}>
+            <Btn
+              type="button"
+              data-size="sm"
+              aria-pressed={true}
+              title={t`Uma regra montada por você, fora das prontas.`}
+              disabled={props.locked}
+              onClick={() => setEditing(true)}
+            >
+              {t`Regra sua`}
+            </Btn>
+          </Show>
+        </PresetRow>
+      </Show>
       <Show
         when={editing()}
         fallback={
@@ -575,6 +626,11 @@ export function AiSection(props: {
             <Show when={!props.custom}>
               <Muted>{t`(a padrão da skill)`}</Muted>
             </Show>
+            <Show when={props.presets && props.custom && active()}>
+              {(id) => (
+                <Muted>{aiPresetText(id(), props.resource?.name).hint}</Muted>
+              )}
+            </Show>
           </AiLine>
         }
       >
@@ -588,6 +644,26 @@ export function AiSection(props: {
             setEditing(false);
           }}
         />
+      </Show>
+      <Show when={props.burst}>
+        {(b) => (
+          <AiLine>
+            <Btn
+              type="button"
+              data-size="sm"
+              aria-pressed={b().hold}
+              disabled={props.locked}
+              onClick={() => b().onSet(!b().hold)}
+            >
+              {t`Segura pelo tanque`}
+            </Btn>
+            <Muted>
+              {b().hold
+                ? t`Explosão: espera quando a sua ameaça passa de ${Math.round(b().guard * 100)}% da do tanque. Vale para todas as explosões desta build.`
+                : t`Explosão solta: sai mesmo com a ameaça perto da do tanque, e o monstro pode virar para você. Vale para todas as explosões desta build.`}
+            </Muted>
+          </AiLine>
+        )}
       </Show>
     </AiBox>
   );
@@ -753,6 +829,23 @@ function AiEditor(props: {
                 />
               </label>
             </Show>
+            <Show when={c().kind === "precisaCura"}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={(c() as { anyone?: boolean }).anyone === true}
+                  onChange={(e) =>
+                    set(
+                      i,
+                      e.currentTarget.checked
+                        ? { kind: "precisaCura", anyone: true }
+                        : { kind: "precisaCura" },
+                    )
+                  }
+                />
+                <span>{t`sem a vez do tanque`}</span>
+              </label>
+            </Show>
             <Btn
               type="button"
               data-size="sm"
@@ -881,6 +974,9 @@ const SlotName = styled("button", {
     cursor: "pointer",
     minHeight: "28px",
   },
+});
+const PresetRow = styled("div", {
+  base: { display: "flex", flexWrap: "wrap", gap: "6px" },
 });
 const AiLine = styled("div", {
   base: { display: "flex", flexWrap: "wrap", gap: "4px", alignItems: "center" },
