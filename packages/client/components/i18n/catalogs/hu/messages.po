@@ -1501,6 +1501,10 @@ msgstr ""
 msgid "A partir do nível {0} (qualquer nível entra)"
 msgstr ""
 
+#: components/space/game/RunMeter.tsx
+msgid "A Postura ainda não quebrou nesta corrida."
+msgstr ""
+
 #: components/space/game/gameText.ts
 msgid "A Potência chegou ao teto do seu tier. Evolua no Mestre."
 msgstr ""
@@ -8373,6 +8377,10 @@ msgstr ""
 #~ msgid "Os perks somam entre os itens."
 #~ msgstr ""
 
+#: components/space/game/RunMeter.tsx
+msgid "Os pontos são o quanto cada um encheu a barra do chefe: todo dano enche, e o impacto das skills soma por cima."
+msgstr ""
+
 #: components/space/game/BuildPanel.tsx
 #: components/space/game/SkillsPanel.tsx
 msgid "Os pontos só voltam no Mestre da evolução (a 1ª redistribuição é grátis)."
@@ -8971,6 +8979,7 @@ msgstr ""
 msgid "Posição do vídeo"
 msgstr ""
 
+#: components/space/game/RunMeter.tsx
 #: components/space/game/RunPanel.tsx
 msgid "Postura"
 msgstr ""
@@ -8982,6 +8991,11 @@ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "Postura quebrada"
+msgstr ""
+
+#. placeholder {0}: m().breaks
+#: components/space/game/RunMeter.tsx
+msgid "Postura quebrada {0}× nesta corrida."
 msgstr ""
 
 #. placeholder {0}: posture.vulnerableSeconds
