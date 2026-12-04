@@ -776,6 +776,10 @@ msgid "{down} de DEF"
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "{down} de DEF mágica"
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "{down} de precisão"
 msgstr ""
 
@@ -801,6 +805,10 @@ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "{min}+ lacaios do chefe de pé"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "{more} por estado diferente no alvo."
 msgstr ""
 
 #: components/space/game/ClassPicker.tsx
@@ -870,6 +878,14 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "{p} da cura que passar do máximo vira escudo no alvo."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "{p} da sua mana máxima vai, {x}, dividida entre os aliados."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "{p} da sua mana máxima vai, {x}, para o aliado com menos mana."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -945,6 +961,10 @@ msgstr ""
 #: components/ui/components/features/messaging/elements/Reactions.tsx
 msgid "{unknown} reacted"
 msgstr "{unknown} tepki verdi"
+
+#: components/space/game/skillText.ts
+msgid "{up} de ameaça"
+msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "{up} de ATQ e MATQ"
@@ -1533,8 +1553,16 @@ msgstr ""
 msgid "A Potência chegou ao teto do seu tier. Evolua no Mestre."
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "A primeira em cada janela de alvo Vulnerável sai sem gastar o recurso da classe."
+msgstr ""
+
 #: components/space/game/HeroSheet.tsx
 msgid "A Proficiência efetiva é limitada pelo nível (10 × nível + 250); o resto fica guardado."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "A recarga de poção de quem recebe volta a zero."
 msgstr ""
 
 #: components/space/game/gameText.ts
@@ -1914,6 +1942,15 @@ msgstr ""
 msgid "Alvo abaixo de {0}% da vida"
 msgstr ""
 
+#. placeholder {0}: c.min
+#: components/space/game/gameText.ts
+msgid "Alvo com {0}+ danos contínuos ainda pela metade"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Alvo com dano contínuo ainda pela metade"
+msgstr ""
+
 #: components/app/interface/settings/user/voice/ScreenShareOptions.tsx
 msgid "Always Ask for Screen Share Quality"
 msgstr "Her Zaman Ekran Paylaşımı Kalitesini Sor"
@@ -1965,6 +2002,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Ao acabar, ou ao ser colhida, pula para o herói com menos vida com {p} da duração; a que pulou não pula de novo."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Ao acabar: {what}."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -2118,6 +2159,14 @@ msgstr ""
 msgid "Arraste para mover · duplo clique na barra volta ao lugar"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Arremessa 1 poção de vida do seu estoque no aliado que mais precisa: {v} do valor dela, sem usar a recarga de poção de quem recebe."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Arremessa 1 poção de vida do seu estoque: {v} do valor dela em cada um do grupo."
+msgstr ""
+
 #: components/space/game/ArsenalView.tsx
 msgid "Arsenal"
 msgstr ""
@@ -2138,6 +2187,26 @@ msgstr ""
 #. placeholder {0}: props.place
 #: components/space/chat/ChatComposer.tsx
 msgid "As mensagens vão para o chat de {0}"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "as poções bebidas não saem do estoque"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "as poções bebidas valem {up}"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "as poções de vida e de mana não entram em recarga"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "as poções de vida não entram em recarga"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "as poções que ele mesmo bebe valem +{value}% e recarregam {haste}% mais rápido."
 msgstr ""
 
 #: components/space/game/ClassPicker.tsx
@@ -2493,6 +2562,10 @@ msgid "Bônus em você por {dur}: {what}."
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "Bônus no aliado que mais causa dano por {dur}: {what}."
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "Bônus no grupo todo enquanto você estiver de pé: {what}."
 msgstr ""
 
@@ -2506,6 +2579,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Bônus no herói mais visado por {dur}: {what}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Bônus no tanque por {dur}: {what}."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -2676,6 +2753,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Cada efeito colhido tem {c} de chance de voltar com {q} da duração."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Cada efeito tirado cura {h} da vida máxima de quem o tinha."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -3727,6 +3808,11 @@ msgstr ""
 msgid "Corridas rolando"
 msgstr ""
 
+#: components/space/game/gameText.ts
+#: components/space/game/skillText.ts
+msgid "Corroído"
+msgstr ""
+
 #: components/space/game/skillText.ts
 msgid "Corta {p} da sua ameaça: os monstros tendem a largar você."
 msgstr ""
@@ -4412,6 +4498,14 @@ msgid "devolve {0} de mana"
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "Devolve {n} de {r} por estado diferente no alvo, até {most}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Devolve {n} de {r} por estado diferente no alvo."
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "Devolve {p} do dano recebido enquanto dura."
 msgstr ""
 
@@ -4749,6 +4843,14 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "em alvo com a marca {name}"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Em alvo com a marca {name}, passa a marca para os outros inimigos que atinge."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Em alvo com a marca {name}, passa a marca, com o que o frasco deixou nele, para os outros inimigos que atinge."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -7791,6 +7893,10 @@ msgstr ""
 #~ msgid "no Banqueiro"
 #~ msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "No chefe com Carapaça, conta como a quebra que a derruba."
+msgstr ""
+
 #: components/space/game/gameText.ts
 msgid "No chefe, só com a Postura quebrada (ele Vulnerável). Onde não há barra de Postura, usa sempre."
 msgstr ""
@@ -8137,6 +8243,14 @@ msgstr ""
 msgid "O Idle Hunt recomeçou"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "O inimigo que morre com o dano contínuo desta skill explode: {a} de dano {kind} em todos os outros."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "O inimigo que morre queimando explode: {a} de dano {kind} em todos os outros."
+msgstr ""
+
 #: components/space/game/gameText.ts
 msgid "O item já está no +10."
 msgstr ""
@@ -8462,6 +8576,18 @@ msgstr ""
 msgid "os críticos nele causam {up} de dano"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Os danos contínuos no alvo, de qualquer herói, causam na hora {p} do que faltava e acabam."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Os danos contínuos no alvo, de qualquer herói, causam na hora {p} do que faltava e continuam."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "os efeitos negativos duram {p} menos"
+msgstr ""
+
 #: components/space/game/SmithPanel.tsx
 msgid "Os itens somem para sempre. Toque de novo"
 msgstr ""
@@ -8784,6 +8910,10 @@ msgstr ""
 msgid "perde"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "perde {p} da vida máxima por segundo (não morre disso)"
+msgstr ""
+
 #: components/space/game/gameText.ts
 msgid "Perdi o monstro"
 msgstr ""
@@ -9019,6 +9149,10 @@ msgid "Por {dur}, {p} do dano que você recebe sai da mana em vez da vida."
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "Por {dur}, cada poção bebida pelo grupo devolve 1 de {r}."
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "Por {dur}, nada gasta {r} e todo golpe sofrido vira dívida do Dano Adiado inteiro."
 msgstr ""
 
@@ -9027,7 +9161,23 @@ msgid "Por {dur}, nada gasta {r}."
 msgstr ""
 
 #: components/space/game/skillText.ts
+msgid "Por {dur}, o primeiro golpe que mataria alguém do grupo o deixa com {p} da vida."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Por {dur}, o próximo efeito negativo de chefe em cada um do grupo não pega."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Por {dur}, o próximo efeito negativo de chefe em quem recebeu não pega."
+msgstr ""
+
+#: components/space/game/skillText.ts
 msgid "Por {dur}, o próximo golpe mirado num aliado que não é tanque vem para você, com {cut}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Por {dur}, os danos contínuos no alvo, de qualquer herói, valem {x}."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -9474,6 +9624,18 @@ msgstr ""
 
 #: components/space/SmartTv.tsx
 msgid "Quem pode controlar a TV escolhe um vídeo."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Quem recebe ganha também recurso de classe: um quinto do teto dele, pelo menos 1."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Quem recebe recupera {m} da mana."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Quem recebe recupera {per} da vida máxima por segundo por {dur}."
 msgstr ""
 
 #: components/space/game/ChestDialog.tsx
@@ -10455,6 +10617,10 @@ msgstr ""
 msgid "sem limite"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "Sem mana, você paga com a mesma fração da vida (não morre disso)."
+msgstr ""
+
 #: components/space/game/GearPanel.tsx
 msgid "Sem minérios."
 msgstr ""
@@ -10474,6 +10640,10 @@ msgstr ""
 
 #: components/ui/components/features/voice/callCard/VoiceCallCardActions.tsx
 msgid "Sem permissão para compartilhar a tela aqui"
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Sem poção de vida no estoque, não sai."
 msgstr ""
 
 #: components/space/game/gameText.ts
@@ -11235,6 +11405,10 @@ msgstr "GitHub tartışmaları üzerinden, Stoat'a yeni özellikler önerin."
 #: components/space/game/gameText.ts
 #: components/space/game/TvMenu.tsx
 msgid "Suporte"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Suporte de frascos: arremessa a poção do próprio estoque nos aliados, corrói o chefe e cobra de uma vez os danos contínuos do grupo; gasta ouro, não mana."
 msgstr ""
 
 #: src/interface/Home.tsx
@@ -12134,6 +12308,10 @@ msgstr ""
 #: components/space/game/skillText.ts
 #~ msgid "Vale por ponto gasto, como o golpe."
 #~ msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Vale também nas curas contínuas dos aliados: adiantam a mesma fração e continuam."
+msgstr ""
 
 #: components/app/interface/settings/user/Support.tsx
 msgid "Valor"
