@@ -272,6 +272,11 @@ msgstr "{0} de {need}"
 msgid "{0} de {need}: pronto"
 msgstr "{0} de {need}: pronto"
 
+#. placeholder {0}: groupDps()
+#: components/space/game/RunPanel.tsx
+msgid "{0} de dano por segundo"
+msgstr "{0} de dano por segundo"
+
 #. placeholder {0}: todo()!.skillPoints
 #: components/space/game/ClassesDialog.tsx
 msgid "{0} de habilidade"
@@ -969,6 +974,14 @@ msgstr "{res} no máximo"
 msgid "{rest} e {last}"
 msgstr "{rest} e {last}"
 
+#: components/space/game/RunPanel.tsx
+msgid "{total} de vida curada; {source} foi o que mais pesou."
+msgstr "{total} de vida curada; {source} foi o que mais pesou."
+
+#: components/space/game/RunPanel.tsx
+msgid "{total} de vida curada."
+msgstr "{total} de vida curada."
+
 #: components/ui/components/features/messaging/elements/Reactions.tsx
 msgid "{unknown} reacted"
 msgstr "{unknown} reacted"
@@ -1064,6 +1077,30 @@ msgstr "{v} no dano do crítico."
 #: components/space/game/gameText.ts
 msgid "{veil}% de cada golpe sofrido sai da mana em vez da vida, enquanto a mana estiver acima de {floor}%."
 msgstr "{veil}% de cada golpe sofrido sai da mana em vez da vida, enquanto a mana estiver acima de {floor}%."
+
+#: components/space/game/RunPanel.tsx
+msgid "{who} fez {share} da cura; {source} foi o que mais pesou."
+msgstr "{who} fez {share} da cura; {source} foi o que mais pesou."
+
+#: components/space/game/RunPanel.tsx
+msgid "{who} fez {share} da cura."
+msgstr "{who} fez {share} da cura."
+
+#: components/space/game/RunPanel.tsx
+msgid "{who} fez {share} do dano; {source} foi o que mais pesou."
+msgstr "{who} fez {share} do dano; {source} foi o que mais pesou."
+
+#: components/space/game/RunPanel.tsx
+msgid "{who} fez {share} do dano."
+msgstr "{who} fez {share} do dano."
+
+#: components/space/game/RunPanel.tsx
+msgid "{who} foi quem mais encheu a barra ({share})."
+msgstr "{who} foi quem mais encheu a barra ({share})."
+
+#: components/space/game/RunPanel.tsx
+msgid "{who} recebeu {share} do dano que o grupo tomou."
+msgstr "{who} recebeu {share} do dano que o grupo tomou."
 
 #: components/space/game/SkillsPanel.tsx
 msgid "+ condição"
@@ -1559,6 +1596,18 @@ msgstr "A partir do nível {0} (qualquer nível entra)"
 #: components/space/game/RunMeter.tsx
 msgid "A Postura ainda não quebrou nesta corrida."
 msgstr "A Postura ainda não quebrou nesta corrida."
+
+#: components/space/game/RunPanel.tsx
+msgid "A Postura do chefe encheu, mas não quebrou."
+msgstr "A Postura do chefe encheu, mas não quebrou."
+
+#: components/space/game/RunPanel.tsx
+msgid "A Postura do chefe quebrou {breaks} vezes."
+msgstr "A Postura do chefe quebrou {breaks} vezes."
+
+#: components/space/game/RunPanel.tsx
+msgid "A Postura do chefe quebrou 1 vez."
+msgstr "A Postura do chefe quebrou 1 vez."
 
 #: components/space/game/gameText.ts
 msgid "A Potência chegou ao teto do seu tier. Evolua no Mestre."
@@ -2286,6 +2335,7 @@ msgid "Atalhos: R gira · Delete remove · Ctrl+D duplica · Ctrl+Z desfaz · ar
 msgstr "Atalhos: R gira · Delete remove · Ctrl+D duplica · Ctrl+Z desfaz · arraste para mover"
 
 #: components/space/game/RunMeter.tsx
+#: components/space/game/RunPanel.tsx
 msgid "Ataque básico"
 msgstr "Ataque básico"
 
@@ -3436,6 +3486,10 @@ msgstr "Como a rede está se comportando agora, por pessoa. Abra isto durante um
 msgid "Como andar"
 msgstr "Como andar"
 
+#: components/space/game/RunPanel.tsx
+msgid "Como foi a corrida"
+msgstr "Como foi a corrida"
+
 #: components/space/game/GearPanel.tsx
 msgid "Compara pela mesma conta do combate (dano contra o chefe do nível, vida efetiva ou cura). Não mexe em colar e anel, e nunca tira um item +7 ou mais sem você confirmar."
 msgstr "Compara pela mesma conta do combate (dano contra o chefe do nível, vida efetiva ou cura). Não mexe em colar e anel, e nunca tira um item +7 ou mais sem você confirmar."
@@ -3610,6 +3664,7 @@ msgid "Contact support to remove this {0} from discover"
 msgstr "Contact support to remove this {0} from discover"
 
 #: components/space/game/RunMeter.tsx
+#: components/space/game/RunPanel.tsx
 msgid "Contando desde que você abriu a corrida."
 msgstr "Contando desde que você abriu a corrida."
 
@@ -8130,6 +8185,14 @@ msgstr "O baú está vazio."
 msgid "O baú não tem esse ouro todo (alguém pegou antes?)."
 msgstr "O baú não tem esse ouro todo (alguém pegou antes?)."
 
+#: components/space/game/RunPanel.tsx
+msgid "O Cataclismo pulsou {pulses} vezes."
+msgstr "O Cataclismo pulsou {pulses} vezes."
+
+#: components/space/game/RunPanel.tsx
+msgid "O Cataclismo pulsou 1 vez."
+msgstr "O Cataclismo pulsou 1 vez."
+
 #: components/space/SpacePage.tsx
 msgid "O chat de texto de onde você está (Enter escreve no mapa)"
 msgstr "O chat de texto de onde você está (Enter escreve no mapa)"
@@ -8232,6 +8295,14 @@ msgstr "o golpe que mataria deixa de pé"
 #: components/space/game/RunPanel.tsx
 msgid "O grupo caiu"
 msgstr "O grupo caiu"
+
+#: components/space/game/RunPanel.tsx
+msgid "O grupo caiu na sala {room} de {rooms}, com o chefe a {left} da vida."
+msgstr "O grupo caiu na sala {room} de {rooms}, com o chefe a {left} da vida."
+
+#: components/space/game/RunPanel.tsx
+msgid "O grupo caiu na sala {room} de {rooms}."
+msgstr "O grupo caiu na sala {room} de {rooms}."
 
 #: components/space/game/gameText.ts
 msgid "O grupo causa mais dano."
@@ -8395,6 +8466,10 @@ msgstr "O que faz"
 #: components/space/game/BankPanel.tsx
 #~ msgid "O que fazer"
 #~ msgstr "O que fazer"
+
+#: components/space/game/RunPanel.tsx
+msgid "O que mais deu dano foi {source} ({sourceShare})."
+msgstr "O que mais deu dano foi {source} ({sourceShare})."
 
 #: components/space/game/BankPanel.tsx
 #~ msgid "O que não couber na mochila no fim da corrida vem para cá. Guarde aqui o que quiser poupar: não tem limite."
@@ -9086,6 +9161,7 @@ msgid "Please select a reason"
 msgstr "Please select a reason"
 
 #: components/space/game/RunMeter.tsx
+#: components/space/game/RunPanel.tsx
 msgid "Poção"
 msgstr "Poção"
 
