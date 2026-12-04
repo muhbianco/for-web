@@ -1275,13 +1275,23 @@ msgstr ""
 
 #. placeholder {0}: Math.round((p().score - 1) * 100)
 #: components/space/game/ItemCard.tsx
-msgid "▲ melhor para o seu papel (+{0}%)"
+msgid "▲ melhor para o objetivo (+{0}%)"
 msgstr ""
 
 #. placeholder {0}: Math.round((p().score - 1) * 100)
 #: components/space/game/ItemCard.tsx
-msgid "▼ pior para o seu papel ({0}%)"
+#~ msgid "▲ melhor para o seu papel (+{0}%)"
+#~ msgstr ""
+
+#. placeholder {0}: Math.round((p().score - 1) * 100)
+#: components/space/game/ItemCard.tsx
+msgid "▼ pior para o objetivo ({0}%)"
 msgstr ""
+
+#. placeholder {0}: Math.round((p().score - 1) * 100)
+#: components/space/game/ItemCard.tsx
+#~ msgid "▼ pior para o seu papel ({0}%)"
+#~ msgstr ""
 
 #. placeholder {0}: who(ev.a)
 #. placeholder {1}: mechanicName(ev.s)
@@ -1491,6 +1501,10 @@ msgstr ""
 msgid "A base é a arma vestida: forjar fica para quando a corrida acabar (ou escolha uma base da mochila)."
 msgstr ""
 
+#: components/space/game/GearPanel.tsx
+msgid "A build ainda não tem ponto em trilha: vale o papel da classe."
+msgstr ""
+
 #: components/space/game/skillText.ts
 msgid "A cada golpe: {s}"
 msgstr ""
@@ -1567,7 +1581,11 @@ msgid "A largada não saiu: {0}"
 msgstr ""
 
 #: components/space/game/ItemCard.tsx
-msgid "A mesma nota do \"escolher o melhor sozinho\": dano por segundo, vida efetiva ou cura, pelo papel da classe."
+#~ msgid "A mesma nota do \"escolher o melhor sozinho\": dano por segundo, vida efetiva ou cura, pelo papel da classe."
+#~ msgstr ""
+
+#: components/space/game/ItemCard.tsx
+msgid "A mesma nota do \"escolher o melhor sozinho\": uma luta curta contra um chefe do seu nível, pelo objetivo da build em uso."
 msgstr ""
 
 #: components/space/game/gameText.ts
@@ -1722,6 +1740,10 @@ msgstr ""
 
 #: components/space/game/PartyDock.tsx
 msgid "Abrir a corrida"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Abrir a janela"
 msgstr ""
 
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsEditor.tsx
@@ -2121,6 +2143,10 @@ msgstr ""
 msgid "Aplicar {0} trocas"
 msgstr ""
 
+#: components/space/game/GearPanel.tsx
+msgid "Aplicar 1 troca"
+msgstr ""
+
 #: components/modal/modals/ScreenSharePicker.tsx
 msgid "Aplicativos"
 msgstr ""
@@ -2455,6 +2481,15 @@ msgstr ""
 
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "Automatic gain control"
+msgstr ""
+
+#: components/space/game/GearPanel.tsx
+msgid "Automático"
+msgstr ""
+
+#. placeholder {0}: goalName(goal().goal)
+#: components/space/game/GearPanel.tsx
+msgid "Automático: {0}"
 msgstr ""
 
 #: components/space/SmartTv.tsx
@@ -2862,6 +2897,16 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Cada inimigo atingido dá {gain} de {r}."
+msgstr ""
+
+#. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
+#: components/space/game/GearPanel.tsx
+#~ msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também, e um item +7 ou mais só sai com a sua confirmação."
+#~ msgstr ""
+
+#. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
+#: components/space/game/GearPanel.tsx
+msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação."
 msgstr ""
 
 #: components/space/game/AttributesPanel.tsx
@@ -3496,8 +3541,8 @@ msgid "Como foi a corrida"
 msgstr ""
 
 #: components/space/game/GearPanel.tsx
-msgid "Compara pela mesma conta do combate (dano contra o chefe do nível, vida efetiva ou cura). Não mexe em colar e anel, e nunca tira um item +7 ou mais sem você confirmar."
-msgstr ""
+#~ msgid "Compara pela mesma conta do combate (dano contra o chefe do nível, vida efetiva ou cura). Não mexe em colar e anel, e nunca tira um item +7 ou mais sem você confirmar."
+#~ msgstr ""
 
 #: components/space/SpacePage.tsx
 msgid "Compartilhando a tela"
@@ -4111,6 +4156,10 @@ msgstr ""
 msgid "Cura você: {amount}."
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Curar"
+msgstr ""
+
 #: components/modal/modals/EditEmail.tsx
 #: components/modal/modals/EditPassword.tsx
 #: components/modal/modals/EditUsername.tsx
@@ -4428,8 +4477,8 @@ msgid "Depois da 1ª, cada redistribuição custa 5.000 de ouro."
 msgstr ""
 
 #: components/space/game/GearPanel.tsx
-msgid "Depois de cada corrida o herói veste o que for melhor."
-msgstr ""
+#~ msgid "Depois de cada corrida o herói veste o que for melhor."
+#~ msgstr ""
 
 #: components/space/game/AttributesPanel.tsx
 msgid "Depois de confirmar, só o Mestre da evolução redistribui (a 1ª vez é grátis)."
@@ -4512,8 +4561,8 @@ msgid "Desliga a TV da sala para todos que estão nela"
 msgstr ""
 
 #: components/space/game/GearPanel.tsx
-msgid "Desligado: você escolhe o que vestir."
-msgstr ""
+#~ msgid "Desligado: você escolhe o que vestir."
+#~ msgstr ""
 
 #: components/space/SmartTv.tsx
 msgid "Desligar para todos"
@@ -6764,8 +6813,8 @@ msgid "lidera"
 msgstr ""
 
 #: components/space/game/GearPanel.tsx
-msgid "Ligado depois de cada corrida"
-msgstr ""
+#~ msgid "Ligado depois de cada corrida"
+#~ msgstr ""
 
 #: components/space/SmartTv.tsx
 msgid "Ligar a TV"
@@ -7172,8 +7221,12 @@ msgid "Medium (home office)"
 msgstr ""
 
 #: components/space/game/GearPanel.tsx
-msgid "melhor para o seu papel"
+msgid "melhor para o objetivo"
 msgstr ""
+
+#: components/space/game/GearPanel.tsx
+#~ msgid "melhor para o seu papel"
+#~ msgstr ""
 
 #: components/space/game/BankPanel.tsx
 #: components/space/game/GearPanel.tsx
@@ -8561,6 +8614,22 @@ msgstr ""
 msgid "O YouTube recusou o player (configuração de origem)."
 msgstr ""
 
+#: components/space/game/GearPanel.tsx
+msgid "Objetivo"
+msgstr ""
+
+#: components/space/game/GearPanel.tsx
+msgid "Objetivo da build"
+msgstr ""
+
+#: components/space/game/GearPanel.tsx
+msgid "Objetivo da build trocado."
+msgstr ""
+
+#: components/space/game/GearPanel.tsx
+msgid "Objetivo de volta ao automático."
+msgstr ""
+
 #: components/space/chat/ChatDock.tsx
 msgid "Ocultar histórico"
 msgstr ""
@@ -9068,6 +9137,10 @@ msgstr ""
 msgid "Perk {0}: saiu {1} (era: {2})"
 msgstr ""
 
+#: components/space/game/GearPanel.tsx
+msgid "perk fora da conta"
+msgstr ""
+
 #: components/space/game/SmithPanel.tsx
 msgid "Perk lendário"
 msgstr ""
@@ -9441,6 +9514,22 @@ msgstr ""
 #. placeholder {0}: current.audioContextState
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "processamento parado ({0})"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Procura a cura nos aliados e, depois, aguentar."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Procura ficar de pé debaixo do chefe e segurar a ameaça."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Procura o dano por segundo, com um pouco de defesa."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Procura quebrar a Postura do chefe, com o dano logo atrás."
 msgstr ""
 
 #. placeholder {0}: num(m.proficiency ?? 0)
@@ -11974,6 +12063,10 @@ msgstr ""
 msgid "Tirar o dano por segundo que o chefe põe."
 msgstr ""
 
+#: components/space/game/GearPanel.tsx
+msgid "Tirar o Lendário? Toque de novo"
+msgstr ""
+
 #: components/space/game/AttributesPanel.tsx
 msgid "Tirar um ponto marcado de {s}"
 msgstr ""
@@ -12134,6 +12227,10 @@ msgstr ""
 #. placeholder {0}: a().changes.length
 #: components/space/game/GearPanel.tsx
 msgid "Trocado: {0} peças."
+msgstr ""
+
+#: components/space/game/GearPanel.tsx
+msgid "Trocado: 1 peça."
 msgstr ""
 
 #: components/space/game/GearPanel.tsx
@@ -12491,6 +12588,10 @@ msgstr ""
 msgid "Vem com este perk quando cai para {0}; para as outras classes, com um perk da classe de quem dropou."
 msgstr ""
 
+#: components/space/game/GearPanel.tsx
+msgid "Vem da trilha com mais pontos da build em uso: {track}."
+msgstr ""
+
 #: components/space/game/MerchantPanel.tsx
 msgid "Vender"
 msgstr ""
@@ -12737,6 +12838,10 @@ msgstr ""
 
 #: components/app/interface/settings/user/Support.tsx
 msgid "Você é apoiador."
+msgstr ""
+
+#: components/space/game/GearPanel.tsx
+msgid "Você escolheu este objetivo para a build em uso."
 msgstr ""
 
 #: components/space/MediaStage.tsx
