@@ -4791,6 +4791,10 @@ msgstr "é este que vale"
 msgid "e mais {0}"
 msgstr "e mais {0}"
 
+#: components/space/game/skillText.ts
+msgid "É para os outros: sem outro herói vivo no grupo, não sai."
+msgstr "É para os outros: sem outro herói vivo no grupo, não sai."
+
 #: components/app/interface/settings/user/Support.tsx
 msgid "E-mail (o Mercado Pago exige no mensal)"
 msgstr "E-mail (o Mercado Pago exige no mensal)"
@@ -9289,6 +9293,10 @@ msgstr "Por {dur}, os próximos {n} golpes mirados num aliado que não é tanque
 #: components/space/game/skillText.ts
 msgid "Por {dur}, os próximos {n} golpes que tirarem mais de {above} da vida de um herói curam esse herói em {amount}."
 msgstr "Por {dur}, os próximos {n} golpes que tirarem mais de {above} da vida de um herói curam esse herói em {amount}."
+
+#: components/space/game/skillText.ts
+msgid "Por {dur}, os seus danos contínuos no alvo valem {x} e os dos aliados, {more}."
+msgstr "Por {dur}, os seus danos contínuos no alvo valem {x} e os dos aliados, {more}."
 
 #: components/space/game/skillText.ts
 msgid "Por {dur}, quem bater em um herói leva {amount} em dano mágico, no máximo uma vez por segundo por protegido."

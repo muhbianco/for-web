@@ -4807,6 +4807,10 @@ msgstr ""
 msgid "e mais {0}"
 msgstr ""
 
+#: components/space/game/skillText.ts
+msgid "É para os outros: sem outro herói vivo no grupo, não sai."
+msgstr ""
+
 #: components/app/interface/settings/user/Support.tsx
 msgid "E-mail (o Mercado Pago exige no mensal)"
 msgstr ""
@@ -9304,6 +9308,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Por {dur}, os próximos {n} golpes que tirarem mais de {above} da vida de um herói curam esse herói em {amount}."
+msgstr ""
+
+#: components/space/game/skillText.ts
+msgid "Por {dur}, os seus danos contínuos no alvo valem {x} e os dos aliados, {more}."
 msgstr ""
 
 #: components/space/game/skillText.ts
