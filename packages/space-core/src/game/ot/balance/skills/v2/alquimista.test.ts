@@ -8,7 +8,7 @@ import type {
   FighterInput,
   SkillDef,
 } from "../../combat/types.ts";
-import { type ClassId, CLASSES } from "../../content.ts";
+import { type ClassId, CLASSES, FAMILIES } from "../../content.ts";
 import { DUNGEONS } from "../../dungeons/catalog.ts";
 import { heroFighter } from "../../fighter.ts";
 import { balance as B } from "../../formulas.ts";
@@ -16,6 +16,8 @@ import { reference as R } from "../../reference.ts";
 import { simulateRun } from "../../run/simulate.ts";
 import { limitFighter } from "../../sim/calibration.ts";
 import { referenceSkills } from "../../sim/encounters.ts";
+import { referenceBuild } from "../../sim/referenceBuild.ts";
+import { SEMPRE } from "../dsl.ts";
 import {
   type HeroSkillsV2,
   type TrackBuild,
@@ -200,6 +202,56 @@ test("Reagentes: 0 a 6, um a cada 2 golpes básicos, e não se perdem entre as s
   );
 });
 
+test("Reagentes pelo tempo da arma: a besta e o cetro enchem a barra no ritmo da adaga (D110)", () => {
+  assert.equal(kit.resource!.hitPace, FAMILIES.adaga.aps);
+  // Com as Mãos Cheias: o Reagente a mais do crítico vale pelo mesmo tempo.
+  const hs = build(["fogo-alquimico"], {
+    tree: { bombardeiro: { n: [true, false, false, false] } },
+  });
+  const perSecond = (family: "adaga" | "besta" | "cetro") => {
+    const f = FAMILIES[family];
+    const r = compileBuildV2(
+      kit,
+      hs,
+      { hands: f.hands, aps: f.aps },
+      B,
+    ).resource!;
+    const of = (on: string) => r.gain.find((g) => g.on === on)!.value * f.aps;
+    return [of("golpe"), of("critico")] as const;
+  };
+  const [hit, crit] = perSecond("adaga");
+  near(hit, 0.5 * FAMILIES.adaga.aps, "adaga: 1 a cada 2 golpes");
+  near(crit, FAMILIES.adaga.aps, "adaga: 1 por crítico");
+  for (const family of ["besta", "cetro"] as const) {
+    const [h, c] = perSecond(family);
+    near(h, hit, `${family}: por golpe`);
+    near(c, crit, `${family}: por crítico`);
+  }
+  // Quem compila sem dizer a arma fica com o número da ficha.
+  near(
+    patch(hs).resource!.gain.find((g) => g.on === "golpe")!.value,
+    0.5,
+    "sem a arma",
+  );
+  // Na luta: o mesmo herói e o mesmo tempo. A Grande Explosão esvazia a barra, que nunca para cheia.
+  const spender = build(["fogo-alquimico"], {
+    tree: { bombardeiro: { final: true } },
+  });
+  const gained = (weapon: "adaga" | "besta", offhand: "escudo" | "aljava") => {
+    const hero = structuredClone(
+      R.referenceBalanceHero(CLS, L, { weapon, offhand }),
+    );
+    const r = run([heroFighter(hero, spender)], [idle()], 180);
+    return r.heroes[0]!.resource!.gained;
+  };
+  const [dagger, crossbow] = [
+    gained("adaga", "escudo"),
+    gained("besta", "aljava"),
+  ];
+  assert.ok(dagger > 60, `a adaga enche a barra: ${dagger}`);
+  near(crossbow, dagger, "a besta contra a adaga, em 3 minutos", 0.05);
+});
+
 test("os inatos: as poções que ele bebe valem +30% e recarregam 50% mais rápido", () => {
   const p = patch(build(["tonico"]));
   assert.equal(p.talents.potionSelf, 0.3);
@@ -243,9 +295,48 @@ test("Tônico na luta: a poção sai do estoque dele e a vida vai para o aliado"
   // O estoque que desce é o do alquimista; o do aliado só desce com o que ele mesmo bebe.
   assert.equal(f.potions.stock - alq!.carry.pots, alq!.potionsUsed);
   assert.equal(cac!.casts.tonico, undefined);
-  // Sozinho, o frasco é para ele mesmo.
-  const solo = run([f], [boss({ autoRaw: HIT * 0.25 })], 40).heroes[0]!;
-  assert.ok((solo.casts.tonico ?? 0) > 0, "sozinho o Tônico sai nele");
+});
+
+test("o Tônico e a Grande Obra são para os outros: sozinho não saem, e a poção arremessada nunca é nele (D110)", () => {
+  assert.equal(compiled("tonico").needsAlly, true);
+  assert.equal(compiled("grande-obra").needsAlly, true);
+  for (const s of kit.skills)
+    if (s.id !== "tonico" && s.id !== "grande-obra")
+      assert.equal(compiled(s.id).needsAlly, undefined, s.id);
+  // Sozinho, apanhando: nenhum dos dois sai, com a IA da ficha ou com "sempre"; ele bebe do cinto.
+  const always = { tonico: [SEMPRE], "grande-obra": [SEMPRE] };
+  for (const ai of [{}, always]) {
+    const hs = { ...build(["tonico", "grande-obra"]), ai };
+    const solo = run([alchemist(hs)], [boss()], 60).heroes[0]!;
+    assert.equal(solo.casts.tonico, undefined, "sozinho o Tônico não sai");
+    assert.equal(solo.casts["grande-obra"], undefined, "nem a Grande Obra");
+    assert.ok(solo.potionsUsed > 0, "ele bebe do próprio cinto");
+  }
+  // Com um aliado, a Grande Obra sai.
+  const duo = run(
+    [alchemist(build(["grande-obra"])), hunter()],
+    [boss({ autoRaw: HIT })],
+    60,
+  ).heroes[0]!;
+  assert.ok((duo.casts["grande-obra"] ?? 0) > 0, "com um aliado ela sai");
+  // No grupo, quem apanha é ele (o fogo chama o chefe) e a IA do Tônico é "sempre": o frasco vai
+  // no aliado, nunca nele.
+  const hs = {
+    ...build(["fogo-alquimico", "tonico"], { rank: 10 }),
+    ai: { tonico: [SEMPRE] },
+  };
+  const idleHunter = { ...hunter(), skills: [] };
+  const r = fight([alchemist(hs), idleHunter], [boss()], {
+    maxSeconds: 40,
+    mode: "esperado",
+    record: true,
+  });
+  assert.ok((r.heroes[0]!.casts.tonico ?? 0) > 0, "o Tônico saiu");
+  assert.ok(r.heroes[0]!.taken > r.heroes[1]!.taken, "quem apanha é ele");
+  const onHim = r
+    .frames!.flatMap((f) => f.e)
+    .filter((e) => e.k === "magia" && e.s === "tonico" && e.cura && e.b === 0);
+  assert.equal(onHim.length, 0, "nenhum Tônico nele mesmo");
 });
 
 test("Juramento do Boticário: terceira carga do Tônico, ao preço de metade do dano das skills", () => {
@@ -410,7 +501,10 @@ test("Pirotécnico e Grande Explosão: a área a mais, o preço nos frascos de a
     }),
   );
   near(p.talents.areaBonus ?? 0, 0.3, "área");
-  assert.equal(p.talents.fireLeech, 0.05);
+  assert.deepEqual(p.talents.fireLeech, { ofDamage: 0.05, perSecond: 0.01 });
+  // O preço novo (D110): as poções que ele bebe perdem os +30%; a recarga mais rápida fica.
+  near(p.talents.potionSelf ?? 0, 0, "poção bebida");
+  assert.equal(p.talents.potionHaste, 0.5);
   const cost = (id: string) =>
     p.skills.find((s) => s.id === id)!.resourceCost ?? 0;
   assert.deepEqual(
@@ -421,6 +515,100 @@ test("Pirotécnico e Grande Explosão: a área a mais, o preço nos frascos de a
     skill: "fogo-alquimico",
     perPoint: 0.4,
   });
+});
+
+test("Pirotécnico: o fogo devolve vida até 1% da vida máxima por segundo, com o balde de 3 s (D110)", () => {
+  const hs = build(["fogo-alquimico"], {
+    rank: 10,
+    tree: { bombardeiro: { s: true } },
+  });
+  const f = alchemist(hs);
+  // Sala cheia de sacos de pancada que batem pouco: o fogo em área devolveria muito mais que o teto.
+  const foes = Array.from({ length: 6 }, () => boss({ autoRaw: HIT * 0.05 }));
+  const seconds = 60;
+  const r = fight([f], foes, {
+    maxSeconds: seconds,
+    mode: "esperado",
+    record: true,
+  });
+  const events = r.frames!.flatMap((x) => x.e);
+  const fire = events
+    .filter(
+      (e) =>
+        e.k === "magia" &&
+        e.cura &&
+        e.b === 0 &&
+        e.s.startsWith("fogo-alquimico"),
+    )
+    .reduce((a, e) => a + ("v" in e ? e.v : 0), 0);
+  const dealt = events
+    .filter(
+      (e) =>
+        e.k === "magia" &&
+        !e.cura &&
+        e.a === 0 &&
+        e.s.startsWith("fogo-alquimico"),
+    )
+    .reduce((a, e) => a + ("v" in e ? e.v : 0), 0);
+  const cap = 0.01 * f.stats.hp * (seconds + B.cfg.gearLeech.bucketSeconds);
+  assert.ok(fire > 0, "o fogo devolve vida");
+  assert.ok(dealt * 0.05 > cap * 1.5, "sem o teto, os 5% dariam bem mais");
+  assert.ok(fire <= cap + 1, `${fire} contra o teto ${cap}`);
+  assert.ok(fire > cap * 0.5, `o teto é aproveitado: ${fire} de ${cap}`);
+});
+
+/** O dano contínuo que cada herói causou, pelos quadros da luta. */
+const dotsBy = (party: FighterInput[], seconds = 90): number[] => {
+  const r = fight(party, [idle()], {
+    maxSeconds: seconds,
+    mode: "esperado",
+    record: true,
+  });
+  const out = party.map(() => 0);
+  for (const f of r.frames!)
+    for (const e of f.e)
+      if (e.k === "magia" && e.dt && !e.cura && e.a < party.length)
+        out[e.a]! += e.v;
+  return out;
+};
+/** Um aliado que vive de dano contínuo: o assassino da build de grupo. */
+const poisoner = (): FighterInput => {
+  const b = referenceBuild("assassino", L, "grupo");
+  return heroFighter(b.hero, b.skills);
+};
+
+test("Acelerar: os DoTs dele valem o dobro e os dos aliados, +25% (D110)", () => {
+  const a = effect(compiled("catalisar", 4, ["b", null]), "catalisar").accel!;
+  assert.equal(a.ms, 6000);
+  assert.equal(a.allies, 0.25);
+  // O dobro, mais o que o rank dá (a taxa de apoio).
+  assert.ok(a.mult > 2 && a.mult < 2.2, `× ${a.mult}`);
+  const slots = ["fogo-alquimico", "catalisar"];
+  const plain = build(["fogo-alquimico"], { rank: 4 });
+  const fast = build(slots, { rank: 4, forks: { catalisar: ["b", null] } });
+  const [ownBefore, allyBefore] = dotsBy([alchemist(plain), poisoner()]);
+  const [ownAfter, allyAfter] = dotsBy([alchemist(fast), poisoner()]);
+  assert.ok(allyBefore! > 0, "o aliado tem dano contínuo");
+  // 6 s a cada 15 s: o dobro nos dele é perto de +40% no total; +25% nos do aliado, de +10%.
+  // Com o bônus inteiro no aliado (antes do D110) os dois subiam igual.
+  const own = ownAfter! / ownBefore!;
+  const ally = allyAfter! / allyBefore!;
+  assert.ok(own > 1.3, `os DoTs dele: ×${own}`);
+  assert.ok(ally > 1.02 && ally < 1.2, `os do aliado: ×${ally}`);
+  assert.ok(own > ally + 0.15, `dele ×${own}, do aliado ×${ally}`);
+});
+
+test("Grande Explosão: detona os DoTs dele e deixa os dos aliados (D110)", () => {
+  const slots = ["fogo-alquimico"];
+  const plain = build(slots, { rank: 10 });
+  const blast = build(slots, {
+    rank: 10,
+    tree: { bombardeiro: { final: true } },
+  });
+  const [, allyBefore] = dotsBy([alchemist(plain), poisoner()]);
+  const [, allyAfter] = dotsBy([alchemist(blast), poisoner()]);
+  // O veneno do aliado rende o mesmo com a Grande Explosão ao lado: ela não o encerra.
+  near(allyAfter!, allyBefore!, "o dano contínuo do aliado", 0.02);
 });
 
 test("Toxicologia: o Tônico e o Antídoto não saem, mesmo num slot", () => {

@@ -180,10 +180,11 @@ const SKILLS: SkillContentV2[] = [
     cls: "alquimista",
     tier: 1,
     target: "aliado",
-    text: "Arremessa 1 poção de vida do estoque dele no aliado que mais precisa: preparada por ele, vale 350% do valor dela e deixa 4% da vida máxima por segundo por 6 s. Não usa a recarga de poção de quem recebe. Duas cargas: a segunda fica para quem está em perigo.",
+    text: "Arremessa 1 poção de vida do estoque dele no aliado que mais precisa: preparada por ele, vale 350% do valor dela e deixa 4% da vida máxima por segundo por 6 s. Não usa a recarga de poção de quem recebe. Duas cargas: a segunda fica para quem está em perigo. É para os outros: ele bebe do próprio cinto, e sozinho o Tônico não sai.",
     cooldownMs: s(6),
     manaPct: 0.02,
     charges: 2,
+    needsAlly: true,
     ai: [PRECISA_CURA],
     effects: [
       {
@@ -368,8 +369,9 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "acelerar",
           "Acelerar",
-          "No lugar do dano na hora, os DoTs no alvo valem o dobro por 6 s.",
-          [ajusta(0, { accel: { mult: 2, ms: s(6) } })],
+          "No lugar do dano na hora, por 6 s os DoTs dele no alvo valem o dobro e os dos aliados, +25%.",
+          // D110: o bônus inteiro nos DoTs do grupo punha o Alquimista 20% à frente de um dano puro.
+          [ajusta(0, { accel: { mult: 2, ms: s(6), allies: 0.25 } })],
         ),
       ),
       fork(
@@ -504,9 +506,10 @@ const SKILLS: SkillContentV2[] = [
     cls: "alquimista",
     tier: 4,
     target: "grupo",
-    text: "Por 10 s as poções de vida do grupo não entram em recarga e toda poção bebida vale +25%.",
+    text: "Por 10 s as poções de vida do grupo não entram em recarga e toda poção bebida vale +25%. Pede um aliado vivo: sozinho não sai.",
     cooldownMs: s(60),
     manaPct: 0.08,
+    needsAlly: true,
     ai: [aliado(0.35), aliados(2, 0.55)],
     effects: [
       {
@@ -799,10 +802,11 @@ const BOMBARDEIRO: TrackDef = {
   special: node(
     "pirotecnico",
     "Pirotécnico",
-    "+30% de dano em área, e 5% do dano de fogo vira vida. Preço: o Antídoto e o Elixir de Batalha custam o dobro de Reagentes, e o Tônico passa a custar 2.",
+    "+30% de dano em área, e 5% do dano de fogo vira vida, até 1% da vida máxima por segundo. Preço: as poções que ele bebe perdem os +30% do Mestre das Poções, o Antídoto e o Elixir de Batalha custam o dobro de Reagentes, e o Tônico passa a custar 2.",
     [
       soma({ areaBonus: 0.3 }),
-      talento({ fireLeech: 0.05 }),
+      talento({ fireLeech: { ofDamage: 0.05, perSecond: 0.01 } }),
+      soma({ potionSelf: -0.3 }),
       nasSkills(["antidoto"], [somaNaSkill({ resourceCost: 1 })]),
       nasSkills(["elixir-de-batalha"], [somaNaSkill({ resourceCost: 3 })]),
       nasSkills(["tonico"], [somaNaSkill({ resourceCost: 2 })]),
@@ -811,7 +815,7 @@ const BOMBARDEIRO: TrackDef = {
   final: node(
     "grande-explosao",
     "Grande Explosão",
-    "Com 6 Reagentes, o Fogo Alquímico gasta todos: +40% de dano por Reagente, e os DoTs de quem ele atinge saem de uma vez.",
+    "Com 6 Reagentes, o Fogo Alquímico gasta todos: +40% de dano por Reagente, e os DoTs dele em quem o fogo atinge saem de uma vez.",
     [talento({ fullDump: { skill: "fogo-alquimico", perPoint: 0.4 } })],
   ),
 };
@@ -859,7 +863,7 @@ const PLANS: ClassKit["plans"] = [
   {
     id: "corrosivo",
     name: "Corrosivo",
-    text: "Segundo suporte: Exposição, Carapaça derretida e os DoTs do grupo cobrados de uma vez. Com a Toxicologia não cura ninguém.",
+    text: "Segundo suporte dos grupos de dano contínuo: Exposição, Carapaça derretida e os DoTs do grupo valendo mais. Com a Toxicologia não cura ninguém.",
     wield: "duasMaos",
     family: "besta",
     forSlots: ["catalisar", "elixir-de-batalha"],
@@ -874,7 +878,9 @@ const PLANS: ClassKit["plans"] = [
       tonico: ["a", "a"],
       antidoto: ["a", "a"],
       "frasco-de-acido": ["b", "b"],
-      catalisar: ["a", "a"],
+      // D110: o Acelerar. O Detonar encerra os DoTs dos aliados, e o grupo de DoT andava mais
+      // devagar com ele do que com um mago no lugar.
+      catalisar: ["b", "a"],
       "elixir-de-batalha": ["b", "a"],
       transmutacao: ["b", "a"],
       "grande-obra": ["b", "b"],
@@ -897,11 +903,17 @@ const PLANS: ClassKit["plans"] = [
   {
     id: "bombardeiro-solo",
     name: "Bombardeiro solo",
-    text: "Caçadas e salas cheias: queima, detona e se segura com a própria poção. No grupo dá menos que um dano puro e ajuda menos que um suporte.",
+    text: "Caçadas e salas cheias: queima, detona e se segura com a própria poção. No grupo rende perto de um dano puro e ajuda menos que um suporte.",
     wield: "escudo",
     family: "adaga",
     forSlots: ["fogo-alquimico"],
-    slots: ["fogo-alquimico", "catalisar", "frasco-de-acido", "tonico"],
+    // Sozinho o Tônico e a Grande Obra não saem (são para os outros): o quarto slot é o Elixir.
+    slots: [
+      "fogo-alquimico",
+      "catalisar",
+      "frasco-de-acido",
+      "elixir-de-batalha",
+    ],
     forks: {
       "fogo-alquimico": ["a", "b"],
       tonico: ["b", "a"],
@@ -920,9 +932,10 @@ const PLANS: ClassKit["plans"] = [
         special: true,
         final: true,
       },
-      // Sozinho não há aliado bebendo poção nem suporte com cura contínua.
-      { track: "boticario", f: [1, 3, 0, 2], n: [0, 2] },
-      { track: "corrosivo", f: [1], n: [] },
+      // O que sobra vai no Corrosivo, que os slots dele já usam (o Ácido e o Catalisar), e no que
+      // o Boticário tem para quem bebe sozinho: a recarga da poção e a vida.
+      { track: "corrosivo", f: [1, 2], n: [0, 1] },
+      { track: "boticario", f: [1, 3], n: [] },
     ],
   },
 ];
@@ -932,11 +945,13 @@ export const ALQUIMISTA_KIT: ClassKit = {
   resource: {
     id: "reagentes",
     name: "Reagentes",
-    text: "0 a 6: +1 a cada 2 golpes básicos que acertam; os frascos gastam de 1 a 3. Não se perdem entre as salas.",
+    text: "0 a 6: +1 a cada 2 golpes básicos de adaga que acertam; a besta e o cetro, mais lentos, ganham mais por golpe, e por minuto dá o mesmo. Os frascos gastam de 1 a 3. Não se perdem entre as salas.",
     max: 6,
     start: 0,
     carryPct: 1,
     gain: [{ on: "golpe", value: 1 / 2 }],
+    // D110: o ganho é pelo tempo da arma. Por golpe, só a adaga enchia a barra para a Grande Explosão.
+    hitPace: 1.3,
   },
   passives: [
     {

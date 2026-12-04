@@ -455,6 +455,9 @@ interface Hero {
   /** O Roubo de vida do equipamento: a vida que ele ainda pode devolver agora, e até quando foi contada. */
   leech: number;
   leechAt: number;
+  /** O fogo que vira vida (Pirotécnico): a mesma conta, num balde só dele. */
+  fireLeech: number;
+  fireLeechAt: number;
   damage: number;
   autoDamage: number;
   healed: number;
@@ -508,6 +511,9 @@ interface Enemy {
   /** Acelerar: até quando os DoTs neste inimigo valem × `dotHaste`. */
   dotHasteUntil: number;
   dotHaste: number;
+  /** Quem acelerou, e a fração do bônus que vale nos DoTs dos outros heróis (D110). */
+  dotHasteBy: Hero | null;
+  dotHasteAllies: number;
   finalTimer: number;
   /** Quantos pulsos de Cataclismo este chefe já soltou (D89: cada um tira mais que o anterior). */
   cataclysms: number;
@@ -731,6 +737,8 @@ export function fight(
       repeats: new Map(),
       leech: 0,
       leechAt: 0,
+      fireLeech: 0,
+      fireLeechAt: 0,
       thorns: null,
       bank: 0,
       bankBy: null,
@@ -890,6 +898,8 @@ export function fight(
     melted: false,
     dotHasteUntil: 0,
     dotHaste: 1,
+    dotHasteBy: null,
+    dotHasteAllies: 1,
     finalTimer: 0,
     cataclysms: 0,
     inPhase: false,
@@ -2293,6 +2303,26 @@ export function fight(
     }
     if (died && chainers.length > 0) dotDeath(e);
     return amount;
+  };
+
+  /**
+   * O fogo que vira vida (Pirotécnico): uma fração do dano de fogo, até uma fração da vida MÁXIMA
+   * por segundo, no balde do Roubo de vida do equipamento (D110). Antes era sem teto: em sala
+   * cheia o dano em área devolvia muito mais do que os 5% dizem.
+   */
+  const fireHeal = (h: Hero, dealt: number): void => {
+    const fl = h.input.talents?.fireLeech;
+    if (!fl || !h.alive || dealt <= 0) return;
+    const perSecond = fl.perSecond * maxHp(h);
+    h.fireLeech = Math.min(
+      perSecond * cfg.gearLeech.bucketSeconds,
+      h.fireLeech + (t - h.fireLeechAt) * perSecond,
+    );
+    h.fireLeechAt = t;
+    const give = Math.min(dealt * fl.ofDamage, h.fireLeech);
+    if (give <= 0) return;
+    h.fireLeech -= give;
+    heal(h, give, null);
   };
 
   /** Cura (capada no HP máximo, com a cura recebida do alvo); devolve quanto sobrou. */
@@ -3788,7 +3818,8 @@ export function fight(
           .length >= cap
       )
         continue;
-      if (potion && q === h && alive.length > 1) continue;
+      // A poção arremessada é para os outros: ele mesmo bebe do próprio estoque (D110).
+      if (potion && q === h) continue;
       const amount = expectedHeal(h, s, q);
       if (amount <= 0) continue;
       const lands = Math.min(amount, need(q));
@@ -3843,11 +3874,8 @@ export function fight(
       case "inimigos":
         return { ok: aliveEnemies().length >= c.min };
       case "aliadoAbaixo": {
-        // A poção arremessada é para os outros: ele mesmo bebe do próprio estoque. Sozinho, é nele.
-        if (
-          s.effects.some((x) => x.type === "pocao") &&
-          aliveHeroes().length > 1
-        ) {
+        // A poção arremessada é para os outros: ele mesmo bebe do próprio estoque.
+        if (s.effects.some((x) => x.type === "pocao")) {
           let best: Hero | null = null;
           for (const q of heroes) {
             if (!q.alive || q === h || ratio(q) >= c.pct) continue;
@@ -4534,16 +4562,18 @@ export function fight(
   };
   /**
    * Catalisar: os DoTs vivos no inimigo, de qualquer herói, causam `pct` do que faltava, por
-   * conta de `h`; com `consume`, acabam. Devolve o dano causado.
+   * conta de `h`; com `consume`, acabam. Com `own`, só os DoTs do próprio `h` (a Grande
+   * Explosão, D110: cobrar o DoT do grupo é do Catalisar). Devolve o dano causado.
    */
   const detonate = (
     h: Hero,
     e: Enemy,
     pct: number,
     consume: boolean,
+    own = false,
   ): number => {
     let out = 0;
-    for (const q of heroes)
+    for (const q of own ? [h] : heroes)
       for (const d of q.dots) {
         if (d.enemy !== e.i || d.until <= t || !e.alive) continue;
         const left = d.perSec * (d.until - t) * pct;
@@ -5358,6 +5388,8 @@ export function fight(
           );
         if (eff.accel) {
           e.dotHasteUntil = dur(eff.accel.ms);
+          e.dotHasteBy = h;
+          e.dotHasteAllies = eff.accel.allies ?? 1;
           e.dotHaste =
             1 + (eff.accel.mult - 1) * (1 + (eff.perState ?? 0) * states);
           dotHastes = true;
@@ -5777,19 +5809,18 @@ export function fight(
       else if (hook.on === "derrete" && e && ctx.landed && e.input.armor)
         e.melted = true;
     }
-    // Grande Explosão: os DoTs de quem a skill atingiu saem de uma vez e acabam.
+    // Grande Explosão: os DoTs dele em quem a skill atingiu saem de uma vez e acabam.
     if (h.blast) {
       h.blast = false;
-      for (const x of reached(s, e)) detonate(h, x, 1, true);
+      for (const x of reached(s, e)) detonate(h, x, 1, true, true);
     }
     // O dano de fogo que vira vida (Pirotécnico): o da skill que queima.
-    const fl = h.input.talents?.fireLeech;
     if (
-      fl &&
+      h.input.talents?.fireLeech &&
       (ctx.dealt ?? 0) > 0 &&
       s.effects.some((x) => x.type === "dot" && x.kind === "queimadura")
     )
-      heal(h, ctx.dealt! * fl, null);
+      fireHeal(h, ctx.dealt!);
     if (s.impact && ctx.landed) {
       const wide = s.effects.some(
         (x) =>
@@ -6042,6 +6073,18 @@ export function fight(
     for (const eff of s.effects) {
       if (eff.type === "reviver" && !fallen()) return { ok: false };
       if (eff.type === "pocao" && !canThrow(h)) return { ok: false };
+      // A poção arremessada num aliado nunca é nele mesmo: sem alvo, vai em quem tem menos vida.
+      if (
+        eff.type === "pocao" &&
+        eff.target === "aliado" &&
+        (!ally || ally === h)
+      ) {
+        let best: Hero | null = null;
+        for (const q of heroes)
+          if (q.alive && q !== h && (!best || ratio(q) < ratio(best))) best = q;
+        if (!best) return { ok: false };
+        ally = best;
+      }
       if (eff.type === "hot" && eff.target === "aliado") {
         const cap = hotCap(h, eff);
         const key = `${s.id}:hot:${eff.coefMatkPerSec ?? 0}:${eff.pctMaxHpPerSec ?? 0}`;
@@ -6843,14 +6886,18 @@ export function fight(
             x.perSec *
               DT *
               (x.kind === "veneno" ? poisonMult(h, e) : 1) *
-              (dotHastes && e.dotHasteUntil > t ? e.dotHaste : 1),
+              (dotHastes && e.dotHasteUntil > t
+                ? h === e.dotHasteBy
+                  ? e.dotHaste
+                  : 1 + (e.dotHaste - 1) * e.dotHasteAllies
+                : 1),
             { dot: x.kind },
           );
           if (x.auto) h.autoDamage += dealt;
           // Pirotécnico: parte do dano da queimadura vira vida em quem a pôs.
           if (x.kind === "queimadura" && h.input.talents?.fireLeech) {
             flowing = true;
-            heal(h, dealt * h.input.talents.fireLeech, null);
+            fireHeal(h, dealt);
             flowing = false;
           }
           if (x.threatMult)
@@ -6997,6 +7044,7 @@ export function fight(
         if (!tauntAllowed(h, s)) continue;
         if (burstHeld(h, s)) continue;
         if (!devotionAllowed(h, s)) continue;
+        if (s.needsAlly && aliveHeroes().length < 2) continue;
         const target = pickAlly(h, s, cond.ally);
         if (!target.ok) continue;
         doCast(h, s, target.ally, cost);

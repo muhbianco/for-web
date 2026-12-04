@@ -86,8 +86,16 @@ import { rewardsFor } from "./rewards.ts";
  * e a condição de IA da dívida. As sete classes lutam igual, golpe a golpe (a bateria só delas dá o
  * hash de antes); a bateria ganhou as corridas do Monge sozinho. Nenhuma tabela foi regerada: o
  * mundo segue calibrado com as sete.
+ *
+ * 41 (04/12/2026, D110): o conserto do Alquimista. Os Reagentes por golpe básico passam a valer
+ * pelo tempo da arma (`hitPace`: antes só a adaga enchia a barra); a poção arremessada nunca é em
+ * quem lança, e o Tônico e a Grande Obra só saem com outro herói vivo (`needsAlly`); o fogo que
+ * vira vida do Pirotécnico ganha o teto por segundo do Roubo de vida do equipamento; a Grande
+ * Explosão detona só os DoTs dele, e o Acelerar vale inteiro nos DoTs dele e uma fração nos dos
+ * aliados (`accel.allies`). As outras oito classes lutam igual (a bateria só delas dá o hash de
+ * antes), e nenhuma tabela do mundo foi regerada.
  */
-export const ENGINE_VERSION = 40;
+export const ENGINE_VERSION = 41;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

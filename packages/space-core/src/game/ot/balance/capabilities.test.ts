@@ -63,7 +63,7 @@ const REVIEWED: [ClassId, string, string, string | null][] = [
   // intercepta); o Corrosivo troca isso por Carapaça derretida (o Derreter), área e mana.
   ["alquimista", "boticario", "sustentar resgatar purificar", "exposicao"],
   ["alquimista", "corrosivo", "controlar quebrar recursos", "exposicao"],
-  ["alquimista", "bombardeiro-solo", "sustentar resgatar controlar", "exposicao"],
+  ["alquimista", "bombardeiro-solo", "controlar recursos", "exposicao"],
 ];
 
 test("D98: o que cada build recomendada entrega (tabela revista) e a assinatura no slot", () => {

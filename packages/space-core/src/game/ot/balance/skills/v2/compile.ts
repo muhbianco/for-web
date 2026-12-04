@@ -448,6 +448,7 @@ export function compileSkillV2(
     ...(f.opener ? { opener: f.opener } : {}),
     ...(f.school ? { school: f.school } : {}),
     ...(f.vulnerable ? { vulnerable: f.vulnerable } : {}),
+    ...(content.needsAlly ? { needsAlly: true } : {}),
     effects: live(),
     ...(acc.hooks.length > 0 ? { hooks: acc.hooks } : {}),
   };
@@ -713,6 +714,14 @@ export function compileBuildV2(
         schoolConjure = mod;
         break;
     }
+  }
+  // O ganho por golpe básico pelo tempo da arma (`hitPace`, D110): a conta por minuto é a mesma
+  // em toda arma. Entra depois dos nós, para o ganho que eles somam valer igual.
+  if (resource && kit.resource?.hitPace && ctx.aps) {
+    const pace = kit.resource.hitPace / ctx.aps;
+    for (const g of resource.gain)
+      if ((g.on === "golpe" || g.on === "critico") && g.chance === undefined)
+        g.value *= pace;
   }
   const damageBonus = ctx.hands === 2 ? add.damage2h : 0;
   if (add.basic !== 0) talents.basic = (talents.basic ?? 0) + add.basic;

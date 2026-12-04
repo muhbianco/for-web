@@ -169,6 +169,8 @@ export interface SkillContentV2 extends Omit<SkillContent, "mechanics"> {
   impact?: number;
   /** Cargas que a skill tem desde a base (o Tônico do Alquimista). */
   charges?: number;
+  /** A skill é para os outros: só sai com outro herói vivo no grupo (o Tônico, a Grande Obra). */
+  needsAlly?: boolean;
   /** A escola da skill (fogo, gelo, arcano): a sequência do recurso e os nós por escola leem. */
   school?: School;
   /** A assinatura de grupo da classe e a categoria dela. */
@@ -397,7 +399,12 @@ export interface BuildPlan {
 /** O kit de uma classe na build nova: 8 skills, 3 trilhas, o recurso e as passivas. */
 export interface ClassKit {
   cls: ClassId;
-  resource?: ResourceInput & { name: string; text: string };
+  /**
+   * `hitPace`: o ganho por golpe básico (e por crítico dele) foi escrito para uma arma com este
+   * ritmo, em golpes por segundo. A arma mais lenta ganha mais por golpe, na proporção, e o
+   * recurso por minuto não depende da arma (os Reagentes: 1,3, o ritmo da adaga).
+   */
+  resource?: ResourceInput & { name: string; text: string; hitPace?: number };
   passives: PassiveDef[];
   /**
    * O que a classe traz sempre na build nova, sem ponto gasto: entra antes dos nós comprados, como

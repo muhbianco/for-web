@@ -241,6 +241,18 @@ const NODE_FORKS: Partial<Record<ClassId, HeroSkillsV2["forks"]>> = {
   monge: { "postura-do-salgueiro": ["a", null] },
 };
 
+/**
+ * As skills que a prova das bifurcações põe ao lado de uma skill, no lugar das três seguintes da
+ * ficha, quando a opção só aparece com elas. O Reciclar da Transmutação devolve Reagente: precisa
+ * de quem gaste a barra, e desde o D110 (o Reagente pelo tempo da arma) só o Fogo não a esvazia
+ * nem com a besta.
+ */
+const FORK_CONTEXT: Partial<Record<ClassId, Record<string, string[]>>> = {
+  alquimista: {
+    transmutacao: ["frasco-de-acido", "catalisar", "elixir-de-batalha"],
+  },
+};
+
 /** Os dois aliados do trio da bateria, quando não são o caçador e o padre. */
 const TRIO: Partial<Record<ClassId, [ClassId, ClassId]>> = {
   padre: ["cacador", "druida"],
@@ -369,7 +381,8 @@ for (const kit of Object.values(KITS_V2)) {
       const at = ids.indexOf(s.id);
       const slots = [
         s.id,
-        ...[0, 1, 2].map((k) => rest[(at + k) % rest.length]!),
+        ...(FORK_CONTEXT[kit.cls]?.[s.id] ??
+          [0, 1, 2].map((k) => rest[(at + k) % rest.length]!)),
       ];
       const base = battery(kit, build(kit, slots));
       s.forks.forEach((f, i) => {

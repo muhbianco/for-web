@@ -571,7 +571,8 @@ export type Effect =
       type: "catalisar";
       pct: number;
       consume?: boolean;
-      accel?: { mult: number; ms: number };
+      /** `allies`: a fração do bônus que vale nos DoTs dos outros heróis (sem o campo, inteiro). */
+      accel?: { mult: number; ms: number; allies?: number };
       perState?: number;
       hots?: boolean;
       /** Reagentes devolvidos por estado diferente no alvo, até `refundMax`. */
@@ -887,6 +888,8 @@ export interface SkillDef {
    * (Impacto Certo).
    */
   vulnerable?: { ready?: boolean; instant?: boolean; free?: boolean };
+  /** Só sai com outro herói vivo no grupo; sozinho, nunca (o Tônico e a Grande Obra, D110). */
+  needsAlly?: boolean;
   effects: Effect[];
   hooks?: SkillHook[];
 }
@@ -1462,11 +1465,16 @@ export interface Talents {
   burnWeaken?: number;
   /**
    * Com o recurso cheio, a skill `skill` gasta tudo, causa +`perPoint` por ponto e detona os DoTs
-   * dos inimigos que atinge: o que faltava deles sai na hora e eles acabam (Grande Explosão).
+   * do próprio herói nos inimigos que atinge: o que faltava deles sai na hora e eles acabam (Grande
+   * Explosão; os DoTs dos aliados ficam, D110).
    */
   fullDump?: { skill: string; perPoint: number };
-  /** Esta fração do dano de fogo do herói (a skill da escola e a queimadura) vira vida nele. */
-  fireLeech?: number;
+  /**
+   * `ofDamage` do dano de fogo do herói (a skill da escola e a queimadura) vira vida nele, até
+   * `perSecond` da vida MÁXIMA por segundo: a conta do Roubo de vida do equipamento, num balde
+   * só dele (D110).
+   */
+  fireLeech?: { ofDamage: number; perSecond: number };
 }
 
 /** Um herói na luta: os derivados já calculados, o kit na ordem de prioridade e as poções. */

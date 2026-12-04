@@ -38,10 +38,15 @@ import {
  * quadros, uma Masmorra com ele de suporte único). O motor fica no 40, que não foi publicado: a
  * bateria só das oito classes deu os dois hashes de antes (`8eb0d273f14fe616` e
  * `7034715a3d4701ba`), então nada mudou na luta delas.
+ *
+ * D110 (04/12/2026, motor 41): o conserto do Alquimista (o Reagente pelo tempo da arma, a poção
+ * arremessada só nos outros, o teto do fogo que vira vida, a Grande Explosão só nos DoTs dele e o
+ * Acelerar pela metade nos aliados). A bateria só das oito classes deu o hash de antes
+ * (`8eb0d273f14fe616`) e os quadros não mudaram: só as corridas dele sozinho mexem no hash.
  */
 const GOLDEN = {
-  engine: 40,
-  runs: "767903816f1040ef",
+  engine: 41,
+  runs: "0e8f03588389ad57",
   frames: "c6571e1ea1ea59b9",
 };
 
