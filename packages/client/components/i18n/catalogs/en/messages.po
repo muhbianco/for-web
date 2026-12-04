@@ -716,6 +716,10 @@ msgid "{ammo} flechas"
 msgstr "{ammo} flechas"
 
 #: components/space/game/skillText.ts
+msgid "{b} do que apagou vira dano físico em todos os inimigos."
+msgstr "{b} do que apagou vira dano físico em todos os inimigos."
+
+#: components/space/game/skillText.ts
 msgid "{base}, a cada {every} durante {dur}."
 msgstr "{base}, a cada {every} durante {dur}."
 
@@ -774,6 +778,10 @@ msgstr "{down} de DEF"
 #: components/space/game/skillText.ts
 msgid "{down} de precisão"
 msgstr "{down} de precisão"
+
+#: components/space/game/skillText.ts
+msgid "{h} do que apagou vira cura em você."
+msgstr "{h} do que apagou vira cura em você."
 
 #: components/space/game/skillText.ts
 msgid "{hits} golpes de {amount} {where}."
@@ -877,6 +885,10 @@ msgid "{p} de cada tique cura o aliado com menos vida."
 msgstr "{p} de cada tique cura o aliado com menos vida."
 
 #: components/space/game/skillText.ts
+msgid "{p} de chance de escapar do golpe em todos (Pulso, Talho, Conjuração)"
+msgstr "{p} de chance de escapar do golpe em todos (Pulso, Talho, Conjuração)"
+
+#: components/space/game/skillText.ts
 msgid "{p} do ATQ"
 msgstr "{p} do ATQ"
 
@@ -899,6 +911,10 @@ msgstr "{p} do escudo vai também para o aliado com menos vida."
 #: components/space/game/skillText.ts
 msgid "{p} do MATQ"
 msgstr "{p} do MATQ"
+
+#: components/space/game/gameText.ts
+msgid "{part}% de cada golpe sofrido vira dívida, paga aos poucos em {seconds} s ({big}% no golpe maior que {above}% da vida máxima). A dívida segue de sala em sala e pode matar."
+msgstr "{part}% de cada golpe sofrido vira dívida, paga aos poucos em {seconds} s ({big}% no golpe maior que {above}% da vida máxima). A dívida segue de sala em sala e pode matar."
 
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "{pct}%"
@@ -949,6 +965,10 @@ msgstr "{up} de chance de levar crítico"
 #: components/space/game/skillText.ts
 msgid "{up} de cura recebida"
 msgstr "{up} de cura recebida"
+
+#: components/space/game/skillText.ts
+msgid "{up} de Dano Adiado (mais do golpe vira dívida)"
+msgstr "{up} de Dano Adiado (mais do golpe vira dívida)"
 
 #: components/space/game/skillText.ts
 msgid "{up} de dano causado"
@@ -1430,6 +1450,10 @@ msgstr "A cura é fixa pela faixa do seu nível; as três curam o mesmo por segu
 #: components/space/game/skillText.ts
 msgid "A cura só é colhida em quem a aproveita; a que fica segue curando."
 msgstr "A cura só é colhida em quem a aproveita; a que fica segue curando."
+
+#: components/space/game/skillText.ts
+msgid "A dívida posta enquanto dura é paga em {s} s."
+msgstr "A dívida posta enquanto dura é paga em {s} s."
 
 #: components/space/game/RankView.tsx
 msgid "A dungeon mais difícil que cada grupo venceu junto, em todos os servidores do Muchat. Empate: quem chegou antes."
@@ -1935,6 +1959,10 @@ msgid "Antes → depois"
 msgstr "Antes → depois"
 
 #: components/space/game/skillText.ts
+msgid "Ao acabar, apaga {p} da dívida."
+msgstr "Ao acabar, apaga {p} da dívida."
+
+#: components/space/game/skillText.ts
 msgid "Ao acabar, ou ao ser colhida, pula para o herói com menos vida com {p} da duração; a que pulou não pula de novo."
 msgstr "Ao acabar, ou ao ser colhida, pula para o herói com menos vida com {p} da duração; a que pulou não pula de novo."
 
@@ -1973,6 +2001,10 @@ msgstr "Ao pegar, o alvo sofre na hora o total do efeito; depois ele corre intei
 #: components/space/SpacePage.tsx
 msgid "ao vivo"
 msgstr "ao vivo"
+
+#: components/space/game/skillText.ts
+msgid "Apaga {p} da dívida do Dano Adiado."
+msgstr "Apaga {p} da dívida do Dano Adiado."
 
 #. placeholder {0}: a().changes.length
 #: components/space/game/GearPanel.tsx
@@ -2654,6 +2686,10 @@ msgid "Cada efeito tirado volta para quem o pôs: {per} de dano sagrado por segu
 msgstr "Cada efeito tirado volta para quem o pôs: {per} de dano sagrado por segundo, por {dur}."
 
 #: components/space/game/skillText.ts
+msgid "cada esquiva rende {x} de {r}, sem o limite por segundo"
+msgstr "cada esquiva rende {x} de {r}, sem o limite por segundo"
+
+#: components/space/game/skillText.ts
 msgid "cada golpe básico que acerta tem {p} de chance de dar 1 de {r}"
 msgstr "cada golpe básico que acerta tem {p} de chance de dar 1 de {r}"
 
@@ -3251,6 +3287,10 @@ msgstr "com escudo, +{block}% de chance de bloqueio."
 #: components/space/game/gameText.ts
 msgid "Com lacaios do chefe de pé"
 msgstr "Com lacaios do chefe de pé"
+
+#: components/space/game/skillText.ts
+msgid "Com o chefe preparando um golpe anunciado, {v} de impacto na Postura."
+msgstr "Com o chefe preparando um golpe anunciado, {v} de impacto na Postura."
 
 #: components/space/chat/ChatDock.tsx
 msgid "Com o mouse em cima ou digitando, ele volta a ficar sólido."
@@ -4435,6 +4475,36 @@ msgstr "Distribuir"
 msgid "Distribuir pela sugestão"
 msgstr "Distribuir pela sugestão"
 
+#: components/space/game/RunHud.tsx
+#: components/space/game/runUi.ts
+msgid "Dívida"
+msgstr "Dívida"
+
+#: components/space/game/gameText.ts
+msgid "Dívida (Dano Adiado)"
+msgstr "Dívida (Dano Adiado)"
+
+#: components/space/game/gameText.ts
+msgid "Dívida acima de {debt}% da vida"
+msgstr "Dívida acima de {debt}% da vida"
+
+#: components/space/game/gameText.ts
+msgid "Dívida acima de {debt}% da vida, ou {r} cheio e dívida acima de {small}%"
+msgstr "Dívida acima de {debt}% da vida, ou {r} cheio e dívida acima de {small}%"
+
+#. placeholder {0}: num(Math.round(debtOf(i())))
+#: components/space/game/RunPanel.tsx
+msgid "Dívida do Dano Adiado: {0}"
+msgstr "Dívida do Dano Adiado: {0}"
+
+#: components/space/game/RunHud.tsx
+msgid "Dívida do Dano Adiado: {owed} ({part}% da vida máxima)"
+msgstr "Dívida do Dano Adiado: {owed} ({part}% da vida máxima)"
+
+#: components/space/game/RunHud.tsx
+msgid "Dívida do Dano Adiado: {owed} ({part}% da vida máxima), mais que a vida de agora"
+msgstr "Dívida do Dano Adiado: {owed} ({part}% da vida máxima), mais que a vida de agora"
+
 #: src/interface/navigation/servers/UserMenu.tsx
 msgid "Do Not Disturb"
 msgstr "Do Not Disturb"
@@ -4686,6 +4756,10 @@ msgstr "em alvo sangrando ou com a marca {name}"
 #: components/space/game/skillText.ts
 msgid "em alvo Vulnerável (a Postura do chefe quebrada)"
 msgstr "em alvo Vulnerável (a Postura do chefe quebrada)"
+
+#: components/space/game/skillText.ts
+msgid "Em alvo Vulnerável, devolve {v} de {r}."
+msgstr "Em alvo Vulnerável, devolve {v} de {r}."
 
 #: components/space/game/skillText.ts
 msgid "Em alvo Vulnerável, sai sem conjuração."
@@ -5225,6 +5299,10 @@ msgstr "Essência: {0}"
 #: components/space/game/SmithPanel.tsx
 msgid "Essência: você tem {0}"
 msgstr "Essência: você tem {0}"
+
+#: components/space/game/gameText.ts
+msgid "Esta classe ainda não foi liberada neste servidor."
+msgstr "Esta classe ainda não foi liberada neste servidor."
 
 #: components/space/game/skillText.ts
 msgid "Esta cura não usa os seus bônus de cura."
@@ -7646,7 +7724,7 @@ msgstr "Nível {0} · job {1}"
 
 #. placeholder {0}: h().level
 #. placeholder {1}: count()
-#. placeholder {2}: CLASS_IDS.length
+#. placeholder {2}: shown().length
 #: components/space/game/ClassesDialog.tsx
 msgid "Nível {0} da conta · {1} de {2} classes"
 msgstr "Nível {0} da conta · {1} de {2} classes"
@@ -7880,6 +7958,10 @@ msgid "O 2º perk só existe na Arma Suprema: junte 5 armas Lendárias iguais na
 msgstr "O 2º perk só existe na Arma Suprema: junte 5 armas Lendárias iguais na aba Arma Suprema."
 
 #: components/space/game/skillText.ts
+msgid "O aliado protegido causa {more} de dano por {allyDur}."
+msgstr "O aliado protegido causa {more} de dano por {allyDur}."
+
+#: components/space/game/skillText.ts
 msgid "o alvo"
 msgstr "o alvo"
 
@@ -8003,6 +8085,10 @@ msgstr "O Espaço não respondeu. Tente de novo."
 #: components/space/game/gameText.ts
 msgid "O focus só vai com arma mágica de uma mão."
 msgstr "O focus só vai com arma mágica de uma mão."
+
+#: components/space/game/skillText.ts
+msgid "O golpe desviado não é esquivado; o golpe em todos e o dano contínuo não são desviados."
+msgstr "O golpe desviado não é esquivado; o golpe em todos e o dano contínuo não são desviados."
 
 #: components/space/game/StatusIcons.tsx
 msgid "o golpe que mataria deixa de pé"
@@ -8369,6 +8455,10 @@ msgstr "Os canais de voz viram salas do mapa. Quem estiver numa chamada vai para
 msgid "Os chefes de Masmorra e de Região têm três jeitos de lutar. Cada Chefe de Região tem o seu; nas Masmorras, ele muda a cada 10 níveis. Os números valem para um herói do nível do chefe com a defesa de referência: com menos defesa, ou abaixo do nível do chefe, o dano é maior. Cada dungeon ainda tem o seu ajuste de força, que vale para estes danos como vale para os golpes. A purificação tira os três danos por segundo."
 msgstr "Os chefes de Masmorra e de Região têm três jeitos de lutar. Cada Chefe de Região tem o seu; nas Masmorras, ele muda a cada 10 níveis. Os números valem para um herói do nível do chefe com a defesa de referência: com menos defesa, ou abaixo do nível do chefe, o dano é maior. Cada dungeon ainda tem o seu ajuste de força, que vale para estes danos como vale para os golpes. A purificação tira os três danos por segundo."
 
+#: components/space/game/skillText.ts
+msgid "os críticos nele causam {up} de dano"
+msgstr "os críticos nele causam {up} de dano"
+
 #: components/space/game/SmithPanel.tsx
 msgid "Os itens somem para sempre. Toque de novo"
 msgstr "Os itens somem para sempre. Toque de novo"
@@ -8583,6 +8673,10 @@ msgstr "parte do dano vai para o paladino"
 #: components/ui/components/design/LoadingScreen.tsx
 msgid "Partial Outage"
 msgstr "Partial Outage"
+
+#: components/space/game/RunHud.tsx
+msgid "passa da vida"
+msgstr "passa da vida"
 
 #: components/app/interface/settings/user/Account.tsx
 #: components/auth/src/flows/Form.tsx
@@ -8922,8 +9016,20 @@ msgid "Por {dur}, {p} do dano que você recebe sai da mana em vez da vida."
 msgstr "Por {dur}, {p} do dano que você recebe sai da mana em vez da vida."
 
 #: components/space/game/skillText.ts
+msgid "Por {dur}, nada gasta {r} e todo golpe sofrido vira dívida do Dano Adiado inteiro."
+msgstr "Por {dur}, nada gasta {r} e todo golpe sofrido vira dívida do Dano Adiado inteiro."
+
+#: components/space/game/skillText.ts
 msgid "Por {dur}, nada gasta {r}."
 msgstr "Por {dur}, nada gasta {r}."
+
+#: components/space/game/skillText.ts
+msgid "Por {dur}, o próximo golpe mirado num aliado que não é tanque vem para você, com {cut}."
+msgstr "Por {dur}, o próximo golpe mirado num aliado que não é tanque vem para você, com {cut}."
+
+#: components/space/game/skillText.ts
+msgid "Por {dur}, os próximos {n} golpes mirados num aliado que não é tanque vêm para você, com {cut}."
+msgstr "Por {dur}, os próximos {n} golpes mirados num aliado que não é tanque vêm para você, com {cut}."
 
 #: components/space/game/skillText.ts
 msgid "Por {dur}, os próximos {n} golpes que tirarem mais de {above} da vida de um herói curam esse herói em {amount}."
@@ -9618,6 +9724,7 @@ msgstr "recupera mana"
 msgid "recupera vida"
 msgstr "recupera vida"
 
+#: components/space/game/gameText.ts
 #: components/space/game/RunHud.tsx
 #: components/space/game/skillText.ts
 msgid "recurso da classe"
@@ -10230,6 +10337,10 @@ msgstr "Se matar o alvo, zera a recarga."
 msgid "Se o chefe terminar, dano pesado em todo o grupo. Quebrar a Postura interrompe."
 msgstr "Se o chefe terminar, dano pesado em todo o grupo. Quebrar a Postura interrompe."
 
+#: components/space/game/skillText.ts
+msgid "Se quebrar a Postura do alvo, a recarga zera."
+msgstr "Se quebrar a Postura do alvo, a recarga zera."
+
 #: components/space/game/ItemCard.tsx
 msgid "Se vestir"
 msgstr "Se vestir"
@@ -10811,6 +10922,10 @@ msgid "Só com arma mágica de 1 mão. Não refina."
 msgstr "Só com arma mágica de 1 mão. Não refina."
 
 #: components/space/game/gameText.ts
+msgid "Só com o chefe Vulnerável (Postura quebrada)"
+msgstr "Só com o chefe Vulnerável (Postura quebrada)"
+
+#: components/space/game/gameText.ts
 msgid "Só com um aliado abaixo de 40% da vida."
 msgstr "Só com um aliado abaixo de 40% da vida."
 
@@ -11190,6 +11305,10 @@ msgstr "Tanque"
 #: components/space/game/gameText.ts
 msgid "Tanque primeiro"
 msgstr "Tanque primeiro"
+
+#: components/space/game/gameText.ts
+msgid "Tanque sem escudo: adia parte de cada golpe como dívida e a apaga com Chi; esquiva muito e precisa de cura."
+msgstr "Tanque sem escudo: adia parte de cada golpe como dívida e a apaga com Chi; esquiva muito e precisa de cura."
 
 #: components/space/game/BankPanel.tsx
 msgid "Taxa"
@@ -12278,6 +12397,10 @@ msgstr "Você ajustou as opções abaixo à mão."
 msgid "Você caiu"
 msgstr "Você caiu"
 
+#: components/space/game/skillText.ts
+msgid "Você devolve {a} de dano físico em quem bateu."
+msgstr "Você devolve {a} de dano físico em quem bateu."
+
 #. placeholder {0}: vipUntilLabel()
 #: components/app/interface/settings/user/Support.tsx
 msgid "Você é apoiador até {0}."
@@ -12376,6 +12499,10 @@ msgstr "Você não tem permissão para usar este objeto aqui."
 #: components/space/game/skillText.ts
 msgid "Você perde {p} da própria vida máxima (não mata)."
 msgstr "Você perde {p} da própria vida máxima (não mata)."
+
+#: components/space/game/skillText.ts
+msgid "Você pode esquivar do golpe desviado."
+msgstr "Você pode esquivar do golpe desviado."
 
 #. placeholder {0}: gold(h().gold)
 #: components/space/game/BankPanel.tsx
