@@ -52,9 +52,11 @@ import { simulateRun } from "../src/game/ot/balance/run/simulate.ts";
 import {
   FARM_TRIOS,
   LIMIT_GROUP_PARTIES,
+  HUNT_FARM_ABOVE,
   LIMIT_HUNT_GROUPS,
   LIMIT_HUNT_SOLO,
   REGION_PARTIES,
+  arrivingFighter,
   belowLimitFighter,
   limitFighter,
 } from "../src/game/ot/balance/sim/calibration.ts";
@@ -112,7 +114,51 @@ function heroFor(d: DungeonDef, cls: ClassId, L: number, solo: boolean) {
 }
 
 /** O herói solo da Caçada que farma: este tanto acima dela (D53). */
-const FARM_ABOVE = 10;
+const FARM_ABOVE = HUNT_FARM_ABOVE;
+/** As sete classes: o Cataclismo da Caçada sozinho e o piso de quem chega (D95) olham todas. */
+const ALL_CLASSES: ClassId[] = [
+  "guerreiro",
+  "paladino",
+  "padre",
+  "druida",
+  "mago",
+  "cacador",
+  "assassino",
+];
+
+/**
+ * D95: a corrida de quem acaba de chegar à Caçada (o herói 10 acima, com os itens da Caçada de baixo
+ * e a build de caça), no modo esperado e nas `mcRuns` com rolagem. É o piso do golpe e do Cataclismo.
+ */
+function arrivingRun(d: DungeonDef, cls: ClassId, edge: DungeonEdge) {
+  DUNGEON_EDGE[d.id] = edge;
+  return simulateRun(
+    d,
+    [arrivingFighter(cls, d.level, B)],
+    { mode: "esperado" },
+    B,
+    M,
+  );
+}
+function arrivingWins(d: DungeonDef, cls: ClassId, edge: DungeonEdge): boolean {
+  if (arrivingRun(d, cls, edge).outcome !== "vitoria") return false;
+  const party = [arrivingFighter(cls, d.level, B)];
+  const maxLosses = Math.floor(
+    B.cfg.limit.mcRuns * (1 - (B.cfg.limit.winTarget + B.cfg.limit.mcSafety)) +
+      1e-9,
+  );
+  let losses = 0;
+  for (let i = 0; i < B.cfg.limit.mcRuns; i++) {
+    const random = randomSource(new Rng(17 + 7919 * i + 31 * d.level));
+    if (
+      simulateRun(d, party, { mode: "aleatorio", random }, B, M).outcome !==
+        "vitoria" &&
+      ++losses > maxLosses
+    )
+      return false;
+  }
+  return true;
+}
 /** A vitória do herói solo do próprio nível que o golpe busca (D53). */
 const SOLO_OWN_WIN = 0.5;
 
@@ -350,6 +396,7 @@ for (const [index, d] of DUNGEONS.entries()) {
   const ks = parties.map((p) => hitEdge(d, p, soloLevel));
   let hit = settle(parties, Math.min(...ks), {}, soloLevel);
   let ownWin = NaN;
+  let floorNote = "";
   if (d.kind === "cacada") {
     // (b) O golpe em que o herói solo do próprio nível vence ~50% (média dos três de dano), por busca
     // binária entre um golpe fácil e um impossível; vale o menor dos dois (o mais fácil).
@@ -364,6 +411,17 @@ for (const [index, d] of DUNGEONS.entries()) {
       else hi = mid;
     }
     hit = Math.min(hit, r3(lo));
+    // (c) D95: o piso de quem chega. Desce até as sete classes vencerem com os itens da Caçada de
+    // baixo (o Cataclismo fica para depois: ele é empurrado até elas chegarem).
+    const before = hit;
+    while (
+      hit > STEP &&
+      !ALL_CLASSES.every((c) =>
+        arrivingWins(d, c, { hit, cataclysmAt: NO_TIMER }),
+      )
+    )
+      hit = r3(hit - STEP);
+    if (hit < before) floorNote = ` (piso de quem chega: ${before} → ${hit})`;
     ownWin = own(hit);
   }
   const edge: DungeonEdge = { hit };
@@ -377,15 +435,26 @@ for (const [index, d] of DUNGEONS.entries()) {
     edge.party = party;
     // D53: o tempo do chefe da Caçada sozinho — o da classe mais lenta das 7, sozinha no limite 10
     // acima, mais a margem; quem mata devagar abaixo do limite (tanque e suporte) esbarra nele.
-    const ALL: ClassId[] = ["guerreiro", "paladino", "padre", "druida", "mago", "cacador", "assassino"];
-    const soloTimes = ALL.map((c) => {
-      const r = runWith(d, [c], { ...edge, cataclysmAt: NO_TIMER }, soloLevel);
-      return r.outcome === "vitoria" ? (r.rooms.at(-1)?.seconds ?? 0) : NaN;
-    }).filter(Number.isFinite);
+    // D95: e o de quem chega com os itens da Caçada de baixo, que mata mais devagar que o do limite.
+    const ALL = ALL_CLASSES;
+    const soloTimes = [
+      ...ALL.map((c) =>
+        runWith(d, [c], { ...edge, cataclysmAt: NO_TIMER }, soloLevel),
+      ),
+      ...ALL.map((c) => arrivingRun(d, c, { ...edge, cataclysmAt: NO_TIMER })),
+    ]
+      .map((r) =>
+        r.outcome === "vitoria" ? (r.rooms.at(-1)?.seconds ?? 0) : NaN,
+      )
+      .filter(Number.isFinite);
     if (soloTimes.length > 0) {
       edge.cataclysmAt = Math.ceil(Math.max(...soloTimes) * (1 + timeMargin));
       for (let i = 0; i < 12; i++) {
-        if (ALL.every((c) => winsEnough(d, [c], edge, soloLevel))) break;
+        if (
+          ALL.every((c) => winsEnough(d, [c], edge, soloLevel)) &&
+          ALL.every((c) => arrivingWins(d, c, edge))
+        )
+          break;
         edge.cataclysmAt = Math.ceil(edge.cataclysmAt * 1.05);
       }
     }
@@ -428,6 +497,7 @@ for (const [index, d] of DUNGEONS.entries()) {
   );
   console.log(
     `${d.id.padEnd(14)} golpe ${ks.map((x, i) => `${short(parties[i]!)} ${x.toFixed(2)}${check[i]}`).join("  ")}  → ${hit}` +
+      floorNote +
       (Number.isFinite(ownWin) ? `  solo no nível ${Math.round(ownWin * 100)}%` : "") +
       (d.kind === "cacada"
         ? `  Cataclismo ${edge.cataclysmAt}s sozinho, grupo ${Object.entries(edge.partyCataclysmAt ?? {}).map(([n, t]) => `${n}: ${t}s`).join(" ")}`

@@ -13,6 +13,7 @@ import {
   buyAmmo,
   buyPotions,
   createHero,
+  equipItem,
   evolveTier,
   heroRunFighter,
   raiseAttributes,
@@ -32,6 +33,7 @@ import { isV2 } from "../skills/v2/build.ts";
 import { KITS_V2 } from "../skills/v2/index.ts";
 import { planBuild, planFor } from "../skills/v2/plan.ts";
 import { createEncounters } from "./encounters.ts";
+import { referenceGear, referencePlan } from "./referenceBuild.ts";
 
 /**
  * A jornada de um jogador (P81, pedida pelo dono em 25/11/2026): um herói recém-criado sobe com as regras
@@ -133,29 +135,49 @@ function allocate(h: HeroV5, B: Balance): HeroV5 {
  * agora. É a build recomendada refeita a cada passo (como quem redistribui sem custo): a jornada
  * mede o que a build que o jogo oferece rende em cada job, não o caminho de compra ponto a ponto.
  */
-function growBuild(h: HeroV5, B: Balance): HeroV5 {
+function growBuild(h: HeroV5, solo: boolean, B: Balance): HeroV5 {
   const kit = KITS_V2[h.cls];
   if (!kit || !isV2(h.skills)) return h;
   for (let e = evolveTier(h, B); e.ok; e = evolveTier(h, B)) h = e.hero;
   const arma = h.equipment.arma;
-  // A jornada é solo: a classe que tem build de quem caça sozinho (o Padre) veste essa.
-  const plan =
-    kit.plans.find((p) => p.id === kit.solo) ??
-    planFor(
-      kit,
-      {
-        hands: arma ? FAMILIES[arma.family].hands : 1,
-        shield: h.equipment.secundaria?.offhand === "escudo",
-      },
-      h.skills.slots,
-    );
+  // Sozinho, o herói veste a build de caça da classe, a mesma que calibra as Caçadas (D91): com a de
+  // grupo o tanque e o suporte não caçam nem a Caçada de baixo. Em grupo, a da empunhadura.
+  const plan = solo
+    ? referencePlan(h.cls, "solo")
+    : planFor(
+        kit,
+        {
+          hands: arma ? FAMILIES[arma.family].hands : 1,
+          shield: h.equipment.secundaria?.offhand === "escudo",
+        },
+        h.skills.slots,
+      );
   const built = planBuild(h.cls, h.job, plan, B);
   return { ...h, skills: { ...built, resets: h.skills.resets } };
 }
 
+/**
+ * Sozinho, o herói veste a arma que a build de caça pede assim que tem uma, como quem segue a build
+ * recomendada: "escolher o melhor sozinho" olha só a nota do item e trocava o machado do Berserker por
+ * uma adaga com escudo. Vale a arma da família da build que esteja até uma faixa (10 níveis de item)
+ * atrás da que o herói veste; sem nenhuma, fica a que o jogo escolheu.
+ */
+function wearPlanWeapon(h: HeroV5, B: Balance): HeroV5 {
+  if (!KITS_V2[h.cls]) return h;
+  const want = referenceGear(h.cls, referencePlan(h.cls, "solo")).weapon;
+  const cur = h.equipment.arma;
+  if (cur?.family === want) return h;
+  const best = h.bag
+    .filter((x) => x.slot === "arma" && x.family === want)
+    .sort((a, b) => b.ilvl - a.ilvl || b.refine - a.refine)[0];
+  if (!best || (cur && best.ilvl < cur.ilvl - 10)) return h;
+  const r = equipItem(h, best.uid, B);
+  return r.ok ? r.hero : h;
+}
+
 /** Gasta os pontos de habilidade: Potência nas skills dos slots, depois Eficiência; evolui no marco. */
-function growSkills(h: HeroV5, B: Balance): HeroV5 {
-  if (isV2(h.skills)) return growBuild(h, B);
+function growSkills(h: HeroV5, solo: boolean, B: Balance): HeroV5 {
+  if (isV2(h.skills)) return growBuild(h, solo, B);
   for (let guard = 0; guard < 400; guard++) {
     let spent = false;
     for (const target of ["potencia", "eficiencia"] as const) {
@@ -260,7 +282,7 @@ export function simulateJourney(
 
   while (h.level < to && runs < maxRuns) {
     h = allocate(h, B);
-    h = growSkills(h, B);
+    h = growSkills(h, mode === "solo", B);
     if (opts.proficiency === "dojo")
       h = {
         ...h,
@@ -336,6 +358,7 @@ export function simulateJourney(
     // Veste o melhor e vende o resto (o +7 fica).
     const ae = autoEquipBag(h, B);
     if (ae.ok) h = ae.hero;
+    if (mode === "solo") h = wearPlanWeapon(h, B);
     for (const it of [...h.bag])
       if (it.refine < 7) {
         const s = sellItem(h, it.uid, true, B);

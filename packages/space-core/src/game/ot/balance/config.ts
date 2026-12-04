@@ -884,6 +884,16 @@ export const BALANCE = {
      */
     farmRefine: 3,
     /**
+     * D95: quem acaba de chegar à Caçada. Sozinho se farma a Caçada 10 níveis abaixo (D53), e o que
+     * cai dela é do nível dela: o herói chega à Caçada seguinte vestindo os itens da de baixo, `itemsBelow`
+     * níveis abaixo da Caçada (20 abaixo dele), na raridade de referência e com o refino que a jornada
+     * alcança. O golpe e o Cataclismo do chefe da Caçada têm de deixar esse herói vencer ~9 em 10, nas
+     * sete classes, com a build de caça: sem esse piso o gerador media só o herói no limite, o
+     * Cataclismo vinha antes de o herói de equipamento atrasado matar o chefe e a jornada solo empacava
+     * (medido em 04/12/2026: cinco das sete classes paravam entre o 50 e o 90).
+     */
+    arriving: { itemsBelow: 10, refine: 4 },
+    /**
      * D53: a Região é o desafio do limite — a margem do golpe e a do tempo são menores que as das outras
      * DGs (os 4 no limite vencem; um degrau abaixo, bem menos).
      */

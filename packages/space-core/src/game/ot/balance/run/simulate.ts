@@ -56,8 +56,14 @@ import { rewardsFor } from "./rewards.ts";
  * o chefe para ele. A tabela de monstros e o aperto das 97 DGs foram regerados inteiros pelo gerador,
  * que ganhou duas regras: o Cataclismo do chefe menor da Caçada é por tamanho de grupo (o do herói
  * sozinho vinha cedo demais para o grupo) e os grupos de 5 no limite são o piso do chefe de Região.
+ *
+ * 37 (04/12/2026, D95): o aperto das Caçadas foi regerado com o piso de quem chega — o herói 10 níveis
+ * acima da Caçada, com a build de caça e os itens da Caçada de baixo, vence ~9 em 10 nas sete classes.
+ * Sem ele o Cataclismo do chefe vinha antes de esse herói matá-lo e a jornada solo empacava entre o 50
+ * e o 90 em cinco das sete classes. O golpe sozinho desce onde preciso e o Cataclismo sozinho espera
+ * por ele; o golpe e o Cataclismo dos grupos, as Masmorras, as Regiões e a tabela de monstros não mudam.
  */
-export const ENGINE_VERSION = 36;
+export const ENGINE_VERSION = 37;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

@@ -26,3 +26,23 @@ test("jornada: o guerreiro e o padre novos chegam ao L20 sem empacar, com o equi
     assert.ok(l20.refine >= 2.5, `${cls}: refino ${l20.refine}`);
   }
 });
+
+// D95: a jornada solo inteira. Com as tabelas regeradas na build nova (D91) e sem o piso de quem chega,
+// o Cataclismo do chefe da Caçada vinha antes de o herói de equipamento atrasado matá-lo: o paladino
+// parava no 50, o druida e o guerreiro no 80, o padre e o mago entre o 50 e o 90. Se este teste cair
+// depois de um gen-edge, é a Caçada que ficou dura para quem veste os itens da Caçada de baixo.
+test("D95: as sete classes chegam ao 100 sozinhas, com o Dojô em dia, sem empacar", () => {
+  for (const cls of [
+    "guerreiro",
+    "paladino",
+    "padre",
+    "druida",
+    "mago",
+    "cacador",
+    "assassino",
+  ] as const) {
+    const r = simulateJourney(cls, { proficiency: "dojo", to: 100 });
+    assert.equal(r.stuckAt, null, `${cls} empacou no L${r.stuckAt}`);
+    assert.ok(r.reached >= 100, `${cls}: L${r.reached}`);
+  }
+});

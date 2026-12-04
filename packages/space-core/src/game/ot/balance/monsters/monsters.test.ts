@@ -15,6 +15,7 @@ import {
   LIMIT_GROUP_PARTIES,
   LIMIT_HUNT_GROUPS,
   REGION_PARTIES,
+  arrivingFighter,
   belowLimitFighter,
 } from "../sim/calibration.ts";
 import { limitEncounters as E } from "../sim/encounters.ts";
@@ -361,6 +362,40 @@ test("D37: o herói recém-criado de toda classe vence a 1ª Caçada, no esperad
         "vitoria",
         `${cls} semente ${i}`,
       );
+  }
+});
+
+// D95: sozinho se farma a Caçada de baixo, e o herói chega à seguinte com os itens dela. O golpe e o
+// Cataclismo do chefe têm de deixar esse herói vencer: medindo só o do limite (D91), o Cataclismo vinha
+// antes de ele matar o chefe e a jornada solo empacava entre o 50 e o 90 em cinco das sete classes.
+test("D95: quem chega à Caçada com os itens da Caçada de baixo vence, nas sete classes", () => {
+  const hunts = DUNGEONS.filter((d) => d.kind === "cacada" && DUNGEON_EDGE[d.id]);
+  assert.ok(hunts.length >= 40, `só ${hunts.length} Caçadas com aperto`);
+  const lost: string[] = [];
+  for (const d of hunts)
+    for (const cls of CLASS_IDS) {
+      const r = simulateRun(d, [arrivingFighter(cls, d.level)], {
+        mode: "esperado",
+      });
+      if (r.outcome !== "vitoria") lost.push(`${cls} ${d.level}`);
+    }
+  assert.deepEqual(lost, []);
+  // Com rolagem, nas Caçadas do começo do aperto (onde a jornada parava): 9 em 10.
+  for (const level of [40, 70, 90]) {
+    const d = hunts.find((x) => x.level === level)!;
+    for (const cls of CLASS_IDS) {
+      const f = arrivingFighter(cls, d.level);
+      let wins = 0;
+      for (let i = 0; i < 20; i++)
+        if (
+          simulateRun(d, [f], {
+            mode: "aleatorio",
+            random: randomSource(new Rng(311 + i * 7919 + level)),
+          }).outcome === "vitoria"
+        )
+          wins++;
+      assert.ok(wins >= 17, `${cls} na Caçada ${level}: ${wins} de 20`);
+    }
   }
 });
 

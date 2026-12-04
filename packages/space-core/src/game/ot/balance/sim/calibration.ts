@@ -134,6 +134,30 @@ export function belowLimitFighter(
   return heroFighter(h, hs, { potions }, B, R0);
 }
 
+/** D53: o herói solo que farma a Caçada está este tanto acima dela. */
+export const HUNT_FARM_ABOVE = 10;
+
+/**
+ * D95: quem acaba de chegar à Caçada `hunt` — o herói 10 níveis acima dela (D53: é quem a farma), com
+ * a build de caça da classe e os itens da Caçada de baixo (`limit.arriving`), com as poções do jogo.
+ * É o piso do golpe e do Cataclismo da Caçada no gerador, e o que a jornada solo confere.
+ */
+export function arrivingFighter(
+  cls: ClassId,
+  hunt: number,
+  B: Balance = gameBalance,
+): FighterInput {
+  const R0 = createReference(B);
+  const { itemsBelow, refine } = B.cfg.limit.arriving;
+  const L = Math.max(1, hunt + HUNT_FARM_ABOVE);
+  const potions = { hp: R0.potionHp(L), mp: R0.potionMp(L), stock: 100 };
+  const b = referenceBuild(cls, L, "solo", B, R0, {
+    refine,
+    ilvl: Math.max(1, hunt - itemsBelow),
+  });
+  return heroFighter(b.hero, b.skills, { potions }, B, R0);
+}
+
 /** Um degrau abaixo do limite num eixo (D41: o relatório mede quanto cada um perde). */
 export interface LimitStep {
   id: "refino" | "raridade" | "nivel" | "atributos" | "kit";
