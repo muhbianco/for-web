@@ -79,6 +79,31 @@ const AFFIX_LABEL: Record<AffixId, string> = {
   hastePct: "Velocidade de ataque",
   cooldownPct: "Recarga",
   effectResPct: "Resistência a efeitos",
+  lifestealPct: "Roubo de vida",
+  hitDamagePct: "Dano por acerto",
+  resourceGainPct: "Ganho de recurso",
+  effectTimePct: "Duração dos seus efeitos",
+  shieldPowerPct: "Potência de escudo",
+  impactPct: "Impacto",
+  potionPct: "Efeito de poção",
+  vsStatedPct: "Dano em alvo com estado",
+  areaCutPct: "Menos dano em área",
+  guardHealPct: "Vida ao bloquear ou esquivar",
+};
+
+/** Os afixos de luta da Fase 6: a dica diz o que cada um faz, porque o nome sozinho não diz. */
+const AFFIX_HINT: Partial<Record<AffixId, string>> = {
+  lifestealPct: "do dano que você causa volta como vida",
+  hitDamagePct: "do ataque de skill a mais em cada golpe básico e de skill",
+  resourceGainPct: "no recurso da classe que você ganha",
+  effectTimePct:
+    "no tempo do dano contínuo, da cura contínua e dos enfraquecimentos que você põe",
+  shieldPowerPct: "no valor dos escudos que você põe",
+  impactPct: "no que você enche da Postura do chefe",
+  potionPct: "no valor da poção que você bebe ou arremessa",
+  vsStatedPct: "de dano no inimigo com algum estado",
+  areaCutPct: "do golpe que pega o grupo inteiro",
+  guardHealPct: "da vida máxima a cada bloqueio ou esquiva",
 };
 
 function affixNumber(id: AffixId, value: number): string {
@@ -109,6 +134,9 @@ function affixText(id: AffixId, value: number): string {
   // O único afixo cujo nome não diz o que faz: a dica explica (02/12/2026, quando passou a valer).
   if (id === "effectResPct")
     return `+${n} ${AFFIX_LABEL[id]}: maldição, sangramento, veneno e dreno de mana duram menos`;
+  const hint = AFFIX_HINT[id];
+  if (id === "areaCutPct") return `${AFFIX_LABEL[id]}: −${n} ${hint}`;
+  if (hint) return `${AFFIX_LABEL[id]}: +${n} ${hint}`;
   return `+${n} ${AFFIX_LABEL[id]}`;
 }
 

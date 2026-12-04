@@ -184,6 +184,8 @@ const AIMED_HITS: ReadonlySet<string> = new Set<string>([
   "investida",
   "marca",
 ]);
+/** O golpe básico mágico: um golpe, para o afixo "Dano por acerto". */
+const ON_HIT = { onHit: true } as const;
 const AREA_HITS: ReadonlySet<string> = new Set<string>([
   "pulso",
   "talho",
@@ -1928,6 +1930,8 @@ export function fight(
     skill?: boolean;
     /** Somado ao ataque antes dos multiplicadores (a DEF do escudo no Golpe de Escudo). */
     flat?: number;
+    /** É um golpe (o básico ou o de uma skill de dano): o afixo "Dano por acerto" soma nele. */
+    onHit?: boolean;
     /**
      * A magia crita com esta fração da chance de crítico do herói (Mente Afiada). Sem o campo,
      * magia não crita.
@@ -1961,6 +1965,12 @@ export function fight(
     const roll = () => ch.minRoll + (1 - ch.minRoll) * rnd();
     const best = Math.max(ch.skillAtk, ch.matk);
     const flat = o.flat ?? 0;
+    // Afixo "Dano por acerto" (Fase 6): o golpe básico e o golpe de skill somam uma fração do
+    // ataque de skill do herói, fora do valor do golpe. É o mesmo tanto por golpe com qualquer
+    // arma, então vale mais em quem bate muitas vezes. Dano contínuo, revide e gancho de skill
+    // não são golpe.
+    const onHit = h.input.gear?.hitDamage;
+    const extra = onHit && o.onHit && mult > 0 ? best * power * onHit : 0;
     // Ira Sagrada: enquanto o buff vale, o golpe físico sai como sagrado (a penetração é da DEF).
     const turned =
       holyStrikes && element === "fisico" && buffOf(h, "golpeSagrado") > 0;
@@ -1976,7 +1986,10 @@ export function fight(
         stateHoly(e);
       return {
         value:
-          ((o.skill ? best : ch.atk) + flat) * power * mult * r * red * holy,
+          (((o.skill ? best : ch.atk) + flat) * power * mult + extra) *
+          r *
+          red *
+          holy,
         landed: true,
       };
     }
@@ -2008,7 +2021,7 @@ export function fight(
       const expMult = (1 - c) * avgRoll + c * critMult;
       const landed = expected ? 1 - miss : 1;
       return {
-        value: base * mult * expMult * landed * red,
+        value: (base * mult + extra) * expMult * landed * red,
         landed: true,
         pHit: landed,
         pCrit: c,
@@ -2017,7 +2030,7 @@ export function fight(
     if (rnd() < miss) return { value: 0, landed: false };
     const crit = rnd() < c;
     const r = crit ? critMult : roll();
-    return { value: base * mult * r * red, landed: true, crit };
+    return { value: (base * mult + extra) * r * red, landed: true, crit };
   };
 
   const hasState = (e: Enemy, st: EnemyState): boolean =>
@@ -2584,6 +2597,7 @@ export function fight(
         buffOf(h, "multCritico") +
         ch.critMultBonus +
         (vs ? buffVs(h, "multCritico", e) : 0),
+      onHit: true,
     };
     // Primeiro Sangue: o primeiro golpe do herói em cada inimigo é crítico.
     const first = h.input.talents?.firstBlood === true && !h.struck.has(e.i);
@@ -2591,7 +2605,7 @@ export function fight(
     const sure = first || (h.nextCrit && !magic);
     if (h.nextCrit && !magic) h.nextCrit = false;
     const r = magic
-      ? heroHit(h, e, h.input.magicAutoAttack ?? 0.6, "magico")
+      ? heroHit(h, e, h.input.magicAutoAttack ?? 0.6, "magico", ON_HIT)
       : heroHit(h, e, 1, "fisico", sure ? { ...phys, forceCrit: true } : phys);
     if (first && r.landed) h.struck.add(e.i);
     h.autos++;
@@ -2750,7 +2764,20 @@ export function fight(
     if (tl?.takenMore) m *= 1 + tl.takenMore;
     if (tl?.debtGuard && h.debt > tl.debtGuard.above * maxHp(h))
       m *= 1 - tl.debtGuard.cut;
+    // Afixo "Menos dano em área" (Fase 6): o golpe que pega o grupo inteiro.
+    const areaCut = h.input.gear?.areaCut;
+    if (areaCut && AREA_HITS.has(foeSource)) m *= 1 - areaCut;
     return m;
+  };
+
+  /** Afixo "Vida ao bloquear ou esquivar" (Fase 6): a cura sai com a origem "equipamento". */
+  const guardHeal = (h: Hero): void => {
+    const v = h.input.gear?.guardHeal;
+    if (!v || !h.alive) return;
+    const was = source;
+    source = "equipamento";
+    heal(h, v * maxHp(h), null);
+    source = was;
   };
 
   const equippedHooks = (
@@ -2970,6 +2997,7 @@ export function fight(
           heal(h, tl.dodgeHeal * maxHp(h), null);
           source = was;
         }
+        guardHeal(h);
         // Mil Cortes: a esquiva adianta a recarga da skill.
         if (tl?.dodgeCooldown) {
           const until = h.cds.get(tl.dodgeCooldown.skill);
@@ -2980,6 +3008,7 @@ export function fight(
       if (blocked) {
         h.blocks++;
         gainRes(h, resOn(h, "bloqueio"));
+        guardHeal(h);
       }
       if (dodged)
         for (const { s, hook } of equippedHooks(h, "esquiva"))
@@ -4256,6 +4285,8 @@ export function fight(
             forceCrit,
             skill: true,
             flat: p.element === "fisico" ? shieldFlat : 0,
+            // O golpe é um só, mesmo com duas partes (física e mágica): o afixo soma na primeira.
+            onHit: p === eff.parts[0],
             ...(magicCrit > 0 ? { magicCrit } : {}),
           });
           d += r.value * n * (p.element === "fisico" ? bolt : 1);

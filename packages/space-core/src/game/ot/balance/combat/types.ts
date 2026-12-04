@@ -1584,6 +1584,23 @@ export interface FighterInput {
    */
   effectRes?: number;
   /**
+   * Os afixos de luta do equipamento que nenhum traço ou nó de trilha faz (Fase 6). Os outros afixos
+   * de luta somam em campos que já existiam (roubo de vida, escudo, impacto, duração, poção, alvo
+   * com estado, ganho de recurso).
+   */
+  gear?: {
+    /**
+     * O golpe básico e o golpe de skill somam esta fração do ataque de skill do herói ao dano,
+     * antes da defesa do alvo. Dano contínuo, revide e gancho de skill não são golpe. O tanto por
+     * golpe não depende da arma: vale mais em quem bate muitas vezes.
+     */
+    hitDamage?: number;
+    /** O golpe que pega o grupo inteiro (Pulso, Talho) entra esta fração menor. */
+    areaCut?: number;
+    /** Cada bloqueio e cada esquiva curam esta fração da vida máxima. */
+    guardHeal?: number;
+  };
+  /**
    * A munição do arco e da besta com estoque (D75; só na corrida de verdade). Cada ataque básico
    * gasta 1 da carga da vez; ao zerar, o herói passa para a próxima carga e os derivados dele trocam
    * (o bônus da munição está no ATQ). Sem carga nenhuma atira improvisado, com `empty`. Sem o campo

@@ -1,5 +1,10 @@
 import { type AmmoStock, ammoOrder } from "./ammo.ts";
-import type { FighterInput, SkillDef, WeaponIdentity } from "./combat/types.ts";
+import type {
+  FighterInput,
+  SkillDef,
+  Talents,
+  WeaponIdentity,
+} from "./combat/types.ts";
 import {
   type AffixId,
   type AmmoGrade,
@@ -226,6 +231,25 @@ export function heroFighter(
     B.cfg.items.effectResCap,
     affixSum(hero, "effectResPct") + (patch?.effectRes ?? 0),
   );
+  // Os afixos de luta da Fase 6. Sete somam em campos que a luta já lia (o traço, os nós de trilha
+  // e o recurso); três só o equipamento faz e vão em `gear`. Sem o afixo, nada muda no lutador.
+  const g = gearFight(hero);
+  const talents = gearTalents(patch?.talents, g);
+  const lifesteal =
+    (c.trait.lifesteal ?? 0) + (patch?.lifesteal ?? 0) + g.lifesteal;
+  const shieldBonus = (patch?.shieldBonus ?? 0) + g.shield;
+  const resource =
+    patch?.resource && g.resourceGain > 0
+      ? {
+          ...patch.resource,
+          gainMult: (patch.resource.gainMult ?? 1) * (1 + g.resourceGain),
+        }
+      : patch?.resource;
+  const gear = {
+    ...(g.hitDamage > 0 ? { hitDamage: g.hitDamage } : {}),
+    ...(g.areaCut > 0 ? { areaCut: g.areaCut } : {}),
+    ...(g.guardHeal > 0 ? { guardHeal: g.guardHeal } : {}),
+  };
   return {
     cls: hero.cls,
     role: c.role,
@@ -236,10 +260,11 @@ export function heroFighter(
     // A build antiga sai sem perk de lendário: eles são escritos contra as skills novas (D90).
     skills: patch?.skills ?? compileLoadout(hero.cls, skills as HeroSkills, B),
     potencyRank: 1,
-    lifesteal: (c.trait.lifesteal ?? 0) + (patch?.lifesteal ?? 0),
+    lifesteal,
     blockBonus: (c.trait.blockBonus ?? 0) + (patch?.blockBonus ?? 0),
-    ...(patch?.resource ? { resource: patch.resource } : {}),
-    ...(patch?.talents ? { talents: patch.talents } : {}),
+    ...(resource ? { resource } : {}),
+    ...(talents ? { talents } : {}),
+    ...(Object.keys(gear).length > 0 ? { gear } : {}),
     ...(patch && patch.damageBonus > 0
       ? { damageBonus: patch.damageBonus }
       : {}),
@@ -248,9 +273,7 @@ export function heroFighter(
       : {}),
     ...(patch ? { hands: fam.hands } : {}),
     ...(patch && patch.holyBonus > 0 ? { holyBonus: patch.holyBonus } : {}),
-    ...(patch && patch.shieldBonus > 0
-      ? { shieldBonus: patch.shieldBonus }
-      : {}),
+    ...(shieldBonus > 0 ? { shieldBonus } : {}),
     // A DEF do escudo vestido, para o golpe que a soma ao ataque (Golpe de Escudo).
     ...(patch && worn.equipment.secundaria?.offhand === "escudo"
       ? { shieldDef: heroLoadout(worn, B).shieldDef }
@@ -293,6 +316,47 @@ export function heroFighter(
     },
     ...(opts.potionAt ? { potionAt: opts.potionAt } : {}),
   };
+}
+
+/** Os afixos de luta da Fase 6 somados em tudo o que o herói veste. */
+function gearFight(hero: BalanceHero) {
+  return {
+    lifesteal: affixSum(hero, "lifestealPct"),
+    hitDamage: affixSum(hero, "hitDamagePct"),
+    resourceGain: affixSum(hero, "resourceGainPct"),
+    effectTime: affixSum(hero, "effectTimePct"),
+    shield: affixSum(hero, "shieldPowerPct"),
+    impact: affixSum(hero, "impactPct"),
+    potion: affixSum(hero, "potionPct"),
+    vsStated: affixSum(hero, "vsStatedPct"),
+    areaCut: affixSum(hero, "areaCutPct"),
+    guardHeal: affixSum(hero, "guardHealPct"),
+  };
+}
+
+/**
+ * Os nós de trilha do herói com o que o equipamento soma por cima: impacto na Postura, duração do
+ * que ele põe (dano contínuo, cura contínua e enfraquecimento), dano em alvo com estado e o valor
+ * da poção (a que bebe e a que arremessa). Sem afixo nenhum, devolve os nós como vieram.
+ */
+function gearTalents(
+  base: Talents | undefined,
+  g: ReturnType<typeof gearFight>,
+): Talents | undefined {
+  if (g.impact + g.effectTime + g.vsStated + g.potion <= 0) return base;
+  const out: Talents = { ...base };
+  if (g.impact > 0) out.impact = (out.impact ?? 0) + g.impact;
+  if (g.effectTime > 0) {
+    out.dotTime = (out.dotTime ?? 0) + g.effectTime;
+    out.hotTime = (out.hotTime ?? 0) + g.effectTime;
+    out.debuffTime = (out.debuffTime ?? 0) + g.effectTime;
+  }
+  if (g.vsStated > 0) out.vsStated = (out.vsStated ?? 0) + g.vsStated;
+  if (g.potion > 0) {
+    out.potionSelf = (out.potionSelf ?? 0) + g.potion;
+    out.potionThrow = (out.potionThrow ?? 0) + g.potion;
+  }
+  return out;
 }
 
 /**

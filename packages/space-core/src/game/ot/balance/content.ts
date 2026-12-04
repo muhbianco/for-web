@@ -760,6 +760,18 @@ export const AFFIX_IDS = [
   "hastePct",
   "cooldownPct",
   "effectResPct",
+  // Fase 6 (Itens 2.0): os afixos de luta. Entram no fim da lista, e o sorteio de afixo passa a ter
+  // mais opções por slot (um item sorteado com a mesma semente não sai igual ao de antes).
+  "lifestealPct",
+  "hitDamagePct",
+  "resourceGainPct",
+  "effectTimePct",
+  "shieldPowerPct",
+  "impactPct",
+  "potionPct",
+  "vsStatedPct",
+  "areaCutPct",
+  "guardHealPct",
 ] as const;
 export type AffixId = (typeof AFFIX_IDS)[number];
 
@@ -880,5 +892,95 @@ export const AFFIXES: Record<AffixId, AffixDef> = {
     min: 0.05,
     max: 0.1,
     slots: ["colar", "anel"],
+  },
+  // ---- Fase 6 (09-rework-itens.md, seção 4): todos lidos na luta, nenhum é atributo nem derivado.
+  /** Parte do dano que o herói causa volta como vida (soma ao traço e aos nós). */
+  lifestealPct: {
+    id: "lifestealPct",
+    scale: "pct",
+    min: 0.005,
+    max: 0.015,
+    slots: ["arma", "anel"],
+  },
+  /**
+   * O golpe básico e o golpe de skill somam esta fração do ataque de skill ao dano. É o mesmo tanto
+   * por golpe com qualquer arma: vale mais em quem bate muitas vezes. A faixa foi medida contra o
+   * afixo de ATQ (D104): no meio dela, as builds de muitos golpes ganham um pouco mais que com
+   * +3% de ATQ, e as de golpe grande ou de dano contínuo, menos.
+   */
+  hitDamagePct: {
+    id: "hitDamagePct",
+    scale: "pct",
+    min: 0.025,
+    max: 0.045,
+    slots: ["arma", "anel"],
+  },
+  /** O recurso da classe (Fúria, Fé, Chi, Combo…) enche mais rápido. */
+  resourceGainPct: {
+    id: "resourceGainPct",
+    scale: "pct",
+    min: 0.03,
+    max: 0.06,
+    slots: ["elmo", "colar"],
+  },
+  /** Dano contínuo, cura contínua e enfraquecimentos que o herói põe duram mais. */
+  effectTimePct: {
+    id: "effectTimePct",
+    scale: "pct",
+    min: 0.04,
+    max: 0.08,
+    slots: ["colar", "anel"],
+  },
+  /** Os escudos que o herói põe valem mais. */
+  shieldPowerPct: {
+    id: "shieldPowerPct",
+    scale: "pct",
+    min: 0.04,
+    max: 0.08,
+    slots: ["secundaria", "armadura"],
+  },
+  /** O herói enche mais a Postura do chefe. */
+  impactPct: {
+    id: "impactPct",
+    scale: "pct",
+    min: 0.05,
+    max: 0.1,
+    slots: ["arma", "calcas"],
+  },
+  /** A poção que o herói bebe ou arremessa vale mais. */
+  potionPct: {
+    id: "potionPct",
+    scale: "pct",
+    min: 0.04,
+    max: 0.08,
+    slots: ["calcas", "colar"],
+  },
+  /**
+   * Mais dano no inimigo que tem algum estado (dano contínuo, marca, lentidão), de qualquer herói.
+   * A ficha pedia 3% a 6%; medido (D104), com o estado no alvo o afixo dá quase o valor inteiro
+   * em dano, então a faixa é a do afixo de ATQ: vale igual com o estado e nada sem ele.
+   */
+  vsStatedPct: {
+    id: "vsStatedPct",
+    scale: "pct",
+    min: 0.02,
+    max: 0.04,
+    slots: ["arma", "anel"],
+  },
+  /** O golpe que pega o grupo inteiro (Pulso, Talho) entra menor. */
+  areaCutPct: {
+    id: "areaCutPct",
+    scale: "pct",
+    min: 0.02,
+    max: 0.04,
+    slots: ["armadura", "elmo"],
+  },
+  /** Cada bloqueio e cada esquiva curam esta fração da vida máxima. */
+  guardHealPct: {
+    id: "guardHealPct",
+    scale: "pct",
+    min: 0.005,
+    max: 0.01,
+    slots: ["secundaria", "botas"],
   },
 };

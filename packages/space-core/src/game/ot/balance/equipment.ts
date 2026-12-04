@@ -235,7 +235,8 @@ export function affixTotals(eq: Equipment): {
       if (!(a.id in AFFIXES)) continue;
       if ((STATS as readonly string[]).includes(a.id))
         attrs[a.id as keyof Stats] += a.value;
-      else bonus[a.id as keyof GearBonus] += a.value;
+      // Os afixos de luta da Fase 6 não são derivados: quem os lê é o lutador (fighter.ts).
+      else if (a.id in bonus) bonus[a.id as keyof GearBonus] += a.value;
     }
   return { attrs, bonus };
 }

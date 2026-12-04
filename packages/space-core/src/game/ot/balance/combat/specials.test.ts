@@ -15,6 +15,7 @@ import { balance as B } from "../formulas.ts";
 import { itemTooltip } from "../items/view.ts";
 import { reference as R } from "../reference.ts";
 import { referenceSkills } from "../sim/encounters.ts";
+import { referenceBuild } from "../sim/referenceBuild.ts";
 import { fight } from "./fight.ts";
 import type { EnemyInput, FighterInput, SkillDef } from "./types.ts";
 
@@ -307,13 +308,17 @@ test("guarda: todo traço de classe e todo afixo chega ao lutador", () => {
       }
     }
   }
-  const base = fingerprint(fighterOf(heroOf("guerreiro")));
+  // Com a build nova (a que o jogo usa desde a Fase 3): o afixo de Ganho de recurso (Fase 6) só
+  // tem o que mudar no herói que tem recurso de classe, e a build antiga não tem.
+  const built = (h: BalanceHero) =>
+    heroFighter(h, referenceBuild(h.cls, h.level, "grupo").skills);
+  const base = fingerprint(built(heroOf("guerreiro")));
   for (const def of Object.values(AFFIXES)) {
     const hero = heroOf("guerreiro", (h) => {
       // A referência já veste afixos: soma por cima (o herói é uma cópia).
       const item = h.equipment[def.slots.find((s) => h.equipment[s])!]!;
       item.affixes = [...item.affixes, { id: def.id, value: def.max ?? 10 }];
     });
-    assert.notEqual(fingerprint(fighterOf(hero)), base, `afixo ${def.id} não muda o lutador`);
+    assert.notEqual(fingerprint(built(hero)), base, `afixo ${def.id} não muda o lutador`);
   }
 });
