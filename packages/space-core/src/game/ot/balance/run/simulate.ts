@@ -48,8 +48,16 @@ import { rewardsFor } from "./rewards.ts";
  * valendo em qualquer bifurcação; o mesmo perk em mais de um item não soma (vale o maior); o valor
  * rolado antes vale pela posição na faixa de antes; a build antiga sai sem perk. A luta em si, a
  * tabela de monstros e o aperto não mudam.
+ *
+ * 36 (03/12/2026, D91): os kits de referência da calibragem passam para a build nova (a build
+ * recomendada de grupo de cada classe e, sozinho na Caçada, a de quem caça sozinho, com a arma de
+ * cada uma). A provocação do tanque entra pronta em cada sala (as outras recargas seguem passando):
+ * com a recarga dela caindo em qualquer ponto da sala nova, a primeira magia do herói de dano virava
+ * o chefe para ele. A tabela de monstros e o aperto das 97 DGs foram regerados inteiros pelo gerador,
+ * que ganhou duas regras: o Cataclismo do chefe menor da Caçada é por tamanho de grupo (o do herói
+ * sozinho vinha cedo demais para o grupo) e os grupos de 5 no limite são o piso do chefe de Região.
  */
-export const ENGINE_VERSION = 35;
+export const ENGINE_VERSION = 36;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

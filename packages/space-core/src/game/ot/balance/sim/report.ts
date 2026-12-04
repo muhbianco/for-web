@@ -6,10 +6,10 @@ import { type DungeonDef, DUNGEONS } from "../dungeons/catalog.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import { createMonsters } from "../monsters/generate.ts";
 import { potionPrice } from "../npcs/merchant.ts";
-import { compileSkill } from "../skills/compile.ts";
-import { skillOf } from "../skills/index.ts";
 import { runRewards } from "../run/rewards.ts";
 import { type RunResult, simulateRun } from "../run/simulate.ts";
+import { previewSkillV2 } from "../skills/v2/compile.ts";
+import { KITS_V2 } from "../skills/v2/index.ts";
 import {
   type LimitStep,
   FARM_TRIOS,
@@ -43,7 +43,8 @@ export interface ReportOptions {
 }
 
 type Comp = ClassId[];
-const SPEC: SimOptions = { source: "spec", referenceAi: "gabarito" };
+// D91: os heróis de referência do relatório são os da build nova (a build recomendada de cada classe).
+const BUILD: SimOptions = { source: "build" };
 const short = (c: Comp) => c.map((x) => x.slice(0, 3)).join("+");
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -63,7 +64,7 @@ export function balanceReport(
 
   const masmorras = DUNGEONS.filter((d) => d.kind === "masmorra");
   const party = (c: Comp, L: number, extra: SimOptions = {}) =>
-    c.map((x) => E.fighter(x, L, { ...SPEC, ...extra }));
+    c.map((x) => E.fighter(x, L, { ...BUILD, ...extra }));
   const run = (
     d: DungeonDef,
     c: Comp,
@@ -322,7 +323,7 @@ export function balanceReport(
   });
   const boss100 = M.chefe(100, { partySize: 4, type: "masmorra" });
   const lone = (c: ClassId, skills = true): FighterInput => {
-    const f = E.fighter(c, 100, SPEC);
+    const f = E.fighter(c, 100, BUILD);
     return {
       ...f,
       ...(skills ? {} : { skills: [] }),
@@ -349,38 +350,57 @@ export function balanceReport(
     "info",
     `sozinha ela tira ${pct(curseAlone)} (D71: ${pct(B.cfg.bossMechanics.dots.arcano.pct)} da vida de referência por segundo, na MDEF, por no máximo ${B.cfg.bossMechanics.dots.arcano.maxSeconds} s): só mata somada ao dano do chefe (P71)`,
   );
-  // O druida de referência não leva a Canção nos 4 slots: aqui ela entra no lugar de Espinhos.
-  const song = compileSkill(skillOf("druida", "cancao-da-floresta")!, {
-    potency: 1,
-    efficiency: 0,
-    mechanics: {},
-  });
-  const drained = (L: number, withSong: boolean) => {
+  // Na build nova o dreno seca quem cura o tanque (o Arcanista devolve a própria mana, D84), e a
+  // resposta é a Harmonia, a bifurcação II da Canção de Guerra: o druida de referência só chega nela
+  // lá em cima, então aqui a Canção entra no rank que abre a bifurcação (D91).
+  const harmonia = previewSkillV2(
+    KITS_V2.druida!.skills.find((s) => s.id === "cancao-da-floresta")!,
+    { rank: B.cfg.build.forkRanks[1]!, forks: ["a", "a"] },
+    B,
+  );
+  const drained = (
+    L: number,
+    cls: ClassId,
+    withSong: boolean,
+    drain = true,
+  ) => {
     const at = (c: ClassId): FighterInput => ({
-      ...E.fighter(c, L, SPEC),
+      ...E.fighter(c, L, BUILD),
       potions: { hp: 0, mp: 0, stock: 0 },
     });
-    const second = at(withSong ? "druida" : "guerreiro");
+    const third = at(withSong ? "druida" : "guerreiro");
     if (withSong)
-      second.skills = [
-        song,
-        ...second.skills.filter((x) => x.id !== "espinhos"),
+      third.skills = [
+        harmonia,
+        ...third.skills.filter((x) => x.id !== harmonia.id).slice(0, 3),
       ];
-    const heroes = [at("mago"), second];
-    const drain = M.chefe(L, { partySize: 4, type: "masmorra" }).manaDrain!;
-    const r = fight(heroes, [dummy({ level: L, manaDrain: drain })], {
-      maxSeconds: 100,
-      mode: "esperado",
-    });
+    const heroes = [at(cls), at("guerreiro"), third];
+    // O chefe bate no tanque: sem golpe para curar, o curandeiro não gasta e o dreno não aparece.
+    const boss = M.chefe(L, { partySize: 4, type: "masmorra" });
+    const r = fight(
+      heroes,
+      [
+        dummy({
+          level: L,
+          autoRaw: boss.autoRaw,
+          attacksPerSecond: boss.attacksPerSecond,
+          ...(drain ? { manaDrain: boss.manaDrain! } : {}),
+        }),
+      ],
+      { maxSeconds: 100, mode: "esperado" },
+    );
     return r.heroes[0]!.carry.mp / heroes[0]!.stats.mp;
   };
-  const dry = drained(100, false);
-  const wet = drained(100, true);
+  // Com o equipamento do limite o padre não chega a zero em 100 s (a luta do chefe passa disso): a
+  // prova cobra o que o dreno tira dele nesse tempo e onde ele o deixa.
+  const free = drained(100, "padre", false, false);
+  const dry = drained(100, "padre", false);
+  const wet = drained(100, "padre", true);
   add(
     SM,
-    "Drenar Mana (L100, sem poção): sem Canção seca o mago antes de 100 s; com Canção, não",
-    dry < 0.05 && wet > 0.2 ? "ok" : "falha",
-    `mana do mago aos 100 s: ${pct(dry)} sem a Canção, ${pct(wet)} com ela`,
+    "Drenar Mana (L100, sem poção): em 100 s tira mais de 40 pontos da mana do padre que cura o tanque e o deixa abaixo de 20%; com a Harmonia do druida ele fica acima de 50%",
+    free - dry > 0.4 && dry < 0.2 && wet > 0.5 ? "ok" : "falha",
+    `mana do padre aos 100 s: ${pct(free)} sem o dreno, ${pct(dry)} com ele e ${pct(wet)} com a Harmonia`,
   );
   add(
     SM,
@@ -389,9 +409,18 @@ export function balanceReport(
     [200, 400]
       .map(
         (L) =>
-          `L${L} ${pct(drained(L, false))} sem a Canção, ${pct(drained(L, true))} com ela`,
+          `L${L} ${pct(drained(L, "padre", false, false))} sem o dreno, ${pct(drained(L, "padre", false))} com ele, ${pct(drained(L, "padre", true))} com a Harmonia`,
       )
-      .join(" · ") + " (a mana do mago cresce mais que o dreno)",
+      .join(" · ") + " (o dreno pesa menos conforme o nível sobe; fica para a Fase 4)",
+  );
+  add(
+    SM,
+    "Drenar Mana no mago de referência",
+    "info",
+    [100, 200, 400]
+      .map((L) => `L${L} ${pct(drained(L, "mago", false))}`)
+      .join(" · ") +
+      " de mana aos 100 s, sem a Harmonia (D84: o Arcanista devolve a própria mana; o dreno tira dano dele, não as magias)",
   );
 
   // ------------------------------------------------------------ §14.7 ritmo
@@ -406,7 +435,7 @@ export function balanceReport(
     const solo = (cls: ClassId) =>
       simulateRun(
         d,
-        [E.fighter(cls, d.level, { ...SPEC, solo: true })],
+        [E.fighter(cls, d.level, { ...BUILD, solo: true })],
         { mode: "esperado" },
         B,
         M,

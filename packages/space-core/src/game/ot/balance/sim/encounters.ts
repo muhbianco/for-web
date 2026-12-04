@@ -28,6 +28,7 @@ import {
 import { skillOf } from "../skills/index.ts";
 import { type HeroSkills, learnableSkills, MAX_SLOTS } from "../skills/tree.ts";
 import { GABARITO_KITS } from "./kits.ts";
+import { referenceBuild } from "./referenceBuild.ts";
 
 /**
  * Os encontros que calibram o spec (§11.2), montados dos perfis de referência: o chefe de masmorra,
@@ -37,11 +38,13 @@ import { GABARITO_KITS } from "./kits.ts";
 
 export interface SimOptions {
   /**
-   * De onde vêm as skills: "gabarito" (os kits do gabarito, para a paridade) ou "spec" (as 42 skills
-   * compiladas, com as regras de tier e os traços do §6 inteiros). Padrão: "gabarito".
+   * De onde vêm as skills: "gabarito" (os kits do gabarito, para a paridade), "spec" (as 42 skills
+   * antigas compiladas, com as regras de tier e os traços do §6 inteiros) ou "build" (D91: a build
+   * recomendada de cada classe na build nova, com a arma dela; sim/referenceBuild.ts). Padrão:
+   * "gabarito".
    */
-  source?: "gabarito" | "spec";
-  /** Com `source: "spec"`, usa os kits solo do §8. */
+  source?: "gabarito" | "spec" | "build";
+  /** Com `source: "spec"`, usa os kits solo do §8; com "build", a build de quem caça sozinho. */
   solo?: boolean;
   /** Kit por classe (só com `source: "gabarito"`; padrão: os de referência do gabarito). */
   kits?: Record<ClassId, SkillDef[]>;
@@ -173,6 +176,18 @@ export function createEncounters(
       ...weaponIdentity(fam, c.referenceOffhand, B),
       potions: { ...pot, stock: 100 },
     };
+    if (o.source === "build") {
+      // D91: o herói de referência na build nova, com o equipamento do perfil e a arma da build.
+      const b = referenceBuild(
+        cls,
+        level,
+        o.solo ? "solo" : "grupo",
+        B,
+        R,
+        o.proficiency ? { proficiency: o.proficiency(level) } : {},
+      );
+      return heroFighter(b.hero, b.skills, { potions: common.potions }, B, R);
+    }
     if (o.source === "spec") {
       // Os traços que o gabarito não tinha: Olho de Águia (+10% de Precisão) e o +20% de veneno.
       const hs = referenceSkills(

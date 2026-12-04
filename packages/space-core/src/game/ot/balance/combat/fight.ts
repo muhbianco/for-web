@@ -494,6 +494,20 @@ export function fight(
       ? (input.ammo.loads[at]?.stats ?? input.ammo.empty)
       : input.stats;
 
+  /**
+   * D91: a provocação do tanque entra pronta em cada sala. As recargas passam de uma sala para a outra
+   * (D40), e a do golpe que provoca caía em qualquer ponto dos primeiros segundos da sala nova: com a
+   * ameaça zerada, a primeira magia do herói de dano passava a do tanque e o chefe virava para ele
+   * antes de a provocação voltar. Só a skill que provoca para o próprio tanque, e só do tanque.
+   */
+  const opensReady = (input: FighterInput, id: string): boolean =>
+    cfg.threat.tauntReadyOnRoom &&
+    input.role === "tanque" &&
+    input.skills.some(
+      (s) =>
+        s.id === id && s.effects.some((e) => e.type === "provocar" && !e.to),
+    );
+
   const heroes: Hero[] = heroInputs.map((input, i) => {
     const ammoLeft = ammoOf(input, i);
     const ammoAt = ammoLeft ? ammoNext(ammoLeft, 0) : 0;
@@ -515,7 +529,11 @@ export function fight(
       revived: opts.carry?.[i]?.revived ?? false,
       cheatedDeath: opts.carry?.[i]?.cheatedDeath ?? false,
       threat: enemyInputs.map(() => 0),
-      cds: new Map(Object.entries(opts.carry?.[i]?.cooldowns ?? {})),
+      cds: new Map(
+        Object.entries(opts.carry?.[i]?.cooldowns ?? {}).filter(
+          ([id]) => !opensReady(input, id),
+        ),
+      ),
       gcd: 0,
       auto: 0,
       potCd: 0,

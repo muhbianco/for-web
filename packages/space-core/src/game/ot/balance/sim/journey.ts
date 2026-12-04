@@ -283,12 +283,8 @@ export function simulateJourney(
           ...(["guerreiro", "padre", "mago", "cacador", "druida"] as const)
             .filter((c) => c !== cls)
             .slice(0, 3)
-            .map((c) =>
-              E.fighter(c, h.level, {
-                source: "spec",
-                referenceAi: "gabarito",
-              }),
-            ),
+            // D91: os parceiros são os heróis de referência na build nova (a de grupo de cada classe).
+            .map((c) => E.fighter(c, h.level, { source: "build" })),
         ]
       : [me];
     const r = simulateRun(d, party, { mode: "aleatorio", random: rand }, B, M);

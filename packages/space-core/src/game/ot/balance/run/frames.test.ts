@@ -13,9 +13,10 @@ import { simulateRun } from "./simulate.ts";
 
 // Quadros da corrida para a tela (Fase 8): um por segundo, com os eventos daquele segundo.
 
-const SPEC = { source: "spec", referenceAi: "gabarito" } as const;
+// D91: os heróis de referência são os da build nova (a build recomendada de cada classe).
+const BUILD = { source: "build" } as const;
 const party = (classes: ClassId[], L: number): FighterInput[] =>
-  classes.map((c) => E.fighter(c, L, SPEC));
+  classes.map((c) => E.fighter(c, L, BUILD));
 const REF: ClassId[] = ["guerreiro", "padre", "mago", "cacador"];
 
 test("gravar os quadros não muda a corrida", () => {

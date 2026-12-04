@@ -5,13 +5,14 @@
 //    calibração no perfil do limite ainda vence no modo esperado, sem Cataclismo; vale o do grupo
 //    mais frágil, menos `limit.edgeMargin`;
 // 2. tempo (Masmorra e Região): com esse golpe, o tempo de cada grupo na sala do chefe; o Cataclismo
-//    vem `limit.timeMargin` depois do mais lento. Na Caçada o Cataclismo fica o do config (o tanque e
-//    o suporte precisam caçar sozinhos; no tempo do mago, nenhum dos dois venceria).
+//    vem `limit.timeMargin` depois do mais lento. Na Caçada (D53) o tempo é o da classe mais lenta
+//    das 7, sozinha no limite 10 níveis acima; o grupo de 2 a 5 tem o tempo dele, um por tamanho (D91).
 //
 // Grupos de calibração (D53, 26/11/2026):
 // - Masmorra (farm): o trio tanque + cura + dano ABAIXO do limite vence a do próprio nível ~9 em 10;
 // - Região (o chefe de cada 50 níveis, até o do 500): 4 heróis no limite perfeito — tanque, tanque,
-//   cura, dano; tanque, cura, cura, dano; tanque, cura, dano, dano — vencem, apertado;
+//   cura, dano; tanque, cura, cura, dano; tanque, cura, dano, dano — vencem, apertado; e os seis
+//   grupos de 5 no limite (D50, `LIMIT_GROUP_PARTIES`) não podem perder: são o piso dela (D91);
 // - Caçada: cada classe de dano sozinha (D53: o herói 10 níveis acima, e ~50% no próprio nível) e a
 //   dupla e o trio no próprio nível.
 //
@@ -28,7 +29,12 @@
 // o dono: "50% só para não ficar tão apertado"). A dupla e o trio (`party`) seguem no próprio nível.
 // Substitui o ajuste à mão das Caçadas 51–90 da D51; a jornada solo farma 10 abaixo
 // (`node scripts/balance-journey.ts solo dojo 100`).
-import { writeFileSync } from "node:fs";
+//
+// Em partes (D91: as DGs não dependem umas das outras, e regerar as 97 numa linha só leva de 15 a 30
+// minutos): `--part i/n --json arquivo` calcula só as DGs de índice i (mod n) e grava o resultado num
+// JSON; `--merge a.json,b.json --write` junta as partes e grava a tabela (a DG que nenhuma parte
+// trouxe fica como está gravada).
+import { readFileSync, writeFileSync } from "node:fs";
 
 import { randomSource } from "../src/game/ot/balance/combat/fight.ts";
 import type { ClassId } from "../src/game/ot/balance/content.ts";
@@ -45,6 +51,7 @@ import { createMonsters } from "../src/game/ot/balance/monsters/generate.ts";
 import { simulateRun } from "../src/game/ot/balance/run/simulate.ts";
 import {
   FARM_TRIOS,
+  LIMIT_GROUP_PARTIES,
   LIMIT_HUNT_GROUPS,
   LIMIT_HUNT_SOLO,
   REGION_PARTIES,
@@ -72,11 +79,25 @@ const HUNT_SIZES =
  */
 const idsArg = process.argv.indexOf("--ids");
 const IDS = idsArg >= 0 ? new Set(process.argv[idsArg + 1]!.split(",")) : null;
+const partArg = process.argv.indexOf("--part");
+const PART =
+  partArg >= 0
+    ? (process.argv[partArg + 1]!.split("/").map(Number) as [number, number])
+    : null;
+const jsonArg = process.argv.indexOf("--json");
+const JSON_OUT = jsonArg >= 0 ? process.argv[jsonArg + 1]! : null;
+const mergeArg = process.argv.indexOf("--merge");
+const MERGE = mergeArg >= 0 ? process.argv[mergeArg + 1]!.split(",") : null;
+if (PART && WRITE) throw new Error("--part não grava a tabela: use --json e depois --merge --write");
+/** O que esta rodada calculou (`null`: a DG fica sem aperto, a zona de entrada). */
+const computed: Record<string, DungeonEdge | null> = {};
 const M = createMonsters(B, FRESH ? null : undefined);
 const NO_TIMER = 1e9;
 
 const MASMORRA_PARTIES = FARM_TRIOS as ClassId[][];
 const REGIAO_PARTIES = REGION_PARTIES as ClassId[][];
+/** D91: os grupos de 5 no limite que a Região não pode derrubar (o piso do golpe e do tempo dela). */
+const REGIAO_FLOOR = LIMIT_GROUP_PARTIES as ClassId[][];
 const HUNT_PARTIES = LIMIT_HUNT_SOLO as ClassId[][];
 const HUNT_GROUPS = LIMIT_HUNT_GROUPS as Record<number, ClassId[][]>;
 
@@ -106,6 +127,7 @@ function runWith(
   return simulateRun(d, party, { mode: "esperado" }, B, M);
 }
 
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const { mcRuns, mcSafety } = B.cfg.limit;
 const winTarget = B.cfg.limit.winTarget + mcSafety;
 /** Fração de vitórias em `mcRuns` corridas no modo aleatório (sementes fixas por DG). */
@@ -130,28 +152,125 @@ function winRate(
 }
 
 /**
- * O golpe da primeira derrota do grupo, subindo em passos de `STEP` (modo esperado, sem Cataclismo).
+ * "Vence `winTarget` das corridas" sem rodar as `mcRuns` inteiras quando já não dá: para na derrota
+ * que tira a meta do alcance. A resposta é a mesma de `winRate(...) >= winTarget`.
+ */
+function winsEnough(
+  d: DungeonDef,
+  comp: ClassId[],
+  edge: DungeonEdge,
+  level = d.level,
+): boolean {
+  DUNGEON_EDGE[d.id] = edge;
+  const party = comp.map((c) => heroFor(d, c, level, comp.length === 1));
+  const maxLosses = Math.floor(mcRuns * (1 - winTarget) + 1e-9);
+  let losses = 0;
+  for (let i = 0; i < mcRuns; i++) {
+    const random = randomSource(new Rng(17 + 7919 * i + 31 * d.level));
+    if (
+      simulateRun(d, party, { mode: "aleatorio", random }, B, M).outcome !==
+        "vitoria" &&
+      ++losses > maxLosses
+    )
+      return false;
+  }
+  return true;
+}
+
+/**
+ * O golpe em que o grupo deixa de vencer, subindo em passos de `STEP` (modo esperado, sem Cataclismo).
  * Varredura e não busca binária: perto do limite a vitória vai e volta (a IA de cura e de poção muda
  * de decisão), e a busca binária caía numa ilha de vitória acima de uma derrota (medido em 25/11/2026).
+ *
+ * D91 (03/12/2026): a varredura não para mais na primeira derrota. Com as builds novas (recurso de
+ * classe, limiares, ganchos) a vitória vai e volta numa faixa larga: o trio do farm da Masmorra 260
+ * perdia em 0,60, vencia de 0,625 a 0,675 e seguia vencendo e perdendo até 1,20, enquanto o kit antigo
+ * tinha um corte só. Parando na primeira derrota, a DG saía com 0,552 e a vizinha (270) com 0,933. O
+ * ponto agora é a última vitória antes de uma sequência de derrotas (8 passos, ou 15% do golpe); quem
+ * decide o golpe gravado segue sendo o `settle`, que desce até todos vencerem no esperado e
+ * `winTarget` das corridas com rolagem.
  */
 const STEP = 0.025;
 /** O teto da varredura: o grupo de 5 da Caçada passa de ×6 (27/11/2026; com 6, o golpe dele parava no teto). */
 const MAX_HIT = 12;
+/** Derrotas seguidas que fecham a varredura: este tanto de passos, ou esta fração do último golpe vencido. */
+const STREAK_STEPS = 8;
+const STREAK_PCT = 0.15;
 function hitEdge(d: DungeonDef, comp: ClassId[], level = d.level): number {
   const timer = d.kind === "cacada" ? {} : { cataclysmAt: NO_TIMER };
   const wins = (k: number) =>
     runWith(d, comp, { hit: k, ...timer }, level).outcome === "vitoria";
   let k = 0.3;
   if (!wins(k)) return k;
-  while (k < MAX_HIT && wins(k + STEP)) k += STEP;
-  return k + STEP;
+  let last = k;
+  while (k < MAX_HIT) {
+    k = r3(k + STEP);
+    if (wins(k)) last = k;
+    else if (k - last >= Math.max(STREAK_STEPS * STEP, STREAK_PCT * last) - 1e-9)
+      break;
+  }
+  return last + STEP;
 }
 
 const { edgeMargin, timeMargin } = B.cfg.limit;
+
+/**
+ * D91: o Cataclismo da Caçada em grupo, um por tamanho. O `cataclysmAt` da Caçada é o do herói sozinho
+ * (D53: o da classe mais lenta, sozinha, 10 níveis acima). Com as builds de quem caça sozinho ele vem
+ * bem mais cedo, e o grupo, que leva a build de grupo contra um chefe com a vida do tamanho dele, não
+ * chegava: 76 dos 368 grupos de calibração perdiam para ele com o golpe já calibrado. O do grupo vem
+ * `timeMargin` depois do grupo de calibração mais lento daquele tamanho e é empurrado até todos
+ * vencerem `winTarget` das corridas, como o da Masmorra.
+ */
+function huntPartyTimer(
+  d: DungeonDef,
+  n: number,
+  group: ClassId[][],
+  edge: DungeonEdge,
+): number | undefined {
+  const sized = (at: number): DungeonEdge => ({
+    ...edge,
+    partyCataclysmAt: { ...edge.partyCataclysmAt, [n]: at },
+  });
+  const times = group
+    .map((p) => {
+      const r = runWith(d, p, sized(NO_TIMER));
+      return r.outcome === "vitoria" ? (r.rooms.at(-1)?.seconds ?? 0) : NaN;
+    })
+    .filter(Number.isFinite);
+  if (times.length === 0) return undefined;
+  let at = Math.ceil(Math.max(...times) * (1 + timeMargin));
+  const ok = (t: number) => {
+    const e = sized(t);
+    return (
+      group.every((p) => runWith(d, p, e).outcome === "vitoria") &&
+      group.every((p) => winsEnough(d, p, e))
+    );
+  };
+  for (let i = 0; i < 12 && !ok(at); i++) at = Math.ceil(at * 1.05);
+  // O golpe do grupo foi achado com o Cataclismo do config (o `settle` da Caçada): se nem empurrando
+  // o tempo o grupo fecha as corridas, fica o do config, que é onde o golpe foi conferido.
+  const fallback = B.cfg.monsters.menorCataclysmAtSeconds;
+  return at < fallback && !ok(at) ? fallback : at;
+}
+
 const out: Record<string, DungeonEdge> = {};
-const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const short = (c: ClassId[]) => c.map((x) => x.slice(0, 3)).join("+");
-for (const d of DUNGEONS) {
+if (MERGE) {
+  const merged: Record<string, DungeonEdge | null> = Object.assign(
+    {},
+    ...MERGE.map((file) => JSON.parse(readFileSync(file, "utf8"))),
+  );
+  for (const d of DUNGEONS) {
+    if (d.id in merged) {
+      if (merged[d.id]) out[d.id] = merged[d.id]!;
+    } else if (DUNGEON_EDGE[d.id]) out[d.id] = DUNGEON_EDGE[d.id]!;
+  }
+  console.log(`juntado: ${Object.keys(merged).length} DGs de ${MERGE.length} partes`);
+}
+for (const [index, d] of DUNGEONS.entries()) {
+  if (MERGE) break;
+  if (PART && index % PART[1] !== PART[0]) continue;
   if (
     (ONLY && !ONLY.has(d.kind)) ||
     (HUNT_SIZES && d.kind !== "cacada") ||
@@ -162,6 +281,7 @@ for (const d of DUNGEONS) {
   }
   if (d.kind === "cacada" && d.level <= B.cfg.limit.entryHuntsUpTo) {
     delete DUNGEON_EDGE[d.id];
+    computed[d.id] = null;
     console.log(`${d.id.padEnd(14)} zona de entrada, fora do aperto`);
     continue;
   }
@@ -186,28 +306,37 @@ for (const d of DUNGEONS) {
   ) => {
     const margin = d.kind === "regional" ? B.cfg.limit.regionEdgeMargin : edgeMargin;
     let h = r3(k * (1 - margin));
+    // D91: na Região, os grupos de 5 no limite (D50: com o paladino de tanque único, com o druida de
+    // cura única) também têm de vencer. Com o kit antigo eles passavam com folga no golpe dos três
+    // grupos de 4; com as builds novas o golpe dos três subiu e o paladino de tanque único caía.
+    const all = d.kind === "regional" ? [...group, ...REGIAO_FLOOR] : group;
     const ok = (e: DungeonEdge) =>
-      group.every((p) => runWith(d, p, e, level).outcome === "vitoria") &&
-      group.every((p) => winRate(d, p, e, level) >= winTarget);
-    for (let i = 0; i < 40 && h > STEP; i++) {
-      if (ok({ hit: h, ...timerOff, ...extra })) break;
-      h = r3(h - STEP);
-    }
+      all.every((p) => runWith(d, p, e, level).outcome === "vitoria") &&
+      all.every((p) => winsEnough(d, p, e, level));
+    // Desce até valer, sem teto de passos. Com 40 passos de teto (como era), a varredura que não para
+    // na primeira derrota (D91) deixava passar um golpe em que o grupo perde: no grupo de 5 da
+    // Caçada 160 a última vitória da varredura era em ×7,57, a descida parava 1,0 abaixo, em ×5,969,
+    // e ali o grupo sem tanque perdia no modo esperado e vencia 21 de 40 com rolagem.
+    while (h > STEP && !ok({ hit: h, ...timerOff, ...extra })) h = r3(h - STEP);
     return h;
   };
   if (HUNT_SIZES && d.kind === "cacada") {
-    // Só os tamanhos pedidos, no Cataclismo gravado; o golpe solo, o tempo e os outros tamanhos ficam.
+    // Só os tamanhos pedidos: o golpe e o Cataclismo deles (D91); o golpe solo, o tempo do herói
+    // sozinho e os outros tamanhos ficam como estão gravados.
     const stored = DUNGEON_EDGE[d.id]!;
-    const timer = stored.cataclysmAt ? { cataclysmAt: stored.cataclysmAt } : {};
     const party: Record<number, number> = { ...stored.party };
+    const partyCataclysmAt: Record<number, number> = { ...stored.partyCataclysmAt };
     const notes: string[] = [];
     for (const n of HUNT_SIZES) {
       const group = HUNT_GROUPS[n]!;
       const each = group.map((p) => hitEdge(d, p));
-      party[n] = settle(group, Math.min(...each), timer);
-      notes.push(`${n}: ${group.map((p, i) => `${short(p)} ${each[i]!.toFixed(2)}`).join("  ")} → ${party[n]}`);
+      party[n] = settle(group, Math.min(...each), {});
+      const at = huntPartyTimer(d, n, group, { ...stored, party });
+      if (at !== undefined) partyCataclysmAt[n] = at;
+      notes.push(`${n}: ${group.map((p, i) => `${short(p)} ${each[i]!.toFixed(2)}`).join("  ")} → ${party[n]}, Cataclismo ${partyCataclysmAt[n]}s`);
     }
-    out[d.id] = { ...stored, party };
+    out[d.id] = { ...stored, party, partyCataclysmAt };
+    computed[d.id] = out[d.id]!;
     DUNGEON_EDGE[d.id] = out[d.id]!;
     const fail = Object.values(HUNT_GROUPS)
       .flat()
@@ -256,10 +385,17 @@ for (const d of DUNGEONS) {
     if (soloTimes.length > 0) {
       edge.cataclysmAt = Math.ceil(Math.max(...soloTimes) * (1 + timeMargin));
       for (let i = 0; i < 12; i++) {
-        if (ALL.every((c) => winRate(d, [c], edge, soloLevel) >= winTarget)) break;
+        if (ALL.every((c) => winsEnough(d, [c], edge, soloLevel))) break;
         edge.cataclysmAt = Math.ceil(edge.cataclysmAt * 1.05);
       }
     }
+    // D91: o tempo do grupo, um por tamanho (o do herói sozinho não serve para ele).
+    const partyCataclysmAt: Record<number, number> = {};
+    for (const [n, group] of Object.entries(HUNT_GROUPS)) {
+      const at = huntPartyTimer(d, Number(n), group, edge);
+      if (at !== undefined) partyCataclysmAt[Number(n)] = at;
+    }
+    edge.partyCataclysmAt = partyCataclysmAt;
   }
   let times: number[] = [];
   if (d.kind !== "cacada") {
@@ -276,13 +412,16 @@ for (const d of DUNGEONS) {
     edge.cataclysmAt = Math.ceil(
       Math.max(...times.filter(Number.isFinite)) * (1 + tm),
     );
-    // No aleatório o grupo lento às vezes chega no Cataclismo: empurra até todos vencerem `winTarget`.
+    // No aleatório o grupo lento às vezes chega no Cataclismo: empurra até todos vencerem `winTarget`
+    // (na Região, os grupos de 5 do piso também).
+    const timed = d.kind === "regional" ? [...parties, ...REGIAO_FLOOR] : parties;
     for (let i = 0; i < 12; i++) {
-      if (parties.every((p) => winRate(d, p, edge) >= winTarget)) break;
+      if (timed.every((p) => winsEnough(d, p, edge))) break;
       edge.cataclysmAt = Math.ceil(edge.cataclysmAt * 1.05);
     }
   }
   out[d.id] = edge;
+  computed[d.id] = edge;
   // Conferência: cada grupo no limite vence com as duas travas.
   const check = parties.map((p) =>
     runWith(d, p, edge, soloLevel).outcome === "vitoria" ? "" : "✗",
@@ -290,10 +429,18 @@ for (const d of DUNGEONS) {
   console.log(
     `${d.id.padEnd(14)} golpe ${ks.map((x, i) => `${short(parties[i]!)} ${x.toFixed(2)}${check[i]}`).join("  ")}  → ${hit}` +
       (Number.isFinite(ownWin) ? `  solo no nível ${Math.round(ownWin * 100)}%` : "") +
+      (d.kind === "cacada"
+        ? `  Cataclismo ${edge.cataclysmAt}s sozinho, grupo ${Object.entries(edge.partyCataclysmAt ?? {}).map(([n, t]) => `${n}: ${t}s`).join(" ")}`
+        : "") +
       (times.length
         ? `  chefe ${times.map((t) => `${Math.round(t)}s`).join(" ")} → Cataclismo ${edge.cataclysmAt}s`
         : ""),
   );
+}
+
+if (JSON_OUT) {
+  writeFileSync(JSON_OUT, JSON.stringify(computed, null, 1));
+  console.log(`parte gravada: ${Object.keys(computed).length} DGs em ${JSON_OUT}`);
 }
 
 if (WRITE) {
@@ -320,6 +467,8 @@ export interface DungeonEdge {
   cataclysmAt?: number;
   /** Caçada em grupo (2 a 5): o golpe de cada tamanho (sem a entrada, vale o \`hit\`). */
   party?: Record<number, number>;
+  /** Caçada em grupo (2 a 5): o segundo do Cataclismo de cada tamanho (sem a entrada, o \`cataclysmAt\`). */
+  partyCataclysmAt?: Record<number, number>;
 }
 
 /**

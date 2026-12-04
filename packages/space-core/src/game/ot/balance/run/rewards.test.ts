@@ -16,7 +16,8 @@ import { simulateRun } from "./simulate.ts";
 
 // Recompensas da corrida (spec §13 e D4).
 
-const SPEC = { source: "spec", referenceAi: "gabarito" } as const;
+// D91: os heróis de referência são os da build nova (a build recomendada de cada classe).
+const BUILD = { source: "build" } as const;
 const kill = (
   alive: boolean[],
   extra: Partial<RewardKill> = {},
@@ -98,7 +99,7 @@ test("§2: toda Caçada solo do próprio nível rende o XP de 1 corrida da curva
     // D53: fora da zona de entrada o solo do próprio nível vence ~50%; a vitória vem do herói 10 acima
     // e o XP é contado para o nível da Caçada (a curva é da recompensa, não de quem vence).
     const hunter = L > B.cfg.limit.entryHuntsUpTo ? Math.min(500, L + 10) : L;
-    const party = [E.fighter("mago", hunter, { ...SPEC, solo: true })];
+    const party = [E.fighter("mago", hunter, { ...BUILD, solo: true })];
     const run = simulateRun(d, party, { mode: "esperado" });
     assert.equal(run.outcome, "vitoria", `L${L}`);
     const r = runRewards(d, [L], run);
@@ -111,7 +112,7 @@ test("§2: toda Caçada solo do próprio nível rende o XP de 1 corrida da curva
 test("a corrida conta cada criatura da sala uma vez e marca os invocados", () => {
   const d = dungeonById("masmorra-70")!;
   const party = ["guerreiro", "padre", "mago", "cacador"].map((c) =>
-    E.fighter(c as "mago", 70, SPEC),
+    E.fighter(c as "mago", 70, BUILD),
   );
   const run = simulateRun(d, party, { mode: "esperado" });
   assert.equal(run.outcome, "vitoria");

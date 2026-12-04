@@ -12,6 +12,7 @@ import { createHero, heroRunFighter } from "../hero.ts";
 import { simulateRun } from "../run/simulate.ts";
 import {
   FARM_TRIOS,
+  LIMIT_GROUP_PARTIES,
   LIMIT_HUNT_GROUPS,
   REGION_PARTIES,
   belowLimitFighter,
@@ -23,7 +24,8 @@ import { MONSTER_TABLE } from "./table.generated.ts";
 // Monstros gerados (spec §11), catálogo (§12), mecânicas de chefe (§12.3) e a corrida inteira.
 
 const M = createMonsters();
-const SPEC = { source: "spec", referenceAi: "gabarito" } as const;
+// D91: os heróis de referência são os da build nova (a build recomendada de cada classe).
+const BUILD = { source: "build" } as const;
 
 test("a tabela gerada está em dia com as fórmulas (rodar scripts/gen-monsters.ts se mudar)", () => {
   for (const L of [1, 37, 100, 251, 500]) {
@@ -113,7 +115,7 @@ test("§12.1 e D14: salas 4 / 5 / 3 + elite / chefe; lacaios de R−4 a R; elite
 });
 
 const hero = (cls: FighterInput["cls"], L = 120): FighterInput =>
-  E.fighter(cls, L, SPEC);
+  E.fighter(cls, L, BUILD);
 const dummy = (extra: Partial<EnemyInput>): EnemyInput => ({
   archetype: "chefe",
   level: 120,
@@ -248,6 +250,49 @@ test("D53: o chefe de Região (até o do 500) cai para os 4 no limite perfeito: 
       );
 });
 
+// D91: o golpe e o Cataclismo da Região saíam só dos três grupos de 4; com a build nova o golpe quase
+// dobrou e os grupos de 5 no limite (os do D50, com o paladino de tanque único e o druida de cura
+// única) passaram a perder. Eles viraram o piso da Região no gerador.
+test("D50/D91: os seis grupos de 5 no limite vencem todo chefe de Região", () => {
+  for (const d of DUNGEONS.filter((x) => x.kind === "regional"))
+    for (const c of LIMIT_GROUP_PARTIES)
+      assert.equal(
+        simulateRun(
+          d,
+          c.map((x) => hero(x, d.level)),
+          { mode: "esperado" },
+        ).outcome,
+        "vitoria",
+        `${c.join("+")} ${d.id}`,
+      );
+});
+
+// D91: o Cataclismo da Caçada sai do herói sozinho (D53) e vinha cedo demais para o grupo, que luta
+// contra o chefe na escala do grupo. Cada tamanho de grupo tem o tempo dele.
+test("D91: o Cataclismo do chefe menor da Caçada é por tamanho de grupo; sem o do tamanho, o do herói sozinho; sem aperto, o do config", () => {
+  const at = (partySize: number, edge?: (typeof DUNGEON_EDGE)[string]) =>
+    M.chefeMenor(120, { partySize, type: "cacada", edge }).cataclysm!
+      .atSeconds;
+  const edge = { hit: 1, cataclysmAt: 50, partyCataclysmAt: { 3: 77 } };
+  assert.equal(at(1, edge), 50);
+  assert.equal(at(3, edge), 77);
+  assert.equal(at(4, edge), 50);
+  assert.equal(at(4, { hit: 1 }), B.cfg.monsters.menorCataclysmAtSeconds);
+  assert.equal(at(1), B.cfg.monsters.menorCataclysmAtSeconds);
+  // A tabela gravada: toda Caçada com aperto traz o tempo dos quatro tamanhos de grupo.
+  let hunts = 0;
+  for (const d of DUNGEONS.filter((x) => x.kind === "cacada")) {
+    const e = DUNGEON_EDGE[d.id];
+    if (!e) continue;
+    hunts++;
+    for (const n of [2, 3, 4, 5]) {
+      const t = e.partyCataclysmAt?.[n];
+      assert.ok(t !== undefined && t >= 20 && t <= 150, `${d.id} grupo de ${n}: ${t}`);
+    }
+  }
+  assert.ok(hunts >= 40, `só ${hunts} Caçadas com aperto`);
+});
+
 /** D40: na zona de entrada (fora do aperto do D41) o mago solo segue perdendo a Caçada do 30. */
 const D40_MAGO_SOLO_ENTRY = new Set([30]);
 
@@ -267,7 +312,7 @@ test("D41/D53: no limite, toda classe vence sozinha a Caçada 10 níveis abaixo 
     ] as const) {
       const r = simulateRun(
         d,
-        [E.fighter(c, soloLevel, { ...SPEC, solo: true })],
+        [E.fighter(c, soloLevel, { ...BUILD, solo: true })],
         { mode: "esperado" },
       );
       // Zona de entrada (sem aperto, como antes do D41): o mago solo perde a do 30 desde a D40.
@@ -324,7 +369,7 @@ test("Caçada solo sem teto de tempo: o druida termina a do 451", () => {
   const d = DUNGEONS.find((x) => x.kind === "cacada" && x.level === 451)!;
   const r = simulateRun(
     d,
-    [E.fighter("druida", 451, { ...SPEC, solo: true })],
+    [E.fighter("druida", 451, { ...BUILD, solo: true })],
     { mode: "esperado" },
   );
   assert.equal(r.outcome, "vitoria");

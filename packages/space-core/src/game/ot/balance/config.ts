@@ -204,6 +204,8 @@ export const BALANCE = {
     /** A provocação que também protege o tanque sai como defesa abaixo desta vida, com 2+ monstros nele. */
     tauntDefendBelow: 0.7,
     burstMultiplierFrom: 3,
+    /** D91: a provocação do tanque entra pronta em cada sala (a recarga dela não passa de sala). */
+    tauntReadyOnRoom: true,
   },
 
   /** §5: poções. 1 por segundo, compartilhado entre vida e mana. */

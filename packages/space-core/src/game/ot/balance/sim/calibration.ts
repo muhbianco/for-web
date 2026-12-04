@@ -5,6 +5,7 @@ import { type Balance, balance as gameBalance } from "../formulas.ts";
 import { type ReferenceOptions, createReference } from "../reference.ts";
 import { learnableSkills, MAX_SLOTS } from "../skills/tree.ts";
 import { limitMechanics, referenceSkills } from "./encounters.ts";
+import { referenceBuild } from "./referenceBuild.ts";
 
 /**
  * Os grupos que calibram o aperto de cada DG (D41, scripts/gen-edge.ts) e que os testes cobram: no
@@ -85,17 +86,42 @@ export const LIMIT_HUNT_GROUPS: Readonly<
 };
 
 /**
+ * De que kit sai o herói de calibragem. O padrão (D91) é a build nova: a build recomendada da classe,
+ * a de grupo ou, com `solo`, a de quem caça sozinho (sim/referenceBuild.ts). "antigo" é o kit de
+ * referência de antes (as skills antigas com a Potência esperada), que fica para comparar.
+ */
+export type CalibrationKit = "novo" | "antigo";
+
+export interface CalibrationBuild {
+  /** A build de quem caça sozinho no lugar da de grupo. */
+  solo?: boolean;
+  kit?: CalibrationKit;
+  /** Uma build recomendada da classe pelo id, no lugar da do papel (a matriz mede todas). */
+  plan?: string;
+}
+
+const buildOf = (o: CalibrationBuild) =>
+  o.plan ? { plan: o.plan } : o.solo ? ("solo" as const) : ("grupo" as const);
+
+/**
  * D53: o herói abaixo do limite — os itens do nível na raridade de referência com o refino do farm
- * (`limit.farmRefine`), afixos, build e kit de referência, sem up de mecânica, com as poções do jogo.
+ * (`limit.farmRefine`), afixos e atributos de referência e a build recomendada, com as poções do jogo.
  */
 export function belowLimitFighter(
   cls: ClassId,
   level: number,
-  opts: { solo?: boolean } = {},
+  opts: CalibrationBuild = {},
   B: Balance = gameBalance,
 ): FighterInput {
   const R0 = createReference(B);
   const L = Math.max(1, level);
+  const potions = { hp: R0.potionHp(L), mp: R0.potionMp(L), stock: 100 };
+  if (opts.kit !== "antigo") {
+    const b = referenceBuild(cls, L, buildOf(opts), B, R0, {
+      refine: B.cfg.limit.farmRefine,
+    });
+    return heroFighter(b.hero, b.skills, { potions }, B, R0);
+  }
   const h = R0.referenceBalanceHero(cls, L, { refine: B.cfg.limit.farmRefine });
   const hs = referenceSkills(
     cls,
@@ -105,13 +131,7 @@ export function belowLimitFighter(
     B,
     "gabarito",
   );
-  return heroFighter(
-    h,
-    hs,
-    { potions: { hp: R0.potionHp(L), mp: R0.potionMp(L), stock: 100 } },
-    B,
-    R0,
-  );
+  return heroFighter(h, hs, { potions }, B, R0);
 }
 
 /** Um degrau abaixo do limite num eixo (D41: o relatório mede quanto cada um perde). */
@@ -131,14 +151,14 @@ export const LIMIT_STEPS: readonly LimitStep[] = [
 const RARITY_ORDER = ["comum", "incomum", "raro", "epico", "lendario"] as const;
 
 /**
- * O herói no perfil do limite (item da faixa, afixos da classe, build e kit de referência), com as
- * poções do jogo; com `step`, um degrau abaixo num eixo. É o herói do gerador do aperto, dos testes e
- * do relatório.
+ * O herói no perfil do limite (item da faixa, afixos e atributos da classe e a build recomendada, com
+ * a arma dela), com as poções do jogo; com `step`, um degrau abaixo num eixo. É o herói do gerador do
+ * aperto, dos testes e do relatório.
  */
 export function limitFighter(
   cls: ClassId,
   level: number,
-  opts: { step?: LimitStep["id"]; solo?: boolean } = {},
+  opts: CalibrationBuild & { step?: LimitStep["id"] } = {},
   B: Balance = gameBalance,
 ): FighterInput {
   const RL = createReference(B, "limite");
@@ -164,6 +184,20 @@ export function limitFighter(
               ),
             }
           : {};
+  const potions = { hp: R0.potionHp(L), mp: R0.potionMp(L), stock: 100 };
+  if (opts.kit !== "antigo") {
+    // "kit fora do meta": a mesma build com os slots na ordem da ficha (a IA já é a padrão).
+    const b = referenceBuild(
+      cls,
+      L,
+      buildOf(opts),
+      B,
+      RL,
+      ref,
+      opts.step === "kit",
+    );
+    return heroFighter(b.hero, b.skills, { potions }, B, R0);
+  }
   const h = RL.referenceBalanceHero(cls, L, ref);
   const hs = referenceSkills(
     cls,
@@ -181,11 +215,5 @@ export function limitFighter(
       .slice(0, MAX_SLOTS);
     hs.ai = {};
   }
-  return heroFighter(
-    h,
-    hs,
-    { potions: { hp: R0.potionHp(L), mp: R0.potionMp(L), stock: 100 } },
-    B,
-    R0,
-  );
+  return heroFighter(h, hs, { potions }, B, R0);
 }

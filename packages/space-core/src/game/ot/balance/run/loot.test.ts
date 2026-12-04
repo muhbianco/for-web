@@ -270,7 +270,7 @@ test("a corrida dá minério da região por sala vencida a cada vivo, e os itens
   const d = dungeonById("masmorra-70")!;
   const classes = ["guerreiro", "padre", "mago", "cacador"] as const;
   const party = classes.map((c) =>
-    E.fighter(c, 70, { source: "spec", referenceAi: "gabarito" }),
+    E.fighter(c, 70, { source: "build" }),
   );
   const run = simulateRun(d, party, { mode: "esperado" });
   const loot = runLoot(d, [...classes], run, rng(6));

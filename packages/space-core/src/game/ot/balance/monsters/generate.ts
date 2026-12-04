@@ -22,8 +22,15 @@ import { MONSTER_TABLE } from "./table.generated.ts";
  * numa tabela gerada (scripts/gen-monsters.ts → table.generated.ts), versionada; o jogo só lê.
  */
 
-/** As referências que calibram os monstros (as 42 skills, tier certo, Potência esperada). */
-export const MONSTER_REFERENCE: SimOptions = {
+/**
+ * As referências que calibram os monstros (D91): a build recomendada de grupo de cada classe na build
+ * nova, com a arma dela. O DPS solo de referência é o das três classes de dano contra um alvo só com
+ * essa mesma build, como era com o kit de chefe da build antiga.
+ */
+export const MONSTER_REFERENCE: SimOptions = { source: "build" };
+
+/** A referência de antes da D91 (as 42 skills antigas, Potência esperada), para comparar. */
+export const MONSTER_REFERENCE_V1: SimOptions = {
   source: "spec",
   referenceAi: "gabarito",
 };
@@ -49,13 +56,14 @@ export interface MonsterRow {
 export function computeMonsterRow(
   m: number,
   B: Balance = gameBalance,
+  ref: SimOptions = MONSTER_REFERENCE,
 ): MonsterRow {
   const E = createEncounters(B, "limite");
   const R = createReference(B, "limite");
   const hits = R.monsterHits(m);
   return {
-    soloDps: E.referenceSoloDps(m, MONSTER_REFERENCE),
-    partyDps: E.referencePartyDps(m, MONSTER_REFERENCE),
+    soloDps: E.referenceSoloDps(m, ref),
+    partyDps: E.referencePartyDps(m, ref),
     lacaioHit: hits.lacaio,
     menorHit: hits.chefeMenor,
     bossHit: hits.chefe,
@@ -206,7 +214,11 @@ export function createMonsters(
       ),
       cataclysm: {
         // D53: a Caçada solo tem o tempo dela (o da classe mais lenta no limite); sem aperto, o do config.
-        atSeconds: o.edge?.cataclysmAt ?? mon.menorCataclysmAtSeconds,
+        // D91: o grupo de 2 a 5 tem o dele, por tamanho (o do herói sozinho vem cedo demais para o grupo).
+        atSeconds:
+          o.edge?.partyCataclysmAt?.[o.partySize] ??
+          o.edge?.cataclysmAt ??
+          mon.menorCataclysmAtSeconds,
         pct: mon.cataclysmPct,
         growth: mon.cataclysmGrowthPct,
         everySeconds: mon.cataclysmEverySeconds,

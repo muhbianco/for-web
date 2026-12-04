@@ -2,6 +2,8 @@ import { CALIBRATION_ANCHORS } from "./anchors.ts";
 import {
   type AffixId,
   type ClassId,
+  type FamilyId,
+  type OffhandId,
   type RarityId,
   type Stat,
   type Stats,
@@ -41,6 +43,10 @@ export interface ReferenceOptions {
   attrs?: Stats;
   /** Com os afixos de atributo do perfil (padrão: sim). */
   gearAttrs?: boolean;
+  /** A arma no lugar da de referência da classe (a da build recomendada que o herói veste). */
+  weapon?: FamilyId;
+  /** A mão secundária no lugar da de referência (`null`: nenhuma). Vale junto com `weapon`. */
+  offhand?: OffhandId | null;
 }
 
 export interface ReferenceHero extends HeroStats {
@@ -115,14 +121,21 @@ export function createReference(
       cfg.reference.rarity) as RarityId;
     const refine = opts.refine ?? band?.refine ?? cfg.reference.refine;
     const common = { ilvl, rarity, refine };
+    const offhand =
+      opts.offhand !== undefined ? opts.offhand : c.referenceOffhand;
     const items: ItemInstance[] = [
-      { ...common, slot: "arma", family: c.referenceWeapon, affixes: [] },
+      {
+        ...common,
+        slot: "arma",
+        family: opts.weapon ?? c.referenceWeapon,
+        affixes: [],
+      },
     ];
-    if (c.referenceOffhand)
+    if (offhand)
       items.push({
         ...common,
         slot: "secundaria",
-        offhand: c.referenceOffhand,
+        offhand,
         affixes: [],
       });
     for (const slot of ARMOR_SLOTS)
