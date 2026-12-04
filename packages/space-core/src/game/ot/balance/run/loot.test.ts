@@ -9,8 +9,8 @@ import { cannotEquip } from "../equipment.ts";
 import { balance as B } from "../formulas.ts";
 import { materialOf } from "../items/generate.ts";
 import { itemPerks } from "../items/legendary.ts";
+import { perkPool } from "../items/perks.ts";
 import { limitEncounters as E } from "../sim/encounters.ts";
-import { SKILLS_BY_CLASS } from "../skills/index.ts";
 import {
   baseKey,
   legendaryOdds,
@@ -127,7 +127,9 @@ test("o Lendário que cai é qualquer item do jogo, com o perk da classe de quem
   const r = rng(5);
   const n = 6000;
   for (const cls of CLASS_IDS) {
-    const own = new Set(SKILLS_BY_CLASS[cls].map((s) => s.id));
+    // As 8 skills do kit da classe (D90: o perk é escrito contra a build nova).
+    const own = new Set(perkPool(cls));
+    assert.equal(own.size, 8, cls);
     let crown = 0;
     let named = 0;
     let other = 0;
@@ -176,7 +178,7 @@ test("o Lendário que cai é qualquer item do jogo, com o perk da classe de quem
     const it = rollItem("guerreiro", 100, "lendario", r);
     if (it.legendary === "machado-do-rugido") {
       assert.deepEqual(itemPerks(it), [
-        { skill: "grito-de-guerra", value: 0.8 },
+        { skill: "grito-de-guerra", value: 0.8, v: 2 },
       ]);
       seen = true;
     }

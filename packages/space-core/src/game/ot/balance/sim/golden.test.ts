@@ -26,7 +26,7 @@ import {
  * O hash só olha os campos listados aqui, com 10 algarismos: campo novo no resultado não o muda.
  */
 const GOLDEN = {
-  engine: 34,
+  engine: 35,
   runs: "1e6a7025ea67d619",
   frames: "e3dd086db7a020c2",
 };

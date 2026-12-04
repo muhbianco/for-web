@@ -8,7 +8,6 @@ import {
   type HeroStats,
   type HeroV5,
   type RpgRunMemberView,
-  type SkillContent,
   type SkillDef,
   type SkillInfo,
   balance as B,
@@ -79,23 +78,6 @@ export interface SkillTipInfo {
   baseCooldownS?: number;
 }
 
-/** A comparação com a skill sem os perks vestidos (só quando algum perk mexe nela). */
-function perkCompare(
-  h: HeroV5,
-  content: SkillContent,
-  build: SkillRow["build"],
-): Pick<SkillTipInfo, "perks" | "baseDef" | "baseMana" | "baseCooldownS"> {
-  const perks = skillPerkSources(h, content.id);
-  if (perks.length === 0) return {};
-  const without = skillNumbers(h, content, build, derivedOf(h), false);
-  return {
-    perks,
-    baseDef: without.def,
-    baseMana: without.mana,
-    baseCooldownS: without.cooldownS,
-  };
-}
-
 /** A skill na ficha (aprendida ou não): os pontos marcados entram como no detalhe ao lado. */
 export function heroSkillInfo(h: HeroV5, row: SkillRow): SkillTipInfo {
   return {
@@ -115,7 +97,6 @@ export function heroSkillInfo(h: HeroV5, row: SkillRow): SkillTipInfo {
     mechanics: row.mechanics
       .filter((m) => m.ups > 0)
       .map((m) => ({ name: m.name, ups: m.ups })),
-    ...perkCompare(h, row.content, row.build),
   };
 }
 
@@ -227,12 +208,10 @@ export function runSkillInfo(
   const content = skillOf(member.cls, s.id);
   if (!content) return { ...common, def: base, stats: null, base: true };
   const build = hero.skills.builds[s.id] ?? freshBuild();
+  // A build antiga sai sem perk de lendário (D90): não há o que comparar.
   const mine = skillNumbers(hero, content, build);
-  const cmp = perkCompare(hero, content, build);
   return {
     ...common,
-    ...cmp,
-    ...perksDelta(mine, cmp),
     def: mine.def,
     stats: derivedOf(hero),
     ai: hero.skills.ai[s.id] ?? content.ai,
@@ -313,11 +292,7 @@ export function SkillCard(props: { info: SkillTipInfo }) {
             T{i().content.tier} · {i().content.target}
             <Show when={perks().length > 0}>
               {" · "}
-              <PerkTag>
-                {perks().length === 1
-                  ? t`fortalecida por 1 perk`
-                  : t`fortalecida por ${perks().length} perks`}
-              </PerkTag>
+              <PerkTag>{t`fortalecida por 1 perk`}</PerkTag>
             </Show>
           </Meta>
         </div>
@@ -394,19 +369,23 @@ export function SkillCard(props: { info: SkillTipInfo }) {
           <h4>{t`Fortalecida por lendário`}</h4>
           <For each={perks()}>
             {(p) => (
-              <div>
+              <div data-off={p.active ? undefined : ""}>
                 <span>★ {p.text}</span>
                 <small>
                   {p.item} · {slotName(p.slot)} ·{" "}
                   {p.range
                     ? t`saiu ${p.value} (faixa ${p.range})`
                     : t`saiu ${p.value}`}
+                  <Show when={perks().length > 1}>
+                    {" · "}
+                    {p.active ? t`é este que vale` : t`não soma`}
+                  </Show>
                 </small>
               </div>
             )}
           </For>
           <Show when={perks().length > 1}>
-            <small>{t`Os perks somam entre os itens.`}</small>
+            <small>{t`O mesmo perk em mais de um item não soma: vale o maior.`}</small>
           </Show>
         </PerkBlock>
       </Show>
@@ -562,6 +541,7 @@ const PerkBlock = styled("div", {
     },
     "& > div": { display: "flex", flexDirection: "column", gap: "1px" },
     "& > div > span": { fontSize: "0.88em", color: "#ffe2c4" },
+    "& > div[data-off]": { opacity: 0.55 },
     "& small": {
       fontSize: "0.76em",
       color: "var(--md-sys-color-on-surface-variant)",

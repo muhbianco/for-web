@@ -3,13 +3,15 @@ import test from "node:test";
 
 import { Rng } from "../../../rng.ts";
 import { fight, randomSource } from "../combat/fight.ts";
-import { AFFIXES } from "../content.ts";
+import { AFFIXES, type ClassId } from "../content.ts";
 import type { BalanceHero, ItemInstance } from "../equipment.ts";
 import { heroFighter } from "../fighter.ts";
 import { balance as B } from "../formulas.ts";
 import { reference as R } from "../reference.ts";
 import { referenceSkills } from "../sim/encounters.ts";
-import { compileLoadout } from "../skills/compile.ts";
+import { compileSkillV2 } from "../skills/v2/compile.ts";
+import { KITS_V2 } from "../skills/v2/index.ts";
+import { planBuild } from "../skills/v2/plan.ts";
 import { autoEquip } from "./autoequip.ts";
 import {
   affixCount,
@@ -23,7 +25,6 @@ import {
   upgradeAffixesToD64,
 } from "./generate.ts";
 import { jobXpBonus, LEGENDARIES, legendaryMods } from "./legendary.ts";
-import { perkMods } from "./perks.ts";
 import {
   dismantle,
   refinable,
@@ -233,30 +234,39 @@ test("lendários: o efeito único muda a skill na compilação", () => {
       legendary: id,
     } as ItemInstance;
   };
-  const arco = legendaryMods({ arma: legendary("arco-do-vendaval") as never });
-  const hs = referenceSkills("cacador", 4, 49, false, B);
-  hs.slots = ["chuva-de-flechas"];
-  const plain = compileLoadout("cacador", hs, B)[0]!;
-  const withBow = compileLoadout("cacador", hs, B, arco)[0]!;
+  // Os perks são escritos contra a build nova (D90): a skill do kit, com e sem o lendário vestido.
+  const skill = (cls: ClassId, id: string, arma?: string) =>
+    compileSkillV2(
+      KITS_V2[cls]!.skills.find((s) => s.id === id)!,
+      { rank: 1 },
+      {
+        extra: arma
+          ? (legendaryMods({ arma: legendary(arma) as never })[id] ?? [])
+          : [],
+      },
+    );
+  const plain = skill("cacador", "chuva-de-flechas");
+  const withBow = skill("cacador", "chuva-de-flechas", "arco-do-vendaval");
   assert.ok(
     Math.abs(withBow.ownCooldownCut! - plain.ownCooldownCut! - 0.2) < 1e-12,
   );
 
-  const bastao = legendaryMods({
-    arma: legendary("bastao-do-carvalho-velho") as never,
-  });
-  const dhs = referenceSkills("druida", 4, 49, false, B);
-  dhs.slots = ["rejuvenescer"];
-  const rej = compileLoadout("druida", dhs, B, bastao)[0]!.effects[0]!;
-  assert.ok(rej.type === "hot" && rej.stacks === 3);
-
-  const machado = legendaryMods({
-    arma: legendary("machado-do-rugido") as never,
-  });
-  const ghs = referenceSkills("guerreiro", 4, 49, false, B);
-  ghs.slots = ["grito-de-guerra"];
+  const hot = (arma?: string) => {
+    const e = skill("druida", "rejuvenescer", arma).effects[0]!;
+    assert.ok(e.type === "hot");
+    return e.coefMatkPerSec!;
+  };
   assert.ok(
-    compileLoadout("guerreiro", ghs, B, machado)[0]!.effects.some(
+    Math.abs(hot("bastao-do-carvalho-velho") / hot() - 1.12) < 1e-12,
+  );
+
+  assert.ok(
+    !skill("guerreiro", "grito-de-guerra").effects.some(
+      (e) => e.type === "dano",
+    ),
+  );
+  assert.ok(
+    skill("guerreiro", "grito-de-guerra", "machado-do-rugido").effects.some(
       (e) => e.type === "dano",
     ),
   );
@@ -268,28 +278,33 @@ test("lendários: o efeito único muda a skill na compilação", () => {
 });
 
 test("Cajado da Aurora: a chance de não gastar mana dá mais Curar quando a mana acaba", () => {
-  const casts = (mods: boolean) => {
+  const casts = (worn: boolean) => {
     const hero = R.referenceBalanceHero("padre", 100);
-    const hs = referenceSkills("padre", 4, 49, false, B);
+    const hs = planBuild(
+      "padre",
+      B.jobForLevel(100),
+      KITS_V2.padre!.plans[0]!,
+      B,
+    );
     hs.slots = ["curar"];
     hs.ai["curar"] = [{ kind: "sempre" }];
-    if (mods)
+    if (worn)
       hero.equipment.arma = {
         ...hero.equipment.arma!,
+        rarity: "lendario",
         legendary: "cajado-da-aurora",
       };
+    const base = heroFighter(hero, hs, {
+      potions: { hp: 0, mp: 0, stock: 0 },
+    });
+    assert.equal(
+      base.skills[0]!.hooks?.some((h) => h.on === "semCusto") ?? false,
+      worn,
+    );
     const f = {
-      ...heroFighter(hero, hs, { potions: { hp: 0, mp: 0, stock: 0 } }),
+      ...base,
       // Curar caro de propósito, para a mana acabar e a chance fazer diferença.
-      skills: compileLoadout(
-        "padre",
-        hs,
-        B,
-        mods ? { curar: perkMods(LEGENDARIES[2]!.perk) } : {},
-      ).map((s) => ({
-        ...s,
-        manaPct: 0.5,
-      })),
+      skills: base.skills.map((s) => ({ ...s, manaPct: 0.5 })),
     };
     const r = fight(
       [f],

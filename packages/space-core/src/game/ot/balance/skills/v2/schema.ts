@@ -73,7 +73,14 @@ export type SkillFields = Partial<
  * - `semProprio`: os buffs de grupo da skill valem `bonus` a mais e não valem para quem soltou; os
  *   buffs próprios somem (General);
  * - `recargaDaDuracao`: a recarga passa a ser a duração do efeito (Porta-Estandarte); com o efeito
- *   em aura, nada.
+ *   em aura, nada;
+ * - `principal`: +x por up no número principal da skill, seja ele qual for depois das bifurcações
+ *   (dano, cura, escudo, DoT, o golpe devolvido; em skill de apoio puro, o valor dos buffs e
+ *   debuffs; na Devoção, a fração desviada). Entra junto com o rank, e por isso não depende de
+ *   índice de efeito: é o "+X%" dos perks de lendário;
+ * - `depois`: os mods de dentro entram depois do rank, com o número que dizem (o rank não os
+ *   aumenta). Para o que o texto promete em valor fixo: o escudo a mais, o buff próprio que segue a
+ *   assinatura (`junto` aqui pega a duração e a aura do efeito já pronto).
  */
 export type SkillMod =
   | MechanicMod
@@ -108,7 +115,9 @@ export type SkillMod =
       add?: { resourceCost?: number; resourceGain?: number; impact?: number };
     }
   | { kind: "semProprio"; bonus: number }
-  | { kind: "recargaDaDuracao"; effect: number };
+  | { kind: "recargaDaDuracao"; effect: number }
+  | { kind: "principal"; pct: number }
+  | { kind: "depois"; mods: SkillMod[] };
 
 export interface ForkOption {
   id: string;

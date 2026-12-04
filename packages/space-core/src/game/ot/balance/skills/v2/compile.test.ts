@@ -15,6 +15,7 @@ import { balance as B } from "../../formulas.ts";
 import { perkMods } from "../../items/perks.ts";
 import { reference as R } from "../../reference.ts";
 import { referenceSkills } from "../../sim/encounters.ts";
+import { efeito, fis } from "../dsl.ts";
 import { MAX_SLOTS } from "../tree.ts";
 import {
   type HeroSkillsV2,
@@ -23,8 +24,9 @@ import {
   freshHeroSkillsV2,
 } from "./build.ts";
 import { compileBuildV2, compileSkillV2 } from "./compile.ts";
+import { depois, junto, principal } from "./dsl.ts";
 import { KITS_V2 } from "./index.ts";
-import type { ForkPick, SkillContentV2 } from "./schema.ts";
+import type { ForkPick, SkillContentV2, SkillMod } from "./schema.ts";
 
 /**
  * A compilação da build nova com a ficha do Guerreiro (08a): o rank, cada bifurcação e cada nó de
@@ -514,14 +516,77 @@ test("Senhor da Guerra: os nós mexem no Grito e no Estandarte", () => {
 
 // ------------------------------------------------------------------ lendários
 
-test("os perks de lendário do Guerreiro ainda mudam a skill na build nova", () => {
+test("os perks de lendário do Guerreiro mudam a skill na build nova, todas as 8", () => {
   for (const s of kit.skills) {
-    const mods = perkMods({ skill: s.id, value: 0.05 });
-    if (mods.length === 0) continue;
+    const mods = perkMods({ skill: s.id, value: 0.1, v: 2 });
+    assert.ok(mods.length > 0, `${s.id} sem perk`);
     const plain = compileSkillV2(s, { rank: 5 });
     const perk = compileSkillV2(s, { rank: 5 }, { extra: mods });
     assert.notDeepEqual(perk, plain, `o perk de ${s.id} não muda nada`);
   }
+});
+
+test("`principal` entra junto com o rank; `depois` entra com o número que diz", () => {
+  const withMods = (
+    id: string,
+    rank: number,
+    extra: SkillMod[],
+    forks: (ForkPick | null)[] = [],
+  ) => compileSkillV2(content(id), { rank, forks }, { extra });
+  // Número principal: o dano do Golpe Esmagador, e o DoT que a Sangria põe nele.
+  for (const rank of [1, 10]) {
+    const a = compiled("golpe-esmagador", rank, [null, null]);
+    const b = withMods("golpe-esmagador", rank, [principal(0.1)]);
+    near(
+      effect(b, "dano").parts[0]!.coef,
+      effect(a, "dano").parts[0]!.coef * 1.1,
+      `dano no rank ${rank}`,
+    );
+  }
+  near(
+    effect(withMods("golpe-esmagador", 10, [principal(0.1)], ["b"]), "dot")
+      .coefPerSec,
+    effect(compiled("golpe-esmagador", 10, ["b"]), "dot").coefPerSec * 1.1,
+    "o DoT da Sangria",
+  );
+  // Apoio puro: o valor do buff (e o rank segue na taxa de apoio).
+  near(
+    effect(withMods("muralha-de-ferro", 10, [principal(0.1)]), "buff").value,
+    0.3 * support(10) * 1.1,
+    "a Muralha",
+  );
+  // `depois`: o efeito a mais não cresce com o rank nem com o `principal`.
+  const late = depois(
+    efeito(
+      { type: "dano", parts: [fis(0)], targets: "area" },
+      ["parts.0.coef"],
+      0.5,
+    ),
+  );
+  const hit = withMods("golpe-esmagador", 10, [principal(0.1), late]);
+  near(effect(hit, "dano", 1).parts[0]!.coef, 0.5, "o dano de depois");
+  near(effect(hit, "dano", 0).parts[0]!.coef, 2.2 * RANK_MULT * 1.1, "o golpe");
+  // `depois` com `junto`: pega a duração e a aura do efeito já pronto (o Hasteado é aura).
+  const follow = depois(
+    junto(0, {
+      type: "buff",
+      target: "proprio",
+      stat: "dano",
+      value: 0.05,
+      durationMs: 0,
+    }),
+  );
+  const flag = withMods("estandarte-de-guerra", 10, [follow]);
+  const own = flag.effects.find(
+    (e) => e.type === "buff" && e.target === "proprio",
+  );
+  assert.ok(own && own.type === "buff");
+  near(own.value, 0.05, "o buff de depois");
+  assert.equal(own.durationMs, effect(flag, "buff").durationMs);
+  const aura = withMods("estandarte-de-guerra", 10, [follow], ["a"]).effects.find(
+    (e) => e.type === "buff" && e.target === "proprio",
+  );
+  assert.ok(aura && aura.type === "buff" && aura.aura === true);
 });
 
 // ------------------------------------------------------------------ na luta

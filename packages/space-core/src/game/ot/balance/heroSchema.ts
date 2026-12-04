@@ -54,6 +54,8 @@ const common = {
       z.object({
         skill: z.string().refine((x) => Object.hasOwn(PERKS, x)),
         value: z.number().finite().min(0).max(1e4),
+        // D90: o valor já na faixa de hoje; sem a marca, vale pela posição na faixa de antes.
+        v: z.literal(2).optional(),
       }),
     )
     .max(2)

@@ -28,6 +28,7 @@ import {
   recommendedPlans,
   runRooms,
   skillBudget,
+  skillPerkSources,
   skillRows,
   stageBuildSpend,
   stagePlan,
@@ -358,4 +359,47 @@ test("build nova: a ficha mostra a IA que a build compila, não a de base da ski
   const row = emboscada(custom);
   assert.deepEqual(row.ai, [{ kind: "sempre" }]);
   assert.deepEqual(row.numbers.def.condition, [{ kind: "soEmChefe" }]);
+});
+
+test("perks de lendário (D90): o mesmo perk em dois itens aparece nos dois, e só o maior vale", () => {
+  const h = at("mago", 300, 120);
+  const piece = (
+    slot: "elmo" | "botas" | "colar",
+    perk: { skill: string; value: number; v?: 2 },
+  ) => ({
+    ...generateItem(
+      slot === "colar" ? { slot } : { slot, weight: "leve" },
+      300,
+      "lendario",
+      { next: () => 0.5 },
+    ),
+    uid: id(),
+    perks: [perk],
+  });
+  const worn: HeroV5 = {
+    ...h,
+    equipment: {
+      ...h.equipment,
+      // O do elmo foi rolado antes da D90 (30%, o meio da faixa de antes): hoje vale 9%.
+      elmo: piece("elmo", { skill: "seta-arcana", value: 0.3 }),
+      botas: piece("botas", { skill: "seta-arcana", value: 0.12, v: 2 }),
+      colar: piece("colar", { skill: "meteoro", value: 0.2, v: 2 }),
+    } as HeroV5["equipment"],
+  };
+  const seta = skillPerkSources(worn, "seta-arcana");
+  assert.deepEqual(
+    seta.map((p) => [p.slot, p.value, p.active]),
+    [
+      ["elmo", "9%", false],
+      ["botas", "12%", true],
+    ],
+  );
+  assert.equal(seta[1]!.text, "Seta Arcana +12%.");
+  assert.equal(seta[1]!.range, "de 6% a 12%");
+  const meteoro = skillPerkSources(worn, "meteoro");
+  assert.deepEqual(
+    meteoro.map((p) => [p.slot, p.active]),
+    [["colar", true]],
+  );
+  assert.deepEqual(skillPerkSources(worn, "nevasca"), []);
 });

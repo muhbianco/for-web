@@ -3,9 +3,11 @@ import test from "node:test";
 
 import { Rng } from "../../../rng.ts";
 import { randomSource } from "../combat/fight.ts";
-import { CLASS_IDS } from "../content.ts";
+import type { Effect, SkillDef } from "../combat/types.ts";
+import { CLASS_IDS, type ClassId } from "../content.ts";
 import { dungeonById } from "../dungeons/catalog.ts";
-import type { Equipment } from "../equipment.ts";
+import type { BalanceHero, Equipment, ItemInstance } from "../equipment.ts";
+import { heroFighter, heroSkillDef } from "../fighter.ts";
 import { balance as B } from "../formulas.ts";
 import {
   type HeroV5,
@@ -15,11 +17,15 @@ import {
   rerollPerk,
 } from "../hero.ts";
 import { checkHero } from "../heroSchema.ts";
+import { reference as R } from "../reference.ts";
 import { simulateRun } from "../run/simulate.ts";
-import { limitFighter } from "../sim/calibration.ts";
-import { compileSkill } from "../skills/compile.ts";
-import { SKILLS_BY_CLASS } from "../skills/index.ts";
-import { freshHeroSkills } from "../skills/tree.ts";
+import { referenceSkills } from "../sim/encounters.ts";
+import { compileLoadout } from "../skills/compile.ts";
+import { type HeroSkillsV2, freshHeroSkillsV2 } from "../skills/v2/build.ts";
+import { compileSkillV2 } from "../skills/v2/compile.ts";
+import { KITS_V2 } from "../skills/v2/index.ts";
+import { planBuild } from "../skills/v2/plan.ts";
+import type { ForkPick, SkillContentV2 } from "../skills/v2/schema.ts";
 import { generateItem, materialOf } from "./generate.ts";
 import {
   LEGENDARIES,
@@ -27,20 +33,26 @@ import {
   jobXpBonus,
   jobXpOf,
   legendaryMods,
+  wornPerks,
 } from "./legendary.ts";
 import {
+  type ItemPerk,
   JOB_XP_PERK,
   PERKS,
   perkClass,
   perkMods,
+  perkPool,
   perkRangeText,
   perkText,
+  perkValue,
   rollPerk,
 } from "./perks.ts";
 import { dismantle, reforge } from "./smith.ts";
 import { itemTooltip } from "./view.ts";
 
 // O perk dos lendários (27/11/2026, pedido do dono): um por skill, rolável no Ferreiro por Essência.
+// Reescritos contra a build nova na D90: um para cada skill dos kits, valendo em toda bifurcação, e
+// o mesmo perk em mais de um item não soma.
 
 let n = 0;
 const id = () => `p${++n}`;
@@ -57,132 +69,316 @@ const legendaryItem = (legendary: string, ilvl = 100): OwnedItem => {
     uid: id(),
   };
 };
+const kitSkill = (cls: ClassId, skill: string): SkillContentV2 => {
+  const s = KITS_V2[cls]!.skills.find((x) => x.id === skill);
+  assert.ok(s, skill);
+  return s;
+};
+/** A skill compilada com o perk no tamanho `value` (`null`: sem perk). */
+const compiled = (
+  cls: ClassId,
+  skill: string,
+  value: number | null,
+  rank = 10,
+  forks: (ForkPick | null)[] = [],
+): SkillDef =>
+  compileSkillV2(
+    kitSkill(cls, skill),
+    { rank, forks },
+    value === null ? {} : { extra: perkMods({ skill, value, v: 2 }) },
+  );
+const effect = <T extends Effect["type"]>(s: SkillDef, type: T, nth = 0) => {
+  const e = s.effects.filter((x) => x.type === type)[nth];
+  assert.ok(e, `${s.id}: efeito ${type} #${nth}`);
+  return e as Extract<Effect, { type: T }>;
+};
+const near = (actual: number, expected: number, what: string) =>
+  assert.ok(
+    Math.abs(actual - expected) <= 1e-9 * Math.max(1, Math.abs(expected)),
+    `${what}: ${actual} contra ${expected}`,
+  );
+const FORKS: (ForkPick | null)[][] = [
+  [null, null],
+  ["a", "a"],
+  ["a", "b"],
+  ["b", "a"],
+  ["b", "b"],
+];
+/** A build com as 8 skills do kit aprendidas no rank 5 e nada gasto nas trilhas (nenhum nó tira skill). */
+const allSkills = (cls: ClassId, slots: string[]): HeroSkillsV2 => ({
+  ...freshHeroSkillsV2(cls),
+  tier: 4,
+  ranks: Object.fromEntries(KITS_V2[cls]!.skills.map((s) => [s.id, 5])),
+  slots,
+});
+const perkOf = (skill: string, value: number): ItemPerk => ({
+  skill,
+  value,
+  v: 2,
+});
 
-test("toda skill das 7 classes tem perk, com faixa válida, texto e um efeito que muda a skill", () => {
-  for (const cls of CLASS_IDS)
-    for (const s of SKILLS_BY_CLASS[cls]) {
+test("toda skill dos 7 kits tem perk, com faixa válida e texto, e ele muda a skill em toda bifurcação", () => {
+  let total = 0;
+  for (const cls of CLASS_IDS) {
+    const kit = KITS_V2[cls]!;
+    assert.equal(kit.skills.length, 8, cls);
+    for (const s of kit.skills) {
+      total++;
       const t = PERKS[s.id];
       assert.ok(t, `${s.id} sem perk`);
-      assert.ok(t.min > 0 && t.max >= t.min && t.step > 0, s.id);
+      assert.ok(t.min > 0 && t.max > t.min && t.step > 0, s.id);
       const steps = (t.max - t.min) / t.step;
       assert.ok(Math.abs(steps - Math.round(steps)) < 1e-9, `${s.id}: passo`);
-      const build = { potency: 1, efficiency: 0, mechanics: {} };
-      const plain = JSON.stringify(compileSkill(s, build, undefined, B));
-      for (const v of [t.min, t.max]) {
-        const text = perkText({ skill: s.id, value: v });
-        assert.ok(text && text.length > 10, s.id);
-        const mods = perkMods({ skill: s.id, value: v });
-        assert.ok(mods.length > 0, s.id);
-        const withPerk = compileSkill(s, build, undefined, B, mods);
-        assert.notEqual(
-          JSON.stringify(withPerk),
-          plain,
-          `${s.id}: o perk não muda nada`,
-        );
+      for (const forks of FORKS) {
+        const where = `${s.id} ${forks.join("·")}`;
+        const plain = compileSkillV2(s, { rank: 10, forks });
+        const low = compiled(cls, s.id, t.min, 10, forks);
+        const high = compiled(cls, s.id, t.max, 10, forks);
+        assert.notDeepEqual(low, plain, `${where}: o perk não muda nada`);
+        // O tamanho que rolou conta: o teto não é igual ao piso.
+        assert.notDeepEqual(high, low, `${where}: o tamanho não muda nada`);
       }
-      assert.equal(perkClass({ skill: s.id, value: t.min }), cls);
+      for (const v of [t.min, t.max]) {
+        const text = perkText(perkOf(s.id, v));
+        assert.ok(text && text.length > 10 && text.includes("%"), s.id);
+      }
+      assert.equal(perkClass(perkOf(s.id, t.min)), cls);
     }
-  // Só as 42 skills e o da Coroa.
-  assert.equal(Object.keys(PERKS).length, 43);
+  }
+  // Só as 56 skills e o da Coroa.
+  assert.equal(total, 56);
+  assert.equal(Object.keys(PERKS).length, 57);
   assert.equal(perkClass({ skill: JOB_XP_PERK, value: 0.05 }), null);
 });
 
-// Os efeitos dos 7 lendários do spec antes do perk rolável: o de origem tem de dar exatamente isto.
-const ORIGINAL_MODS: Record<string, unknown> = {
-  "machado-do-rugido": [
-    {
-      kind: "efeito",
-      add: {
-        type: "dano",
-        parts: [{ element: "fisico", coef: 0 }],
-        targets: "area",
-      },
-      fields: ["parts.0.coef"],
-      perUp: 0.8,
-    },
-  ],
-  "egide-do-juramento": [{ kind: "potencia", effects: [0], perUp: 0.1 }],
-  "cajado-da-aurora": [
-    {
-      kind: "gancho",
-      add: { on: "semCusto", chance: 0 },
-      field: "chance",
-      perUp: 0.15,
-    },
-  ],
-  "bastao-do-carvalho-velho": [
-    { kind: "valor", effect: 0, field: "stacks", perUp: 1 },
-  ],
-  "cetro-das-cinzas": [
-    {
-      kind: "efeito",
-      add: {
-        type: "dot",
-        element: "magico",
-        coefPerSec: 0,
-        durationMs: 4000,
-        targets: "area",
-      },
-      fields: ["coefPerSec"],
-      perUp: 0.04,
-    },
-  ],
-  "arco-do-vendaval": [{ kind: "corte", pct: 0.2 }],
-  "katar-bicefalo": [
-    { kind: "gancho", add: { on: "repete", pct: 0 }, field: "pct", perUp: 0.5 },
-  ],
-};
+test('o perk de "+X" cresce exatamente X o número principal da skill, em qualquer rank e bifurcação', () => {
+  // Dano: a Seta Arcana, com e sem a Seta Pesada.
+  for (const [rank, forks] of [
+    [1, []],
+    [10, []],
+    [10, ["b", null]],
+  ] as const) {
+    const a = compiled("mago", "seta-arcana", null, rank, [...forks]);
+    const b = compiled("mago", "seta-arcana", 0.12, rank, [...forks]);
+    near(
+      effect(b, "dano").parts[0]!.coef,
+      effect(a, "dano").parts[0]!.coef * 1.12,
+      `Seta Arcana rank ${rank}`,
+    );
+    assert.equal(b.cooldownMs, a.cooldownMs);
+  }
+  // Apoio puro: o valor do buff da assinatura, na aura também (e o que segue o buff cresce junto).
+  for (const forks of FORKS) {
+    const a = compiled("guerreiro", "estandarte-de-guerra", null, 10, forks);
+    const b = compiled("guerreiro", "estandarte-de-guerra", 0.1, 10, forks);
+    a.effects.forEach((e, i) => {
+      const x = b.effects[i]!;
+      assert.ok(e.type === "buff" && x.type === "buff");
+      near(x.value, e.value * 1.1, `Estandarte ${forks.join("·")} #${i}`);
+    });
+  }
+  // A marca: o debuff cresce e não ganha valor separado para chefe (o perk antigo punha um, menor).
+  const marca = effect(
+    compiled("cacador", "marca-do-cacador", 0.12),
+    "debuff",
+  );
+  near(
+    marca.value,
+    effect(compiled("cacador", "marca-do-cacador", null), "debuff").value *
+      1.12,
+    "Marca",
+  );
+  assert.equal(marca.bossValue, undefined);
+  // O golpe devolvido, a fração da Devoção e o Refúgio do Santuário (buff numa skill de cura).
+  const counter = (v: number | null) => {
+    const h = compiled("guerreiro", "contra-golpe", v).hooks![0]!;
+    assert.ok(h.on === "contraGolpe");
+    return h.coef;
+  };
+  near(counter(0.16), counter(null) * 1.16, "Contra-Golpe");
+  near(
+    effect(compiled("paladino", "intervencao-divina", 0.2), "devocao").pct,
+    effect(compiled("paladino", "intervencao-divina", null), "devocao").pct *
+      1.2,
+    "Devoção",
+  );
+  near(
+    effect(compiled("padre", "santuario", 0.2, 10, ["b", null]), "buff").value,
+    effect(compiled("padre", "santuario", null, 10, ["b", null]), "buff")
+      .value * 1.2,
+    "Refúgio",
+  );
+});
 
-test("o perk de origem dos lendários do spec é o efeito de antes, dentro da faixa da skill", () => {
+test("o que o texto promete em valor fixo não cresce com o rank", () => {
+  for (const rank of [1, 10]) {
+    // O Grito ganha o dano em área no valor do perk (e continua skill de apoio).
+    const grito = compiled("guerreiro", "grito-de-guerra", 0.8, rank);
+    near(effect(grito, "dano").parts[0]!.coef, 0.8, `Grito rank ${rank}`);
+    assert.equal(effect(grito, "dano").targets, "area");
+    // A Imposição de Mãos é skill de cura (o rank a aumenta), e o escudo do perk fica no que diz.
+    const maos = compiled("paladino", "imposicao-de-maos", 0.1, rank);
+    near(effect(maos, "escudo").pctMaxHp!, 0.1, `Imposição rank ${rank}`);
+    // O Foco Mortal: o multiplicador de crítico da skill (que o rank aumenta) mais o do perk.
+    const foco = (v: number | null) =>
+      effect(compiled("cacador", "foco-mortal", v, rank), "buff", 1);
+    assert.equal(foco(null).stat, "multCritico");
+    near(foco(0.16).value, foco(null).value + 0.16, `Foco rank ${rank}`);
+  }
+  // A recarga e a penetração.
+  near(compiled("mago", "meteoro", 0.2).ownCooldownCut ?? 0, 0.2, "Meteoro");
+  assert.equal(
+    effect(compiled("cacador", "tiro-perfurante", 0.2), "dano").penetration,
+    0.7,
+  );
+  // A Emboscada: o dano; com o Garrote (que tira o dano), o tempo do atordoamento.
+  near(
+    effect(compiled("assassino", "emboscada", 0.16), "dano").parts[0]!.coef,
+    effect(compiled("assassino", "emboscada", null), "dano").parts[0]!.coef *
+      1.16,
+    "Emboscada",
+  );
+  const garrote = compiled("assassino", "emboscada", 0.16, 10, ["b", null]);
+  assert.ok(!garrote.effects.some((e) => e.type === "dano"));
+  near(effect(garrote, "atordoar").durationMs, 3000 * 1.16, "Garrote");
+});
+
+test("o perk de origem dos lendários do spec está na faixa da skill, com o texto dele", () => {
   for (const def of LEGENDARIES) {
     const t = PERKS[def.perk.skill]!;
     assert.ok(def.perk.value >= t.min && def.perk.value <= t.max, def.id);
-    if (def.perk.skill === JOB_XP_PERK) continue;
-    assert.deepEqual(perkMods(def.perk), ORIGINAL_MODS[def.id], def.id);
+    assert.equal(perkValue(def.perk), def.perk.value, def.id);
+    if (def.perk.skill !== JOB_XP_PERK)
+      assert.ok(perkMods(def.perk).length > 0, def.id);
   }
+  const text = (legendary: string) =>
+    perkText(LEGENDARIES.find((l) => l.id === legendary)!.perk);
   assert.equal(
-    perkText(LEGENDARIES[0]!.perk),
+    text("machado-do-rugido"),
     "Grito de Guerra também causa 80% ATQ.",
   );
-  assert.equal(perkText(LEGENDARIES[7]!.perk), "+5% de XP de job.");
-  assert.equal(perkRangeText("seta-arcana"), "de 20% a 40%");
-  assert.equal(perkRangeText("fumaca"), "de 1,5 s a 3 s");
-  assert.equal(perkRangeText("rejuvenescer"), null);
+  assert.equal(text("egide-do-juramento"), "Escudo da Fé +10%.");
+  assert.equal(
+    text("cajado-da-aurora"),
+    "Curar tem 15% de chance de não gastar mana.",
+  );
+  assert.equal(text("bastao-do-carvalho-velho"), "Rejuvenescer +12%.");
+  assert.equal(text("cetro-das-cinzas"), "Explosão de Fogo +12%.");
+  assert.equal(text("arco-do-vendaval"), "Chuva de Flechas −20% de recarga.");
+  assert.equal(text("coroa-do-mentor"), "+5% de XP de job.");
+  assert.equal(perkRangeText("seta-arcana"), "de 6% a 12%");
+  assert.equal(perkRangeText("estandarte-de-guerra"), "de 6% a 12%");
+  assert.equal(perkRangeText(JOB_XP_PERK), null);
 });
 
-test("a rolagem cai numa skill da classe (menos as excluídas), no passo da faixa, e cobre todas", () => {
+test("o perk rolado antes da D90 vale pela posição na faixa de antes; o novo, pelo valor", () => {
+  // O teto de antes é o teto de hoje, o piso é o piso e o meio é o meio.
+  assert.equal(perkValue({ skill: "lamina-envenenada", value: 0.3 }), 0.12);
+  assert.equal(perkValue({ skill: "lamina-envenenada", value: 0.15 }), 0.06);
+  assert.equal(perkValue({ skill: "lamina-envenenada", value: 0.225 }), 0.09);
+  // A faixa de antes em outra unidade (segundos, "acumula 3×") também vira posição.
+  assert.equal(perkValue({ skill: "consagracao", value: 2000 }), 0.16);
+  assert.equal(perkValue({ skill: "consagracao", value: 1000 }), 0.08);
+  assert.equal(perkValue({ skill: "rejuvenescer", value: 1 }), 0.12);
+  assert.equal(
+    perkText({ skill: "rejuvenescer", value: 1 }),
+    "Rejuvenescer +12%.",
+  );
+  // Fora da faixa de antes fica na ponta.
+  assert.equal(perkValue({ skill: "lamina-envenenada", value: 9 }), 0.12);
+  // Com a marca, o valor é o que está escrito (dentro da faixa de hoje).
+  assert.equal(perkValue(perkOf("lamina-envenenada", 0.07)), 0.07);
+  assert.equal(perkValue(perkOf("lamina-envenenada", 0.3)), 0.12);
+  // Faixa que não mudou: o valor de antes segue valendo como está.
+  assert.equal(perkValue({ skill: "escudo-da-fe", value: 0.1 }), 0.1);
+  assert.equal(perkValue({ skill: "grito-de-guerra", value: 0.65 }), 0.65);
+  // Toda faixa de antes é outra que a de hoje, e a conversão cai sempre num passo da faixa.
+  for (const [skill, t] of Object.entries(PERKS)) {
+    if (!t.legacy) continue;
+    const [lo, hi] = t.legacy;
+    assert.ok(hi >= lo && (lo !== t.min || hi !== t.max), skill);
+    for (let i = 0; i <= 20; i++) {
+      const v = perkValue({ skill, value: lo + ((hi - lo) * i) / 20 });
+      assert.ok(v >= t.min - 1e-9 && v <= t.max + 1e-9, `${skill} ${v}`);
+      const k = (v - t.min) / t.step;
+      assert.ok(Math.abs(k - Math.round(k)) < 1e-6, `${skill} ${v}`);
+    }
+    // A faixa de antes sem tamanho (o "acumula 3×") cai no meio.
+    if (hi > lo) assert.equal(perkValue({ skill, value: hi }), t.max, skill);
+  }
+});
+
+test("a rolagem cai numa das 8 skills do kit (menos as excluídas), no passo da faixa, já na escala nova", () => {
   const r = rng(3);
   for (const cls of CLASS_IDS) {
-    const ids = SKILLS_BY_CLASS[cls].map((s) => s.id);
+    const ids = KITS_V2[cls]!.skills.map((s) => s.id);
+    assert.deepEqual(perkPool(cls), ids);
     const seen = new Set<string>();
-    for (let i = 0; i < 600; i++) {
+    for (let i = 0; i < 800; i++) {
       const p = rollPerk(cls, [ids[0]!], r);
       assert.ok(ids.includes(p.skill) && p.skill !== ids[0], p.skill);
+      assert.equal(p.v, 2);
       const t = PERKS[p.skill]!;
       assert.ok(p.value >= t.min - 1e-9 && p.value <= t.max + 1e-9);
       const k = (p.value - t.min) / t.step;
       assert.ok(Math.abs(k - Math.round(k)) < 1e-6, `${p.skill} ${p.value}`);
+      assert.equal(perkValue(p), p.value);
       seen.add(p.skill);
     }
     assert.equal(seen.size, ids.length - 1, cls);
   }
   // As pontas da faixa saem.
+  const others = KITS_V2.mago!.skills
+    .map((s) => s.id)
+    .filter((x) => x !== "seta-arcana");
   const vals = new Set<number>();
-  for (let i = 0; i < 2000; i++) {
-    const p = rollPerk(
-      "mago",
-      [
-        "explosao-de-fogo",
-        "nevasca",
-        "escudo-de-mana",
-        "raio-em-cadeia",
-        "meteoro",
-      ],
-      r,
-    );
-    vals.add(p.value);
-  }
-  assert.ok(vals.has(0.2) && vals.has(0.4), [...vals].join(","));
+  for (let i = 0; i < 2000; i++) vals.add(rollPerk("mago", others, r).value);
+  assert.ok(vals.has(0.06) && vals.has(0.12), [...vals].join(","));
+});
+
+test("D90: o mesmo perk em mais de um item não soma, vale o maior", () => {
+  const item = (slot: string, perks: ItemPerk[]): ItemInstance =>
+    ({ slot, ilvl: 300, rarity: "lendario", refine: 0, affixes: [], perks }) as never;
+  const one = { colar: item("colar", [perkOf("seta-arcana", 0.12)]) };
+  const many = {
+    elmo: item("elmo", [perkOf("seta-arcana", 0.08)]),
+    colar: item("colar", [perkOf("seta-arcana", 0.12)]),
+    anel: item("anel", [perkOf("seta-arcana", 0.1)]),
+    botas: item("botas", [perkOf("meteoro", 0.15)]),
+  };
+  assert.deepEqual(wornPerks(many as Equipment), {
+    "seta-arcana": 0.12,
+    meteoro: 0.15,
+  });
+  assert.deepEqual(
+    legendaryMods(many as Equipment)["seta-arcana"],
+    legendaryMods(one as Equipment)["seta-arcana"],
+  );
+  assert.deepEqual(
+    legendaryMods(one as Equipment)["seta-arcana"],
+    perkMods(perkOf("seta-arcana", 0.12)),
+  );
+  // O valor de antes entra na comparação já convertido: 0,3 de antes (o meio) é 9% hoje.
+  const mixed = {
+    elmo: item("elmo", [{ skill: "seta-arcana", value: 0.3 }]),
+    anel: item("anel", [perkOf("seta-arcana", 0.07)]),
+  };
+  assert.deepEqual(wornPerks(mixed as Equipment), { "seta-arcana": 0.09 });
+  // No herói: a Seta com três cópias do perk é a Seta com a maior delas.
+  const hero = (equipment: object): BalanceHero => {
+    const h = R.referenceBalanceHero("mago", 300);
+    return { ...h, equipment: { ...h.equipment, ...equipment } };
+  };
+  const hs = planBuild("mago", B.jobForLevel(300), KITS_V2.mago!.plans[0]!, B);
+  const seta = (equipment: object) =>
+    heroSkillDef(hero(equipment), hs, "seta-arcana", B);
+  assert.deepEqual(seta(many), seta({ ...one, botas: many.botas }));
+  assert.notDeepEqual(seta(many), seta({}));
+  // O perk da Coroa não entra na conta das skills.
+  assert.deepEqual(
+    wornPerks({ elmo: legendaryItem("coroa-do-mentor") } as Equipment),
+    {},
+  );
 });
 
 test("Ferreiro: rolar o perk custa 1 Essência, numa skill da classe de quem rola (o 2º perk só na Suprema, D68)", () => {
@@ -194,12 +390,13 @@ test("Ferreiro: rolar o perk custa 1 Essência, numa skill da classe de quem rol
     essence: 25,
   };
   // O cajado do padre num druida: o perk de origem (Curar) não vale para ele.
-  assert.deepEqual(itemPerks(staff), [{ skill: "curar", value: 0.15 }]);
+  assert.deepEqual(itemPerks(staff), [{ skill: "curar", value: 0.15, v: 2 }]);
   const r1 = ok(rerollPerk(h0, staff.uid, 0, rng(5)));
   const after = r1.hero.bag[0]!;
   assert.equal(r1.hero.essence, 24);
   assert.equal(after.perks!.length, 1);
   assert.equal(perkClass(after.perks![0]!), "druida");
+  assert.equal(after.perks![0]!.v, 2);
   assert.deepEqual(after.affixes, staff.affixes);
   assert.equal(after.refine, staff.refine);
   const h = r1.hero;
@@ -226,7 +423,7 @@ test("Ferreiro: rolar o perk custa 1 Essência, numa skill da classe de quem rol
   });
 });
 
-test("o perk rolado vale vestido: a skill do druida muda; o herói rolado passa no esquema", () => {
+test("o perk rolado vale vestido; o herói rolado passa no esquema, que guarda a marca da escala nova", () => {
   const staff = legendaryItem("cajado-da-aurora");
   const base: HeroV5 = { ...createHero("druida", id), level: 100, essence: 30 };
   const h = ok(rerollPerk({ ...base, bag: [staff] }, staff.uid, 0, rng(7))).hero;
@@ -236,10 +433,17 @@ test("o perk rolado vale vestido: a skill do druida muda; o herói rolado passa 
   assert.equal(mods["curar"], undefined);
   const check = checkHero(h);
   assert.ok(check.ok, check.ok ? "" : check.reason);
-  // Perk de skill que não existe, ou 3 perks: o esquema recusa (não conserta em silêncio).
+  // Sem a marca o valor novo seria lido na faixa de antes: o esquema não pode tirá-la.
+  assert.deepEqual(check.hero.bag[0]!.perks, it.perks);
+  assert.equal(check.hero.bag[0]!.perks![0]!.v, 2);
+  // O perk gravado antes da D90 (sem a marca) continua passando.
+  const old = { ...it, perks: [{ skill: "rejuvenescer", value: 1 }] };
+  assert.ok(checkHero({ ...h, bag: [old] }).ok);
+  // Perk de skill que não existe, marca que não existe ou 3 perks: o esquema recusa.
   const bad = (perks: unknown) =>
     checkHero({ ...h, bag: [{ ...it, perks }] }).ok;
   assert.equal(bad([{ skill: "toString", value: 0.1 }]), false);
+  assert.equal(bad([{ skill: "rejuvenescer", value: 0.1, v: 3 }]), false);
   assert.equal(bad([...it.perks!, it.perks![0], it.perks![0]]), false);
   // A Coroa: o perk de origem é o +5% de XP de job.
   assert.equal(
@@ -249,6 +453,7 @@ test("o perk rolado vale vestido: a skill do druida muda; o herói rolado passa 
 });
 
 test("reforjar mantém os perks; desmontar lendário dá 2 Essências; o tooltip mostra os perks e a classe", () => {
+  // Dois perks de antes da D90: o do Redemoinho (era cura por inimigo, 0,6% a 1,2%) no meio da faixa.
   const axe = {
     ...legendaryItem("machado-do-rugido"),
     perks: [
@@ -272,16 +477,10 @@ test("reforjar mantém os perks; desmontar lendário dá 2 Essências; o tooltip
   assert.equal(B.cfg.legendaryPerks.dismantleEssence, 2);
   // D68: num lendário comum só o 1º perk vale; na Arma Suprema, os 2.
   assert.deepEqual(itemTooltip(axe).perks, [
-    {
-      text: "Redemoinho cura 0,9% do HP máximo por inimigo atingido.",
-      cls: "guerreiro",
-    },
+    { text: "Redemoinho +12%.", cls: "guerreiro" },
   ]);
   assert.deepEqual(itemTooltip({ ...axe, supreme: { power: 0.15 } } as never).perks, [
-    {
-      text: "Redemoinho cura 0,9% do HP máximo por inimigo atingido.",
-      cls: "guerreiro",
-    },
+    { text: "Redemoinho +12%.", cls: "guerreiro" },
     { text: "Grito de Guerra também causa 65% ATQ.", cls: "guerreiro" },
   ]);
   assert.equal(
@@ -295,57 +494,84 @@ test("reforjar mantém os perks; desmontar lendário dá 2 Essências; o tooltip
   );
 });
 
-test("o perk entra na skill compilada do herói que o veste (Arco do Vendaval rolado para Tiro Perfurante)", () => {
+test("o perk entra na skill do herói que o veste (Arco do Vendaval rolado para Tiro Perfurante); a build antiga sai sem perk", () => {
   const bow = {
-    ...legendaryItem("arco-do-vendaval"),
-    perks: [{ skill: "tiro-perfurante", value: 0.2 }],
+    ...legendaryItem("arco-do-vendaval", 300),
+    perks: [perkOf("tiro-perfurante", 0.2)],
   };
-  const hs = freshHeroSkills("cacador");
-  const s = SKILLS_BY_CLASS.cacador.find((x) => x.id === "tiro-perfurante")!;
-  const build = hs.builds[s.id] ?? { potency: 1, efficiency: 0, mechanics: {} };
-  const c = compileSkill(
-    s,
-    build,
-    undefined,
-    B,
-    legendaryMods({ arma: bow } as Equipment)[s.id] ?? [],
+  const worn = (arma: object): BalanceHero => {
+    const h = R.referenceBalanceHero("cacador", 300);
+    return { ...h, equipment: { ...h.equipment, arma: arma as never } };
+  };
+  const hs = allSkills("cacador", ["tiro-perfurante"]);
+  const shot = (h: BalanceHero, perks = true) => {
+    const s = heroSkillDef(h, hs, "tiro-perfurante", B, perks);
+    assert.ok(s);
+    return effect(s, "dano").penetration;
+  };
+  assert.equal(shot(worn(bow)), 0.7);
+  assert.equal(shot(worn(bow), false), 0.5);
+  assert.equal(shot(worn({ ...bow, perks: [] })), 0.5);
+  // O lutador recebe a mesma skill.
+  const f = heroFighter(worn(bow), { ...hs, slots: ["tiro-perfurante"] });
+  assert.equal(effect(f.skills[0]!, "dano").penetration, 0.7);
+  // A build antiga (calibragem e heróis ainda não migrados): os perks não entram.
+  const v1 = referenceSkills("cacador", 4, 49, false, B);
+  v1.slots = ["chuva-de-flechas"];
+  const named = worn(legendaryItem("arco-do-vendaval", 300));
+  assert.deepEqual(
+    heroFighter(named, v1).skills,
+    compileLoadout("cacador", v1, B),
   );
-  const dano = c.effects[0]!;
-  assert.equal(dano.type === "dano" ? dano.penetration : 0, 0.7);
 });
 
-test("luta de verdade: todas as 42 skills com o perk no máximo rodam na Masmorra 290 (sem travar)", () => {
-  const groups: (typeof CLASS_IDS)[number][][] = [
+test("luta de verdade: as 56 skills com o perk no máximo rodam na Masmorra 290 (sem travar)", () => {
+  const groups: ClassId[][] = [
     ["guerreiro", "padre", "mago", "cacador", "assassino"],
     ["paladino", "druida", "mago", "cacador", "assassino"],
   ];
   const d = dungeonById("masmorra-290")!;
-  for (const g of groups) {
-    const party = g.map((cls) => {
-      const f = limitFighter(cls, 300);
-      const skills = SKILLS_BY_CLASS[cls].map((s) => {
-        const t = PERKS[s.id]!;
-        return compileSkill(
-          s,
-          { potency: 5, efficiency: 0, mechanics: {} },
-          undefined,
-          B,
-          perkMods({ skill: s.id, value: t.max }),
-        );
-      });
-      return { ...f, skills };
+  const SLOTS = ["elmo", "armadura", "calcas", "botas"] as const;
+  const used = new Set<string>();
+  /** O herói de referência com as 4 skills de uma metade do kit nos slots e o perk de cada uma vestido. */
+  const fighter = (cls: ClassId, half: 0 | 1) => {
+    const kit = KITS_V2[cls]!;
+    const slots = kit.skills.slice(half * 4, half * 4 + 4).map((s) => s.id);
+    const h = R.referenceBalanceHero(cls, 300);
+    const equipment = { ...h.equipment };
+    slots.forEach((skill, i) => {
+      const slot = SLOTS[i]!;
+      assert.ok(equipment[slot], `${cls} sem ${slot}`);
+      equipment[slot] = {
+        ...equipment[slot]!,
+        rarity: "lendario",
+        perks: [perkOf(skill, PERKS[skill]!.max)],
+      };
+      used.add(skill);
     });
-    for (let i = 0; i < 6; i++) {
-      const r = simulateRun(
-        d,
-        party,
-        i === 0
-          ? { mode: "esperado" }
-          : { mode: "aleatorio", random: randomSource(new Rng(40 + i)) },
-      );
-      assert.notEqual(r.outcome, "travada", `${g.join("+")} ${i}`);
+    const f = heroFighter({ ...h, equipment }, allSkills(cls, slots));
+    assert.deepEqual(
+      f.skills.map((s) => s.id),
+      slots,
+      cls,
+    );
+    return f;
+  };
+  for (const g of groups)
+    for (const half of [0, 1] as const) {
+      const party = g.map((cls) => fighter(cls, half));
+      for (let i = 0; i < 4; i++) {
+        const r = simulateRun(
+          d,
+          party,
+          i === 0
+            ? { mode: "esperado" }
+            : { mode: "aleatorio", random: randomSource(new Rng(40 + i)) },
+        );
+        assert.notEqual(r.outcome, "travada", `${g.join("+")} ${half} ${i}`);
+      }
     }
-  }
+  assert.equal(used.size, 56);
 });
 
 test("Coroa do Mentor vestida: o XP de job da corrida ganha +5%; rolada para skill, perde", () => {
@@ -358,6 +584,6 @@ test("Coroa do Mentor vestida: o XP de job da corrida ganha +5%; rolada para ski
     Math.floor(xp * B.cfg.xp.jobShare * 1.05),
   );
   // Na mochila não conta: só vestida.
-  const rolled = { ...crown, perks: [{ skill: "curar", value: 0.15 }] };
+  const rolled = { ...crown, perks: [perkOf("curar", 0.15)] };
   assert.equal(jobXpOf(xp, { elmo: rolled } as Equipment), base);
 });

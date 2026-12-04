@@ -54,12 +54,12 @@ import {
   itemName,
   itemPerks,
   KITS_V2,
-  legendaryMods,
   legendaryOf,
   levelProgress,
   perkRangeText,
   PERKS,
   perkText,
+  perkValue,
   perkValueText,
   planFor,
   planPurchases,
@@ -558,17 +558,10 @@ export function skillNumbers(
   s: SkillContent,
   build: SkillBuild,
   d: HeroStats = derivedOf(h),
-  /** false: a mesma skill sem os perks vestidos (a comparação do detalhe, 27/11/2026). */
-  withPerks = true,
 ): SkillNumbers {
-  // Com os lendários vestidos, como o motor monta o kit (fighter.ts): a ficha e a corrida batem.
-  const def = compileSkill(
-    s,
-    build,
-    h.skills.ai[s.id],
-    B,
-    withPerks ? (legendaryMods(h.equipment)[s.id] ?? []) : [],
-  );
+  // Como o motor monta o kit da build antiga (fighter.ts): sem perk de lendário, que é escrito
+  // contra as skills da build nova (D90).
+  const def = compileSkill(s, build, h.skills.ai[s.id], B);
   return numbersOf(def, d);
 }
 
@@ -597,17 +590,20 @@ export interface SkillPerkSource {
   value: string;
   /** A faixa do perk ("de 8% a 16%"); null se for fixo. */
   range: string | null;
+  /** É este o que vale: o mesmo perk em mais de um item não soma, conta o maior (D90). */
+  active: boolean;
 }
 
 /**
  * Os perks lendários vestidos que mexem nesta skill (27/11/2026). O mesmo perk em mais de um item
- * soma (items/legendary.ts): cada item aparece.
+ * não soma (D90, items/legendary.ts): cada item aparece, e só o maior vem marcado como o que vale.
  */
 export function skillPerkSources(
   h: HeroV5,
   skillId: string,
 ): SkillPerkSource[] {
   const out: SkillPerkSource[] = [];
+  const sizes: number[] = [];
   for (const [slot, it] of Object.entries(h.equipment) as [
     GearSlot,
     OwnedItem | undefined,
@@ -621,11 +617,16 @@ export function skillPerkSources(
         item: itemName(it, legendaryOf(it)?.name),
         slot,
         text,
-        value: perkValueText(t, p.value),
+        value: perkValueText(t, perkValue(p)),
         range: perkRangeText(p.skill),
+        active: false,
       });
+      sizes.push(perkValue(p));
     }
   }
+  // O primeiro dos maiores, como o motor escolhe.
+  const best = sizes.indexOf(Math.max(...sizes));
+  if (best >= 0) out[best]!.active = true;
   return out;
 }
 

@@ -103,6 +103,16 @@ export const recargaDaDuracao = (effect: number): SkillMod => ({
   kind: "recargaDaDuracao",
   effect,
 });
+/** +x no número principal da skill, o que ele for depois das bifurcações. */
+export const principal = (pct: number): SkillMod => ({
+  kind: "principal",
+  pct,
+});
+/** Entram depois do rank, com o número que dizem. */
+export const depois = (...mods: SkillMod[]): SkillMod => ({
+  kind: "depois",
+  mods,
+});
 export const corte = (pct: number): SkillMod => ({ kind: "corte", pct });
 export const custo = (pct: number): SkillMod => ({ kind: "custo", pct });
 export const ajusta = (

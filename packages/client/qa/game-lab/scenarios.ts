@@ -249,8 +249,8 @@ export function mage45(): HeroV5 {
 
 /**
  * O mago 45 com perks lendários vestidos (27/11/2026: o detalhe da skill mostra o que o perk muda).
- * O anel tem 2 perks (a 1ª e a 3ª skill dos slots: frases novas na Seta Arcana, número maior no
- * Escudo de Mana) e o colar repete o da 1ª: os perks somam.
+ * O anel tem o perk da 1ª skill dos slots no teto e o colar repete o mesmo perk no piso: não soma,
+ * vale o maior (D90). O elmo tem o da 3ª skill.
  */
 export function mage45Perks(): HeroV5 {
   const h = mage45();
@@ -258,8 +258,13 @@ export function mage45Perks(): HeroV5 {
   const top = (skill: string, f = 1) => {
     const t = PERKS[skill]!;
     const steps = Math.round((t.max - t.min) / t.step);
-    return { skill, value: Number((t.min + Math.round(steps * f) * t.step).toFixed(6)) };
+    return {
+      skill,
+      value: Number((t.min + Math.round(steps * f) * t.step).toFixed(6)),
+      v: 2 as const,
+    };
   };
+  const elmo = h.equipment.elmo!;
   const anel = h.equipment.anel!;
   const colar = h.equipment.colar!;
   // Uma armadura média na mochila: um peso acima do mago (a dica mostra a penalidade, 27/11/2026).
@@ -272,12 +277,9 @@ export function mage45Perks(): HeroV5 {
     bag: [heavy, ...h.bag],
     equipment: {
       ...h.equipment,
-      anel: {
-        ...anel,
-        rarity: "lendario",
-        perks: [top(first!), top(third!, 0.5)],
-      },
+      anel: { ...anel, rarity: "lendario", perks: [top(first!)] },
       colar: { ...colar, rarity: "lendario", perks: [top(first!, 0)] },
+      elmo: { ...elmo, rarity: "lendario", perks: [top(third!, 0.5)] },
     },
   };
 }

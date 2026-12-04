@@ -1,9 +1,15 @@
 import type { ClassId } from "../content.ts";
 import type { Equipment, ItemInstance } from "../equipment.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
-import type { MechanicMod } from "../skills/schema.ts";
+import type { SkillMod } from "../skills/v2/schema.ts";
 import type { ItemBase } from "./generate.ts";
-import { type ItemPerk, JOB_XP_PERK, perkMods, perkText } from "./perks.ts";
+import {
+  type ItemPerk,
+  JOB_XP_PERK,
+  perkMods,
+  perkText,
+  perkValue,
+} from "./perks.ts";
 import { perkCapOf } from "./supreme.ts";
 
 /**
@@ -32,49 +38,49 @@ export const LEGENDARIES: LegendaryDef[] = [
     name: "Machado do Rugido",
     cls: "guerreiro",
     base: { slot: "arma", family: "machado" },
-    perk: { skill: "grito-de-guerra", value: 0.8 },
+    perk: { skill: "grito-de-guerra", value: 0.8, v: 2 },
   },
   {
     id: "egide-do-juramento",
     name: "Égide do Juramento",
     cls: "paladino",
     base: { slot: "secundaria", offhand: "escudo" },
-    perk: { skill: "escudo-da-fe", value: 0.1 },
+    perk: { skill: "escudo-da-fe", value: 0.1, v: 2 },
   },
   {
     id: "cajado-da-aurora",
     name: "Cajado da Aurora",
     cls: "padre",
     base: { slot: "arma", family: "cajado" },
-    perk: { skill: "curar", value: 0.15 },
+    perk: { skill: "curar", value: 0.15, v: 2 },
   },
   {
     id: "bastao-do-carvalho-velho",
     name: "Bastão do Carvalho Velho",
     cls: "druida",
     base: { slot: "arma", family: "bastao" },
-    perk: { skill: "rejuvenescer", value: 1 },
+    perk: { skill: "rejuvenescer", value: 0.12, v: 2 },
   },
   {
     id: "cetro-das-cinzas",
     name: "Cetro das Cinzas",
     cls: "mago",
     base: { slot: "arma", family: "cetro" },
-    perk: { skill: "explosao-de-fogo", value: 0.04 },
+    perk: { skill: "explosao-de-fogo", value: 0.12, v: 2 },
   },
   {
     id: "arco-do-vendaval",
     name: "Arco do Vendaval",
     cls: "cacador",
     base: { slot: "arma", family: "arco" },
-    perk: { skill: "chuva-de-flechas", value: 0.2 },
+    perk: { skill: "chuva-de-flechas", value: 0.2, v: 2 },
   },
   {
     id: "katar-bicefalo",
     name: "Katar Bicéfalo",
     cls: "assassino",
     base: { slot: "arma", family: "katar" },
-    perk: { skill: "emboscada", value: 0.5 },
+    perk: { skill: "emboscada", value: 0.12, v: 2 },
   },
   {
     id: "coroa-do-mentor",
@@ -105,15 +111,28 @@ export function itemPerks(item: ItemInstance): ItemPerk[] {
   return def ? [def.perk] : [];
 }
 
-/** Os efeitos dos perks que o equipamento dá, por skill, para a compilação. */
-export function legendaryMods(eq: Equipment): Record<string, MechanicMod[]> {
-  const out: Record<string, MechanicMod[]> = {};
-  for (const it of Object.values(eq) as (ItemInstance | undefined)[]) {
-    if (!it) continue;
-    for (const p of itemPerks(it)) {
-      const mods = perkMods(p);
-      if (mods.length > 0) (out[p.skill] ??= []).push(...mods);
+/**
+ * O perk que vale em cada skill com o equipamento vestido: o mesmo perk em mais de um item não soma,
+ * conta o maior (D90; somando, oito cópias de um perk valiam mais de 100 níveis de Região). O valor
+ * sai na faixa de hoje (`perkValue`).
+ */
+export function wornPerks(eq: Equipment): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const it of Object.values(eq) as (ItemInstance | undefined)[])
+    for (const p of it ? itemPerks(it) : []) {
+      if (p.skill === JOB_XP_PERK) continue;
+      const v = perkValue(p);
+      if (v > (out[p.skill] ?? -Infinity)) out[p.skill] = v;
     }
+  return out;
+}
+
+/** Os efeitos dos perks que o equipamento dá, por skill, para a compilação da build nova. */
+export function legendaryMods(eq: Equipment): Record<string, SkillMod[]> {
+  const out: Record<string, SkillMod[]> = {};
+  for (const [skill, value] of Object.entries(wornPerks(eq))) {
+    const mods = perkMods({ skill, value, v: 2 });
+    if (mods.length > 0) out[skill] = mods;
   }
   return out;
 }

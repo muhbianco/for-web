@@ -43,8 +43,13 @@ import { rewardsFor } from "./rewards.ts";
  * 34 (03/12/2026, D89): o Cataclismo cresce. O primeiro pulso tira 40% da vida máxima, como antes, e
  * cada pulso seguinte 10 pontos a mais; o sétimo tira 100%. Quem derruba o chefe antes do Cataclismo
  * não muda. A tabela de monstros e o aperto não mudam.
+ *
+ * 35 (03/12/2026, D90): os perks de lendário são os da build nova. Um para cada uma das 56 skills,
+ * valendo em qualquer bifurcação; o mesmo perk em mais de um item não soma (vale o maior); o valor
+ * rolado antes vale pela posição na faixa de antes; a build antiga sai sem perk. A luta em si, a
+ * tabela de monstros e o aperto não mudam.
  */
-export const ENGINE_VERSION = 34;
+export const ENGINE_VERSION = 35;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

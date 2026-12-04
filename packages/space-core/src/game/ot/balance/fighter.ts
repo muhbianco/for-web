@@ -231,8 +231,8 @@ export function heroFighter(
     role: c.role,
     stats: ammo ? (ammo.loads[0]?.stats ?? ammo.empty) : derived(hero.ammo),
     ...(ammo ? { ammo } : {}),
-    skills:
-      patch?.skills ?? compileLoadout(hero.cls, skills as HeroSkills, B, perks),
+    // A build antiga sai sem perk de lendário: eles são escritos contra as skills novas (D90).
+    skills: patch?.skills ?? compileLoadout(hero.cls, skills as HeroSkills, B),
     potencyRank: 1,
     lifesteal: (c.trait.lifesteal ?? 0) + (patch?.lifesteal ?? 0),
     blockBonus: (c.trait.blockBonus ?? 0) + (patch?.blockBonus ?? 0),

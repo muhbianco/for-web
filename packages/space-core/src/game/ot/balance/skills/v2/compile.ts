@@ -15,7 +15,6 @@ import {
   scaleMain,
   setPath,
 } from "../compile.ts";
-import type { MechanicMod } from "../schema.ts";
 import { type BuildV2, type HeroSkillsV2, trackBuild } from "./build.ts";
 import type {
   ClassKit,
@@ -61,6 +60,10 @@ interface AccV2 extends Acc {
   cooldownFrom: number | null;
   /** O que os nós tiram do custo de mana (fração). */
   manaCut: number;
+  /** `principal`: o que soma no número principal, junto com o rank (fração). */
+  mainBonus: number;
+  /** `depois`: os mods que entram depois do rank, com o número que dizem. */
+  later: SkillMod[];
 }
 
 function numberAt(o: Bag, path: string): number | null {
@@ -165,6 +168,12 @@ function applySkillMod(acc: AccV2, mod: SkillMod, ups: number): void {
     case "recargaDaDuracao":
       acc.cooldownFrom = mod.effect;
       return;
+    case "principal":
+      acc.mainBonus += mod.pct * ups;
+      return;
+    case "depois":
+      acc.later.push(...mod.mods);
+      return;
     default:
       applyMod(acc, mod, ups);
   }
@@ -210,8 +219,8 @@ export interface SkillCompileOpts {
   ai?: Condition[];
   /** Os mods que os nós de trilha põem nesta skill, com os ups (o rank do nó fundamental). */
   nodeMods?: { mod: SkillMod; ups: number }[];
-  /** Efeitos de lendário (items/legendary.ts). */
-  extra?: MechanicMod[];
+  /** Os perks de lendário desta skill (items/legendary.ts), já sem repetição. */
+  extra?: SkillMod[];
 }
 
 export function compileSkillV2(
@@ -250,6 +259,8 @@ export function compileSkillV2(
     selfless: null,
     cooldownFrom: null,
     manaCut: 0,
+    mainBonus: 0,
+    later: [],
   };
   // O traço da classe diz quantas vezes o HoT dela acumula (druida: 2), como na build antiga.
   const traitStacks = CLASSES[content.cls].trait.hotStacks;
@@ -272,16 +283,17 @@ export function compileSkillV2(
   // Apoio puro ou não: decide antes dos lendários (o perk que põe dano num grito não muda isso).
   const live = () => acc.effects.filter((_, i) => !acc.removed.has(i));
   const main = hasMainNumber(live(), acc.hooks);
-  for (const mod of opts.extra ?? []) applyMod(acc, mod, 1);
+  for (const mod of opts.extra ?? []) applySkillMod(acc, mod, 1);
   fillStacks();
 
   // --- o fecho
-  for (const [i, ref] of acc.follow) {
+  /** O efeito que segue outro pega a duração e a aura dele (e o valor, com `value`). */
+  const settle = (i: number, ref: number) => {
     const src = acc.effects[ref] as Bag | undefined;
     const e = acc.effects[i] as Bag | undefined;
     if (!src || !e || acc.removed.has(ref)) {
       acc.removed.add(i);
-      continue;
+      return;
     }
     if (typeof src.durationMs === "number") e.durationMs = src.durationMs;
     if (src.aura === true) e.aura = true;
@@ -289,7 +301,8 @@ export function compileSkillV2(
     const factor = acc.followValue.get(i);
     if (factor !== undefined && typeof src.value === "number")
       e.value = src.value * factor;
-  }
+  };
+  for (const [i, ref] of acc.follow) settle(i, ref);
   if (acc.selfless !== null)
     acc.effects.forEach((e, i) => {
       if (e.type !== "buff") return;
@@ -301,12 +314,14 @@ export function compileSkillV2(
 
   let ownCut = acc.pctCut;
   const support = 1 + c.supportPerPoint * (rank - 1);
+  // `principal` (o "+X%" do perk de lendário) entra no mesmo lugar do rank.
+  const plus = 1 + acc.mainBonus;
   if (main) {
-    const m = 1 + c.rankPerPoint * (rank - 1);
+    const m = (1 + c.rankPerPoint * (rank - 1)) * plus;
     acc.effects.forEach((e, i) => {
       // A Colheita adianta o que já foi plantado: a fração dela cresce na taxa de apoio.
       if (!acc.removed.has(i) && e.type !== "devocao")
-        scaleMain(e, e.type === "colheita" ? support : m);
+        scaleMain(e, e.type === "colheita" ? support * plus : m);
     });
     for (const h of acc.hooks) {
       if (h.on === "acerto" || h.on === "esquiva" || h.on === "gasto")
@@ -314,20 +329,23 @@ export function compileSkillV2(
       else if (h.on === "contraGolpe" || h.on === "explode") h.coef *= m;
     }
   }
-  if (!main || content.supportRank)
+  if (!main || content.supportRank) {
+    // Aqui o valor dos buffs e debuffs também é número principal (o Refúgio do Santuário).
+    const sup = support * plus;
     acc.effects.forEach((e, i) => {
       if (acc.removed.has(i)) return;
       // O buff que só liga uma regra (o golpe que vira sagrado) não tem número para crescer.
       if (e.type === "buff") {
-        if (e.stat !== "golpeSagrado") e.value *= support;
+        if (e.stat !== "golpeSagrado") e.value *= sup;
       } else if (e.type === "debuff") {
-        e.value *= support;
-        if (e.bossValue !== undefined) e.bossValue *= support;
+        e.value *= sup;
+        if (e.bossValue !== undefined) e.bossValue *= sup;
       }
     });
+  }
   // A Devoção: a fração que vai para quem protege cresce na taxa de apoio.
   acc.effects.forEach((e, i) => {
-    if (!acc.removed.has(i) && e.type === "devocao") e.pct *= support;
+    if (!acc.removed.has(i) && e.type === "devocao") e.pct *= support * plus;
   });
   // O Escudo de Mana: a fração do golpe que a mana paga (a do herói e a do aliado), também.
   acc.effects.forEach((e, i) => {
@@ -335,6 +353,12 @@ export function compileSkillV2(
     e.pct *= support;
     if (e.ally) e.ally *= support;
   });
+
+  // `depois`: o que entra com o número que diz, sem o rank. O efeito que segue outro pega a duração
+  // e a aura do efeito já pronto.
+  const firstLate = acc.effects.length;
+  for (const mod of acc.later) applySkillMod(acc, mod, 1);
+  for (const [i, ref] of acc.follow) if (i >= firstLate) settle(i, ref);
 
   // A bifurcação pode trocar a recarga base (Purificar em Massa) e pôr conjuração (Cura Maior).
   const baseCd = acc.fields.cooldownMs ?? content.cooldownMs;
@@ -478,7 +502,7 @@ export function compileBuildV2(
   hs: HeroSkillsV2,
   ctx: { hands: 1 | 2; aps?: number },
   B: Balance = gameBalance,
-  extra: Record<string, MechanicMod[]> = {},
+  extra: Record<string, SkillMod[]> = {},
 ): FighterPatch {
   const add = {
     hp: 0,
