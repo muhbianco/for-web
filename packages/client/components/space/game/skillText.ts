@@ -895,9 +895,17 @@ export function effectLines(
       if (e.accel) {
         const x = times(e.accel.mult);
         const dur = secs(e.accel.ms);
-        out.push(
-          t`Por ${dur}, os danos contínuos no alvo, de qualquer herói, valem ${x}.`,
-        );
+        // Com `allies`, o bônus inteiro é só dos DoTs de quem lança (D110).
+        const share = e.accel.allies ?? 1;
+        if (share < 1) {
+          const more = plus((e.accel.mult - 1) * share);
+          out.push(
+            t`Por ${dur}, os seus danos contínuos no alvo valem ${x} e os dos aliados, ${more}.`,
+          );
+        } else
+          out.push(
+            t`Por ${dur}, os danos contínuos no alvo, de qualquer herói, valem ${x}.`,
+          );
       } else {
         const p = pct(e.pct);
         out.push(
@@ -1293,6 +1301,8 @@ export function skillLines(
     out.push(
       t`A primeira em cada janela de alvo Vulnerável sai sem gastar o recurso da classe.`,
     );
+  if (def.needsAlly)
+    out.push(t`É para os outros: sem outro herói vivo no grupo, não sai.`);
   if (def.school) {
     const el = schoolName(def.school);
     out.push(t`Elemento: ${el}.`);
