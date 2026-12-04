@@ -347,6 +347,36 @@ const SCENARIOS: Scenario[] = [
     },
   },
   {
+    id: "bau-cheio",
+    label: "Baú compartilhado (450 itens, sem limite)",
+    screen: "bau",
+    // Sem limite de itens desde 04/12/2026: a grade mostra 200 por vez, e "Escolher todos os
+    // Lendários" pega os 12 do baú (um a cada 37), mesmo os de fora da primeira página.
+    build: () => {
+      const h = mage45();
+      const bag = h.bag.map((x, i) =>
+        i === 1 ? { ...x, rarity: "lendario" as const } : x,
+      );
+      return world(stateOf({ ...h, bag }));
+    },
+    chest: (srv) => {
+      const items = stuffBag(mage45(), 450, 47)
+        .bag.slice(-450)
+        .map((x, i) =>
+          i % 37 === 36 ? { ...x, rarity: "lendario" as const } : x,
+        );
+      srv.chest = {
+        rev: 3,
+        items,
+        put_at: Object.fromEntries(
+          items.map((x) => [x.uid, Date.now() - 3600_000]),
+        ),
+        gold: 0,
+        log: [],
+      };
+    },
+  },
+  {
     id: "banqueiro",
     label: "Mula (transferência)",
     screen: "npc",

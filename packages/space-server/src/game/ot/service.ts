@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 
 import {
-  CHEST_SLOTS,
+  CHEST_DOC_MAX_BYTES,
   type FighterInput,
   type HeroResult,
   type HeroV5,
@@ -86,6 +86,7 @@ import {
   checkChestDoc,
   chestCredit,
   chestDebit,
+  chestDocBytes,
   chestEvent,
   chestExpire,
   chestExpired,
@@ -1949,11 +1950,15 @@ export class RpgService {
     const before = await this.inQueue(chestKey(server), () =>
       this.loadChest(server),
     );
-    // Conta só o que não passou de 5 dias (a gravação tira o resto antes de creditar).
-    const inChest = before
-      ? before.items.filter((x) => !chestExpired(before, x.uid, this.now())).length
-      : 0;
-    if (inChest + uids.length > CHEST_SLOTS) return fail("chest_full");
+    // Sem limite de itens (04/12/2026). O baú que já está no teto de tamanho recusa antes de mexer na
+    // mochila, sem contar o que passou de 5 dias (a gravação tira antes de creditar). O que só passa
+    // do teto com estes itens, o crédito recusa e devolve.
+    if (before) {
+      const now = this.now();
+      const live = before.items.filter((x) => !chestExpired(before, x.uid, now));
+      if (chestDocBytes({ ...before, items: live }) >= CHEST_DOC_MAX_BYTES)
+        return fail("chest_full");
+    }
     const t = {
       id: randomUUID(),
       to: chestKey(server),
