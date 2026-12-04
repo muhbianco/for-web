@@ -2173,6 +2173,10 @@ msgstr ""
 msgid "até {most} inimigos"
 msgstr ""
 
+#: components/space/game/StatusIcons.tsx
+msgid "até a Postura quebrar"
+msgstr ""
+
 #: components/space/game/SmithPanel.tsx
 msgid "Até o +4 é certo."
 msgstr ""
@@ -2772,6 +2776,10 @@ msgstr "Kan inte ta bort konto förrän servrar är borttagna eller flyttade"
 #: components/i18n/errors.tsx
 msgid "Cannot edit this message."
 msgstr "Kan inte redigera detta meddelande."
+
+#: components/space/game/StatusIcons.tsx
+msgid "Carapaça"
+msgstr ""
 
 #: components/space/chat/ChatHistory.tsx
 msgid "Carregando o histórico…"
@@ -3407,6 +3415,10 @@ msgstr ""
 msgid "Confirme ou desfaça os pontos marcados antes de trocar de build."
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Conjuração"
+msgstr ""
+
 #: components/space/game/skillText.ts
 msgid "Conjuração de {c}: o efeito cai depois desse tempo."
 msgstr ""
@@ -3916,6 +3928,10 @@ msgstr ""
 #: components/space/game/RunMeter.tsx
 #: components/space/game/TvMenu.tsx
 msgid "Dano"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Dano a cada segundo que junta camadas e, sem purificar, pula para outro herói."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -6685,6 +6701,10 @@ msgstr ""
 msgid "Marca até {most} inimigos por {dur}: {name}."
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Marca de Execução"
+msgstr ""
+
 #: components/space/game/skillText.ts
 msgid "Marca o alvo por {dur}: {name}."
 msgstr ""
@@ -7865,12 +7885,25 @@ msgstr ""
 msgid "O chefe ficou mais forte e mais rápido."
 msgstr ""
 
+#: components/space/game/RunPanel.tsx
+msgid "O chefe mudou"
+msgstr ""
+
 #: components/space/game/skillText.ts
 msgid "O chefe nunca é atordoado."
 msgstr ""
 
 #: components/space/game/RunPanel.tsx
 msgid "O chefe prepara"
+msgstr ""
+
+#. placeholder {0}: mechanicLeft()
+#: components/space/game/RunPanel.tsx
+msgid "O chefe prepara · {0} s"
+msgstr ""
+
+#: components/space/game/RunPanel.tsx
+msgid "O chefe usou"
 msgstr ""
 
 #: components/space/game/VaultPanel.tsx
@@ -8644,6 +8677,10 @@ msgstr ""
 msgid "Peso {0}: sem penalidade para quem é desse peso ou mais pesado; a classe um peso abaixo veste (◐) com {1}."
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Peste"
+msgstr ""
+
 #: components/auth/src/flows/FlowLogin.tsx
 msgid "Pick a username that you want people to be able to find you by. This can be changed later in your user settings."
 msgstr "Välj ett användarnamn som du vill att folk ska kunna hitta dig genom. Detta kan ändras senare via inställningarna."
@@ -9152,6 +9189,22 @@ msgstr ""
 #: components/space/game/GearPanel.tsx
 #~ msgid "Quase cheia: o que cair na dungeon e não couber vai para o cofre do Banqueiro."
 #~ msgstr ""
+
+#. placeholder {0}: mech.executionFrom
+#. placeholder {1}: mech.execution.everySeconds
+#. placeholder {2}: mech.execution.delaySeconds
+#. placeholder {3}: mech.conjureFrom
+#. placeholder {4}: mech.conjure.everySeconds
+#. placeholder {5}: mech.conjure.castSeconds
+#. placeholder {6}: mech.armorFrom
+#. placeholder {7}: pct(mech.armor.reduction)
+#. placeholder {8}: mech.plagueFrom
+#. placeholder {9}: mech.plague.everySeconds
+#. placeholder {10}: mech.plague.maxStacks
+#. placeholder {11}: mech.lullSeconds
+#: components/space/game/ArsenalView.tsx
+msgid "Quatro mecânicas entram com o nível do chefe, e todas avisam antes. Marca de Execução (do {0}): a cada {1} s o chefe marca quem não é tanque e, {2} s depois, um golpe enorme cai nele. Conjuração (do {3}): a cada {4} s o chefe prepara por {5} s um golpe em todo o grupo. Carapaça (do {6}): o chefe sofre {7} a menos até a Postura quebrar pela primeira vez. Peste (do {8}): a cada {9} s, uma camada de dano por segundo em alguém (até {10}); sem purificar, ela pula para outro herói. A Postura quebrada cancela a Marca e interrompe a Conjuração. O chefe dá um golpe grande de cada vez: Pulso (ou Talho), Investida, Marca e Conjuração caem com pelo menos {11} s entre um e outro, e nada disso cai enquanto ele conjura."
+msgstr ""
 
 #. placeholder {0}: p().broken
 #: components/space/game/RunPanel.tsx
@@ -10060,6 +10113,10 @@ msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "Se matar o alvo, zera a recarga."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Se o chefe terminar, dano pesado em todo o grupo. Quebrar a Postura interrompe."
 msgstr ""
 
 #: components/space/game/ItemCard.tsx
@@ -11582,6 +11639,10 @@ msgstr ""
 
 #: components/space/game/BuildPanel.tsx
 msgid "Um caminho pronto para os pontos livres, nas skills que estão nos seus slots. Marca as compras na ordem da build e para quando falta ponto; nada é gasto antes do \"Confirmar\"."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Um golpe enorme em quem foi marcado. Escudo, cura, alguém na frente dele, ou a Postura quebrada antes."
 msgstr ""
 
 #: components/space/ServerTypePicker.tsx
