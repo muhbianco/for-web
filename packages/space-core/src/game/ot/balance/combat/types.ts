@@ -1410,6 +1410,36 @@ export interface EnemyInput {
   };
   /** Investida (desde o 100): golpe × mult num não tanque sorteado, não provocável. */
   charge?: { everySeconds: number; mult: number };
+  /**
+   * Marca de Execução (Fase 4, desde o 70): a cada N s o chefe marca um não tanque; `delaySeconds`
+   * depois, um golpe de `mult` × o golpe dele cai no marcado. A Postura quebrada cancela a marca.
+   */
+  execution?: { everySeconds: number; delaySeconds: number; mult: number };
+  /**
+   * Conjuração (Fase 4, desde o 100): a cada N s o chefe prepara por `castSeconds`; se terminar,
+   * `raw` de dano em todo o grupo (mágico; `magic: false` no chefe físico). A Postura quebrada
+   * interrompe.
+   */
+  conjure?: {
+    everySeconds: number;
+    castSeconds: number;
+    raw: number;
+    magic?: boolean;
+  };
+  /** Carapaça (Fase 4, desde o 150): o chefe sofre `reduction` a menos até a Postura quebrar uma vez. */
+  armor?: { reduction: number };
+  /**
+   * Peste (Fase 4, desde o 200): um DoT num herói. Cada aplicação no mesmo herói soma uma camada
+   * (até `maxStacks`) e, se expirar sem ser purificada, pula para outro herói vivo com as camadas.
+   * `rawPerSecond` é o golpe bruto por segundo de uma camada (cortado pela defesa, como o DoT da D71).
+   */
+  plague?: {
+    everySeconds: number;
+    seconds: number;
+    rawPerSecond: number;
+    maxStacks: number;
+    magic?: boolean;
+  };
   /** Fases (desde o 150): abaixo de `at` do HP, dano × damageMult e intervalos × intervalMult. */
   phase?: { at: number; damageMult: number; intervalMult: number };
   /** Fase final do Chefe de Região: abaixo de `at`, x do HP máx. de cada herói a cada N s (verdadeiro). */
@@ -1525,7 +1555,11 @@ export type MechanicEvent =
   | "investida"
   | "fase"
   /** Fase 4 do rework: a Postura do chefe quebrou (ele fica Vulnerável). */
-  | "quebra";
+  | "quebra"
+  /** Fase 4: a Marca de Execução, a Conjuração e a Peste. */
+  | "marca"
+  | "conjuracao"
+  | "peste";
 
 /**
  * Um evento da luta para a tela da corrida (Fase 8). Dano e cura vêm somados por segundo, por autor,
@@ -1568,6 +1602,8 @@ export type FightEvent =
   | { k: "queda"; b: number }
   | { k: "pocao"; a: number; v: number; mana?: true }
   | { k: "mecanica"; a: number; s: MechanicEvent; b?: number }
+  /** Fase 4: o aviso de uma mecânica, quando a janela dela abre (antes do golpe). */
+  | WarnEvent
   /** O Cataclismo como buff do chefe que cresce: `n` marcas (uma por pulso; D24). */
   | { k: "cataclismo"; a: number; n: number };
 

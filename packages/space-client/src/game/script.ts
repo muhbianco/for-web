@@ -306,8 +306,8 @@ function skillElement(cls: ClassId | undefined, skill: string): Element {
   return (cls && MAGIC_OF_CLASS[cls]) ?? "energia";
 }
 
-/** As mecânicas que caem em todos de uma vez (§12.3). */
-const AREA = new Set(["pulso", "cataclismo", "fase-final"]);
+/** As mecânicas que caem em todos de uma vez (§12.3; a Conjuração desde a Fase 4). */
+const AREA = new Set(["pulso", "cataclismo", "fase-final", "conjuracao"]);
 
 /**
  * O roteiro de um segundo. As ações (golpes, magias, poções) se espalham na janela na ordem em
@@ -460,7 +460,7 @@ export function planSecond(p: PlanInput): Plan {
         }
         area = null;
         const t = nextT();
-        if (e.s === "golpe-pesado" || e.s === "investida") {
+        if (e.s === "golpe-pesado" || e.s === "investida" || e.s === "marca") {
           push({ k: "lunge", at: t, who: e.a, to: e.b }, 140);
           push({ k: "slash", at: t + MELEE_LAND, who: e.b, el: "fisico" }, 200);
           hit(e.b, t + MELEE_LAND, e.v, "fisico", "dano");

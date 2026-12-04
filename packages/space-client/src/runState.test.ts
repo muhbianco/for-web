@@ -10,7 +10,12 @@ import {
   simulateRun,
 } from "@muchat/space-core/game/ot/balance";
 
-import { applyFrames, followsNextRun, runStateFrom } from "./runState.ts";
+import {
+  applyFrames,
+  followsNextRun,
+  mechanicUntil,
+  runStateFrom,
+} from "./runState.ts";
 
 test("a corrida nova abre sozinha: a primeira sempre; a do laço, para quem estava no resumo do mesmo grupo (26/11/2026)", () => {
   const run = { auto: true, room: "r1", tv: "tv1" };
@@ -155,4 +160,54 @@ test("the Cataclysm stacks grow on the boss and reset with the room", () => {
   ]);
   assert.equal(st.cataclysm, 0);
   assert.equal(st.mechanic, null);
+});
+
+test("the boss mechanic shows from its warning until it lands (Fase 4, D97)", () => {
+  const { run } = recorded();
+  const base = { st: 3, h: [1, 1], m: [1, 1], x: [1] };
+  let st = runStateFrom({ run, frame: null, feed: [] });
+  // O aviso abre a faixa: 3 s antes, com o alvo.
+  st = applyFrames(st, [
+    { ...base, s: 10, e: [{ k: "aviso", a: 100, s: "marca", b: 1, in: 30 }] },
+  ]);
+  assert.deepEqual(st.mechanic, { s: "marca", a: 100, b: 1, at: 10, in: 30 });
+  assert.equal(mechanicUntil(st.mechanic!, 2), 14);
+  // Um aviso curto no meio do preparo longo não toma a faixa; o golpe dele também não.
+  st = applyFrames(st, [
+    { ...base, s: 11, e: [{ k: "aviso", a: 100, s: "pulso", in: 15 }] },
+    { ...base, s: 12, e: [{ k: "mecanica", a: 100, s: "pulso" }] },
+  ]);
+  assert.equal(st.mechanic?.s, "marca");
+  assert.equal(st.mechanic?.hit, undefined);
+  // Caiu: a mesma faixa (o mesmo `at`) ganha o segundo do golpe e fica mais 1 s.
+  st = applyFrames(st, [
+    { ...base, s: 13, e: [{ k: "mecanica", a: 100, s: "marca", b: 1 }] },
+  ]);
+  assert.deepEqual(st.mechanic, {
+    s: "marca",
+    a: 100,
+    b: 1,
+    at: 10,
+    in: 30,
+    hit: 13,
+  });
+  assert.equal(mechanicUntil(st.mechanic!, 2), 14);
+  // A quebra da Postura entra sempre, mesmo no meio de um preparo, e fica o tempo do aviso comum.
+  st = applyFrames(st, [
+    { ...base, s: 20, e: [{ k: "aviso", a: 100, s: "conjuracao", in: 40 }] },
+    { ...base, s: 22, e: [{ k: "mecanica", a: 100, s: "quebra" }] },
+  ]);
+  assert.deepEqual(st.mechanic, { s: "quebra", a: 100, at: 22, hit: 22 });
+  assert.equal(mechanicUntil(st.mechanic!, 2), 24);
+  // A mecânica que o app pegou já caindo (sem ter visto o aviso) aparece como antes.
+  st = applyFrames(st, [
+    { ...base, s: 30, e: [{ k: "mecanica", a: 100, s: "golpe-pesado", b: 0 }] },
+  ]);
+  assert.deepEqual(st.mechanic, {
+    s: "golpe-pesado",
+    a: 100,
+    b: 0,
+    at: 30,
+    hit: 30,
+  });
 });

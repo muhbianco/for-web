@@ -9,7 +9,7 @@ import {
 } from "solid-js";
 
 import { useLingui } from "@lingui/solid/macro";
-import type { RunState } from "@muchat/space-client";
+import { type RunState, mechanicUntil } from "@muchat/space-client";
 import {
   type HeroV5,
   type OwnedItem,
@@ -216,10 +216,18 @@ export default function RunPanel(props: {
     return -99;
   };
   const roomToast = () => !!frame() && frame()!.s - lastRoomAt() <= TOAST_S;
+  // Fase 4 (D97): a faixa nasce no aviso da mecânica e fica até ela cair (`mechanicUntil`).
   const mechanicNow = () => {
     const m = st().mechanic;
     const f = frame();
-    return m && f && f.s - m.at <= TOAST_S ? m : null;
+    return m && f && f.s <= mechanicUntil(m, TOAST_S) ? m : null;
+  };
+  /** Segundos que faltam para a mecânica avisada cair (0: já caiu, ou não avisou). */
+  const mechanicLeft = () => {
+    const m = mechanicNow();
+    const f = frame();
+    if (!m || !f || m.hit !== undefined || m.in === undefined) return 0;
+    return Math.max(0, Math.ceil(m.in / 10) - (f.s - m.at));
   };
 
   // O chefe: a vida e os buffs (só na última sala).
@@ -716,12 +724,29 @@ export default function RunPanel(props: {
                           <small>
                             {m().s === "quebra"
                               ? t`O grupo conseguiu`
-                              : t`O chefe prepara`}
+                              : m().hit === undefined
+                                ? mechanicLeft() > 1
+                                  ? t`O chefe prepara · ${mechanicLeft()} s`
+                                  : t`O chefe prepara`
+                                : m().s === "fase"
+                                  ? t`O chefe mudou`
+                                  : t`O chefe usou`}
                           </small>
                           <strong>
                             {m().s === "quebra" ? "◆" : "⚠"}{" "}
                             {mechanicName(m().s)}
                           </strong>
+                          {/* O preparo: a barra escoa no tempo do aviso (o servidor diz quanto). */}
+                          <Show when={m().hit === undefined && m().in}>
+                            {(tenths) => (
+                              <i
+                                data-prep=""
+                                style={{
+                                  "--prep": `${Math.max(0.6, tenths() / 10 - 0.5)}s`,
+                                }}
+                              />
+                            )}
+                          </Show>
                           <em>
                             {mechanicHint(m().s)}
                             {m().b !== undefined && m().b! < FOE_BASE
@@ -1783,6 +1808,26 @@ const Banner = styled("div", {
     "&[data-boss] strong": { color: "#ffd2c8" },
     "&[data-warn] small": { color: "#ffa64d" },
     "&[data-warn] strong": { color: "#ffd49a" },
+    // A barra de preparo da mecânica avisada: escoa da direita para a esquerda no tempo do aviso.
+    "& i[data-prep]": {
+      display: "block",
+      width: "min(220px, 60%)",
+      height: "4px",
+      margin: "3px 0 2px",
+      borderRadius: "2px",
+      background: "rgba(255, 166, 77, 0.22)",
+      overflow: "hidden",
+      "&::after": {
+        content: '""',
+        display: "block",
+        height: "100%",
+        background: "#ffa64d",
+        transformOrigin: "left",
+        "@media (prefers-reduced-motion: no-preference)": {
+          animation: "gamePrep var(--prep, 1.5s) linear forwards",
+        },
+      },
+    },
     "&[data-good] small": { color: "#e8c35a" },
     "&[data-good] strong": { color: "#fff3c4" },
     "&[data-dead] strong": { color: "#ff8a7a" },

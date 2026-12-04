@@ -167,7 +167,11 @@ export function statusViews(
     const tone = statusTone(st, authorCls);
     const skill = authorCls ? skillInfoOf(authorCls, st.s) : undefined;
     const name =
-      st.s === "maldicao" || st.s === "sangramento" || st.s === "veneno"
+      st.s === "maldicao" ||
+      st.s === "sangramento" ||
+      st.s === "veneno" ||
+      st.s === "peste" ||
+      st.s === "marca"
         ? mechanicName(st.s)
         : st.s === "drenar"
           ? mechanicName("dreno")
@@ -175,29 +179,33 @@ export function statusViews(
             ? t`Atordoado`
             : st.s === "vulneravel"
               ? t`Vulnerável`
-              : st.k === "provocado"
-                ? t`Provocado`
-                : st.k === "estado"
-                  ? (weaponSourceName(st.s) ?? st.s)
-                  : (skill?.name ??
-                    weaponSourceName(st.s) ??
-                    (st.k === "escudo" ? t`Escudo` : st.s));
+              : st.s === "carapaca"
+                ? t`Carapaça`
+                : st.k === "provocado"
+                  ? t`Provocado`
+                  : st.k === "estado"
+                    ? (weaponSourceName(st.s) ?? st.s)
+                    : (skill?.name ??
+                      weaponSourceName(st.s) ??
+                      (st.k === "escudo" ? t`Escudo` : st.s));
     const icon =
-      st.k === "estado"
-        ? st.s === "marcado"
-          ? "my_location"
-          : tone === "frost"
-            ? ICON.frost
-            : "gavel"
-        : st.st === "escola"
-          ? st.s === "gelo"
-            ? ICON.frost
-            : st.s === "fogo"
-              ? ICON.burn
-              : ICON.mana
-          : tone === "buff" && authorCls && skill
-            ? skillIcon(authorCls, st.s)
-            : ICON[tone];
+      st.s === "carapaca"
+        ? ICON.shield
+        : st.k === "estado"
+          ? st.s === "marcado"
+            ? "my_location"
+            : tone === "frost"
+              ? ICON.frost
+              : "gavel"
+          : st.st === "escola"
+            ? st.s === "gelo"
+              ? ICON.frost
+              : st.s === "fogo"
+                ? ICON.burn
+                : ICON.mana
+            : tone === "buff" && authorCls && skill
+              ? skillIcon(authorCls, st.s)
+              : ICON[tone];
     const by = st.a !== undefined && members[st.a] ? members[st.a]!.name : null;
     const bits = [
       // A marca não é dano por segundo: é o que as skills e os nós de quem a pôs leem.
@@ -210,7 +218,11 @@ export function statusViews(
           : t`${st.n} camadas`
         : null,
       // 999 é o teto do quadro: o efeito que não tem prazo (aura, proteção contínua).
-      st.t >= 999 ? t`enquanto durar` : t`${st.t} s`,
+      st.t >= 999
+        ? st.s === "carapaca"
+          ? t`até a Postura quebrar`
+          : t`enquanto durar`
+        : t`${st.t} s`,
       by && st.k !== "provocado" ? t`de ${by}` : null,
       by && st.k === "provocado" ? t`preso em ${by}` : null,
     ].filter(Boolean);

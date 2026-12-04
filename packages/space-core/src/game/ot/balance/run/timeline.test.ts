@@ -181,10 +181,11 @@ test("aviso: o Golpe Pesado é avisado ~1,5 s antes de cair, e o aviso diz em qu
     );
     assert.ok(w.b !== undefined, "o aviso não diz o alvo");
   }
-  // O quadro de sempre não ganhou o aviso (a tela atual não o conhece).
-  assert.ok(
-    r.frames!.every((f) => f.e.every((ev) => (ev.k as string) !== "aviso")),
+  // Fase 4 (D97): o aviso também vai no quadro de sempre, que é o que a tela da corrida lê.
+  const framed = r.frames!.flatMap((f) =>
+    f.e.filter((ev) => ev.k === "aviso" && ev.s === "golpe-pesado"),
   );
+  assert.equal(framed.length, warns.length);
 });
 
 test("aviso: as outras mecânicas com contador também avisam antes de disparar", () => {

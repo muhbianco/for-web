@@ -974,6 +974,25 @@ const SCENARIOS: Scenario[] = [
     run: { dungeon: "masmorra-40", seek: "chefe" },
   },
   {
+    id: "corrida-mecanicas",
+    label: "Corrida (chefe: Marca, Conjuração, Carapaça e Peste)",
+    screen: "run",
+    // Fase 4 (D97): a Masmorra 210 tem as quatro mecânicas novas; o grupo do laboratório (itens e
+    // build de fábrica) vai bem acima dela: 30 níveis acima ele cai antes da primeira Conjuração.
+    build: () =>
+      world(stateOf(grow("mago", 300, 186)), {
+        lobbies: {
+          x: lobbyOf("masmorra-210", [
+            { id: "u-ana", name: "Ana", cls: "mago", level: 300 },
+            { id: "u-bia", name: "Bia", cls: "guerreiro", level: 300 },
+            { id: "u-caio", name: "Caio", cls: "padre", level: 300 },
+            { id: "u-duda", name: "Duda", cls: "cacador", level: 300 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-210", seek: "chefe" },
+  },
+  {
     id: "corrida-fim",
     label: "Corrida (fim)",
     screen: "run",

@@ -379,6 +379,12 @@ export function mechanicName(m: MechanicEvent): string {
       return t`Fase nova`;
     case "quebra":
       return t`Postura quebrada`;
+    case "marca":
+      return t`Marca de Execução`;
+    case "conjuracao":
+      return t`Conjuração`;
+    case "peste":
+      return t`Peste`;
   }
 }
 
@@ -410,6 +416,12 @@ export function mechanicHint(m: MechanicEvent): string {
       const more = Math.round(B.cfg.posture.vulnerableBonus * 100);
       return t`O chefe fica Vulnerável por ${seconds} s: não age, sofre ${more}% a mais e perde o golpe que preparava.`;
     }
+    case "marca":
+      return t`Um golpe enorme em quem foi marcado. Escudo, cura, alguém na frente dele, ou a Postura quebrada antes.`;
+    case "conjuracao":
+      return t`Se o chefe terminar, dano pesado em todo o grupo. Quebrar a Postura interrompe.`;
+    case "peste":
+      return t`Dano a cada segundo que junta camadas e, sem purificar, pula para outro herói.`;
   }
 }
 

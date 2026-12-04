@@ -84,8 +84,11 @@ export function statusTone(
     case "debuff":
       // D71: os DoTs do chefe físico com o ícone do tipo; a Maldição e o Drenar com o de maldição.
       if (st.s === "sangramento") return "bleed";
-      if (st.s === "veneno") return "poison";
-      return st.s === "maldicao" || st.s === "drenar" ? "curse" : "debuff";
+      if (st.s === "veneno" || st.s === "peste") return "poison";
+      // Fase 4: a Marca de Execução usa o ícone da maldição (a caveira).
+      return st.s === "maldicao" || st.s === "drenar" || st.s === "marca"
+        ? "curse"
+        : "debuff";
     case "dot": {
       // O tipo que o motor manda (o mesmo do número) decide; o elemento da skill só no DoT sem tipo.
       if (st.dk === "veneno") return "poison";

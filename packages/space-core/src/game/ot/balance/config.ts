@@ -725,6 +725,73 @@ export const BALANCE = {
     phase: { at: 0.5, damageMult: 1.2, intervalMult: 0.85 },
     /** Chefe de Região, fase 3 a 25%: 10% do HP máx. a cada 5 s até o fim. */
     regionalFinal: { at: 0.25, pct: 0.1, everySeconds: 5 },
+    /**
+     * Fase 4 do rework (D97): quatro mecânicas novas nos chefes de Masmorra e de Região, cada uma com
+     * mais de uma saída (GDD §9). Todas avisam antes, e a Postura quebrada cancela a Marca e a
+     * Conjuração.
+     *
+     * Marca de Execução: a cada 26 s o chefe marca um não tanque; 3 s depois, 3,5× o golpe do CHEFE
+     * MENOR nele (como a Investida, D16: o golpe do chefe é calibrado no tanque). Medido no limite
+     * (04/12/2026): com 2,5× tirava de 14% a 41% da vida do marcado, menos que um Pulso no mago; com
+     * 4× tirava perto de dois terços da vida do mago e, nas 40 corridas com rolagem do trio de farm
+     * da Masmorra 290 com o golpe em ×1,0, estava em 16 das 20 primeiras quedas (o trio vencia 20
+     * de 40); com 3× sumia das quedas (0 em 8); com 3,5× fica em 6 de 12 e o trio vence 28. Saídas:
+     * interceptar (Devoção), escudo ou cura no marcado (a cura se adianta ao aviso), a defesa de
+     * quem foi marcado.
+     */
+    executionFrom: 70,
+    execution: { everySeconds: 26, delaySeconds: 3, mult: 3.5 },
+    /**
+     * Conjuração: a cada 38 s o chefe prepara por 4 s; se terminar, 1,25× o Pulso (ou o Talho, no
+     * chefe físico) em todo o grupo. 38 e não 40: com 40 toda Conjuração caía no mesmo segundo de
+     * uma Investida (a cada 20 s). 1,25 e não 1,8 nem 1,5: com 1,8 ela tirava de 66% a 81% da vida
+     * do mago no limite; com 1,5, nas 40 corridas com rolagem do trio de farm da Masmorra 490 com o
+     * golpe em ×1,0, a primeira queda era do mago em 30 e a Conjuração estava em 26 delas (o trio
+     * vencia 17 de 40; com 1,25 vence 28, e as quedas se dividem entre Marca, Talho, Investida e
+     * Conjuração). Saídas: quebrar a Postura na janela, proteger o grupo (a Barreira Divina sobe no
+     * aviso dela), curar.
+     */
+    conjureFrom: 100,
+    conjure: { everySeconds: 38, castSeconds: 4, mult: 1.25 },
+    /**
+     * Um golpe grande de cada vez: no chefe que tem Marca ou Conjuração, o Pulso (ou Talho), a
+     * Investida, a Marca e a Conjuração caem com pelo menos estes segundos entre um e outro, e nada
+     * disso cai enquanto ele conjura. Quem ainda não avisou espera; quem já avisou cai como avisou. Sem a folga os
+     * golpes se somavam no mesmo segundo: Talho + Marca tiravam 96% da vida do mago do trio de farm
+     * na Masmorra 290, e Conjuração, Marca e Talho em três segundos seguidos, 112% da do mago na
+     * Região 100 (04/12/2026). Com ela a cura e a poção têm onde entrar.
+     */
+    lullSeconds: 3,
+    /**
+     * A IA só trata a Conjuração como "chefe preparando golpe" no herói de quem ela tiraria esta
+     * fração da vida máxima: com ela valendo para todos, o tanque gastava a Muralha no preparo e
+     * ficava sem ela no Golpe Pesado (o mago do trio de farm caía aos 221 s na Masmorra 490 com
+     * qualquer tamanho de Conjuração, e não caía sem ela; 04/12/2026).
+     */
+    conjureReactPct: 0.15,
+    /**
+     * Carapaça: o chefe sofre 25% a menos até a Postura quebrar pela primeira vez. Com os 40% do
+     * desenho, quem não investe na quebra passava 67% mais tempo na primeira metade da vida do chefe
+     * (a barra enche com o dano que entra) e o trio de farm ia de 167 s para 222 s na Masmorra 190 e
+     * a 418 s na 490 (04/12/2026): a luta só ficava mais longa. Com 25% são ~17% a mais para quem só
+     * bate, e quem quebra cedo recupera quase tudo.
+     */
+    armorFrom: 150,
+    armor: { reduction: 0.25 },
+    /**
+     * Peste: a cada 18 s, uma camada num herói (quem já a carrega recebe mais uma, até 5); cada
+     * camada tira `pct` × a vida efetiva do caçador de referência por segundo (como os DoTs da D71)
+     * por 14 s e, se acabar sem ser purificada, pula para o próximo herói vivo com as camadas.
+     * Saídas: purificar (ela some), sustentar a cura.
+     */
+    plagueFrom: 200,
+    plague: {
+      everySeconds: 18,
+      seconds: 14,
+      pct: 0.015,
+      maxStacks: 5,
+      magic: true,
+    },
   },
 
   /**

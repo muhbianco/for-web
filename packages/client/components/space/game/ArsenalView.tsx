@@ -646,6 +646,9 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
         <Muted>
           {t`Postura: todo chefe de Masmorra e de Região tem uma barra de Postura sob a vida. Todo dano enche a barra (metade da vida dele em dano vale uma barra cheia) e o impacto das skills de quebra e de controle enche mais; o martelo dobra o que o herói põe nela. Cheia, o chefe fica Vulnerável por ${posture.vulnerableSeconds} s: não age, sofre ${pct(posture.vulnerableBonus)} a mais e perde o golpe que preparava. A barra volta ${pct(posture.growth)} maior a cada quebra.`}
         </Muted>
+        <Muted>
+          {t`Quatro mecânicas entram com o nível do chefe, e todas avisam antes. Marca de Execução (do ${mech.executionFrom}): a cada ${mech.execution.everySeconds} s o chefe marca quem não é tanque e, ${mech.execution.delaySeconds} s depois, um golpe enorme cai nele. Conjuração (do ${mech.conjureFrom}): a cada ${mech.conjure.everySeconds} s o chefe prepara por ${mech.conjure.castSeconds} s um golpe em todo o grupo. Carapaça (do ${mech.armorFrom}): o chefe sofre ${pct(mech.armor.reduction)} a menos até a Postura quebrar pela primeira vez. Peste (do ${mech.plagueFrom}): a cada ${mech.plague.everySeconds} s, uma camada de dano por segundo em alguém (até ${mech.plague.maxStacks}); sem purificar, ela pula para outro herói. A Postura quebrada cancela a Marca e interrompe a Conjuração. O chefe dá um golpe grande de cada vez: Pulso (ou Talho), Investida, Marca e Conjuração caem com pelo menos ${mech.lullSeconds} s entre um e outro, e nada disso cai enquanto ele conjura.`}
+        </Muted>
       </Group>
 
       <Group>

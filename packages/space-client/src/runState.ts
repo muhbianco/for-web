@@ -33,8 +33,19 @@ export interface RunState {
   xpFromStart: boolean;
   /** Marcas do Cataclismo no chefe da sala (D24: uma por pulso, até o fim). */
   cataclysm: number;
-  /** A última mecânica de chefe anunciada e o segundo dela. */
-  mechanic: { s: MechanicEvent; a: number; b?: number; at: number } | null;
+  /**
+   * A mecânica de chefe da faixa do meio. Fase 4 (D97): nasce no AVISO (`at` é o segundo dele e
+   * `in`, os décimos de segundo até o golpe cair) e ganha `hit`, o segundo em que caiu. A que não
+   * avisa (a quebra da Postura, a troca de fase, ou a que o app pegou já caindo) nasce com `hit`.
+   */
+  mechanic: {
+    s: MechanicEvent;
+    a: number;
+    b?: number;
+    at: number;
+    in?: number;
+    hit?: number;
+  } | null;
   /** Cada herói soltou cada skill pela última vez neste segundo (a barra pisca). */
   casts: Record<string, number>[];
   /** O medidor (dano, dano recebido e cura de cada herói; 26/11/2026). */
@@ -69,6 +80,29 @@ export function followsNextRun(o: {
 /** Quanto do registro o app guarda. */
 export const RUN_FEED_MAX = 40;
 
+/** Aviso mais longo que isto (décimos de segundo) é preparo longo: segura a faixa até cair. */
+const LONG_WARNING = 20;
+
+/** A mecânica avisada ainda não caiu e a janela dela não passou (`now`: o segundo da corrida). */
+function preparing(
+  m: NonNullable<RunState["mechanic"]>,
+  now: number,
+): boolean {
+  return m.hit === undefined && m.in !== undefined && now < m.at + m.in / 10;
+}
+
+/**
+ * Até que segundo a faixa da mecânica fica na tela: a avisada, até cair e mais 1 s (ou até a janela
+ * passar, se a quebra da Postura a cancelou); a que não avisa, `toast` segundos.
+ */
+export function mechanicUntil(
+  m: NonNullable<RunState["mechanic"]>,
+  toast: number,
+): number {
+  if (m.hit !== undefined) return m.hit + (m.in === undefined ? toast : 1);
+  return m.at + Math.ceil((m.in ?? 0) / 10) + 1;
+}
+
 function countEvent(st: RunState, ev: RpgRunFeedItem): void {
   switch (ev.k) {
     case "pocao": {
@@ -99,14 +133,47 @@ function countEvent(st: RunState, ev: RpgRunFeedItem): void {
     case "cataclismo":
       st.cataclysm = Math.max(st.cataclysm, ev.n);
       return;
-    case "mecanica":
+    case "aviso": {
+      // Um preparo longo (a Conjuração, a Marca) não sai da faixa por um aviso curto no meio dele.
+      const cur = st.mechanic;
+      if (cur && preparing(cur, ev.at) && (cur.in ?? 0) > ev.in) return;
       st.mechanic = {
         s: ev.s,
         a: ev.a,
         ...(ev.b === undefined ? {} : { b: ev.b }),
         at: ev.at,
+        in: ev.in,
       };
       return;
+    }
+    case "mecanica": {
+      const cur = st.mechanic;
+      const warned =
+        cur && cur.hit === undefined && cur.s === ev.s && cur.a === ev.a
+          ? cur
+          : null;
+      // Outra mecânica caiu no meio de um preparo longo: o registro mostra, a faixa não troca. A
+      // quebra da Postura e a troca de fase sempre entram (a quebra cancela o que se preparava).
+      if (
+        !warned &&
+        ev.s !== "quebra" &&
+        ev.s !== "fase" &&
+        cur &&
+        preparing(cur, ev.at) &&
+        (cur.in ?? 0) > LONG_WARNING
+      )
+        return;
+      const b = ev.b ?? warned?.b;
+      st.mechanic = {
+        s: ev.s,
+        a: ev.a,
+        ...(b === undefined ? {} : { b }),
+        at: warned ? warned.at : ev.at,
+        ...(warned?.in === undefined ? {} : { in: warned.in }),
+        hit: ev.at,
+      };
+      return;
+    }
     case "lanca": {
       const c = st.casts[ev.a];
       if (c) c[ev.s] = ev.at;

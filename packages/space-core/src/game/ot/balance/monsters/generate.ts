@@ -280,6 +280,26 @@ export function createMonsters(
       };
     }
     if (m >= mech.phaseFrom) out.phase = { ...mech.phase };
+    // Fase 4 (D97). A Marca de Execução vale sobre o golpe do chefe menor, como a Investida (D16).
+    if (m >= mech.executionFrom) {
+      const r = row(m);
+      out.execution = {
+        everySeconds: mech.execution.everySeconds,
+        delaySeconds: mech.execution.delaySeconds,
+        mult: (mech.execution.mult * r.menorHit) / r.bossHit,
+      };
+    }
+    if (m >= mech.armorFrom) out.armor = { ...mech.armor };
+    if (m >= mech.plagueFrom) {
+      const pl = mech.plague;
+      out.plague = {
+        everySeconds: pl.everySeconds,
+        seconds: pl.seconds,
+        rawPerSecond: pl.pct * hunterEhp(m, pl.magic) * hitMult(o),
+        maxStacks: pl.maxStacks,
+        magic: pl.magic,
+      };
+    }
     return out;
   }
 
@@ -309,6 +329,17 @@ export function createMonsters(
         ...(physical ? { magic: false } : {}),
       },
       ...(variant ? { variant } : {}),
+      // Fase 4 (D97): a Conjuração é o Pulso (ou o Talho) do chefe, mais forte e com 4 s de aviso.
+      ...(m >= mech.conjureFrom
+        ? {
+            conjure: {
+              everySeconds: mech.conjure.everySeconds,
+              castSeconds: mech.conjure.castSeconds,
+              raw: pulseRaw * mech.conjure.mult,
+              ...(physical ? { magic: false } : {}),
+            },
+          }
+        : {}),
       // Fase 4 (D96): a barra de Postura, do mesmo tamanho em todo nível e em todo grupo.
       posture: {
         max: cfg.posture.bossMax.masmorra,
@@ -332,6 +363,14 @@ export function createMonsters(
       // D63: o chefe de Região cobra o tanque (Golpe Pesado maior, Pulso menor).
       buster: { ...c.buster!, mult: mon.regionalBusterMult },
       pulse: { ...c.pulse!, raw: c.pulse!.raw * mon.regionalPulseMult },
+      ...(c.conjure
+        ? {
+            conjure: {
+              ...c.conjure,
+              raw: c.conjure.raw * mon.regionalPulseMult,
+            },
+          }
+        : {}),
       archetype: "regional",
       posture: { ...c.posture!, max: cfg.posture.bossMax.regional },
       phase: { ...mech.phase },

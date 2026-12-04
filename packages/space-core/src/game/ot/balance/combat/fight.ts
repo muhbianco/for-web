@@ -162,18 +162,26 @@ interface HeroDebuff {
   by?: number;
   raw?: boolean;
   magic?: boolean;
+  /** Peste (Fase 4): as camadas, e os segundos que ela dura em quem a recebe no pulo. */
+  stacks?: number;
+  jump?: number;
 }
 
-/** Os DoTs de chefe (D71): todos saem com a purificação e contam como "aliado amaldiçoado". */
-const BOSS_DOTS: ReadonlySet<string> = new Set<BossDot>([
+/**
+ * Os DoTs de chefe (D71 e a Peste da Fase 4): todos saem com a purificação e contam como "aliado
+ * amaldiçoado".
+ */
+const BOSS_DOTS: ReadonlySet<string> = new Set<string>([
   "maldicao",
   "sangramento",
   "veneno",
+  "peste",
 ]);
-const DOT_KIND: Record<BossDot, DotKind> = {
+const DOT_KIND: Record<string, DotKind> = {
   maldicao: "dot",
   sangramento: "sangramento",
   veneno: "veneno",
+  peste: "veneno",
 };
 
 /** Um estado com nome num inimigo: até quando, quem pôs e quanto cura quem bate nele. */
@@ -415,6 +423,17 @@ interface Enemy {
   summonTimer: number;
   drainTimer: number;
   chargeTimer: number;
+  /** Fase 4: quem a Investida vai pegar (escolhido quando a janela de aviso abre). */
+  chargeTarget: Hero | null;
+  /** Fase 4: a Marca de Execução (o contador, o marcado e se este ciclo já marcou alguém). */
+  execTimer: number;
+  execTarget: Hero | null;
+  execPicked: boolean;
+  /** Fase 4: a Conjuração e a Peste. */
+  conjTimer: number;
+  plagueTimer: number;
+  /** Fase 4: quantas vezes a Postura deste inimigo quebrou (a Carapaça cai na primeira). */
+  broken: number;
   finalTimer: number;
   /** Quantos pulsos de Cataclismo este chefe já soltou (D89: cada um tira mais que o anterior). */
   cataclysms: number;
@@ -731,6 +750,13 @@ export function fight(
     summonTimer: input.summon?.everySeconds ?? Infinity,
     drainTimer: input.manaDrain?.everySeconds ?? Infinity,
     chargeTimer: input.charge?.everySeconds ?? Infinity,
+    chargeTarget: null,
+    execTimer: input.execution?.everySeconds ?? Infinity,
+    execTarget: null,
+    execPicked: false,
+    conjTimer: input.conjure?.everySeconds ?? Infinity,
+    plagueTimer: input.plague?.everySeconds ?? Infinity,
+    broken: 0,
     finalTimer: 0,
     cataclysms: 0,
     inPhase: false,
@@ -937,9 +963,10 @@ export function fight(
     });
   };
   /**
-   * O aviso de uma mecânica (só na linha do tempo): sai uma vez por ciclo, quando o contador entra na
-   * janela de aviso; o ciclo fecha quando a mecânica dispara. `pace`: quanto o contador anda por
-   * tique (a fase 2 acelera), para o tempo que falta sair em segundos de verdade.
+   * O aviso de uma mecânica (Fase 4: no quadro e na linha do tempo): sai uma vez por ciclo, quando o
+   * contador entra na janela de aviso (`window`; sem ele, a de `cfg.monsters.warningSeconds`); o
+   * ciclo fecha quando a mecânica dispara. `pace`: quanto o contador anda por tique (a fase 2
+   * acelera), para o tempo que falta sair em segundos de verdade.
    */
   const warn = (
     e: Enemy,
@@ -947,15 +974,16 @@ export function fight(
     timer: number,
     pace: number,
     b?: Hero | null,
+    window: number = cfg.monsters.warningSeconds,
   ) => {
-    if (!rec?.line) return;
+    if (!rec) return;
     if (timer <= 0) {
       e.warned.delete(s);
       return;
     }
-    if (timer > cfg.monsters.warningSeconds || e.warned.has(s)) return;
+    if (timer > window || e.warned.has(s)) return;
     e.warned.add(s);
-    mark({
+    emit({
       k: "aviso",
       a: FOE_BASE + e.i,
       s,
@@ -1030,7 +1058,17 @@ export function fight(
       }
       for (const st of hots.values()) push(out, st);
       for (const [key, d] of q.debuffs)
-        if (d.until > now) push(out, { s: key, k: "debuff", t: left(d.until) });
+        if (d.until > now)
+          push(out, {
+            s: key,
+            k: "debuff",
+            t: left(d.until),
+            ...(d.stacks && d.stacks > 1 ? { n: d.stacks } : {}),
+          });
+      // Fase 4: o marcado para a Execução (o tempo que falta para o golpe).
+      for (const e of enemies)
+        if (e.alive && e.execTarget === q)
+          push(out, { s: "marca", k: "debuff", t: left(now + e.execTimer) });
       if (q.shield > 0 && q.shieldUntil > now)
         push(out, {
           s: q.shieldSrc ?? "escudo",
@@ -1119,6 +1157,9 @@ export function fight(
     const x = enemies.map((e) => {
       const out: FrameStatus[] = [];
       if (!e.alive) return out;
+      // Carapaça (Fase 4): à mostra no chefe até a primeira quebra da Postura.
+      if (e.input.armor && e.broken === 0)
+        push(out, { s: "carapaca", k: "buff", st: "reducao", t: 999 });
       for (const [key, b] of e.debuffs)
         if (b.until > now)
           push(out, {
@@ -1925,6 +1966,8 @@ export function fight(
           tl.manaPower.per * Math.max(0, h.mp / h.ch.mp - tl.manaPower.above);
     }
     mult *= 1 + inc;
+    // Carapaça (Fase 4): o chefe sofre menos até a Postura dele quebrar pela primeira vez.
+    if (e.input.armor && e.broken === 0) mult *= 1 - e.input.armor.reduction;
     amount *= mult * (1 + B.levelDiffMod(h.ch.level - e.input.level));
     add(
       who(h),
@@ -2065,6 +2108,7 @@ export function fight(
     e.postureMax *= 1 + (p.growth ?? cfg.posture.growth);
     e.posture = Math.min(over, e.postureMax / 2);
     breaks++;
+    e.broken++;
     announce(e, "quebra");
     // Fúria da Floresta: a janela dura mais.
     let longer = 0;
@@ -2085,8 +2129,19 @@ export function fight(
       e.busterTimer = e.input.buster.everySeconds;
     if (e.input.pulse && e.pulseTimer <= w)
       e.pulseTimer = e.input.pulse.everySeconds;
-    if (e.input.charge && e.chargeTimer <= w)
+    if (e.input.charge && e.chargeTimer <= w) {
       e.chargeTimer = e.input.charge.everySeconds;
+      e.chargeTarget = null;
+    }
+    // Fase 4: a marca some e a Conjuração é interrompida.
+    const ex = e.input.execution;
+    if (ex && e.execTimer <= ex.delaySeconds) {
+      e.execTimer = ex.everySeconds;
+      e.execTarget = null;
+      e.execPicked = false;
+    }
+    const cj = e.input.conjure;
+    if (cj && e.conjTimer <= cj.castSeconds) e.conjTimer = cj.everySeconds;
     e.warned.clear();
     // Impacto Certo: a skill que espera a janela fica pronta na quebra.
     if (breakReady)
@@ -2519,7 +2574,7 @@ export function fight(
     if (o.certeiro && tl?.heavyCut && (h.cds.get(tl.heavyCut.skill) ?? 0) > t)
       raw *= 1 - tl.heavyCut.pct;
     // Raízes Profundas: a Investida entra menor enquanto a proteção dura.
-    if (chargeGuards && foeSource === "investida")
+    if (chargeGuards && (foeSource === "investida" || foeSource === "marca"))
       raw *= 1 - Math.min(0.9, buffOf(h, "reducaoInvestida"));
     // Fortaleza: o bloqueio vale contra magia (a esquiva, não).
     const magicBlock = magic && (tl?.blockMagic ?? false);
@@ -3095,6 +3150,104 @@ export function fight(
   };
 
   /**
+   * Fase 4, um golpe grande de cada vez: quanto falta para o golpe `self` de `e` cair, empurrado
+   * para depois de qualquer outro golpe grande que já esteja em preparo (o Pulso, o Talho ou a
+   * Investida que já avisou, a Marca que já escolheu o alvo, a Conjuração em curso) mais a folga. Só vale no chefe
+   * que tem Marca ou Conjuração; nos outros devolve o tempo como veio.
+   */
+  const spaced = (
+    e: Enemy,
+    self: "pulso" | "investida" | "marca" | "conjuracao",
+    timer: number,
+  ): number => {
+    const ex = e.input.execution;
+    const cj = e.input.conjure;
+    if (!ex && !cj) return timer;
+    const lull = cfg.bossMechanics.lullSeconds;
+    let out = timer;
+    for (let pass = 0; pass < 2; pass++) {
+      if (
+        self !== "pulso" &&
+        e.input.pulse &&
+        e.pulseTimer <= cfg.monsters.warningSeconds &&
+        Math.abs(out - e.pulseTimer) < lull
+      )
+        out = e.pulseTimer + lull;
+      if (
+        self !== "investida" &&
+        e.input.charge &&
+        e.chargeTimer <= cfg.monsters.warningSeconds &&
+        Math.abs(out - e.chargeTimer) < lull
+      )
+        out = e.chargeTimer + lull;
+      if (
+        self !== "marca" &&
+        ex &&
+        e.execPicked &&
+        Math.abs(out - e.execTimer) < lull
+      )
+        out = e.execTimer + lull;
+      // Enquanto ele conjura nada mais cai: nem antes do fim do preparo, nem na folga depois.
+      if (
+        self !== "conjuracao" &&
+        cj &&
+        e.conjTimer <= cj.castSeconds &&
+        out < e.conjTimer + lull
+      )
+        out = e.conjTimer + lull;
+    }
+    return out;
+  };
+
+  /** Fase 4: o golpe mirado em `q` que `e` anunciou (Investida, Marca) mais a Conjuração. */
+  const aimedRaw = (e: Enemy, q: Hero): number => {
+    const mult =
+      (e.input.charge &&
+      e.chargeTarget === q &&
+      e.chargeTimer <= cfg.monsters.warningSeconds
+        ? e.input.charge.mult
+        : 0) +
+      (e.input.execution &&
+      e.execTarget === q &&
+      e.execTimer <= e.input.execution.delaySeconds
+        ? e.input.execution.mult
+        : 0);
+    const m = e.input.level;
+    const hit =
+      mult > 0
+        ? e.input.autoRaw *
+          mult *
+          (e.inPhase && e.input.phase ? e.input.phase.damageMult : 1) *
+          B.capTakenMultiplier(
+            (1 - B.heroPhysicalReduction(q.ch.def, m)) *
+              takenMult(q, e, false, false),
+          ) *
+          (1 - B.levelDiffMod(q.ch.level - m))
+        : 0;
+    return hit + conjureHit(e, q);
+  };
+
+  /**
+   * Fase 4: o que a Conjuração que `e` prepara vai tirar de `q`, com as defesas dele (0 fora da
+   * janela de preparo). É uma estimativa para a IA.
+   */
+  const conjureHit = (e: Enemy, q: Hero): number => {
+    const cj = e.input.conjure;
+    if (!cj || !e.alive || e.conjTimer > cj.castSeconds) return 0;
+    const m = e.input.level;
+    const magic = cj.magic ?? true;
+    const red = magic
+      ? B.magicReduction(q.ch.mdef, m)
+      : B.heroPhysicalReduction(q.ch.def, m);
+    return (
+      cj.raw *
+      (e.inPhase && e.input.phase ? e.input.phase.damageMult : 1) *
+      B.capTakenMultiplier((1 - red) * takenMult(q, e, magic, false)) *
+      (1 - B.levelDiffMod(q.ch.level - m))
+    );
+  };
+
+  /**
    * O golpe anunciado que vai cair em `q` (o Golpe Pesado em quem o chefe mira, o Pulso ou o Talho
    * em todos), já com as defesas dele e descontado o escudo que ele tem. É uma estimativa para a IA.
    */
@@ -3127,6 +3280,8 @@ export function fight(
           B.capTakenMultiplier((1 - red) * takenMult(q, e, magic, false)) *
           lvl;
       }
+      // Fase 4: o golpe mirado (Investida e Marca de Execução) e a Conjuração.
+      out += aimedRaw(e, q);
     }
     if (out <= 0) return 0;
     return Math.max(
@@ -3134,6 +3289,26 @@ export function fight(
       out - (q.shield > 0 && q.shieldUntil > t ? q.shield : 0),
     );
   };
+
+  /**
+   * Fase 4: só a parte nova do anunciado — o golpe mirado em `q` (Investida, Marca de Execução) e
+   * a Conjuração —, descontado o escudo dele. É com ela que a cura se adianta ao aviso.
+   */
+  const aimedHit = (q: Hero): number => {
+    let out = 0;
+    for (const e of enemies) if (e.alive) out += aimedRaw(e, q);
+    if (out <= 0) return 0;
+    return Math.max(
+      0,
+      out - (q.shield > 0 && q.shieldUntil > t ? q.shield : 0),
+    );
+  };
+
+  /**
+   * Fase 4 (os avisos de verdade): a vida do aliado como a cura a enxerga — a de agora menos o golpe
+   * mirado ou a Conjuração que o chefe já anunciou para ele. Sem aviso é a vida de agora.
+   */
+  const dire = (q: Hero): number => ratio(q) - aimedHit(q) / maxHp(q);
 
   const healPlan = (
     h: Hero,
@@ -3196,13 +3371,13 @@ export function fight(
       if (q.input.role === "tanque") {
         if (better(bestTank, q, lands)) bestTank = { q, lands };
       } else if (
-        ratio(q) < emergencyLine(q) &&
-        (!emergency || ratio(q) < ratio(emergency))
+        dire(q) < emergencyLine(q) &&
+        (!emergency || dire(q) < dire(emergency))
       )
         emergency = q;
     }
     if (doomed) return { ok: true, ally: doomed.q };
-    if (emergency && !(bestTank && ratio(bestTank.q) <= ratio(emergency)))
+    if (emergency && !(bestTank && ratio(bestTank.q) <= dire(emergency)))
       return { ok: true, ally: emergency };
     const pick =
       (cfg.skills.healTankFirst && !anyone ? bestTank : null) ?? best;
@@ -3263,7 +3438,14 @@ export function fight(
                 e.busterTimer <= cfg.monsters.warningSeconds) ||
                 (c.charge === true &&
                   e.input.charge !== undefined &&
-                  e.chargeTimer <= cfg.monsters.warningSeconds)),
+                  e.chargeTimer <= cfg.monsters.warningSeconds) ||
+                // Fase 4: a Marca de Execução, quando o marcado sou eu; a Conjuração, quando ela
+                // pesa em mim (no tanque ela mal arranha: a defesa dele fica para o Golpe Pesado).
+                conjureHit(e, h) >=
+                  cfg.bossMechanics.conjureReactPct * maxHp(h) ||
+                (e.input.execution !== undefined &&
+                  e.execTarget === h &&
+                  e.execTimer <= e.input.execution.delaySeconds)),
           ),
         };
       case "perdiAggro":
@@ -5050,7 +5232,28 @@ export function fight(
           e.busterTimer += e.input.buster.everySeconds;
         }
       }
+      // Barreira Divina: a cada golpe em todos anunciado (o Pulso, o Talho e, desde a Fase 4, a
+      // Conjuração), o grupo recebe um escudo (recarga própria).
+      const raiseBarriers = () => {
+        for (const p of barriers) {
+          const bd = p.input.talents!.barrier!;
+          if (!p.alive || p.barrierAt > t) continue;
+          p.barrierAt = t + bd.cooldown;
+          for (const q of aliveHeroes())
+            lendShield(
+              q,
+              p,
+              shieldOf(p, bd.coef),
+              bd.seconds * shieldTimeOf(p),
+              "barreira-divina",
+            );
+        }
+      };
       if (e.input.pulse) {
+        // Fase 4: um golpe grande de cada vez. O Pulso que ainda não avisou espera a folga depois
+        // da Marca ou da Conjuração em preparo; o que já avisou cai como avisou.
+        if (e.pulseTimer > cfg.monsters.warningSeconds)
+          e.pulseTimer = spaced(e, "pulso", e.pulseTimer);
         e.pulseTimer -= tick;
         warn(
           e,
@@ -5058,21 +5261,8 @@ export function fight(
           e.pulseTimer,
           tick,
         );
-        // Barreira Divina: a cada Pulso anunciado, o grupo recebe um escudo (recarga própria).
         if (barriers.length > 0 && e.pulseTimer <= cfg.monsters.warningSeconds)
-          for (const p of barriers) {
-            const bd = p.input.talents!.barrier!;
-            if (!p.alive || p.barrierAt > t) continue;
-            p.barrierAt = t + bd.cooldown;
-            for (const q of aliveHeroes())
-              lendShield(
-                q,
-                p,
-                shieldOf(p, bd.coef),
-                bd.seconds * shieldTimeOf(p),
-                "barreira-divina",
-              );
-          }
+          raiseBarriers();
         if (e.pulseTimer <= 0) {
           const magicPulse = e.input.pulse.magic ?? true;
           const name = magicPulse ? "pulso" : "talho";
@@ -5085,6 +5275,7 @@ export function fight(
           e.pulseTimer += e.input.pulse.everySeconds;
         }
       }
+      // (o espaçamento dos golpes grandes está em `spaced`, acima do laço dos inimigos)
       const pickNonTank = (skip: readonly Hero[] = []): Hero | null => {
         const pool = heroes.filter(
           (q) => q.alive && q.input.role !== "tanque" && !skip.includes(q),
@@ -5148,17 +5339,99 @@ export function fight(
       }
       const ca = e.input.charge;
       if (ca) {
+        if (e.chargeTimer > cfg.monsters.warningSeconds)
+          e.chargeTimer = spaced(e, "investida", e.chargeTimer);
         e.chargeTimer -= tick;
-        warn(e, "investida", e.chargeTimer, tick);
+        // Fase 4: o alvo é escolhido quando a janela abre — o aviso diz quem é e o grupo responde.
+        if (
+          e.chargeTimer <= cfg.monsters.warningSeconds &&
+          !(e.chargeTarget && e.chargeTarget.alive)
+        )
+          e.chargeTarget = pickNonTank();
+        warn(e, "investida", e.chargeTimer, tick, e.chargeTarget);
         if (e.chargeTimer <= 0) {
-          const q = pickNonTank();
-          if (q) {
+          const q = e.chargeTarget;
+          if (q && q.alive) {
             announce(e, "investida", q);
             foeSource = "investida";
             hurt(q, e, e.input.autoRaw * ca.mult * dmg);
             foeSource = "golpe";
           }
+          e.chargeTarget = null;
           e.chargeTimer += ca.everySeconds;
+        }
+      }
+      // Marca de Execução (Fase 4): marca um não tanque e, passado o prazo, o golpe cai nele. O
+      // marcado que cai antes leva a marca junto (ela não troca de alvo).
+      const ex = e.input.execution;
+      if (ex) {
+        if (!e.execPicked) e.execTimer = spaced(e, "marca", e.execTimer);
+        e.execTimer -= tick;
+        if (e.execTimer <= ex.delaySeconds && !e.execPicked) {
+          e.execPicked = true;
+          e.execTarget = pickNonTank();
+        }
+        if (e.execTarget)
+          warn(e, "marca", e.execTimer, tick, e.execTarget, ex.delaySeconds);
+        if (e.execTimer <= 0) {
+          const q = e.execTarget;
+          if (q && q.alive) {
+            announce(e, "marca", q);
+            foeSource = "marca";
+            hurt(q, e, e.input.autoRaw * ex.mult * dmg);
+            foeSource = "golpe";
+          }
+          e.execTarget = null;
+          e.execPicked = false;
+          e.warned.delete("marca");
+          e.execTimer += ex.everySeconds;
+        }
+      }
+      // Conjuração (Fase 4): prepara à vista de todos; se terminar, dano no grupo inteiro.
+      const cj = e.input.conjure;
+      if (cj) {
+        if (e.conjTimer > cj.castSeconds)
+          e.conjTimer = spaced(e, "conjuracao", e.conjTimer);
+        e.conjTimer -= tick;
+        warn(e, "conjuracao", e.conjTimer, tick, null, cj.castSeconds);
+        if (barriers.length > 0 && e.conjTimer <= cfg.monsters.warningSeconds)
+          raiseBarriers();
+        if (e.conjTimer <= 0) {
+          announce(e, "conjuracao");
+          foeSource = "conjuracao";
+          for (const q of heroes)
+            if (q.alive) hurt(q, e, cj.raw * dmg, { magic: cj.magic ?? true });
+          foeSource = "golpe";
+          e.conjTimer += cj.everySeconds;
+        }
+      }
+      // Peste (Fase 4): mais uma camada em quem já a carrega; sem ninguém, começa num não tanque.
+      const pl = e.input.plague;
+      if (pl) {
+        e.plagueTimer -= tick;
+        warn(e, "peste", e.plagueTimer, tick);
+        if (e.plagueTimer <= 0) {
+          const carrier = heroes.find((q) => {
+            const d = q.alive ? q.debuffs.get("peste") : undefined;
+            return d !== undefined && d.until > t && d.by === e.i;
+          });
+          const q = carrier ?? pickNonTank();
+          // Imunizar: o efeito que acabou de ser tirado não pega de novo.
+          if (q && !((q.immune.get("peste") ?? 0) > t)) {
+            announce(e, "peste", q);
+            const cur = carrier ? q.debuffs.get("peste") : undefined;
+            q.debuffs.set("peste", {
+              kind: "peste",
+              until: t + pl.seconds * effectTime(q),
+              value: pl.rawPerSecond * dmg,
+              by: e.i,
+              raw: true,
+              magic: pl.magic ?? true,
+              stacks: Math.min(pl.maxStacks, (cur?.stacks ?? 0) + 1),
+              jump: pl.seconds,
+            });
+          }
+          e.plagueTimer += pl.everySeconds;
         }
       }
       const su = e.input.summon;
@@ -5239,16 +5512,37 @@ export function fight(
         h.resLockHits = fz.lockHits;
       }
       if (h.hp > maxHp(h)) h.hp = maxHp(h);
+      // Peste (Fase 4): acabou sem ser purificada — pula para o próximo herói vivo, com as camadas.
+      const pest = h.debuffs.get("peste");
+      if (pest && pest.until <= t) {
+        h.debuffs.delete("peste");
+        const from = enemies[pest.by ?? 0];
+        if (from?.alive && pest.jump) {
+          const at = heroes.indexOf(h);
+          for (let k = 1; k < heroes.length; k++) {
+            const q = heroes[(at + k) % heroes.length]!;
+            if (!q.alive || (q.immune.get("peste") ?? 0) > t) continue;
+            q.debuffs.set("peste", {
+              ...pest,
+              until: t + pest.jump * effectTime(q),
+            });
+            break;
+          }
+        }
+      }
       // Maldição e Drenar Mana: por segundo, até acabar ou ser purificado.
       for (const d of h.debuffs.values()) {
         if (d.until <= t) continue;
         if (BOSS_DOTS.has(d.kind)) {
           const by = enemies[d.by ?? 0] ?? enemies[0]!;
-          const dk = DOT_KIND[d.kind as BossDot];
+          const dk = DOT_KIND[d.kind] ?? "dot";
           if (d.raw) {
             // D71: o golpe bruto do DoT, cortado como um golpe (DEF ou MDEF, nível, reduções, escudos).
             foeSource = d.kind;
-            hurt(h, by, d.value * DT, { magic: d.magic ?? true, dot: dk });
+            hurt(h, by, d.value * (d.stacks ?? 1) * DT, {
+              magic: d.magic ?? true,
+              dot: dk,
+            });
             foeSource = "golpe";
           } else {
             const v = d.value * maxHp(h) * DT;

@@ -70,8 +70,17 @@ import { rewardsFor } from "./rewards.ts";
  * ganha três condições (chefe Vulnerável, aliado na mira do golpe anunciado, lacaios do chefe de pé)
  * e a luta anuncia a quebra. O aperto das Masmorras e das Regiões foi regerado com a barra; as
  * Caçadas e a tabela de monstros não mudam.
+ *
+ * 39 (04/12/2026, D97, Fase 4 do rework): o aviso de cada mecânica sai no quadro quando a janela
+ * dela abre (a tela mostra o preparo) e os chefes de Masmorra e de Região ganham quatro mecânicas:
+ * Marca de Execução (desde o 70), Conjuração (100), Carapaça (150) e Peste (200). A Postura quebrada
+ * cancela a Marca e interrompe a Conjuração; a Carapaça cai na primeira quebra. A Investida escolhe o
+ * alvo quando avisa. No chefe que tem Marca ou Conjuração, os golpes grandes (Pulso ou Talho,
+ * Investida, Marca, Conjuração) caem um de cada vez, com folga entre eles. A cura se adianta ao
+ * golpe mirado e à Conjuração já anunciados. O aperto das Masmorras e das Regiões foi regerado com
+ * elas; as Caçadas e a tabela de monstros não mudam.
  */
-export const ENGINE_VERSION = 38;
+export const ENGINE_VERSION = 39;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import type { RunState } from "@muchat/space-client";
 import {
   type EnemyInput,
+  type MechanicEvent,
   type RpgRunFeedItem,
   FOE_BASE,
   skillInfoOf,
@@ -61,6 +62,22 @@ function skillName(st: RunState, a: number, s: string): string {
 
 export type FeedTone = "hit" | "heal" | "bad" | "info" | "warn" | "good";
 
+/** As mecânicas de chefe que causam dano com o próprio nome (a linha do registro usa o nome da tela). */
+const FOE_MECHANICS = [
+  "golpe-pesado",
+  "pulso",
+  "talho",
+  "investida",
+  "marca",
+  "conjuracao",
+  "peste",
+  "maldicao",
+  "sangramento",
+  "veneno",
+] as const satisfies readonly MechanicEvent[];
+const isFoeMechanic = (s: string): s is (typeof FOE_MECHANICS)[number] =>
+  (FOE_MECHANICS as readonly string[]).includes(s);
+
 /** A linha do registro (null: evento que não vale uma linha, como soltar uma skill). */
 export function feedLine(
   st: RunState,
@@ -83,10 +100,9 @@ export function feedLine(
       };
     case "magia": {
       if (ev.a >= FOE_BASE) {
-        const name =
-          ev.s === "golpe-pesado" || ev.s === "pulso" || ev.s === "investida"
-            ? mechanicName(ev.s)
-            : ev.s === "cataclismo"
+        const name = isFoeMechanic(ev.s)
+          ? mechanicName(ev.s)
+          : ev.s === "cataclismo"
               ? t`Cataclismo`
               : ev.s === "intervencao-divina"
                 ? t`Devoção`

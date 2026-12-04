@@ -43,6 +43,8 @@ if (
     "@keyframes gameShake{0%,100%{transform:none}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}",
     "@keyframes gameFloat{0%{transform:translateY(0);opacity:1}100%{transform:translateY(-22px);opacity:0}}",
     "@keyframes gameTipIn{from{opacity:0}to{opacity:1}}",
+    // Fase 4: a barra de preparo da mecânica de chefe escoa no tempo do aviso.
+    "@keyframes gamePrep{from{transform:scaleX(1)}to{transform:scaleX(0)}}",
     "@keyframes gamePulse{0%,100%{box-shadow:0 0 0 0 rgba(255,120,90,.0)}50%{box-shadow:0 0 0 4px rgba(255,120,90,.45)}}",
     // D68: a moldura da Arma Suprema respira como brasa e solta fagulhas para cima.
     "@keyframes gameEmber{0%,100%{box-shadow:0 0 5px 1px rgba(200,16,16,.75),0 0 12px 2px rgba(255,90,20,.35),inset 0 0 6px rgba(150,0,0,.8)}50%{box-shadow:0 0 9px 2px rgba(255,40,20,.95),0 0 18px 4px rgba(255,140,30,.55),inset 0 0 9px rgba(210,20,0,.9)}}",
