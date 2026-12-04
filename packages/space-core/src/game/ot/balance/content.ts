@@ -894,12 +894,17 @@ export const AFFIXES: Record<AffixId, AffixDef> = {
     slots: ["colar", "anel"],
   },
   // ---- Fase 6 (09-rework-itens.md, seção 4): todos lidos na luta, nenhum é atributo nem derivado.
-  /** Parte do dano que o herói causa volta como vida (soma ao traço e aos nós). */
+  /**
+   * Roubo de vida do equipamento: o dano que o herói causa volta como vida, até esta fração da vida
+   * MÁXIMA por segundo (`gearLeech` no config). Não é fração do dano: no topo o dano por segundo de
+   * quem só bate é de 2 a 8 vezes a própria vida, e 1,8% do dano numa peça só subia o teto solo do
+   * Caçador de 50 a 120 níveis (medição da Fase 6, D104).
+   */
   lifestealPct: {
     id: "lifestealPct",
     scale: "pct",
-    min: 0.005,
-    max: 0.015,
+    min: 0.001,
+    max: 0.003,
     slots: ["arma", "anel"],
   },
   /**

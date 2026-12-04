@@ -1585,8 +1585,8 @@ export interface FighterInput {
   effectRes?: number;
   /**
    * Os afixos de luta do equipamento que nenhum traço ou nó de trilha faz (Fase 6). Os outros afixos
-   * de luta somam em campos que já existiam (roubo de vida, escudo, impacto, duração, poção, alvo
-   * com estado, ganho de recurso).
+   * de luta somam em campos que já existiam (escudo, impacto, duração, poção, alvo com estado,
+   * ganho de recurso).
    */
   gear?: {
     /**
@@ -1599,6 +1599,11 @@ export interface FighterInput {
     areaCut?: number;
     /** Cada bloqueio e cada esquiva curam esta fração da vida máxima. */
     guardHeal?: number;
+    /**
+     * Roubo de vida do equipamento: o dano causado devolve vida até esta fração da vida máxima por
+     * segundo (`gearLeech` no config). Não soma ao `lifesteal`, que é fração do dano e não tem teto.
+     */
+    leech?: number;
   };
   /**
    * A munição do arco e da besta com estoque (D75; só na corrida de verdade). Cada ataque básico

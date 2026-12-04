@@ -93,7 +93,6 @@ const AFFIX_LABEL: Record<AffixId, string> = {
 
 /** Os afixos de luta da Fase 6: a dica diz o que cada um faz, porque o nome sozinho não diz. */
 const AFFIX_HINT: Partial<Record<AffixId, string>> = {
-  lifestealPct: "do dano que você causa volta como vida",
   hitDamagePct: "do ataque de skill a mais em cada golpe básico e de skill",
   resourceGainPct: "no recurso da classe que você ganha",
   effectTimePct:
@@ -107,6 +106,9 @@ const AFFIX_HINT: Partial<Record<AffixId, string>> = {
 };
 
 function affixNumber(id: AffixId, value: number): string {
+  // O Roubo de vida é pequeno de propósito (fração da vida máxima por segundo): duas casas.
+  if (id === "lifestealPct")
+    return `${(value * 100).toFixed(2).replace(".", ",")}%`;
   return AFFIXES[id].scale === "pct"
     ? `${(value * 100).toFixed(1).replace(".", ",")}%`
     : value.toFixed(1).replace(".", ",");
@@ -134,6 +136,8 @@ function affixText(id: AffixId, value: number): string {
   // O único afixo cujo nome não diz o que faz: a dica explica (02/12/2026, quando passou a valer).
   if (id === "effectResPct")
     return `+${n} ${AFFIX_LABEL[id]}: maldição, sangramento, veneno e dreno de mana duram menos`;
+  if (id === "lifestealPct")
+    return `${AFFIX_LABEL[id]}: o dano que você causa devolve até ${n} da sua vida máxima por segundo`;
   const hint = AFFIX_HINT[id];
   if (id === "areaCutPct") return `${AFFIX_LABEL[id]}: −${n} ${hint}`;
   if (hint) return `${AFFIX_LABEL[id]}: +${n} ${hint}`;

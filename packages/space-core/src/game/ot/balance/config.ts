@@ -523,6 +523,14 @@ export const BALANCE = {
    */
   reenchant: { gold: 60, ore: 5, growth: 2, max: 12 },
 
+  /**
+   * O afixo Roubo de vida (Fase 6, D104): `ofDamage` do dano que o herói causa vira vida, mas no
+   * máximo a taxa do afixo (fração da vida máxima por segundo). A taxa enche um balde que guarda
+   * `bucketSeconds` dela, para a arma lenta (um golpe grande a cada 2 s) não perder o que a rápida
+   * aproveita. O traço do Guerreiro e o roubo de vida das skills não passam por aqui.
+   */
+  gearLeech: { ofDamage: 0.02, bucketSeconds: 3 },
+
   /** §10: Mercador. */
   merchant: {
     /** Equipamento Comum do tier: 20 × ouroLacaio(iL). */

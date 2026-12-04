@@ -236,7 +236,7 @@ export function heroFighter(
   const g = gearFight(hero);
   const talents = gearTalents(patch?.talents, g);
   const lifesteal =
-    (c.trait.lifesteal ?? 0) + (patch?.lifesteal ?? 0) + g.lifesteal;
+    (c.trait.lifesteal ?? 0) + (patch?.lifesteal ?? 0);
   const shieldBonus = (patch?.shieldBonus ?? 0) + g.shield;
   const resource =
     patch?.resource && g.resourceGain > 0
@@ -249,6 +249,7 @@ export function heroFighter(
     ...(g.hitDamage > 0 ? { hitDamage: g.hitDamage } : {}),
     ...(g.areaCut > 0 ? { areaCut: g.areaCut } : {}),
     ...(g.guardHeal > 0 ? { guardHeal: g.guardHeal } : {}),
+    ...(g.lifesteal > 0 ? { leech: g.lifesteal } : {}),
   };
   return {
     cls: hero.cls,

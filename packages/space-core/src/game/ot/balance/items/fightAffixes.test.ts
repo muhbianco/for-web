@@ -11,6 +11,7 @@ import {
 } from "../content.ts";
 import { type BalanceHero, affixTotals } from "../equipment.ts";
 import { heroFighter } from "../fighter.ts";
+import { balance as B } from "../formulas.ts";
 import { reference as R } from "../reference.ts";
 import { referenceBuild } from "../sim/referenceBuild.ts";
 import { affixRange, allowedAffixes } from "./generate.ts";
@@ -119,11 +120,9 @@ test("afixos de luta: não entram nos derivados, e sem eles o lutador sai igual"
 
 test("afixos de luta: cada um chega ao campo que a luta lê", () => {
   const g = fighter(hero("guerreiro"));
-  near(
-    fighter(withAffix("guerreiro", "anel", "lifestealPct", 0.01)).lifesteal!,
-    g.lifesteal! + 0.01,
-    "roubo de vida soma ao traço",
-  );
+  const thief = fighter(withAffix("guerreiro", "anel", "lifestealPct", 0.002));
+  near(thief.lifesteal!, g.lifesteal!, "o traço (fração do dano) fica como é");
+  assert.deepEqual(thief.gear, { leech: 0.002 });
   assert.deepEqual(
     fighter(withAffix("guerreiro", "anel", "hitDamagePct", 0.06)).gear,
     { hitDamage: 0.06 },
@@ -213,20 +212,46 @@ test("Dano por acerto: soma no golpe, não no dano contínuo, e vale mais em que
   );
 });
 
-test("Roubo de vida: o herói sem o traço passa a se curar pelo dano", () => {
+test("Roubo de vida: o dano devolve vida, até a taxa do afixo por segundo", () => {
+  const RATE = 0.002;
+  const SECONDS = 20;
   const foe = soft();
-  const base = run(dry(hero("cacador")), foe, 20);
-  const thief = dry(withAffix("cacador", "arma", "lifestealPct", 0.01));
-  const more = run(thief, foe, 20);
-  assert.ok(base.alive && more.alive, "ninguém morre");
-  near(more.damage, base.damage, "o dano não muda");
-  // A vida que o herói recupera sozinho não entra em `healed` (é a cura que ele dá): a prova é a
-  // vida no fim.
-  assert.ok(base.hpPct < 1, "o chefe fere");
-  assert.ok(more.hpPct > base.hpPct, "cura pelo dano");
-  assert.ok(
-    (more.hpPct - base.hpPct) * thief.stats.hp <= more.damage * 0.01 + 1e-6,
-    "no máximo 1% do dano",
+  // (O Guerreiro fica de fora: o traço dele já o deixa de vida cheia contra este chefe.)
+  for (const cls of ["cacador", "mago", "monge"] as const) {
+    const base = run(dry(hero(cls)), foe, SECONDS);
+    const thief = dry(withAffix(cls, "arma", "lifestealPct", RATE));
+    const more = run(thief, foe, SECONDS);
+    assert.ok(base.alive && more.alive, `${cls}: ninguém morre`);
+    near(more.damage, base.damage, `${cls}: o dano não muda`);
+    // A vida que o herói recupera sozinho não entra em `healed` (é a cura que ele dá): a prova é
+    // a vida no fim.
+    assert.ok(base.hpPct < 1, `${cls}: o chefe fere`);
+    assert.ok(more.hpPct > base.hpPct, `${cls}: cura pelo dano`);
+    // O teto: a taxa × o tempo, mais o que o balde guarda. Quem causa 2 a 8 vezes a própria vida
+    // por segundo (caçador, mago) não se cura mais do que quem causa menos que a própria vida (monge).
+    const gained = more.hpPct - base.hpPct;
+    assert.ok(
+      gained <= RATE * (SECONDS + B.cfg.gearLeech.bucketSeconds) + 1e-6,
+      `${cls}: ${gained} acima da taxa`,
+    );
+  }
+  // Com dano de sobra, o que decide é a taxa: o dobro da taxa cura o dobro.
+  const base = run(dry(hero("cacador")), foe, SECONDS);
+  const one = run(
+    dry(withAffix("cacador", "arma", "lifestealPct", RATE)),
+    foe,
+    SECONDS,
+  );
+  const two = run(
+    dry(withAffix("cacador", "arma", "lifestealPct", RATE * 2)),
+    foe,
+    SECONDS,
+  );
+  near(
+    (two.hpPct - base.hpPct) / (one.hpPct - base.hpPct),
+    2,
+    "a taxa decide",
+    0.05,
   );
 });
 

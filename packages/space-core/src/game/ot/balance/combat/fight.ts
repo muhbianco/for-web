@@ -452,6 +452,9 @@ interface Hero {
   surge: School | null;
   /** Quantas vezes cada skill já resolveu nesta luta (o gancho `bonus` `repetido`). */
   repeats: Map<string, number>;
+  /** O Roubo de vida do equipamento: a vida que ele ainda pode devolver agora, e até quando foi contada. */
+  leech: number;
+  leechAt: number;
   damage: number;
   autoDamage: number;
   healed: number;
@@ -726,6 +729,8 @@ export function fight(
       castBonus: 0,
       surge: null,
       repeats: new Map(),
+      leech: 0,
+      leechAt: 0,
       thorns: null,
       bank: 0,
       bankBy: null,
@@ -2263,6 +2268,25 @@ export function fight(
       const steal = (h.input.lifesteal ?? 0) + buffOf(h, "rouboVida");
       if (steal > 0) heal(h, amount * steal, null);
     } else if (h.input.lifesteal) heal(h, amount * h.input.lifesteal, null);
+    // Roubo de vida do equipamento (Fase 6): o dano devolve vida até uma fração da vida MÁXIMA por
+    // segundo. O balde enche nessa taxa e guarda alguns segundos dela (a arma lenta não perde).
+    const leech = h.input.gear?.leech;
+    if (leech && h.alive) {
+      const perSecond = leech * maxHp(h);
+      h.leech = Math.min(
+        perSecond * cfg.gearLeech.bucketSeconds,
+        h.leech + (t - h.leechAt) * perSecond,
+      );
+      h.leechAt = t;
+      const give = Math.min(amount * cfg.gearLeech.ofDamage, h.leech);
+      if (give > 0) {
+        h.leech -= give;
+        const was = source;
+        source = "equipamento";
+        heal(h, give, null);
+        source = was;
+      }
+    }
     if (tracksStates) {
       stateHeal(h, e);
       if (died) stateDeath(e);
