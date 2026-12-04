@@ -1,5 +1,5 @@
 import type { AvatarGear } from "@muchat/space-core";
-import { type ClassId, FOE_BASE, type RunFrame } from "@muchat/space-core/game/ot/balance";
+import { type ClassId, FOE_BASE, type RunFrame, unpackTimeline } from "@muchat/space-core/game/ot/balance";
 import { Application, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 
 import { RENDERER_DESTROY } from "../render/renderer.ts";
@@ -25,6 +25,7 @@ import {
   summonedFoe,
   type Plan,
   planSecond,
+  planTimeline,
   roomCleared,
   SCENE_H,
   SCENE_W,
@@ -42,18 +43,25 @@ import { type LingerFx, castFx, lingersOf } from "./skillFx.ts";
 /**
  * A dungeon vista de cima na tela da aventura (docs/espaco/jogo/ot, etapa O10). Uma Application
  * do Pixi só dela, como a cena do Refúgio (ADR 0009):
- * - desenha sob demanda: chega um segundo da corrida, anima ~0,8 s a no máximo 30 quadros/s e
- *   para; parada, não desenha nada;
+ * - desenha sob demanda: chega um segundo da corrida, toca a luta dele na ordem em que ela foi
+ *   (~0,85 s, a no máximo 30 quadros/s) e para; parada, não desenha nada;
+ * - o segundo que chega com o anterior ainda tocando espera a vez e o roteiro corre mais: nada do
+ *   que aconteceu deixa de passar na tela (Fase 7 do rework);
  * - com a aba escondida não anima (o navegador não chama o requestAnimationFrame) e, ao voltar,
  *   pula para o estado do último quadro;
- * - "reduzir movimento": sem golpe, tiro, número subindo ou caminhada; um desenho por segundo;
+ * - "reduzir movimento": sem golpe, tiro, número subindo ou caminhada; um desenho por segundo.
+ *   É também o modo em que a tela da corrida põe a cena quando a chamada de voz aperta;
  * - destrói só o que criou (RENDERER_DESTROY e as próprias texturas): o mapa do Espaço vive na
  *   mesma página e usa o pool global de batches do Pixi (o defeito de 14/11/2026).
  */
 
 export const SCENE_MAX_FPS = 30;
 const MAX_RESOLUTION = 2;
-const FLOATER_MAX = 24;
+const FLOATER_MAX = 32;
+/** Quantos segundos esperam a vez com a luta em ordem tocando; acima disso o mais velho sai. */
+const QUEUE_MAX = 3;
+/** O clarão da bolha quando o escudo segura um golpe. */
+const ABSORB_MS = 260;
 /** O que sobe quando o golpe não entra inteiro (o jogo é em português; a cena não usa o lingui). */
 export const MISS_WORDS = { missed: "errou", dodged: "esquivou", blocked: "bloq." };
 const MISS_COLOR = 0xc9c3b8;
@@ -61,6 +69,20 @@ const DODGE_COLOR = 0x9fd8ff;
 const BLOCK_COLOR = 0xb9c6d6;
 
 const FLOAT_MS = 700;
+/**
+ * Com a luta em ordem, o mesmo alvo recebe vários números por segundo. Cada um pega uma faixa
+ * (para o lado, em larguras de número; para cima, em linhas): três embaixo e duas na fileira de
+ * cima, entre elas. A faixa fica ocupada enquanto o número dela está cheio; depois ele já subiu e
+ * está sumindo, e o próximo cabe no lugar.
+ */
+const FLOAT_LANES: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [1, 0],
+  [-1, 0],
+  [0.5, 1],
+  [-0.5, 1],
+];
+const FLOAT_LANE_MS = FLOAT_MS * 0.6;
 const WALK_OUT_MS = 750;
 /** Um herói sai um pouco depois do outro. */
 const WALK_GAP_MS = 60;
@@ -146,6 +168,8 @@ interface Floater {
   t0: number;
   x: number;
   y: number;
+  /** A faixa do número em cima do alvo (FLOAT_LANES). */
+  lane: number;
 }
 
 /** Cede ao laço de eventos: o que vem depois roda numa tarefa nova. */
@@ -187,7 +211,15 @@ export class DungeonScene {
   private shownSt = -1;
   private plan: Plan | null = null;
   private cueAt = 0;
-  private planT0 = 0;
+  /** O relógio do roteiro: quanto dele já tocou (ms) e a hora real da última leitura. */
+  private planClock = 0;
+  private planNow = 0;
+  /** O roteiro em curso é o da luta em ordem (o quadro trouxe a linha do tempo). */
+  private ordered = false;
+  /** Os segundos que chegaram com o anterior ainda tocando, na ordem. */
+  private queue: RunFrame[] = [];
+  /** A pressa do roteiro: 1, e mais 1 por segundo que espera na fila. */
+  private rate = 1;
   private trans: { phase: "out" | "fade" | "in"; t0: number; next: number } | null = null;
   private ended: string | null = null;
   private host: HTMLElement | null = null;
@@ -294,16 +326,21 @@ export class DungeonScene {
   /**
    * O estado da corrida como o app tem agora. Chamado a cada atualização do painel: a cena
    * decide se é corrida nova (começa do estado), segundo novo (anima) ou o mesmo de antes.
+   * `fresh`: os segundos que chegaram nesta atualização; os que vieram junto com `frame` tocam
+   * antes dele.
    */
-  show(run: DungeonRun, frame: RunFrame | null, end: string | null) {
+  show(run: DungeonRun, frame: RunFrame | null, end: string | null, fresh?: readonly RunFrame[]) {
     if (this.destroyed) return;
     if (!this.run || this.run.id !== run.id) this.setRun(run);
     else if (run.members.some((m, i) => this.run!.members[i]?.palette !== m.palette)) this.refreshLooks(run);
     if (frame) {
+      const seen = this.last?.run === run.id ? this.last.s : frame.s;
       const step = frameStep(this.last, run.id, frame.s);
       this.last = { run: run.id, s: frame.s };
-      if (step === "animate" && !this.hidden()) this.animate(frame);
-      else if (step !== "same") this.snapTo(frame, step === "reset");
+      if (step === "animate" && !this.hidden()) {
+        for (const f of fresh ?? []) if (f.s > seen && f.s < frame.s) this.play(f);
+        this.play(frame);
+      } else if (step !== "same") this.snapTo(frame, step === "reset");
     } else if (this.shownSt < 0) {
       this.enterRoom(0, 0, false);
     }
@@ -326,6 +363,9 @@ export class DungeonScene {
   };
 
   private catchUp() {
+    // O que esperava na fila não é reprisado: vale o estado do segundo mais novo.
+    const newest = this.queue.pop();
+    if (newest) this.snapTo(newest, false);
     this.finishPlan();
     this.finishTransition();
     this.clearFx();
@@ -358,6 +398,8 @@ export class DungeonScene {
   // ---- corrida e salas -------------------------------------------------------------
 
   private setRun(run: DungeonRun) {
+    this.queue = [];
+    this.rate = 1;
     this.finishPlan();
     this.finishTransition();
     this.clearFx();
@@ -508,14 +550,36 @@ export class DungeonScene {
 
   // ---- um segundo da corrida -----------------------------------------------------
 
+  /**
+   * Um segundo novo. Com a luta em ordem tocando, ele espera a vez e o roteiro corre mais; fora
+   * disso entra na hora, e o que faltava do anterior acontece de uma vez (como sempre foi).
+   */
+  private play(frame: RunFrame) {
+    if (this.plan && this.ordered && !this.reduced && frame.tl) {
+      this.queue.push(frame);
+      // Fila cheia: o segundo mais velho sai sem tocar (a vida dele vem no quadro seguinte).
+      if (this.queue.length > QUEUE_MAX) this.queue.shift();
+      this.rate = 1 + this.queue.length;
+      return;
+    }
+    this.queue = [];
+    this.animate(frame);
+  }
+
   private animate(frame: RunFrame) {
     this.finishPlan();
-    this.clearFloaters();
+    // A luta em ordem, quando o quadro traz a linha do tempo. Sem movimento fica o roteiro dos
+    // eventos somados: um número por autor e alvo, parado até o próximo segundo.
+    const line = !this.reduced && frame.tl ? unpackTimeline(frame.tl) : null;
+    // Em ordem os números vivem o tempo deles (o golpe do fim do segundo não some no começo do
+    // seguinte); no roteiro somado, os do segundo anterior saem.
+    if (!line) this.clearFloaters();
     const delay = this.prepareRoom(frame.st, frame.x.length);
     if (frame.st === this.shownSt) this.growRoom(frame.x.length);
     this.frame = frame;
     this.syncLingers();
-    const plan = planSecond({ events: frame.e, gears: this.gears, classes: this.run!.members.map((m) => m.cls), foes: this.foes, delay });
+    const cast = { gears: this.gears, classes: this.run!.members.map((m) => m.cls), foes: this.foes, delay };
+    const plan = line ? planTimeline({ ...cast, events: line }) : planSecond({ ...cast, events: frame.e });
     if (this.reduced) {
       // Tudo de uma vez, sem movimento: o estado do quadro e os números parados até o próximo.
       const now = performance.now();
@@ -525,8 +589,11 @@ export class DungeonScene {
       return;
     }
     this.plan = plan;
+    this.ordered = !!line;
     this.cueAt = 0;
-    this.planT0 = performance.now();
+    this.planClock = 0;
+    this.planNow = performance.now();
+    this.rate = line ? 1 + this.queue.length : 1;
   }
 
   /** O quadro chegou noutra sala: a troca que estava a caminho termina; senão o grupo entra agora. */
@@ -551,6 +618,8 @@ export class DungeonScene {
   }
 
   private snapTo(frame: RunFrame, reset: boolean) {
+    this.queue = [];
+    this.rate = 1;
     this.finishPlan();
     this.finishTransition();
     this.clearFx();
@@ -612,6 +681,8 @@ export class DungeonScene {
 
   private fire(c: Cue, now: number, instant: boolean) {
     const motion = !instant && !this.reduced;
+    // Roteiro com pressa (há segundos na fila): o que voa chega no mesmo passo.
+    const haste = this.rate;
     switch (c.k) {
       case "lunge": {
         const a = this.unit(c.who);
@@ -631,7 +702,7 @@ export class DungeonScene {
         if (!motion || !a || !b) return;
         const art: FxArt = c.shot === "orbe" ? "orbe" : c.shot;
         const s = this.fxSprite(art, c.shot === "orbe" ? ELEMENT_COLOR[c.el] : c.shot === "lanca" ? 0xcfe8ff : 0xffffff);
-        this.fx.push({ s, kind: "shot", t0: now, dur: c.dur, from: this.middle(a), to: this.middle(b) });
+        this.fx.push({ s, kind: "shot", t0: now, dur: c.dur / haste, from: this.middle(a), to: this.middle(b) });
         return;
       }
       case "burst":
@@ -659,8 +730,8 @@ export class DungeonScene {
           const dx = (i - (c.n - 1) / 2) * 5;
           const s = this.fxSprite(c.art, 0xffffff);
           s.rotation = Math.PI / 2;
-          const dur = Math.max(160, RAIN_MS - i * 50);
-          this.fx.push({ s, kind: "fall", t0: now + i * 50, dur, from: { x: at.x + dx, y: at.y - 40 }, to: { x: at.x + dx, y: at.y + 2 } });
+          const dur = Math.max(160, RAIN_MS - i * 50) / haste;
+          this.fx.push({ s, kind: "fall", t0: now + (i * 50) / haste, dur, from: { x: at.x + dx, y: at.y - 40 }, to: { x: at.x + dx, y: at.y + 2 } });
         }
         return;
       }
@@ -669,7 +740,7 @@ export class DungeonScene {
         if (!motion || !b || this.fx.length > FX_MAX) return;
         const at = this.middle(b);
         const s = this.fxSprite(c.art, 0xffffff);
-        this.fx.push({ s, kind: "fall", t0: now, dur: DROP_MS, from: { x: at.x + 14, y: at.y - 52 }, to: at });
+        this.fx.push({ s, kind: "fall", t0: now, dur: DROP_MS / haste, from: { x: at.x + 14, y: at.y - 52 }, to: at });
         return;
       }
       case "beam": {
@@ -697,6 +768,14 @@ export class DungeonScene {
         else if (c.how === "erro") this.floater(b.hero ? MISS_WORDS.dodged : MISS_WORDS.missed, b.hero ? DODGE_COLOR : MISS_COLOR, head, now);
         // Bloqueado: o número que passou, com a marca (antes não aparecia número nenhum).
         else if (c.how === "bloqueio") this.floater(`${c.v} ${MISS_WORDS.blocked}`, BLOCK_COLOR, head, now);
+        // O escudo segurou (só a luta em ordem conta): o número na cor do escudo e a bolha num clarão.
+        else if (c.how === "absorve") {
+          this.floater(String(c.v), STATUS_COLOR.shield, head, now);
+          if (motion && this.fx.length <= FX_MAX) {
+            const s = this.fxSprite("bolha", STATUS_COLOR.shield);
+            this.fx.push({ s, kind: "bloom", t0: now, dur: ABSORB_MS, from: this.middle(b), to: { x: Math.max(0.8, b.size / 14) * 1.1, y: 0 } });
+          }
+        }
         if (c.how === "dano" && motion) b.flashUntil = now + 120;
         if (up && motion) {
           for (let i = 0; i < 4; i++) {
@@ -963,9 +1042,13 @@ export class DungeonScene {
     t.visible = true;
     t.scale.set(big ? 1.3 : 1);
     this.ui.addChild(t);
-    // Vários números no mesmo alvo não se empilham no mesmo ponto.
-    const near = this.floaters.filter((f) => Math.abs(f.x - at.x) < 2 && now - f.t0 < 300).length;
-    this.floaters.push({ t, t0: now, x: at.x + (near % 2 ? 5 : -5) * Math.min(1, near), y: at.y - near * 3 });
+    // Vários números no mesmo alvo ficam lado a lado: a faixa livre ou, com todas ocupadas, a do
+    // número mais velho.
+    const last = FLOAT_LANES.map(() => -Infinity);
+    for (const f of this.floaters) if (Math.abs(f.x - at.x) < 2 && Math.abs(f.y - at.y) < 2 && now - f.t0 < FLOAT_LANE_MS) last[f.lane] = Math.max(last[f.lane]!, f.t0);
+    let lane = 0;
+    for (let i = 1; i < last.length; i++) if (last[i]! < last[lane]!) lane = i;
+    this.floaters.push({ t, t0: now, x: at.x, y: at.y, lane });
   }
 
   private releaseFloater(f: Floater) {
@@ -1020,15 +1103,24 @@ export class DungeonScene {
 
   /** Avança roteiro, troca de sala, caminhadas e efeitos. Devolve se ainda há o que animar. */
   private advance(now: number): boolean {
-    const p = this.plan;
-    if (p) {
-      const t = now - this.planT0;
+    // O roteiro anda pelo relógio dele. Quando o desenho atrasa (janela coberta, máquina ocupada), o
+    // tempo que sobrou de um segundo passa para o seguinte da fila: a cena não fica para trás.
+    let dt = this.plan ? Math.max(0, now - this.planNow) : 0;
+    for (let p = this.plan; p; p = this.plan) {
+      this.planClock += dt * this.rate;
+      this.planNow = now;
+      const t = this.planClock;
       for (; this.cueAt < p.cues.length && p.cues[this.cueAt]!.at <= t; this.cueAt++) this.fire(p.cues[this.cueAt]!, now, false);
-      if (this.cueAt >= p.cues.length && t >= p.end) {
-        this.plan = null;
-        this.settle();
-        this.maybeLeaveRoom();
-      }
+      if (this.cueAt < p.cues.length || t < p.end) break;
+      dt = (t - p.end) / this.rate;
+      this.plan = null;
+      this.settle();
+      this.maybeLeaveRoom();
+      // O segundo que esperava a vez entra no mesmo desenho.
+      const next = this.queue.shift();
+      if (!next) break;
+      this.animate(next);
+      this.planNow = now;
     }
     const tr = this.trans;
     if (tr) {
@@ -1186,7 +1278,10 @@ export class DungeonScene {
     }
     for (const f of this.floaters) {
       const k = this.reduced ? 0 : clamp01((now - f.t0) / FLOAT_MS);
-      f.t.position.set(Math.round(ox + f.x * s), Math.round(oy + f.y * s - 8 - k * 16));
+      // A faixa em pixels da tela: a largura de um número de três algarismos e a altura de uma linha.
+      const [side, up] = FLOAT_LANES[f.lane]!;
+      const em = this.fontPx + 1;
+      f.t.position.set(Math.round(ox + f.x * s + side * em * 2), Math.round(oy + f.y * s - 8 - k * 16 - up * (em + 1)));
       f.t.alpha = this.reduced ? 1 : k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
     }
   }

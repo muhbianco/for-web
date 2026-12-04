@@ -9,7 +9,9 @@ import {
   createHero,
   dungeonById,
   heroRunFighter,
+  packTimeline,
   simulateRun,
+  unpackTimeline,
 } from "@muchat/space-core/game/ot/balance";
 
 import { avatarGearOf } from "../hero.ts";
@@ -25,7 +27,9 @@ import {
   heroSpots,
   isRanged,
   monsterSpots,
+  ORDER_MS,
   planSecond,
+  planTimeline,
   ROOM_H,
   ROOM_W,
   ROOMS,
@@ -315,4 +319,156 @@ test("crítico e tique de DoT chegam ao número; o tique não anima um golpe nov
   );
   // Um golpe só (o do ataque básico): o veneno não avança de novo no monstro.
   assert.equal(p.cues.filter((c) => c.k === "lunge").length, 1);
+});
+
+// ---- a luta em ordem (Fase 7 do rework) ---------------------------------------------
+
+const hitsOf = (p: { cues: Cue[] }) => p.cues.filter((c): c is Extract<Cue, { k: "hit" }> => c.k === "hit");
+/** O número que a tela mostra para o valor de um acontecimento. */
+const shownV = (v: number) => (v > 0 ? Math.max(1, Math.round(v)) : v);
+
+test("luta em ordem: corridas inteiras cabem na janela, sem perder dano, cura nem escudo", () => {
+  let seconds = 0;
+  let flows = 0;
+  for (const [dungeon, party] of Object.entries(PARTIES)) {
+    for (let seed = 1; seed <= 3; seed++) {
+      let s = seed;
+      const random = { next: () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296) };
+      const r = simulateRun(dungeonById(dungeon)!, party.map((h) => heroRunFighter(h)), { mode: "aleatorio", random, record: true, timeline: true });
+      const gears = party.map(gearOf);
+      const rooms = roomFoes(dungeon, party.length);
+      for (const f of r.frames!) {
+        const foes = Array.from({ length: Math.max(f.x.length, rooms[f.st]!.length) }, (_, i) => rooms[f.st]![i] ?? { magic: false });
+        // Como chega pela rede: o formato curto, ida e volta.
+        const line = unpackTimeline(JSON.parse(JSON.stringify(packTimeline(f.ev!))));
+        const delay = seed % 2 ? 350 : 0;
+        const p = planTimeline({ events: line, gears, classes: party.map((h) => h.cls), foes, delay });
+        seconds++;
+        flows += line.filter((e) => e.fl).length;
+        const valid = (ref: number) => (ref >= FOE_BASE ? ref - FOE_BASE < foes.length : ref < party.length);
+        for (const c of p.cues) {
+          assert.ok(c.at >= delay, `passo antes do começo: ${c.at} < ${delay}`);
+          const refs = "who" in c ? [c.who] : "from" in c ? [c.from, c.to] : [c.on];
+          for (const ref of refs) assert.ok(valid(ref), `ator ${ref} em ${c.k}`);
+        }
+        // O segundo fecha antes do seguinte chegar (a folga é para a rede); só o raio em cadeia,
+        // que salta de alvo em alvo, e o meteoro do último décimo podem passar um pouco.
+        assert.ok(p.end <= 1000 + 300, `fim em ${p.end} ms`);
+        if (p.cues.length) assert.equal(p.end, p.cues.at(-1)!.at + 40);
+        const hits = hitsOf(p);
+        const dealt = (...how: string[]) => hits.filter((c) => how.includes(c.how)).reduce((a, c) => a + c.v, 0);
+        const sum = (list: { v: number }[]) => list.reduce((a, e) => a + shownV(e.v), 0);
+        const evs = line.filter((e) => e.k === "golpe" || e.k === "magia") as { k: string; a: number; b: number; v: number; cura?: true; bl?: string }[];
+        const drunk = line.filter((e) => e.k === "pocao") as { v: number; mana?: true }[];
+        const held = line.filter((e) => e.k === "absorve") as { v: number }[];
+        assert.equal(dealt("cura"), sum(evs.filter((e) => e.cura)) + sum(drunk.filter((e) => !e.mana)));
+        assert.equal(dealt("mana"), sum(drunk.filter((e) => e.mana)));
+        const onAlly = (e: { a: number; b: number; k: string }) => e.k === "magia" && e.a < FOE_BASE && e.b < FOE_BASE;
+        assert.equal(dealt("dano", "bloqueio", "imune"), sum(evs.filter((e) => !e.cura && e.bl !== "erro" && !onAlly(e))));
+        assert.equal(dealt("absorve"), sum(held));
+      }
+    }
+  }
+  assert.ok(seconds > 200, `${seconds} segundos`);
+  assert.ok(flows > 0, "nenhum tique contínuo nas corridas de teste");
+});
+
+test("luta em ordem: cada acontecimento no décimo dele; o número no instante, o gesto antes", () => {
+  const base = { gears: [heroGear("espada", null), heroGear("arco", null)], classes: ["guerreiro", "cacador"] as ClassId[], foes: [{ magic: false }, { magic: false }] };
+  const slot = (ORDER_MS - 90) / 10;
+  const at = (t: number, k = 0, n = 1) => Math.round(90 + (t + k / n) * slot);
+  const p = planTimeline({
+    ...base,
+    events: [
+      { k: "golpe", a: 0, b: 100, v: 10.4, t: 2 },
+      { k: "golpe", a: 100, b: 0, v: 7, t: 5 },
+      { k: "golpe", a: 1, b: 100, v: 20, cr: true, t: 5 },
+      { k: "abate", b: 100, t: 5 },
+      { k: "golpe", a: 0, b: 101, v: 0.3, t: 9 },
+    ],
+  });
+  assert.deepEqual(
+    hitsOf(p).map((c) => [c.who, c.v, c.at]),
+    [
+      [100, 10, at(2)],
+      [0, 7, at(5, 0, 2)],
+      [100, 20, at(5, 1, 2)],
+      [101, 1, at(9)],
+    ],
+  );
+  // O passo sai o tempo de chegar antes do número; a flecha, o tempo do voo.
+  const lunges = p.cues.filter((c) => c.k === "lunge").map((c) => c.at);
+  assert.deepEqual(lunges, [at(2) - 90, at(5, 0, 2) - 90, at(9) - 90]);
+  const shot = p.cues.find((c) => c.k === "shot")!;
+  assert.equal(shot.at, at(5, 1, 2) - 190);
+  // O corpo cai logo depois do golpe que matou (o segundo dos dois do décimo).
+  assert.equal(p.cues.find((c) => c.k === "die")!.at, at(5, 1, 2) + 30);
+  assert.ok(at(9) < ORDER_MS);
+});
+
+test("luta em ordem: nenhum impacto passa na frente do anterior, mesmo com o tiro do primeiro décimo", () => {
+  const base = { gears: [heroGear("arco", null), heroGear("espada", null)], classes: ["cacador", "guerreiro"] as ClassId[], foes: [{ magic: false }] };
+  const p = planTimeline({
+    ...base,
+    events: [
+      { k: "golpe", a: 0, b: 100, v: 30, t: 0 },
+      { k: "golpe", a: 1, b: 100, v: 12, t: 1 },
+      { k: "golpe", a: 1, b: 100, v: 13, t: 4 },
+    ],
+  });
+  const hits = hitsOf(p);
+  assert.deepEqual(hits.map((c) => c.v), [30, 12, 13]);
+  // A flecha do décimo 0 leva 190 ms; o golpe de perto do décimo 1 espera por ela.
+  assert.equal(hits[0]!.at, 190);
+  assert.equal(hits[1]!.at, 190);
+  assert.ok(hits[2]!.at > hits[1]!.at);
+  // E o grupo que acabou de entrar na sala só começa depois de chegar.
+  const late = planTimeline({ ...base, delay: 350, events: [{ k: "golpe", a: 1, b: 100, v: 12, t: 0 }] });
+  assert.ok(late.cues.every((c) => c.at >= 350));
+  assert.ok(hitsOf(late)[0]!.at <= ORDER_MS);
+});
+
+test("luta em ordem: o contínuo se espalha na janela e não passa da queda de quem ele derrubou", () => {
+  const base = { gears: [heroGear("espada", null), heroGear("adaga", null)], classes: ["guerreiro", "assassino"] as ClassId[], foes: [{ magic: false }, { magic: false }] };
+  const p = planTimeline({
+    ...base,
+    events: [
+      { k: "golpe", a: 0, b: 100, v: 50, t: 3 },
+      { k: "abate", b: 100, t: 3 },
+      { k: "magia", a: 1, b: 100, v: 9.6, s: "veneno-de-teste", dt: "veneno", t: 9, fl: true },
+      { k: "magia", a: 1, b: 101, v: 4, s: "veneno-de-teste", dt: "veneno", t: 9, fl: true },
+      { k: "magia", a: 100, b: 0, v: 6, s: "maldicao", dt: "dot", t: 9, fl: true },
+    ],
+  });
+  const die = p.cues.find((c) => c.k === "die")!;
+  const ticks = hitsOf(p).filter((c) => c.dot);
+  assert.deepEqual(ticks.map((c) => [c.who, c.v]), [[100, 10], [101, 4], [0, 6]]);
+  // O tique em quem morreu sai antes do corpo cair; os outros, pelo meio e pelo fim da janela.
+  assert.ok(ticks[0]!.at < die.at);
+  assert.ok(ticks[1]!.at > 300 && ticks[1]!.at < ticks[2]!.at && ticks[2]!.at <= ORDER_MS);
+  // Tique de monstro em herói: só o número, sem projétil novo a cada segundo.
+  assert.equal(p.cues.filter((c) => c.k === "shot").length, 0);
+});
+
+test("luta em ordem: o escudo que segura o golpe aparece com o número dele e não mexe na vida", () => {
+  const p = planTimeline({
+    gears: [heroGear("espada", "escudo")],
+    classes: ["paladino"],
+    foes: [{ magic: false }],
+    events: [
+      { k: "absorve", a: 100, b: 0, v: 146.1, s: "escudo-da-fe", t: 4 },
+      { k: "golpe", a: 100, b: 0, v: 12, t: 4 },
+    ],
+  });
+  assert.deepEqual(
+    hitsOf(p).map((c) => [c.who, c.how, c.v]),
+    [
+      [0, "absorve", 146],
+      [0, "dano", 12],
+    ],
+  );
+  assert.equal(afterHit(100, 100, { v: 146, how: "absorve" }), 100);
+  // O roteiro dos eventos somados não conhece o escudo: passa batido, como todo evento novo.
+  const old = planSecond({ events: [{ k: "aviso", a: 100, s: "pulso", in: 20 } as { k: string }], gears: [], classes: [], foes: [] });
+  assert.deepEqual(old.cues, []);
 });

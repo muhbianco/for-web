@@ -12,6 +12,7 @@ import {
 
 import {
   applyFrames,
+  RUN_FRESH_MAX,
   followsNextRun,
   mechanicUntil,
   runStateFrom,
@@ -114,6 +115,29 @@ test("frames already seen are skipped (a tick that arrives before the run messag
   assert.equal(again, st);
   const next = applyFrames(st, frames.slice(half - 2));
   assert.equal(next.frame?.s, frames.at(-1)!.s);
+});
+
+test("the frames of the last batch stay for the scene, newest last, already seen ones left out", () => {
+  const { run, frames } = recorded();
+  let st = runStateFrom({ run, frame: null, feed: [] });
+  assert.equal(st.fresh, undefined);
+  st = applyFrames(st, frames.slice(0, 2));
+  assert.deepEqual(
+    st.fresh!.map((f) => f.s),
+    [frames[0]!.s, frames[1]!.s],
+  );
+  // A batch that repeats a second already seen brings only the new ones.
+  st = applyFrames(st, frames.slice(1, 4));
+  assert.deepEqual(
+    st.fresh!.map((f) => f.s),
+    [frames[2]!.s, frames[3]!.s],
+  );
+  assert.equal(st.fresh!.at(-1), st.frame);
+  // A long jump keeps only the newest few.
+  st = applyFrames(st, frames.slice(4, 14));
+  assert.equal(st.fresh!.length, RUN_FRESH_MAX);
+  assert.equal(st.fresh!.at(-1), st.frame);
+  assert.equal(st.frame!.s, frames[13]!.s);
 });
 
 test("joining in the middle: potions come from the carry, not counted twice", () => {

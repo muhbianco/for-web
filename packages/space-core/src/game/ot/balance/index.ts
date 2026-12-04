@@ -25,6 +25,7 @@ export * from "./monsters/generate.ts";
 export * from "./panel.ts";
 export * from "./reference.ts";
 export * from "./run/simulate.ts";
+export * from "./run/wire.ts";
 export * from "./sim/encounters.ts";
 export * from "./sim/kits.ts";
 export * from "./skills/compile.ts";

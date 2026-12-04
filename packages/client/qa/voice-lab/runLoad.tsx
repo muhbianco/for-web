@@ -22,6 +22,7 @@ import {
   dungeonById,
   heroDerived,
   heroRunFighter,
+  packFrames,
   simulateRun,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -61,19 +62,29 @@ const LINK = {
   onGame: () => () => undefined,
 };
 
+/** `false`: os quadros vão sem a luta em ordem, como os de um servidor antigo (o braço de comparação). */
+let ordered = true;
+
 function simulate(seed: number): RunResult {
   let s = seed;
   const random = {
     next: () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296,
   };
-  return simulateRun(
+  // Como o servidor (Fase 7): a luta em ordem vai no formato curto de rede, e é ela que a cena toca.
+  const r = simulateRun(
     dungeonById(DUNGEON)!,
     PARTY.map((h) => heroRunFighter(h)),
-    { mode: "aleatorio", random, record: true },
+    { mode: "aleatorio", random, record: true, timeline: true },
   );
+  const frames = packFrames(r.frames ?? []);
+  return {
+    ...r,
+    frames: ordered ? frames : frames.map(({ tl: _tl, ...f }) => f),
+  };
 }
 
-export async function startRunLoad(): Promise<string> {
+export async function startRunLoad(mode?: string): Promise<string> {
+  ordered = mode !== "somados";
   const { DungeonScene } = await import("@muchat/space-client/game");
   const host = document.createElement("div");
   // O painel no tamanho de um desktop.
@@ -190,6 +201,7 @@ export async function startRunLoad(): Promise<string> {
 
   (window as unknown as Record<string, unknown>).__runLoad = {
     stats: () => ({
+      mode: ordered ? "ordem" : "somados",
       runs,
       frames,
       updateMsAvg: frames ? Math.round((updateMsSum / frames) * 100) / 100 : 0,

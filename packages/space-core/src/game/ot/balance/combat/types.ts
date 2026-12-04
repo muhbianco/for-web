@@ -2044,7 +2044,19 @@ export interface FightFrame {
   dv?: number[];
   /** A linha do tempo do segundo, em ordem (só com `FightOptions.timeline`). */
   ev?: TimelineEvent[];
+  /**
+   * A linha do tempo no formato de rede (`run/wire.ts`): o servidor troca o `ev` por ela antes de
+   * mandar o quadro. A luta nunca escreve este campo.
+   */
+  tl?: PackedTimeline;
 }
+
+/**
+ * Um acontecimento da linha do tempo na rede: `[t, tipo, ...]`, só números e o id da skill. A forma
+ * de cada tipo está em `run/wire.ts`.
+ */
+export type PackedEvent = (number | string)[];
+export type PackedTimeline = PackedEvent[];
 
 /** Um inimigo abatido: quem estava de pé na hora divide o XP e o ouro (D4). */
 export interface KillEvent {

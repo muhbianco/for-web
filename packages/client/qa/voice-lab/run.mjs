@@ -84,7 +84,8 @@ const opts = {
    * another at 1× (continuous 30 fps animation), in the same page that talks.
    */
   // Etapa O6 do jogo idle: a tela da aventura (RunPanel) com um quadro por segundo.
-  runLoad: !!args["run-load"],
+  // `--run-load somados`: os quadros sem a luta em ordem (a cena de antes da Fase 7), para comparar.
+  runLoad: args["run-load"] === "somados" ? "somados" : !!args["run-load"],
   /** Runs (and the Chromiums it starts) at BelowNormal, so the lab doesn't take the machine. */
   belowNormal: !!args["below-normal"],
   labEnv: typeof args["lab-env"] === "string" ? resolve(args["lab-env"]) : undefined,
@@ -290,8 +291,10 @@ async function main() {
     }
     if (opts.runLoad) {
       const res = await A.page
-        .evaluate(async () =>
-          (await import("/qa/voice-lab/runLoad.tsx")).startRunLoad(),
+        .evaluate(
+          async (mode) =>
+            (await import("/qa/voice-lab/runLoad.tsx")).startRunLoad(mode),
+          opts.runLoad === "somados" ? "somados" : "ordem",
         )
         .catch((e) => `corrida falhou: ${String(e?.message ?? e)}`);
       log(`carga da corrida em A: ${res}`);

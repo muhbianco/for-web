@@ -40,6 +40,7 @@ import {
   heroRunFighter,
   jobXpOf,
   memberCaps,
+  packFrames,
   planTransfer,
   raiseAttributes,
   refineItem,
@@ -789,6 +790,7 @@ export class LabServer implements TvLink {
         mode: "aleatorio",
         random: seeded(7),
         record: true,
+        timeline: true,
       },
     );
     const view: RpgRunView = {
@@ -827,7 +829,8 @@ export class LabServer implements TvLink {
         };
       }),
     };
-    const frames = res.frames ?? [];
+    // Como o servidor (Fase 7): a luta em ordem vai no formato curto de rede.
+    const frames = packFrames(res.frames ?? []);
     let st = runStateFrom({ run: view, frame: null, feed: [] });
     let i = 0;
     // "chefe": uns segundos depois do 2º pulso do Cataclismo (ou da entrada do chefe); "fim": tudo.

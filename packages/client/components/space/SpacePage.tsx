@@ -1525,6 +1525,7 @@ function ServerSpace(props: { serverId: string }) {
                   myId={client().user?.id ?? null}
                   hero={ui()?.rpg?.hero ?? null}
                   paletteOf={(id) => view()?.paletteOf(id) ?? 0}
+                  voiceLoad={() => voice.engineStatus()}
                   link={view()!}
                   lobby={
                     Object.values(ui()?.lobbies ?? {}).find((l) =>

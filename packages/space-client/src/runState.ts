@@ -19,6 +19,11 @@ import {
 export interface RunState {
   run: RpgRunView;
   frame: RunFrame | null;
+  /**
+   * Os segundos que chegaram na última leva (os mais novos, até `RUN_FRESH_MAX`), `frame` por
+   * último: a cena toca os que vieram juntos em vez de pular para o último (Fase 7).
+   */
+  fresh?: RunFrame[];
   feed: RpgRunFeedItem[];
   end: RpgRunEndView | null;
   /** Poções que sobram no cinto de cada herói (vida e mana do tamanho equipado). */
@@ -79,6 +84,8 @@ export function followsNextRun(o: {
 
 /** Quanto do registro o app guarda. */
 export const RUN_FEED_MAX = 40;
+/** Quantos segundos de uma mesma leva a cena ainda toca (mais que isto, pula para os últimos). */
+export const RUN_FRESH_MAX = 4;
 
 /** Aviso mais longo que isto (décimos de segundo) é preparo longo: segura a faixa até cair. */
 const LONG_WARNING = 20;
@@ -272,9 +279,11 @@ export function applyFrames(cur: RunState, frames: RunFrame[]): RunState {
     meter: cloneMeter(cur.meter),
   };
   let last: RunFrame | null = null;
+  const fresh: RunFrame[] = [];
   for (const f of frames) {
     if (f.s <= seen) continue;
     last = f;
+    fresh.push(f);
     addFrame(st.meter, f);
     for (const ev of f.e) {
       const item = { ...ev, at: f.s, st: f.st } as RpgRunFeedItem;
@@ -284,6 +293,7 @@ export function applyFrames(cur: RunState, frames: RunFrame[]): RunState {
   }
   if (!last) return cur;
   st.frame = last;
+  st.fresh = fresh.slice(-RUN_FRESH_MAX);
   st.feed = st.feed.slice(-RUN_FEED_MAX);
   return st;
 }

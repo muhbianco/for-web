@@ -62,6 +62,7 @@ import {
   forgeSupreme,
   isWorn,
   jobXpOf,
+  packFrames,
   ammoSpend,
   ammoSum,
   ammoTotal,
@@ -1451,8 +1452,11 @@ export class RpgService {
       mode: "aleatorio",
       random: randomSource(new Rng(seed)),
       record: true,
+      timeline: true,
     });
-    const frames = result.frames ?? [];
+    // A luta em ordem (Fase 7): cada quadro leva os acontecimentos um a um no formato curto de
+    // rede (`tl`); os somados (`e`) seguem iguais, para a tela de quem ainda não atualizou.
+    const frames = packFrames(result.frames ?? []);
     // A stamina saiu do jogo (27/11/2026): o XP de todos é o da corrida vezes a taxa do servidor.
     const xpMult = docs.map(() => this.rates.exp);
     const spoils = this.spoilsOf(
@@ -1617,11 +1621,12 @@ export class RpgService {
           mode: "aleatorio",
           random: randomSource(new Rng(doc.seed)),
           record: true,
+          timeline: true,
         },
       );
       const same =
         r.outcome === doc.outcome && (r.frames?.length ?? -1) === doc.seconds;
-      return same ? r.frames! : null;
+      return same ? packFrames(r.frames!) : null;
     } catch (err) {
       this.log.warn("rpg run replay failed", {
         run: doc._id,

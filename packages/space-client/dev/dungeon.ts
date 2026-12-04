@@ -9,6 +9,7 @@ import {
   dungeonById,
   heroDerived,
   heroRunFighter,
+  packFrames,
   simulateRun,
 } from "@muchat/space-core/game/ot/balance";
 import { Application, Graphics, Sprite, Text, Texture } from "pixi.js";
@@ -75,8 +76,9 @@ function newRun() {
   const party = partyFor(dungeon);
   let s = seed;
   const random = { next: () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296) };
-  const r = simulateRun(dungeonById(dungeon)!, party.map((h) => heroRunFighter(h)), { mode: "aleatorio", random, record: true });
-  result = { ...r, frames: r.frames ?? [] };
+  const r = simulateRun(dungeonById(dungeon)!, party.map((h) => heroRunFighter(h)), { mode: "aleatorio", random, record: true, timeline: true });
+  // Como o servidor (Fase 7): a luta em ordem vai no formato curto de rede.
+  result = { ...r, frames: packFrames(r.frames ?? []) };
   run = {
     id: `dev-${dungeon}-${seed}`,
     dungeon,

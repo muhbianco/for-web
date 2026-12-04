@@ -18,6 +18,7 @@ import {
   type RpgRunTickEvent,
   type RpgStateEvent,
   type RpgStatsEvent,
+  unpackTimeline,
 } from "@muchat/space-core/game/ot/balance";
 
 import { silentLog } from "../../log.ts";
@@ -500,6 +501,43 @@ test("corrida: começa, manda os quadros a cada segundo, fecha com XP, ouro e o 
   assert.ok(h.hero.xp >= me.reward!.xp);
   assert.equal(t.runStore.docs.get(run.id)!.status, "settled");
   assert.equal(t.host.lobbies.of("U1")?.state, "ready");
+});
+
+test("corrida: cada quadro leva a luta em ordem no formato curto, junto com os eventos somados", async () => {
+  const t = setup();
+  await huntRun(t);
+  t.clock.advance(6000);
+  await t.svc.tickRuns();
+  const frames = t.s
+    .of<RpgRunTickEvent>("rpg.run.tick")
+    .flatMap((e) => e.d.frames);
+  assert.equal(frames.length, 6);
+  for (const f of frames) {
+    // O formato de rede vai; os objetos da luta não. Os somados seguem para a tela antiga.
+    assert.ok(Array.isArray(f.tl), `s=${f.s}`);
+    assert.ok(!("ev" in f), `s=${f.s}`);
+    assert.ok(Array.isArray(f.e), `s=${f.s}`);
+    const line = unpackTimeline(f.tl);
+    assert.equal(line.length, f.tl!.length);
+    const ts = line.filter((e) => !e.fl).map((e) => e.t);
+    assert.deepEqual(
+      ts,
+      [...ts].sort((a, b) => a - b),
+    );
+  }
+  const all = frames.flatMap((f) => unpackTimeline(f.tl));
+  assert.ok(all.some((e) => e.k === "golpe" || e.k === "magia"));
+  // Depois de um reinício os quadros refeitos da semente trazem a mesma linha.
+  const t2 = setup({ store: t.store, runStore: t.runStore });
+  t2.clock.advance(t.clock.now - t2.clock.now);
+  assert.equal(await t2.svc.resumeRuns(), 1);
+  t2.clock.advance(1000);
+  await t2.svc.tickRuns();
+  const after = t2.host.sends
+    .filter((e) => e.t === "rpg.run.tick")
+    .flatMap((e) => (e.d as RpgRunTickEvent["d"]).frames);
+  assert.ok(after.length > 0);
+  assert.ok(after.every((f) => Array.isArray(f.tl) && !("ev" in f)));
 });
 
 test("corrida: depois de um reinício volta do banco com os mesmos quadros e fecha", async () => {

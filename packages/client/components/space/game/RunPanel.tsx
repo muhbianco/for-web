@@ -30,6 +30,7 @@ import { Symbol } from "@revolt/ui/components/utils/Symbol";
 import { ItemTip } from "./ItemTip";
 import { Arrow, CLASS_ICON, FLASK_SIZE, Flask, RunHud } from "./RunHud";
 import { RunScene } from "./RunScene";
+import type { VoiceLoad } from "./sceneYield";
 import { StatusIcons } from "./StatusIcons";
 import {
   ammoWarnText,
@@ -73,6 +74,8 @@ export default function RunPanel(props: {
   link: GameLink;
   lobby: RpgLobbyView | null;
   paletteOf?: (userId: string) => number;
+  /** A carga da voz, lida pela página (a cena fica sem movimento quando a chamada aperta). */
+  voiceLoad?: () => VoiceLoad | null | undefined;
   /** O relógio do servidor agora (a contagem da largada vem nele). */
   serverNow?: () => number;
   /** O medidor (janela à parte): aberto? e o botão que abre e fecha. */
@@ -523,6 +526,7 @@ export default function RunPanel(props: {
           state={st()}
           myId={props.myId}
           paletteOf={props.paletteOf}
+          voiceLoad={props.voiceLoad}
           onFailed={() => setSceneFailed(true)}
         />
         <Vignette aria-hidden="true" />

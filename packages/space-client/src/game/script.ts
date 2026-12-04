@@ -5,6 +5,8 @@ import {
   type Family,
   type FightEvent,
   type RunFrame,
+  type TimelineBody,
+  type TimelineEvent,
   FOE_BASE,
   createMonsters,
   dungeonById,
@@ -26,6 +28,10 @@ export { ELEMENT_COLOR, heroGear, type HeroGear, type HeroLook, isRanged } from 
  *
  * O servidor manda um quadro por segundo (`rpg.run.tick`); a cena anima os eventos daquele
  * segundo e termina exatamente no estado do quadro. Evento que esta versão não conhece passa batido.
+ *
+ * Dois roteiros (Fase 7 do rework): `planTimeline` toca a luta na ordem e no ritmo em que ela foi,
+ * pela linha do tempo do quadro (`tl`); `planSecond` espalha os eventos somados do segundo, para o
+ * quadro de um servidor que ainda não manda a linha e para o modo sem movimento.
  */
 
 export const TILE = 16;
@@ -219,8 +225,11 @@ export function summonedFoe(dungeon: string): Foe {
 // ---- o roteiro de um segundo -------------------------------------------------------
 
 export type Shot = "flecha" | "virote" | "orbe" | "lanca";
-/** "mana": poção de mana (o número sobe em azul; a vida não muda). */
-export type HitHow = "dano" | "cura" | "mana" | "bloqueio" | "erro" | "imune";
+/**
+ * "mana": poção de mana (o número sobe em azul; a vida não muda). "absorve": o escudo segurou (só na
+ * luta em ordem; a vida não muda).
+ */
+export type HitHow = "dano" | "cura" | "mana" | "bloqueio" | "erro" | "imune" | "absorve";
 
 /** Um passo do roteiro, `at` ms depois do começo do segundo. Atores como nos eventos: herói 0–3, inimigo 100+. */
 export type Cue =
@@ -309,26 +318,126 @@ function skillElement(cls: ClassId | undefined, skill: string): Element {
 /** As mecânicas que caem em todos de uma vez (§12.3; a Conjuração desde a Fase 4). */
 const AREA = new Set(["pulso", "cataclismo", "fase-final", "conjuracao"]);
 
+/** A janela em que a luta de um segundo passa quando vem em ordem; o resto do segundo é folga de rede. */
+export const ORDER_MS = 850;
+/** O corpo cai um instante depois do golpe que matou. */
+const DEATH_AFTER = 30;
+/** O número de um tique contínuo sai antes da queda de quem ele derrubou. */
+const FLOW_BEFORE_DEATH = 60;
+/** O número que não vem de golpe (cura, poção, tique, escudo) sobe um instante depois do gesto. */
+const NUMBER_LEAD = 60;
+
+/** De onde sai o instante de cada evento: espalhado na janela (os somados) ou o da luta (em ordem). */
+interface Clock {
+  start: number;
+  /** O instante do evento `i`; a ação gasta a vez dela. */
+  take(i: number): number;
+  /** O instante em que o evento `i` cai, sem gastar a vez de ninguém. */
+  peek(i: number): number;
+  /** O instante é o do impacto: o gesto (o passo, o tiro) sai antes, o tempo de chegar. */
+  early: boolean;
+}
+
 /**
- * O roteiro de um segundo. As ações (golpes, magias, poções) se espalham na janela na ordem em
- * que a simulação as fez; o ataque em área do chefe sai de uma vez em todos. A queda e o abate
- * esperam o golpe que matou chegar.
+ * O roteiro de um segundo pelos eventos somados. As ações (golpes, magias, poções) se espalham na
+ * janela na ordem em que a simulação as fez; o ataque em área do chefe sai de uma vez em todos. A
+ * queda e o abate esperam o golpe que matou chegar.
  */
 export function planSecond(p: PlanInput): Plan {
   const start = Math.max(0, p.delay ?? 0);
   const actions = p.events.filter((e) => e.k === "golpe" || e.k === "magia" || e.k === "pocao").length;
   const span = Math.max(0, SECOND_MS - start - TAIL);
   const step = actions > 1 ? Math.min(MAX_STEP, span / (actions - 1)) : 0;
+  let j = 0;
+  return script(p, {
+    start,
+    take: () => Math.round(start + j++ * step),
+    peek: () => Math.round(start + j * step),
+    early: false,
+  });
+}
+
+export interface TimelineInput extends Omit<PlanInput, "events"> {
+  /** A linha do tempo do segundo (`unpackTimeline` do `tl` do quadro). */
+  events: readonly TimelineEvent[];
+}
+
+/** O que tem número e vez própria dentro do décimo de segundo. */
+const ACTION = new Set(["golpe", "magia", "pocao", "absorve"]);
+
+const tickOf = (e: { t: number }) => (e.t >= 0 && e.t <= 9 ? Math.floor(e.t) : e.t > 9 ? 9 : 0);
+
+/** O número como a tela mostra: inteiro, e nunca zero para o que acertou. */
+function shown(e: TimelineEvent): TimelineEvent {
+  if (!("v" in e) || !(e.v > 0)) return e;
+  const v = Math.max(1, Math.round(e.v));
+  return v === e.v ? e : { ...e, v };
+}
+
+/**
+ * O roteiro de um segundo com a luta em ordem (Fase 7 do rework): cada acontecimento toca no décimo
+ * de segundo em que a luta o fez, na ordem dela; os que caem no mesmo décimo se abrem dentro dele.
+ * O número aparece no instante do acontecimento (o passo e o tiro saem antes, o tempo de chegar). O
+ * que é contínuo (veneno, queimadura, cura por segundo) vem somado no segundo e se espalha pela
+ * janela, sem passar da queda de quem ele derrubou.
+ */
+export function planTimeline(p: TimelineInput): Plan {
+  const start = Math.max(0, Math.min(ORDER_MS / 2, p.delay ?? 0));
+  // O primeiro décimo cai um passo depois do começo: o golpe de perto dele sai sem atraso.
+  const slot = (ORDER_MS - start - MELEE_LAND) / 10;
+  const ev = p.events;
+  const perTick = new Array<number>(10).fill(0);
+  let flows = 0;
+  for (const e of ev) {
+    if (e.fl) flows++;
+    else if (ACTION.has(e.k)) perTick[tickOf(e)]!++;
+  }
+  const times = new Array<number>(ev.length).fill(start);
+  const used = new Array<number>(10).fill(0);
+  const death = new Map<number, number>();
+  ev.forEach((e, i) => {
+    if (e.fl) return;
+    const d = tickOf(e);
+    const n = perTick[d]!;
+    // Quem não é ação (a skill que saiu, o aviso, o abate) cai junto com a ação seguinte do décimo.
+    const k = ACTION.has(e.k) ? used[d]!++ : Math.min(used[d]!, Math.max(0, n - 1));
+    times[i] = Math.round(start + MELEE_LAND + (d + (n > 0 ? k / n : 0)) * slot);
+    if (e.k === "abate" || e.k === "queda") death.set(e.b, times[i]!);
+  });
+  let f = 0;
+  ev.forEach((e, i) => {
+    if (!e.fl) return;
+    const spread = start + ((f++ + 0.5) * (ORDER_MS - start)) / flows;
+    const dies = "b" in e && typeof e.b === "number" ? death.get(e.b) : undefined;
+    times[i] = Math.round(dies === undefined ? spread : Math.min(spread, Math.max(start, dies - FLOW_BEFORE_DEATH)));
+  });
+  const plan = script(
+    { ...p, events: ev.map(shown) },
+    { start, take: (i) => times[i] ?? start, peek: (i) => times[i] ?? start, early: true },
+  );
+  // A vida fecha no quadro assim que o último passo sai: o que ainda voa na tela é só desenho.
+  return { cues: plan.cues, end: (plan.cues.at(-1)?.at ?? start) + 40 };
+}
+
+/** Os eventos de um segundo viram passos; o relógio diz quando cada um cai. */
+function script(p: PlanInput, clock: Clock): Plan {
+  const start = clock.start;
+  // Em ordem, o impacto nunca passa na frente do anterior: o tiro do primeiro décimo demora a
+  // chegar, e o golpe de perto do décimo seguinte espera por ele.
+  let floor = start;
+  const depart = (t: number, lead: number) => {
+    if (!clock.early) return t;
+    floor = Math.max(t, start + lead, floor);
+    return floor - lead;
+  };
   const cues: Cue[] = [];
   const landed = new Map<number, number>();
-  let j = 0;
   let area = null as { key: string; t: number; n: number; last: number } | null;
   let end = start;
   const push = (c: Cue, dur = 0) => {
     cues.push(c);
     end = Math.max(end, c.at + dur);
   };
-  const nextT = () => Math.round(start + j++ * step);
   const hit = (
     who: number,
     at: number,
@@ -341,43 +450,52 @@ export function planSecond(p: PlanInput): Plan {
     if (how !== "cura" && how !== "mana") landed.set(who, at);
   };
 
-  for (const raw of p.events) {
-    const e = raw as FightEvent;
+  for (let i = 0; i < p.events.length; i++) {
+    const e = p.events[i] as TimelineBody & { fl?: true };
+    // O número que não vem de golpe. O contínuo (somado no segundo) já chega com o lugar dele na
+    // janela e não entra na fila dos impactos.
+    const flow = clock.early && e.fl === true;
+    const numberAt = (t: number) => (flow ? t : depart(t, NUMBER_LEAD) + NUMBER_LEAD);
     switch (e.k) {
       case "golpe": {
         area = null;
-        const t = nextT();
+        const t = clock.take(i);
         const how: HitHow = e.bl === "erro" ? "erro" : e.bl === "bloqueio" ? "bloqueio" : e.v > 0 ? "dano" : "imune";
         if (e.a >= FOE_BASE) {
           if (p.foes[e.a - FOE_BASE]?.magic) {
-            push({ k: "shot", at: t, dur: SPELL_MS, from: e.a, to: e.b, shot: "orbe", el: "morte" }, SPELL_MS);
-            hit(e.b, t + SPELL_MS, e.v, "morte", how);
+            const t0 = depart(t, SPELL_MS);
+            push({ k: "shot", at: t0, dur: SPELL_MS, from: e.a, to: e.b, shot: "orbe", el: "morte" }, SPELL_MS);
+            hit(e.b, t0 + SPELL_MS, e.v, "morte", how);
           } else {
-            push({ k: "lunge", at: t, who: e.a, to: e.b }, 140);
-            hit(e.b, t + MELEE_LAND, e.v, "fisico", how);
+            const t0 = depart(t, MELEE_LAND);
+            push({ k: "lunge", at: t0, who: e.a, to: e.b }, 140);
+            hit(e.b, t0 + MELEE_LAND, e.v, "fisico", how);
           }
           break;
         }
         const g = p.gears[e.a];
         const crit = { crit: e.cr === true };
         if (g && (g.look === "arco" || g.look === "besta")) {
-          push({ k: "shot", at: t, dur: SHOT_MS, from: e.a, to: e.b, shot: g.look === "besta" ? "virote" : "flecha", el: "fisico" }, SHOT_MS);
-          hit(e.b, t + SHOT_MS, e.v, "fisico", how, crit);
+          const t0 = depart(t, SHOT_MS);
+          push({ k: "shot", at: t0, dur: SHOT_MS, from: e.a, to: e.b, shot: g.look === "besta" ? "virote" : "flecha", el: "fisico" }, SHOT_MS);
+          hit(e.b, t0 + SHOT_MS, e.v, "fisico", how, crit);
         } else if (g && (g.look === "varinha" || g.look === "cajado")) {
           const el = MAGIC_OF_CLASS[p.classes[e.a]!] ?? g.element;
-          push({ k: "shot", at: t, dur: SHOT_MS, from: e.a, to: e.b, shot: "orbe", el }, SHOT_MS);
-          hit(e.b, t + SHOT_MS, e.v, el, how, crit);
-          if (how === "dano") push({ k: "burst", at: t + SHOT_MS, who: e.b, el }, 200);
+          const t0 = depart(t, SHOT_MS);
+          push({ k: "shot", at: t0, dur: SHOT_MS, from: e.a, to: e.b, shot: "orbe", el }, SHOT_MS);
+          hit(e.b, t0 + SHOT_MS, e.v, el, how, crit);
+          if (how === "dano") push({ k: "burst", at: t0 + SHOT_MS, who: e.b, el }, 200);
         } else {
-          push({ k: "lunge", at: t, who: e.a, to: e.b }, 140);
-          hit(e.b, t + MELEE_LAND, e.v, "fisico", how, crit);
+          const t0 = depart(t, MELEE_LAND);
+          push({ k: "lunge", at: t0, who: e.a, to: e.b }, 140);
+          hit(e.b, t0 + MELEE_LAND, e.v, "fisico", how, crit);
         }
         break;
       }
       case "magia": {
         if (e.cura) {
           area = null;
-          hit(e.b, nextT() + 60, e.v, "cura", "cura");
+          hit(e.b, numberAt(clock.take(i)), e.v, "cura", "cura");
           break;
         }
         if (e.a < FOE_BASE) {
@@ -391,7 +509,10 @@ export function planSecond(p: PlanInput): Plan {
             const crit = { crit: e.cr === true };
             const key = `${e.a}|${e.s}`;
             const first = area?.key !== key;
-            if (first) area = { key, t: nextT(), n: 0, last: e.a };
+            if (first) {
+              const lead = fx.kind === "giro" ? 120 : fx.kind === "chuva" ? RAIN_MS : fx.kind === "queda" ? DROP_MS : NUMBER_LEAD;
+              area = { key, t: depart(clock.take(i), lead), n: 0, last: e.a };
+            }
             const g = area!;
             switch (fx.kind) {
               case "giro":
@@ -422,14 +543,14 @@ export function planSecond(p: PlanInput): Plan {
             break;
           }
           area = null;
-          const t = nextT();
+          const t = clock.take(i);
           // Skill num aliado sem cura (escudo, reforço): um brilho, sem dano.
           if (e.b < FOE_BASE) {
             push({ k: "burst", at: t, who: e.b, el: "sagrado" }, 200);
             break;
           }
           if (e.dt) {
-            hit(e.b, t + 60, e.v, el, "dano", { dot: e.dt });
+            hit(e.b, numberAt(t), e.v, el, "dano", { dot: e.dt });
             break;
           }
           const melee = !isRanged(p.gears[e.a]?.look ?? "punhos");
@@ -438,59 +559,73 @@ export function planSecond(p: PlanInput): Plan {
           const how: HitHow = missed ? "erro" : "dano";
           const crit = { crit: e.cr === true };
           if (el === "fisico" && melee) {
-            push({ k: "lunge", at: t, who: e.a, to: e.b }, 140);
-            if (!missed) push({ k: "slash", at: t + MELEE_LAND, who: e.b, el }, 200);
-            hit(e.b, t + MELEE_LAND, e.v, el, how, crit);
+            const t0 = depart(t, MELEE_LAND);
+            push({ k: "lunge", at: t0, who: e.a, to: e.b }, 140);
+            if (!missed) push({ k: "slash", at: t0 + MELEE_LAND, who: e.b, el }, 200);
+            hit(e.b, t0 + MELEE_LAND, e.v, el, how, crit);
           } else {
             const shot: Shot = el === "fisico" ? (cls === "cacador" ? "flecha" : "lanca") : "orbe";
-            push({ k: "shot", at: t, dur: SPELL_MS, from: e.a, to: e.b, shot, el }, SPELL_MS);
-            if (!missed) push({ k: "burst", at: t + SPELL_MS, who: e.b, el }, 200);
-            hit(e.b, t + SPELL_MS, e.v, el, how, crit);
+            const t0 = depart(t, SPELL_MS);
+            push({ k: "shot", at: t0, dur: SPELL_MS, from: e.a, to: e.b, shot, el }, SPELL_MS);
+            if (!missed) push({ k: "burst", at: t0 + SPELL_MS, who: e.b, el }, 200);
+            hit(e.b, t0 + SPELL_MS, e.v, el, how, crit);
           }
+          break;
+        }
+        // Tique contínuo de um monstro (a maldição, o dreno), na luta em ordem: só o número.
+        if (e.fl) {
+          area = null;
+          hit(e.b, numberAt(clock.take(i)), e.v, "morte", "dano", e.dt ? { dot: e.dt } : {});
           break;
         }
         // Mecânica do chefe (§12.3): em área (Pulso, Cataclismo) sai de uma vez em todos.
         if (AREA.has(e.s)) {
           const el: Element = e.s === "cataclismo" ? "fogo" : "morte";
           const key = `${e.a}|${e.s}`;
-          if (area?.key !== key) area = { key, t: nextT(), n: 0, last: e.a };
+          if (area?.key !== key) area = { key, t: depart(clock.take(i), 120), n: 0, last: e.a };
           push({ k: "burst", at: area.t + 120, who: e.b, el }, 200);
           hit(e.b, area.t + 120, e.v, el, "dano");
           break;
         }
         area = null;
-        const t = nextT();
+        const t = clock.take(i);
         if (e.s === "golpe-pesado" || e.s === "investida" || e.s === "marca") {
-          push({ k: "lunge", at: t, who: e.a, to: e.b }, 140);
-          push({ k: "slash", at: t + MELEE_LAND, who: e.b, el: "fisico" }, 200);
-          hit(e.b, t + MELEE_LAND, e.v, "fisico", "dano");
+          const t0 = depart(t, MELEE_LAND);
+          push({ k: "lunge", at: t0, who: e.a, to: e.b }, 140);
+          push({ k: "slash", at: t0 + MELEE_LAND, who: e.b, el: "fisico" }, 200);
+          hit(e.b, t0 + MELEE_LAND, e.v, "fisico", "dano");
         } else {
-          push({ k: "shot", at: t, dur: SPELL_MS, from: e.a, to: e.b, shot: "orbe", el: "morte" }, SPELL_MS);
-          push({ k: "burst", at: t + SPELL_MS, who: e.b, el: "morte" }, 200);
-          hit(e.b, t + SPELL_MS, e.v, "morte", "dano");
+          const t0 = depart(t, SPELL_MS);
+          push({ k: "shot", at: t0, dur: SPELL_MS, from: e.a, to: e.b, shot: "orbe", el: "morte" }, SPELL_MS);
+          push({ k: "burst", at: t0 + SPELL_MS, who: e.b, el: "morte" }, 200);
+          hit(e.b, t0 + SPELL_MS, e.v, "morte", "dano");
         }
         break;
       }
       case "lanca": {
         const fx = castFx(e.s);
-        if (fx?.on === "lancamento" && e.a < FOE_BASE)
-          push({ k: "cast", at: Math.round(start + j * step), who: e.a, s: e.s }, CAST_MS);
+        if (fx?.on === "lancamento" && e.a < FOE_BASE) push({ k: "cast", at: clock.peek(i), who: e.a, s: e.s }, CAST_MS);
         break;
       }
       case "pocao": {
         area = null;
-        const t = nextT();
-        if (e.mana) hit(e.a, t + 60, e.v, "mana", "mana");
-        else hit(e.a, t + 60, e.v, "cura", "cura");
+        const t = depart(clock.take(i), NUMBER_LEAD);
+        if (e.mana) hit(e.a, t + NUMBER_LEAD, e.v, "mana", "mana");
+        else hit(e.a, t + NUMBER_LEAD, e.v, "cura", "cura");
         break;
       }
+      case "absorve":
+        // O escudo segurou (só a luta em ordem conta isto): o número em quem tem o escudo.
+        area = null;
+        hit(e.b, depart(clock.take(i), NUMBER_LEAD) + NUMBER_LEAD, e.v, "fisico", "absorve");
+        break;
       case "mecanica":
         // O chefe anuncia (a tela escreve qual): um brilho escuro nele. A Postura quebrada é do
         // grupo: o brilho sai claro.
         push(
           {
             k: "burst",
-            at: Math.round(start + j * step),
+            at: clock.peek(i),
             who: e.a,
             el: e.s === "quebra" ? "sagrado" : "morte",
           },
@@ -499,20 +634,20 @@ export function planSecond(p: PlanInput): Plan {
         break;
       case "cataclismo":
         // O buff do chefe que cresce (D24): uma chama nele a cada marca.
-        push({ k: "burst", at: Math.round(start + j * step), who: e.a, el: "fogo" }, 200);
+        push({ k: "burst", at: clock.peek(i), who: e.a, el: "fogo" }, 200);
         break;
       case "abate": {
-        const at = (landed.get(e.b) ?? Math.round(start + j * step)) + 30;
+        const at = (landed.get(e.b) ?? clock.peek(i)) + DEATH_AFTER;
         push({ k: "die", at, who: e.b }, 200);
         break;
       }
       case "queda": {
-        const at = (landed.get(e.b) ?? Math.round(start + j * step)) + 30;
+        const at = (landed.get(e.b) ?? clock.peek(i)) + DEATH_AFTER;
         push({ k: "fall", at, who: e.b }, 200);
         break;
       }
       default:
-        // "sala" e "descanso": a cena troca a sala antes do roteiro. "lanca": a skill saiu (o dano vem na magia).
+        // "sala" e "descanso": a cena troca a sala antes do roteiro. "aviso": a faixa da tela mostra.
         break;
     }
   }
