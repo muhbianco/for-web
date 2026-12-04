@@ -1,6 +1,7 @@
 import type { ClassId } from "../../content.ts";
 import { skillOf } from "../index.ts";
 import type { SkillContent } from "../schema.ts";
+import { ALQUIMISTA_KIT } from "./alquimista.ts";
 import { ASSASSINO_KIT } from "./assassino.ts";
 import { CACADOR_KIT } from "./cacador.ts";
 import { DRUIDA_KIT } from "./druida.ts";
@@ -24,6 +25,7 @@ export const KITS_V2: Partial<Record<ClassId, ClassKit>> = {
   cacador: CACADOR_KIT,
   mago: MAGO_KIT,
   monge: MONGE_KIT,
+  alquimista: ALQUIMISTA_KIT,
 };
 
 /** A classe já virou? */

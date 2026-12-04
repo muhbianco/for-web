@@ -5,6 +5,7 @@ import {
   CLASSES,
   FAMILIES,
 } from "../content.ts";
+import type { FighterInput } from "../combat/types.ts";
 import type { BalanceHero } from "../equipment.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import {
@@ -43,6 +44,7 @@ export const REFERENCE_PLANS: Record<ReferenceRole, Record<ClassId, string>> = {
     cacador: "batedor",
     assassino: "envenenador",
     monge: "montanha",
+    alquimista: "boticario",
   },
   solo: {
     guerreiro: "berserker-solo",
@@ -53,8 +55,42 @@ export const REFERENCE_PLANS: Record<ReferenceRole, Record<ClassId, string>> = {
     cacador: "armadilheiro-solo",
     assassino: "duelista-solo",
     monge: "vendaval-solo",
+    alquimista: "bombardeiro-solo",
   },
 };
+
+/**
+ * O tamanho da poção de vida que o herói de referência leva no cinto. O alquimista arremessa a dele
+ * (o Tônico), e a grande é a que rende: cada frasco leva o triplo. Os outros levam a pequena.
+ */
+export const REFERENCE_BELT: Partial<
+  Record<ClassId, keyof Balance["cfg"]["potions"]["sizes"]>
+> = {
+  alquimista: "grande",
+};
+
+/**
+ * As poções do herói de referência na luta: 100 no estoque, a de vida no tamanho do cinto dele.
+ * Com `base`, o valor da poção pequena vem de quem chama (o relatório que mexe nela).
+ */
+export function referencePotions(
+  cls: ClassId,
+  level: number,
+  B: Balance = gameBalance,
+  R: Pick<Reference, "potionHp" | "potionMp"> = gameReference,
+  base?: { hp: number; mp: number },
+): FighterInput["potions"] {
+  const pot = base ?? { hp: R.potionHp(level), mp: R.potionMp(level) };
+  const size = REFERENCE_BELT[cls];
+  if (!size) return { ...pot, stock: 100 };
+  const z = B.cfg.potions.sizes[size];
+  return {
+    hp: pot.hp * z.mult,
+    mp: pot.mp,
+    stock: 100,
+    hpCooldownMs: z.cooldownMs,
+  };
+}
 
 /** A build recomendada da classe com este id. */
 export function planById(cls: ClassId, id: string): BuildPlan {

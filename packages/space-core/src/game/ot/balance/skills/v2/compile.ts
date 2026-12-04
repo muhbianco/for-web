@@ -179,6 +179,14 @@ function applySkillMod(acc: AccV2, mod: SkillMod, ups: number): void {
   }
 }
 
+/** Os buffs que ligam uma regra ou cobram um preço: o valor deles não cresce com o rank. */
+const FLAG_BUFFS = new Set<string>([
+  "golpeSagrado",
+  "pocaoSemRecarga",
+  "pocaoGratis",
+  "sangria",
+]);
+
 /**
  * A skill tem número principal (dano, cura, escudo, contra-golpe, explosão, o retorno da Casca, a
  * Colheita) ou é apoio puro? A Devoção é apoio: a fração dela cresce na taxa de apoio.
@@ -254,6 +262,7 @@ export function compileSkillV2(
         ? { resourceEmpower: { ...content.resourceEmpower } }
         : {}),
       ...(content.impact ? { impact: content.impact } : {}),
+      ...(content.charges ? { charges: content.charges } : {}),
       ...(content.threatMult ? { threatMult: content.threatMult } : {}),
       ...(content.school ? { school: content.school } : {}),
     },
@@ -302,6 +311,12 @@ export function compileSkillV2(
     const factor = acc.followValue.get(i);
     if (factor !== undefined && typeof src.value === "number")
       e.value = src.value * factor;
+    // O buff com `pick` que segue outro buff vai em quem o seguido vai (o preço do Elixir).
+    if (e.type === "buff" && src.type === "buff" && e.pick !== undefined) {
+      e.target = src.target;
+      if (src.pick !== undefined) e.pick = src.pick;
+      else delete e.pick;
+    }
   };
   for (const [i, ref] of acc.follow) settle(i, ref);
   if (acc.selfless !== null)
@@ -327,7 +342,12 @@ export function compileSkillV2(
     for (const h of acc.hooks) {
       if (h.on === "acerto" || h.on === "esquiva" || h.on === "gasto")
         for (const e of h.effects) scaleMain(e, m);
-      else if (h.on === "contraGolpe" || h.on === "explode") h.coef *= m;
+      else if (
+        h.on === "contraGolpe" ||
+        h.on === "explode" ||
+        h.on === "morteDot"
+      )
+        h.coef *= m;
     }
   }
   if (!main || content.supportRank) {
@@ -335,9 +355,10 @@ export function compileSkillV2(
     const sup = support * plus;
     acc.effects.forEach((e, i) => {
       if (acc.removed.has(i)) return;
-      // O buff que só liga uma regra (o golpe que vira sagrado) não tem número para crescer.
+      // O buff que só liga uma regra (o golpe que vira sagrado, a poção sem recarga ou sem gasto)
+      // não tem número para crescer; o preço (a sangria) também não.
       if (e.type === "buff") {
-        if (e.stat !== "golpeSagrado") e.value *= sup;
+        if (!FLAG_BUFFS.has(e.stat)) e.value *= sup;
       } else if (e.type === "debuff") {
         e.value *= sup;
         if (e.bossValue !== undefined) e.bossValue *= sup;
@@ -357,6 +378,18 @@ export function compileSkillV2(
       e.cut = Math.min(0.9, e.cut * support * plus);
     else if (e.type === "serenidade")
       e.durationMs = Math.round((e.durationMs * support * plus) / 100) * 100;
+  });
+  // As três do Alquimista, também: o valor da poção arremessada, a fração que o Catalisar adianta
+  // e o que a Transmutação entrega.
+  acc.effects.forEach((e, i) => {
+    if (acc.removed.has(i)) return;
+    if (e.type === "pocao") e.mult *= support * plus;
+    else if (e.type === "catalisar") {
+      e.pct *= support * plus;
+      // Acelerar: o que os DoTs valem a mais cresce na mesma taxa.
+      if (e.accel) e.accel.mult = 1 + (e.accel.mult - 1) * support * plus;
+    }
+    else if (e.type === "transmutar") e.mult *= support * plus;
   });
   // O Escudo de Mana: a fração do golpe que a mana paga (a do herói e a do aliado), também.
   acc.effects.forEach((e, i) => {

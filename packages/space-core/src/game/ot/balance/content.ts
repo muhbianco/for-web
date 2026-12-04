@@ -20,6 +20,7 @@ export const CLASS_IDS = [
   "assassino",
   // Fase 5 do rework: as duas classes novas entram no fim, para a ordem das sete não mudar.
   "monge",
+  "alquimista",
 ] as const;
 export type ClassId = (typeof CLASS_IDS)[number];
 
@@ -28,7 +29,7 @@ export type ClassId = (typeof CLASS_IDS)[number];
  * herói de uma delas quando o operador abre (`SPACE_GAME_CLASSES`): o deploy sobe com elas
  * fechadas e a abertura é uma chave, sem deploy. Quem já tem o herói continua com ele.
  */
-export const GATED_CLASS_IDS: readonly ClassId[] = ["monge"];
+export const GATED_CLASS_IDS: readonly ClassId[] = ["monge", "alquimista"];
 
 /** As classes que um servidor oferece para criar: as do lançamento e, das novas, as que ele abriu. */
 export function offeredClasses(open: readonly ClassId[] = []): ClassId[] {
@@ -114,6 +115,11 @@ export const ClassSchema = z.object({
    * (`items.quiverAtk`). Nas outras classes a aljava vale só no golpe básico.
    */
   shots: z.boolean().optional(),
+  /**
+   * A classe arremessa (o Alquimista): o ATQ de status dela vem da DES com qualquer arma, como o de
+   * quem atira. Sem isto a adaga dele pediria FOR, que a build dele não tem.
+   */
+  thrown: z.boolean().optional(),
   /** O traço da classe (§6). Os números ficam aqui; o efeito é interpretado pela engine. */
   trait: z.object({
     id: z.string(),
@@ -408,6 +414,41 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     referenceWeapon: "bastao",
     referenceOffhand: null,
     trait: { id: "dano-adiado", name: "Dano Adiado" },
+  },
+  // Fase 5 do rework (ficha 08b): o suporte que não cura por magia. Devolve vida com a poção do
+  // próprio estoque; o que as poções dele valem a mais e a recarga delas são nós inatos do kit
+  // (`skills/v2/alquimista.ts`), não números daqui. As skills dele não são tiros: a aljava vale
+  // só no golpe básico.
+  alquimista: {
+    id: "alquimista",
+    role: "suporte",
+    titles: ["Ervanário", "Alquimista", "Artífice", "Grão-Artífice"],
+    weapons: ["besta", "adaga", "cetro"],
+    offhands: ["aljava", "escudo", "focus"],
+    armor: "media",
+    hp0: 105,
+    hpPerLevel: 8,
+    mp0: 60,
+    mpPerLevel: 7,
+    threat: 0.9,
+    proficiency: {
+      hp: 0.45,
+      mp: 0.45,
+      atk: 0.2,
+      matk: 0.2,
+      def: 0.3,
+      mdef: 0.35,
+    },
+    referenceBuild: [
+      ["DES", 40],
+      ["INT", 25],
+      ["VIT", 20],
+      ["AGI", 15],
+    ],
+    referenceWeapon: "adaga",
+    referenceOffhand: "escudo",
+    thrown: true,
+    trait: { id: "mestre-das-pocoes", name: "Mestre das Poções" },
   },
 };
 

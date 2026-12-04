@@ -33,11 +33,16 @@ import {
  * toda classe) e os quadros, uma Masmorra com ele de tanque. Antes de regravar, a bateria só das
  * sete classes deu os dois hashes de antes (`99108e3efd8a0b63` e `a45ba0c8ab189b14`): nada mudou
  * na luta delas.
+ *
+ * D102 (04/12/2026, motor 40): o Alquimista entrou, do mesmo jeito (as corridas dele sozinho e, nos
+ * quadros, uma Masmorra com ele de suporte único). O motor fica no 40, que não foi publicado: a
+ * bateria só das oito classes deu os dois hashes de antes (`8eb0d273f14fe616` e
+ * `7034715a3d4701ba`), então nada mudou na luta delas.
  */
 const GOLDEN = {
   engine: 40,
-  runs: "8eb0d273f14fe616",
-  frames: "7034715a3d4701ba",
+  runs: "767903816f1040ef",
+  frames: "c6571e1ea1ea59b9",
 };
 
 const num = (x: number): number => Number(x.toPrecision(10));
@@ -183,6 +188,8 @@ test("trava: os quadros gravados para a tela são os mesmos, byte a byte", () =>
     ["cacada", ["cacador"], 150, 13],
     // Fase 5: o Monge de tanque (a dívida do Dano Adiado vai no quadro, `dv`).
     ["masmorra", ["monge", "padre", "mago", "cacador", "assassino"], 150, 17],
+    // Fase 5: o Alquimista de suporte único (a poção arremessada e a recuperação que ela deixa).
+    ["masmorra", ["guerreiro", "alquimista", "mago", "cacador", "assassino"], 150, 19],
   ] as const) {
     const d = dungeonAt(kind, level);
     for (const mode of ["esperado", "aleatorio"] as const)

@@ -587,6 +587,7 @@ export const CLASS_ICON: Record<ClassId, string> = {
   cacador: "my_location",
   assassino: "skull",
   monge: "sports_martial_arts",
+  alquimista: "science",
 };
 
 /**

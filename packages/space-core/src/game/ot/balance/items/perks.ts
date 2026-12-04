@@ -290,6 +290,19 @@ export const PERKS: Record<string, PerkTemplate> = {
   "palma-trovejante": mais(0.08, 0.16, "Palma Trovejante"),
   serenidade: recarga(0.1, 0.2, "Serenidade"),
 
+  // ---------------------------------------------------------------- Alquimista (Fase 5 do rework)
+  "fogo-alquimico": mais(0.08, 0.16, "Fogo Alquímico"),
+  // O número principal do Tônico é o valor da poção arremessada.
+  tonico: mais(0.06, 0.12, "Tônico"),
+  antidoto: recarga(0.1, 0.2, "Antídoto"),
+  "frasco-de-acido": mais(0.06, 0.12, "Frasco de Ácido"),
+  // A fração que o Catalisar adianta (e, com o Acelerar, o que os DoTs valem a mais).
+  catalisar: mais(0.08, 0.16, "Catalisar"),
+  "elixir-de-batalha": mais(0.06, 0.12, "Elixir de Batalha"),
+  // O que a Transmutação entrega.
+  transmutacao: mais(0.08, 0.16, "Transmutação"),
+  "grande-obra": recarga(0.1, 0.2, "Grande Obra"),
+
   // ---------------------------------------------------------------- fora das skills
   [JOB_XP_PERK]: perk(
     0.05,

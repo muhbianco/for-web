@@ -449,7 +449,9 @@ export function createBalance(cfg: BalanceConfig = BALANCE) {
       d.statusMagicSecondary * A.DES +
       d.statusLuck * A.SOR +
       d.statusLevel * L;
-    const status = fam.kind === "ranged" ? statusRanged : statusMelee;
+    // Quem arremessa (o Alquimista) tira o ATQ de status da DES com qualquer arma.
+    const status =
+      fam.kind === "ranged" || cls.thrown ? statusRanged : statusMelee;
     const atk =
       (status + watk * (1 + d.weaponScalePerPoint * scale)) *
       P.atk *

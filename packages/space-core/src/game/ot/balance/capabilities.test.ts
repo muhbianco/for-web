@@ -59,6 +59,11 @@ const REVIEWED: [ClassId, string, string, string | null][] = [
   ["monge", "montanha", "aguentar", "exposicao"],
   ["monge", "vendaval-solo", "controlar quebrar", null],
   ["monge", "guarda-costas", "interceptar controlar quebrar", "exposicao"],
+  // Fase 5 (D102): o Boticário sustenta e resgata com a poção (sem escudo: não protege nem
+  // intercepta); o Corrosivo troca isso por Carapaça derretida (o Derreter), área e mana.
+  ["alquimista", "boticario", "sustentar resgatar purificar", "exposicao"],
+  ["alquimista", "corrosivo", "controlar quebrar recursos", "exposicao"],
+  ["alquimista", "bombardeiro-solo", "sustentar resgatar controlar", "exposicao"],
 ];
 
 test("D98: o que cada build recomendada entrega (tabela revista) e a assinatura no slot", () => {

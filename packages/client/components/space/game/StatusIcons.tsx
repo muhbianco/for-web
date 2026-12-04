@@ -194,9 +194,11 @@ export function statusViews(
         : st.k === "estado"
           ? st.s === "marcado"
             ? "my_location"
-            : tone === "frost"
-              ? ICON.frost
-              : "gavel"
+            : st.s === "corroido"
+              ? "science"
+              : tone === "frost"
+                ? ICON.frost
+                : "gavel"
           : st.st === "escola"
             ? st.s === "gelo"
               ? ICON.frost

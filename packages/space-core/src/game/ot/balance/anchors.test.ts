@@ -18,12 +18,13 @@ test("âncoras: cada lista só tem classe do papel certo", () => {
   assert.deepEqual(roles, ["dps", "dps", "suporte", "tanque"]);
 });
 
-test("âncoras: quem está fora da calibragem (o druida e, da Fase 5, o monge)", () => {
+test("âncoras: quem está fora da calibragem (o druida e, da Fase 5, o monge e o alquimista)", () => {
   const inside = new Set(anchorClasses());
   const outside = CLASS_IDS.filter((c) => !inside.has(c));
   // Classe nova aparece aqui: decidir se ela ancora alguma coisa é mudança de balanceamento.
-  // O Monge nasceu fora (D101): o mundo calibrado é o das sete, e ele é medido contra esse mundo.
-  assert.deepEqual(outside, ["druida", "monge"]);
+  // O Monge e o Alquimista nasceram fora (D101, D102): o mundo calibrado é o das sete, e eles são
+  // medidos contra esse mundo.
+  assert.deepEqual(outside, ["druida", "monge", "alquimista"]);
 });
 
 test("âncoras: a linha calculada com elas é a da tabela gerada, nos 10 algarismos gravados", () => {

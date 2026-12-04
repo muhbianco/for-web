@@ -117,15 +117,32 @@ export type BuffStat =
    */
   | "recursoEsquiva"
   /** O golpe em todos (Pulso, Talho, Conjuração) erra o herói com esta chance (Sombra que Dança). */
-  | "esquivaArea";
+  | "esquivaArea"
+  /** Os efeitos negativos que o chefe põe duram −x; soma com a do afixo, até 100% (Antídoto). */
+  | "resistenciaEfeitos"
+  /** As poções que o herói bebe valem +x (Grande Obra). */
+  | "pocaoValor"
+  /**
+   * Enquanto vale (qualquer valor acima de 0), a poção de vida não entra em recarga; com 2 ou
+   * mais, a de mana também (Grande Obra e o Banquete).
+   */
+  | "pocaoSemRecarga"
+  /** Enquanto vale, a poção bebida não sai do estoque (Ouro Potável). */
+  | "pocaoGratis"
+  /** O herói perde x da vida máxima por segundo; não mata (o Efeito Colateral do Elixir). */
+  | "sangria"
+  /** A ameaça que o herói gera × (1 + x) (Elixir do Gigante). */
+  | "ameaca";
 
 /**
  * Estado: um efeito com nome que outra skill pode ler (GDD §6). Julgado (Paladino): quem pôs cura
  * um pouco ao bater no alvo; as skills e os nós cobram por ele. Marcado (Caçador): só o nome, sem
  * cura; o Tiro Carregado, o Foco Mortal e o tiro básico do caçador cobram por ele. Gelado (Mago): vem
  * sempre com um debuff de lentidão do grupo "gelado"; as skills e os nós de gelo cobram por ele.
+ * Corroído (Alquimista): só o nome, vem com a Exposição do Frasco de Ácido; os nós do Corrosivo
+ * cobram por ele.
  */
-export type EnemyState = "julgado" | "marcado" | "gelado";
+export type EnemyState = "julgado" | "marcado" | "gelado" | "corroido";
 
 /** Atributos que um debuff mexe no inimigo. */
 export type DebuffStat =
@@ -142,7 +159,9 @@ export type DebuffStat =
   /** DEF do inimigo −x (Quebra-Guarda). */
   | "defesa"
   /** Os críticos de todo herói no inimigo causam +x: soma no multiplicador de crítico (Nervo Exposto). */
-  | "criticoDano";
+  | "criticoDano"
+  /** MDEF do inimigo −x (Corrosão). */
+  | "defesaMagica";
 
 /** Escopo de efeitos no inimigo. */
 export type EnemyScope = "alvo" | "area";
@@ -307,6 +326,12 @@ export type Effect =
        * o campo no crítico e no multiplicador de crítico, do golpe básico e da skill.
        */
       vsState?: EnemyState;
+      /**
+       * Com `target: "aliado"`: em quem o buff vai quando a IA não escolheu ninguém. `maiorDano`: o
+       * herói vivo que mais causou dano na luta (o Elixir de Batalha); `tanque`: o tanque vivo (o
+       * Elixir do Gigante). Sem ninguém, em quem lançou.
+       */
+      pick?: "maiorDano" | "tanque";
     }
   | {
       type: "debuff";
@@ -396,6 +421,8 @@ export type Effect =
       shieldPct?: number;
       shieldMs?: number;
       resetCooldowns?: boolean;
+      /** A marca é do grupo: salva o primeiro herói que levaria o golpe fatal (Elixir da Vida). */
+      group?: boolean;
     }
   | {
       type: "purificar";
@@ -414,6 +441,8 @@ export type Effect =
       resource?: number;
       /** O purificado fica imune ao efeito que saiu por este tempo (Imunizar). */
       immuneMs?: number;
+      /** Cada efeito tirado cura o purificado nesta fração da vida máxima dele (Contraveneno). */
+      healPct?: number;
       /**
        * Cada efeito tirado volta como dano sagrado por segundo no inimigo que o pôs (ou no alvo da
        * vez, se ele já caiu), por `durationMs` (Devolver o Mal).
@@ -512,7 +541,70 @@ export type Effect =
       durationMs: number;
       purge?: number;
       paySeconds?: number;
-    };
+    }
+  /**
+   * Poção arremessada (Alquimista): gasta 1 poção de vida do estoque de quem lança e cura o aliado
+   * (o que a IA escolheu, ou o de menos vida) no valor dela × `mult`, com o que o alvo ganha de
+   * poção (a VIT dele) e os nós de quem arremessa. Não mexe na recarga de poção do alvo. Com
+   * `target: "grupo"`, uma poção só vale para todos. `manaPct`: o alvo recupera esta fração da
+   * mana máxima; `resetPotion`: a recarga de poção do alvo zera (Estimulante). `hot`: quem
+   * recebe ganha também uma cura contínua em fração da vida máxima dele (Tônico Duradouro). Sem
+   * poção de vida no estoque a skill não sai.
+   */
+  | {
+      type: "pocao";
+      target: "aliado" | "grupo";
+      mult: number;
+      manaPct?: number;
+      resetPotion?: boolean;
+      hot?: { pctMaxHpPerSec: number; durationMs: number };
+    }
+  /**
+   * Catalisar (Alquimista): os DoTs que estão no alvo, de qualquer herói, causam na hora `pct` do
+   * que faltava e continuam; com `consume`, acabam (Detonar). O dano é de quem catalisa.
+   * `accel`: em vez do dano na hora, todo DoT no alvo vale × `mult` por `ms` (Acelerar).
+   * `perState`: +x por estado diferente no alvo (Reação Instável). `hots`: vale também nas curas
+   * contínuas dos aliados (Catálise Benigna). `refund`: devolve isto do recurso por estado
+   * diferente no alvo (Reagente Volátil).
+   */
+  | {
+      type: "catalisar";
+      pct: number;
+      consume?: boolean;
+      accel?: { mult: number; ms: number };
+      perState?: number;
+      hots?: boolean;
+      /** Reagentes devolvidos por estado diferente no alvo, até `refundMax`. */
+      refund?: number;
+      refundMax?: number;
+    }
+  /**
+   * Transmutação (Alquimista): `pct` da mana máxima de quem lança (o que ele tiver, até isso) vai,
+   * × `mult`, ao aliado com menos mana; com `target: "grupo"`, dividida entre os aliados vivos.
+   * `fromHp`: o que faltar de mana ele paga com a mesma fração da vida, sem morrer (Sangue em
+   * Ouro). `resource`: o alvo ganha recurso de classe, 20% do teto dele e pelo menos 1 (Pedra
+   * Bruta). `recycleMs`: por este tempo, cada poção bebida pelo grupo devolve 1 do recurso a quem
+   * lançou (Reciclar).
+   */
+  | {
+      type: "transmutar";
+      pct: number;
+      mult: number;
+      target: "menorMp" | "grupo";
+      fromHp?: boolean;
+      resource?: boolean;
+      recycleMs?: number;
+    }
+  /**
+   * Vacina (Alquimista): por `durationMs`, o próximo efeito negativo que um chefe poria no herói
+   * não pega; gasta-se no primeiro.
+   */
+  | { type: "vacina"; target: "aliado" | "grupo"; durationMs: number }
+  /**
+   * Os efeitos de dentro saem depois de `durationMs`, se quem lançou ainda estiver de pé
+   * (Obra-Prima: quando a Grande Obra acaba).
+   */
+  | { type: "depois"; durationMs: number; effects: Effect[] };
 
 /** As condições da IA (spec §5): o herói só usa a skill quando a condição vale. */
 export type Condition =
@@ -561,7 +653,12 @@ export type Condition =
    * para a dívida grande sem deixar de ganhar o que não cabe mais. Com um chefe preparando um golpe
    * anunciado essa segunda regra não vale: o recurso fica para o golpe que vem.
    */
-  | { kind: "divida"; pct: number; full?: number };
+  | { kind: "divida"; pct: number; full?: number }
+  /**
+   * O alvo do herói tem `min` ou mais DoTs vivos, de qualquer herói, com pelo menos metade do
+   * tempo pela frente (Catalisar não gasta a recarga num efeito que já está acabando).
+   */
+  | { kind: "alvoComDots"; min: number };
 
 /**
  * Efeitos de adereço que agem durante a luta (os que só mudam números entram já somados no efeito).
@@ -700,7 +797,20 @@ export type SkillHook =
    * Com um chefe preparando um golpe anunciado, o impacto da skill na Postura vale
    * × (1 + `more`) (Quebra-Montanhas).
    */
-  | { on: "preparo"; more: number };
+  | { on: "preparo"; more: number }
+  /**
+   * Com a skill num slot, o inimigo que morre com um DoT deste tipo, posto pelo herói, explode:
+   * `coef` × o ataque de skill dele em todos os outros (Reação em Cadeia).
+   */
+  | { on: "morteDot"; kind: DotKind; coef: number; element: Element }
+  /**
+   * O estado `state` que o herói pôs no alvo passa, com o tempo que falta, para os outros
+   * inimigos que a skill atinge (Mistura). Com `src`, os debuffs que a skill `src` dele deixou no
+   * alvo vão junto (a Exposição do Frasco de Ácido).
+   */
+  | { on: "espalha"; state: EnemyState; src?: string }
+  /** No chefe com Carapaça, o golpe conta como a quebra que a derruba (Derreter). */
+  | { on: "derrete" };
 
 export interface SkillDef {
   id: string;
@@ -776,7 +886,7 @@ export interface SkillDef {
    * Postura de um inimigo quebra; com `instant`, ela sai sem conjuração em alvo Vulnerável
    * (Impacto Certo).
    */
-  vulnerable?: { ready?: boolean; instant?: boolean };
+  vulnerable?: { ready?: boolean; instant?: boolean; free?: boolean };
   effects: Effect[];
   hooks?: SkillHook[];
 }
@@ -1299,6 +1409,64 @@ export interface Talents {
   breakOwn?: { seconds: number };
   /** As provocações do herói não pegam (o preço do Caminho do Punho). */
   noTaunt?: boolean;
+  /** + no valor das poções que o herói arremessa (Alquimista: os nós do Boticário). */
+  potionThrow?: number;
+  /** As poções que o próprio herói bebe valem +x (Mestre das Poções). */
+  potionSelf?: number;
+  /** A recarga das poções do herói ÷ (1 + x): bebe mais vezes (Mestre das Poções). */
+  potionHaste?: number;
+  /**
+   * Os outros heróis bebem as próprias poções com +`value` e com a recarga −`cooldown`,
+   * enquanto quem tem o nó estiver de pé (Farmácia de Campo).
+   */
+  potionAura?: { value: number; cooldown: number };
+  /**
+   * A poção arremessada em quem tem cura contínua ou escudo de outro herói vale +x (Receita da
+   * Casa).
+   */
+  potionSynergy?: number;
+  /** Mão Certa: a poção arremessada em quem está abaixo de `below` da vida vale +`value`. */
+  potionLow?: { below: number; value: number };
+  /**
+   * A cada `every` do recurso gasto, a próxima poção de vida que o herói usa, bebida ou
+   * arremessada, não sai do estoque (Destilar).
+   */
+  distill?: { every: number };
+  /**
+   * Uma vez por luta, com um aliado abaixo de `below` da vida, sai sozinha uma poção arremessada
+   * de `mult` que não gasta estoque (Panaceia Viva).
+   */
+  autoTonic?: { below: number; mult: number };
+  /**
+   * A poção arremessada num aliado leva junto uma poção de mana do estoque de quem lança, para o
+   * aliado com menos mana (Juramento do Boticário).
+   */
+  throwMana?: boolean;
+  /** O dano das skills do herói (não o do golpe básico) vale −x (o preço do Juramento). */
+  skillCut?: number;
+  /** Os debuffs que o herói põe nos inimigos duram × (1 + x). */
+  debuffTime?: number;
+  /** +x de dano em alvo com algum estado, no balde dos aumentos (Corrosivo). */
+  vsStated?: number;
+  /**
+   * Cada estado diferente no alvo, até `max`, faz ele sofrer +`per` de dano de todo o grupo,
+   * enquanto quem tem o nó estiver de pé (Ponto de Fusão).
+   */
+  stateMelt?: { per: number; max: number };
+  /**
+   * O DoT que outro herói põe num alvo com o debuff de Exposição deste herói dura × (1 + x)
+   * (Toxicologia).
+   */
+  corrodedDots?: number;
+  /** O inimigo com uma queimadura do herói causa −x de dano (Terra Arrasada). */
+  burnWeaken?: number;
+  /**
+   * Com o recurso cheio, a skill `skill` gasta tudo, causa +`perPoint` por ponto e detona os DoTs
+   * dos inimigos que atinge: o que faltava deles sai na hora e eles acabam (Grande Explosão).
+   */
+  fullDump?: { skill: string; perPoint: number };
+  /** Esta fração do dano de fogo do herói (a skill da escola e a queimadura) vira vida nele. */
+  fireLeech?: number;
 }
 
 /** Um herói na luta: os derivados já calculados, o kit na ordem de prioridade e as poções. */
@@ -1587,6 +1755,8 @@ export interface HeroCarry {
   intervened?: boolean;
   /** A dívida do Dano Adiado que ficou por pagar: segue para a próxima sala. */
   debt?: number;
+  /** Destilar: o recurso gasto que ainda não virou poção. */
+  distilled?: number;
 }
 
 export interface FightOptions {

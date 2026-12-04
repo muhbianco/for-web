@@ -167,6 +167,8 @@ export interface SkillContentV2 extends Omit<SkillContent, "mechanics"> {
   supportRank?: boolean;
   /** Impacto na Postura do chefe (provisório até a Fase 4 dar o tamanho das barras). */
   impact?: number;
+  /** Cargas que a skill tem desde a base (o Tônico do Alquimista). */
+  charges?: number;
   /** A escola da skill (fogo, gelo, arcano): a sequência do recurso e os nós por escola leem. */
   school?: School;
   /** A assinatura de grupo da classe e a categoria dela. */

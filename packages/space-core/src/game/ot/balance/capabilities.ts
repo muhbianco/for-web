@@ -113,6 +113,24 @@ function skillCapabilities(
         if (x.target !== "proprio" && (x.stat === "regenManaPct" || x.stat === "custoMana"))
           out.add("recursos");
         if (x.target !== "proprio" && x.stat === "regenVidaPct") out.add("sustentar");
+        // A Grande Obra: as poções do grupo sem recarga e valendo mais.
+        if (x.target === "grupo" && (x.stat === "pocaoSemRecarga" || x.stat === "pocaoValor"))
+          out.add("sustentar");
+        break;
+      case "pocao":
+        // A poção arremessada do Alquimista: num aliado é o resgate dele; no grupo, ou com a
+        // recuperação que ela deixa, sustenta.
+        if (x.target === "grupo") out.add("sustentar");
+        else out.add("resgatar");
+        if (x.hot) out.add("sustentar");
+        break;
+      case "transmutar":
+        // A mana dele vai para um aliado.
+        out.add("recursos");
+        break;
+      case "vacina":
+        // O próximo efeito negativo não pega: responde à Peste como quem purifica.
+        out.add("purificar");
         break;
       case "devocao":
         // Parte de todo golpe nos aliados vai para quem protege: o mirado e o de grupo.
@@ -172,6 +190,8 @@ function skillCapabilities(
   for (const h of s.hooks ?? []) {
     // A cura que vem do dano e vai para outro herói sustenta o grupo.
     if (h.on === "danoCura" && h.target !== "proprio") out.add("sustentar");
+    // O Derreter derruba a Carapaça como uma quebra.
+    if (h.on === "derrete") out.add("quebrar");
     if ("impact" in h && (h.impact ?? 0) * impactMult >= BREAKER_IMPACT)
       out.add("quebrar");
   }
@@ -190,7 +210,8 @@ function talentCapabilities(f: Pick<FighterInput, "talents">): Set<Capability> {
     out.add("proteger");
     out.add("interceptar");
   }
-  if (t.revive || t.miracle || t.rescueShield) out.add("resgatar");
+  // A Panaceia Viva: o Tônico que sai sozinho em quem cai abaixo da linha.
+  if (t.revive || t.miracle || t.rescueShield || t.autoTonic) out.add("resgatar");
   if (t.summonRoot) out.add("controlar");
   if (t.hotMana) out.add("recursos");
   return out;

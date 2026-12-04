@@ -28,7 +28,7 @@ import {
 import { skillOf } from "../skills/index.ts";
 import { type HeroSkills, learnableSkills, MAX_SLOTS } from "../skills/tree.ts";
 import { GABARITO_KITS } from "./kits.ts";
-import { referenceBuild } from "./referenceBuild.ts";
+import { referenceBuild, referencePotions } from "./referenceBuild.ts";
 
 /**
  * Os encontros que calibram o spec (§11.2), montados dos perfis de referência: o chefe de masmorra,
@@ -174,7 +174,7 @@ export function createEncounters(
       magicAutoAttack: fam.magicAutoAttack ?? 0.6,
       ...traitManaGuard(cls),
       ...weaponIdentity(fam, c.referenceOffhand, B),
-      potions: { ...pot, stock: 100 },
+      potions: referencePotions(cls, level, B, R, pot),
     };
     if (o.source === "build") {
       // D91: o herói de referência na build nova, com o equipamento do perfil e a arma da build.

@@ -2467,7 +2467,7 @@ export function ratesFromEnv(raw: string | undefined): RpgRates {
 }
 
 /**
- * As classes novas que o operador abriu: `SPACE_GAME_CLASSES="monge"` (separadas por vírgula). Só
+ * As classes novas que o operador abriu: `SPACE_GAME_CLASSES="monge,alquimista"` (separadas por vírgula). Só
  * valem as que nasceram fechadas (`GATED_CLASS_IDS`); o resto é ignorado. Ausente: nenhuma.
  */
 export function classesFromEnv(raw: string | undefined): ClassId[] {

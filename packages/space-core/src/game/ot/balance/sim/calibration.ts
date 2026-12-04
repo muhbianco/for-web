@@ -5,7 +5,7 @@ import { type Balance, balance as gameBalance } from "../formulas.ts";
 import { type ReferenceOptions, createReference } from "../reference.ts";
 import { learnableSkills, MAX_SLOTS } from "../skills/tree.ts";
 import { limitMechanics, referenceSkills } from "./encounters.ts";
-import { referenceBuild } from "./referenceBuild.ts";
+import { referenceBuild, referencePotions } from "./referenceBuild.ts";
 
 /**
  * Os grupos que calibram o aperto de cada DG (D41, scripts/gen-edge.ts) e que os testes cobram: no
@@ -115,7 +115,7 @@ export function belowLimitFighter(
 ): FighterInput {
   const R0 = createReference(B);
   const L = Math.max(1, level);
-  const potions = { hp: R0.potionHp(L), mp: R0.potionMp(L), stock: 100 };
+  const potions = referencePotions(cls, L, B, R0);
   if (opts.kit !== "antigo") {
     const b = referenceBuild(cls, L, buildOf(opts), B, R0, {
       refine: B.cfg.limit.farmRefine,
@@ -150,7 +150,7 @@ export function arrivingFighter(
   const R0 = createReference(B);
   const { itemsBelow, refine } = B.cfg.limit.arriving;
   const L = Math.max(1, hunt + HUNT_FARM_ABOVE);
-  const potions = { hp: R0.potionHp(L), mp: R0.potionMp(L), stock: 100 };
+  const potions = referencePotions(cls, L, B, R0);
   const b = referenceBuild(cls, L, "solo", B, R0, {
     refine,
     ilvl: Math.max(1, hunt - itemsBelow),
@@ -208,7 +208,7 @@ export function limitFighter(
               ),
             }
           : {};
-  const potions = { hp: R0.potionHp(L), mp: R0.potionMp(L), stock: 100 };
+  const potions = referencePotions(cls, L, B, R0);
   if (opts.kit !== "antigo") {
     // "kit fora do meta": a mesma build com os slots na ordem da ficha (a IA já é a padrão).
     const b = referenceBuild(

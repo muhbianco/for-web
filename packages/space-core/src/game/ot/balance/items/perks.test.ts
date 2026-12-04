@@ -530,6 +530,8 @@ test("luta de verdade: todas as skills com o perk no máximo rodam na Masmorra 2
     ["guerreiro", "padre", "mago", "cacador", "assassino"],
     ["paladino", "druida", "mago", "cacador", "assassino"],
     ["monge", "padre", "druida", "mago", "cacador"],
+    // O Alquimista no lugar de um suporte: os frascos dele leem o veneno do Assassino.
+    ["guerreiro", "alquimista", "padre", "mago", "assassino"],
   ];
   const d = dungeonById("masmorra-290")!;
   const SLOTS = ["elmo", "armadura", "calcas", "botas"] as const;

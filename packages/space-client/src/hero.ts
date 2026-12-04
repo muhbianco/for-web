@@ -44,6 +44,7 @@ const LOOK_OF_CLASS: Record<ClassId, number> = {
   paladino: 4,
   assassino: 4,
   monge: 4,
+  alquimista: 4,
 };
 
 /**

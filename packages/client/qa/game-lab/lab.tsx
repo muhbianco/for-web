@@ -463,6 +463,27 @@ const SCENARIOS: Scenario[] = [
     build: () => world(stateOf(planHero("monge", 300, 150, "guarda-costas"))),
   },
   {
+    id: "ficha-alquimista",
+    label: "Ficha (alquimista 120: Boticário, 30 pontos livres)",
+    screen: "hero",
+    // Fase 5: os Reagentes, a poção arremessada, as oito skills e as três trilhas da segunda classe nova.
+    build: () =>
+      world(stateOf(planHero("alquimista", 120, 90, "boticario", 30))),
+  },
+  {
+    id: "ficha-corrosivo",
+    label: "Ficha (alquimista 300: Corrosivo cheio)",
+    screen: "hero",
+    build: () => world(stateOf(planHero("alquimista", 300, 150, "corrosivo"))),
+  },
+  {
+    id: "ficha-bombardeiro",
+    label: "Ficha (alquimista 300: Bombardeiro solo cheio)",
+    screen: "hero",
+    build: () =>
+      world(stateOf(planHero("alquimista", 300, 150, "bombardeiro-solo"))),
+  },
+  {
     id: "mercador",
     label: "Mercador",
     screen: "npc",
@@ -662,6 +683,17 @@ const SCENARIOS: Scenario[] = [
     // Fase 5: no laboratório a classe nova está aberta; no servidor, só depois da chave do operador.
     build: () =>
       world(stateOf(withClasses(mage45(), ["guerreiro", "padre", "monge"]))),
+  },
+  {
+    id: "classes-alquimista",
+    label: "Classes (o alquimista criado: 5 heróis na conta)",
+    screen: "classes",
+    build: () =>
+      world(
+        stateOf(
+          withClasses(mage45(), ["guerreiro", "padre", "monge", "alquimista"]),
+        ),
+      ),
   },
   {
     id: "classes-corrida",
@@ -907,6 +939,42 @@ const SCENARIOS: Scenario[] = [
             { id: "u-caio", name: "Caio", cls: "monge", level: 75 },
             { id: "u-duda", name: "Duda", cls: "cacador", level: 74 },
             { id: "u-bia", name: "Bia", cls: "mago", level: 74 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-70", seek: "chefe" },
+  },
+  {
+    id: "corrida-alquimista",
+    label: "Corrida de alquimista (Reagentes e o Tônico arremessado)",
+    screen: "run",
+    // Fase 5: eu de alquimista no lugar do curandeiro, no chefe (é nele que o Tônico sai mais).
+    build: () =>
+      world(stateOf(planHero("alquimista", 75, 60, "boticario")), {
+        lobbies: {
+          x: lobbyOf("masmorra-70", [
+            { id: "u-ana", name: "Ana", cls: "alquimista", level: 75 },
+            { id: "u-caio", name: "Caio", cls: "guerreiro", level: 75 },
+            { id: "u-duda", name: "Duda", cls: "cacador", level: 74 },
+            { id: "u-bia", name: "Bia", cls: "assassino", level: 74 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-70", seek: "chefe" },
+  },
+  {
+    id: "corrida-alquimista-grupo",
+    label: "Corrida com alquimista no grupo (a poção chegando no aliado)",
+    screen: "run",
+    // Eu de guerreiro: a cura que chega em mim é o frasco do alquimista, sem magia.
+    build: () =>
+      world(stateOf(planHero("guerreiro", 75, 60, "bastiao-de-masmorra")), {
+        lobbies: {
+          x: lobbyOf("masmorra-70", [
+            { id: "u-ana", name: "Ana", cls: "guerreiro", level: 75 },
+            { id: "u-caio", name: "Caio", cls: "alquimista", level: 75 },
+            { id: "u-duda", name: "Duda", cls: "cacador", level: 74 },
+            { id: "u-bia", name: "Bia", cls: "assassino", level: 74 },
           ]),
         },
       }),

@@ -212,6 +212,13 @@ interface StateMark {
 const WOUNDED_BELOW = 0.3;
 /** Quanto dura o escudo de quem volta à luta quando o efeito não diz (Volta Limpa). */
 const BACK_SHIELD_MS = 8000;
+/** Juramento do Boticário: a poção de mana só vai para quem está abaixo desta fração de mana. */
+const THROW_MANA_BELOW = 0.7;
+/**
+ * A poção arremessada com cargas guarda a última para a emergência: quem não é tanque na linha de
+ * emergência, ou o tanque abaixo disto.
+ */
+const RESERVE_TANK_BELOW = 0.35;
 
 interface Hero {
   i: number;
@@ -343,6 +350,16 @@ interface Hero {
   debtIn: number;
   debtPaid: number;
   debtPurged: number;
+  /** Alquimista: até quando a Vacina vale neste herói e até quando o Reciclar dele conta. */
+  vaccineUntil: number;
+  recycleUntil: number;
+  /** Solvente Universal: a janela de Vulnerável (o fim dela) em que a skill já saiu de graça. */
+  looseAt: number;
+  /** Destilar: o recurso gasto que ainda não pagou uma poção; a Panaceia Viva já saiu nesta luta. */
+  distilled: number;
+  autoTonicUsed: boolean;
+  /** Grande Explosão: a skill saiu com o recurso cheio e detona os DoTs de quem atingir. */
+  blast: boolean;
   /** Serenidade: até quando dura, o que apaga ao acabar e até quando a dívida dela cobra devagar. */
   serenity: {
     until: number;
@@ -481,6 +498,11 @@ interface Enemy {
   plagueTimer: number;
   /** Fase 4: quantas vezes a Postura deste inimigo quebrou (a Carapaça cai na primeira). */
   broken: number;
+  /** Derreter: a Carapaça caiu sem a Postura quebrar. */
+  melted: boolean;
+  /** Acelerar: até quando os DoTs neste inimigo valem × `dotHaste`. */
+  dotHasteUntil: number;
+  dotHaste: number;
   finalTimer: number;
   /** Quantos pulsos de Cataclismo este chefe já soltou (D89: cada um tira mais que o anterior). */
   cataclysms: number;
@@ -655,6 +677,12 @@ export function fight(
       debtIn: 0,
       debtPaid: 0,
       debtPurged: 0,
+      vaccineUntil: 0,
+      recycleUntil: 0,
+      looseAt: 0,
+      distilled: Math.max(0, opts.carry?.[i]?.distilled ?? 0),
+      autoTonicUsed: false,
+      blast: false,
       serenity: null,
       interpose: null,
       resGate: new Map(),
@@ -772,6 +800,32 @@ export function fight(
   let interposers: Hero[] = [];
   let staggerBuffs = false;
   let areaDodges = false;
+  /** Os nós do Alquimista que a luta consulta em lugares quentes: só quem os tem entra na conta. */
+  const pharmacists = heroes.filter((h) => h.input.talents?.potionAura);
+  const corrosives = heroes.filter((h) => h.input.talents?.corrodedDots);
+  const chainers = heroes.filter((h) =>
+    h.input.skills.some((s) => s.hooks?.some((k) => k.on === "morteDot")),
+  );
+  /**
+   * Alguém pôs resistência a efeitos, um buff de poção, a sangria, o buff de ameaça, a Vacina, o
+   * Reciclar ou a pressa dos DoTs: só então a luta consulta.
+   */
+  let effectWards = false;
+  let potionBuffs = false;
+  let bleeders = false;
+  let threatBuffs = false;
+  let vaccines = false;
+  let recyclers = false;
+  let dotHastes = false;
+  /** O Elixir da Vida: a marca do grupo, que salva o primeiro golpe fatal. */
+  let partyWard: Hero["ward"] = null;
+  /** Os efeitos que saem depois (`depois`). */
+  const pending: {
+    at: number;
+    by: Hero;
+    skill: SkillDef;
+    effects: Effect[];
+  }[] = [];
   /** Alguém pôs o debuff que aumenta o dano dos críticos no alvo (Nervo Exposto). */
   let critWounds = false;
   /** Alguém pôs velocidade de ataque ou proteção contra a Investida: só então a luta consulta. */
@@ -826,6 +880,9 @@ export function fight(
     conjTimer: input.conjure?.everySeconds ?? Infinity,
     plagueTimer: input.plague?.everySeconds ?? Infinity,
     broken: 0,
+    melted: false,
+    dotHasteUntil: 0,
+    dotHaste: 1,
     finalTimer: 0,
     cataclysms: 0,
     inPhase: false,
@@ -1382,6 +1439,8 @@ export function fight(
     // Montanha Imóvel: com a dívida alta, o monge chama mais atenção.
     const dg = h.input.talents?.debtGuard;
     if (dg && h.debt > dg.above * maxHp(h)) v *= 1 + dg.threat;
+    // Elixir do Gigante: quem tomou chama mais atenção.
+    if (threatBuffs) v *= 1 + buffOf(h, "ameaca");
     h.threat[e.i]! += v;
     const area = buffOf(h, "ameacaArea");
     if (area > 0)
@@ -1394,7 +1453,24 @@ export function fight(
    * (Maldição, Sangramento, Veneno e Drenar Mana).
    */
   const effectTime = (h: Hero): number =>
-    1 - Math.min(1, Math.max(0, h.input.effectRes ?? 0));
+    1 -
+    Math.min(
+      1,
+      Math.max(
+        0,
+        (h.input.effectRes ?? 0) +
+          (effectWards ? buffOf(h, "resistenciaEfeitos") : 0),
+      ),
+    );
+  /** O efeito negativo de chefe não pega: a imunidade do Imunizar, ou a Vacina (que se gasta). */
+  const immuneTo = (q: Hero, kind: string): boolean => {
+    if ((q.immune.get(kind) ?? 0) > t) return true;
+    if (vaccines && q.vaccineUntil > t) {
+      q.vaccineUntil = 0;
+      return true;
+    }
+    return false;
+  };
   /**
    * "Cura causada" (traço do padre, maça e afixo): × em toda cura que a skill do herói faz, a que
    * escala com MATQ e a que é fração da vida máxima (D75, motor 30; até o 29, só a de MATQ, e a maça
@@ -1818,7 +1894,7 @@ export function fight(
     pen: number,
   ): number => {
     const mon = B.monsterStats(e.input.archetype, e.input.level);
-    const defMult = magic ? 1 : prod(active(e.debuffs, "defesa"));
+    const defMult = prod(active(e.debuffs, magic ? "defesaMagica" : "defesa"));
     const d = (magic ? mon.mdef : mon.def) * (1 - pen) * defMult;
     return B.reduction(
       d,
@@ -2000,6 +2076,51 @@ export function fight(
     }
   };
 
+  /**
+   * Quantos estados diferentes o inimigo tem (a Catálise do Alquimista): cada tipo de DoT vivo
+   * nele, cada estado com nome (o Corroído é um), a lentidão (quando não é a do Gelado), o
+   * atordoamento e a janela de Vulnerável.
+   */
+  const statesOn = (e: Enemy): number => {
+    const kinds = new Set<DotKind>();
+    for (const q of heroes)
+      for (const d of q.dots)
+        if (d.enemy === e.i && d.until > t) kinds.add(d.kind);
+    let n = kinds.size;
+    for (const m of e.states.values()) if (m.until > t) n++;
+    if (!hasState(e, "gelado") && active(e.debuffs, "velocidade").length > 0)
+      n++;
+    if (e.stunnedUntil > t) n++;
+    if (e.vulnerableUntil > t) n++;
+    return n;
+  };
+  /** Reação em Cadeia: o inimigo que morre com o DoT de quem tem o gancho explode nos outros. */
+  const dotDeath = (e: Enemy) => {
+    for (const q of chainers) {
+      if (!q.alive) continue;
+      for (const { s, hook } of equippedHooks(q, "morteDot")) {
+        if (
+          hook.on !== "morteDot" ||
+          !q.dots.some(
+            (d) => d.enemy === e.i && d.until > t && d.kind === hook.kind,
+          )
+        )
+          continue;
+        const was = source;
+        source = s.id;
+        for (const x of aliveEnemies()) {
+          const y = heroHit(q, x, hook.coef, hook.element, {
+            canCrit: false,
+            sure: true,
+            skill: true,
+          });
+          deal(q, x, y.value);
+        }
+        source = was;
+      }
+    }
+  };
+
   /** Passos 6 a 10 do lado do inimigo: bônus %, Marca, diferença de nível; ameaça e roubo de vida. */
   const deal = (
     h: Hero,
@@ -2067,6 +2188,9 @@ export function fight(
       )
         inc += tl.vsFamilies.value;
       if (tl.vsState && hasState(e, tl.vsState.state)) inc += tl.vsState.value;
+      // Corrosivo: o alvo com algum estado. Juramento do Boticário: o preço é o dano das skills.
+      if (tl.vsStated && statesOn(e) > 0) inc += tl.vsStated;
+      if (tl.skillCut && source !== "auto") mult *= 1 - tl.skillCut;
       // Pelas Costas e Sozinho no Escuro: o inimigo que não mira o herói, e o que mira.
       if (tl.vsUnaware && e.target !== h) inc += tl.vsUnaware;
       if (tl.vsAware && e.target === h) inc += tl.vsAware;
@@ -2082,7 +2206,8 @@ export function fight(
     }
     mult *= 1 + inc;
     // Carapaça (Fase 4): o chefe sofre menos até a Postura dele quebrar pela primeira vez.
-    if (e.input.armor && e.broken === 0) mult *= 1 - e.input.armor.reduction;
+    if (e.input.armor && e.broken === 0 && !e.melted)
+      mult *= 1 - e.input.armor.reduction;
     amount *= mult * (1 + B.levelDiffMod(h.ch.level - e.input.level));
     add(
       who(h),
@@ -2129,6 +2254,7 @@ export function fight(
       stateHeal(h, e);
       if (died) stateDeath(e);
     }
+    if (died && chainers.length > 0) dotDeath(e);
     return amount;
   };
 
@@ -3116,6 +3242,7 @@ export function fight(
       gainRes(h, resOn(h, "sofrido") * (lost / maxHp(h)) * 100);
     if (h.hp <= 0 && h.alive) {
       if (h.ward && wardSaves(h)) return;
+      if (partyWard && groupWard(h)) return;
       if (!h.cheatedDeath && tryCheatDeath(h)) return;
       if (!h.cheatedDeath && tl?.rebirth) {
         rebirth(h, tl.rebirth);
@@ -3144,6 +3271,15 @@ export function fight(
     if (h.hp < 1) h.hp = 1;
     blessBack(w.by, h, w, w.src);
     return true;
+  };
+
+  /** Elixir da Vida: a marca do grupo salva o primeiro herói que levaria o golpe fatal. */
+  const groupWard = (h: Hero): boolean => {
+    const w = partyWard;
+    partyWard = null;
+    if (!w || w.until <= t) return false;
+    h.ward = w;
+    return wardSaves(h);
   };
 
   /**
@@ -3339,6 +3475,17 @@ export function fight(
             (hb + (h.input.hotBonus ?? 0)) +
           (eff.pctMaxHpPerSec ?? 0) * maxHp(q) * hb;
         out += per * chan * (eff.durationMs / 1000) * received * cut * hotTime;
+      } else if (eff.type === "pocao") {
+        // A poção tem valor fixo: num herói de pouca vida ela conta só até a vida máxima dele, senão a
+        // cura inteligente a acharia desperdício e ele ficaria sem.
+        out += Math.min(
+          maxHp(q),
+          h.input.potions.hp *
+            eff.mult *
+            (1 + (tl?.potionThrow ?? 0)) *
+            (q.ch.potionMult ?? 1) *
+            received,
+        );
       }
     }
     return out;
@@ -3546,9 +3693,12 @@ export function fight(
     const useful = cfg.skills.healMinUseful;
     const need = (q: Hero) => Math.max(0, maxHp(q) - q.hp - pendingHot(q));
     const group = s.effects.some(
-      (x) => (x.type === "cura" || x.type === "hot") && x.target === "grupo",
+      (x) =>
+        (x.type === "cura" || x.type === "hot" || x.type === "pocao") &&
+        x.target === "grupo",
     );
     const alive = aliveHeroes();
+    const potion = s.effects.some((x) => x.type === "pocao");
     if (group) {
       let full = 0;
       let lands = 0;
@@ -3585,10 +3735,14 @@ export function fight(
           .length >= cap
       )
         continue;
+      if (potion && q === h && alive.length > 1) continue;
       const amount = expectedHeal(h, s, q);
       if (amount <= 0) continue;
       const lands = Math.min(amount, need(q));
-      if (lands < useful * amount) continue;
+      // A poção arremessada não espera render em quem está na linha de emergência.
+      const urgent =
+        potion && q.input.role !== "tanque" && dire(q) < emergencyLine(q);
+      if (lands < useful * amount && !urgent) continue;
       if (triage) {
         const hit = announced(q);
         const left = (q.hp - hit) / maxHp(q);
@@ -3606,6 +3760,16 @@ export function fight(
     if (doomed) return { ok: true, ally: doomed.q };
     if (emergency && !(bestTank && ratio(bestTank.q) <= dire(emergency)))
       return { ok: true, ally: emergency };
+    if (potion && (s.charges ?? 1) > 1 && alive.length > 1) {
+      const busy = (h.charges.get(s.id) ?? []).filter((u) => u > t).length;
+      if (s.charges! - busy <= 1) {
+        // A última carga: a emergência de quem não é tanque; senão, o tanque em perigo.
+        if (emergency) return { ok: true, ally: emergency };
+        return bestTank && ratio(bestTank.q) < RESERVE_TANK_BELOW
+          ? { ok: true, ally: bestTank.q }
+          : { ok: false };
+      }
+    }
     const pick =
       (cfg.skills.healTankFirst && !anyone ? bestTank : null) ?? best;
     return pick ? { ok: true, ally: pick.q } : { ok: false };
@@ -3626,6 +3790,18 @@ export function fight(
       case "inimigos":
         return { ok: aliveEnemies().length >= c.min };
       case "aliadoAbaixo": {
+        // A poção arremessada é para os outros: ele mesmo bebe do próprio estoque. Sozinho, é nele.
+        if (
+          s.effects.some((x) => x.type === "pocao") &&
+          aliveHeroes().length > 1
+        ) {
+          let best: Hero | null = null;
+          for (const q of heroes) {
+            if (!q.alive || q === h || ratio(q) >= c.pct) continue;
+            if (!best || ratio(q) < ratio(best)) best = q;
+          }
+          return best ? { ok: true, ally: best } : { ok: false };
+        }
         const ally = lowest(c.pct);
         return ally ? { ok: true, ally } : { ok: false };
       }
@@ -3633,8 +3809,16 @@ export function fight(
         return {
           ok: heroes.filter((q) => q.alive && ratio(q) < c.pct).length >= c.min,
         };
-      case "aliadoComMpAbaixo":
+      case "aliadoComMpAbaixo": {
+        // A Transmutação dá a mana de quem lança: ele não conta como quem precisa.
+        if (s.effects.some((x) => x.type === "transmutar"))
+          return {
+            ok: heroes.some(
+              (q) => q.alive && q !== h && q.mp / q.ch.mp < c.pct,
+            ),
+          };
         return { ok: heroes.some((q) => q.alive && q.mp / q.ch.mp < c.pct) };
+      }
       case "aliadoAmaldicoado": {
         const cursed = (q: Hero) =>
           q.alive &&
@@ -3714,6 +3898,15 @@ export function fight(
         for (let k = roomEnemies; k < enemies.length; k++)
           if (enemies[k]!.alive) n++;
         return { ok: n >= (c.min ?? 1) };
+      }
+      case "alvoComDots": {
+        const e = focus(h);
+        if (!e) return { ok: false };
+        let n = 0;
+        for (const q of heroes)
+          for (const d of q.dots)
+            if (d.enemy === e.i && d.until - t >= d.dur / 2) n++;
+        return { ok: n >= c.min };
       }
       case "divida": {
         const res = h.input.resource;
@@ -4161,6 +4354,151 @@ export function fight(
     }
   };
 
+  /** O herói vivo que mais causou dano na luta, fora quem pergunta; empate, o de papel de dano. */
+  const topDamage = (h: Hero): Hero => {
+    let best: Hero | null = null;
+    for (const q of heroes) {
+      if (q === h || !q.alive) continue;
+      if (
+        !best ||
+        q.damage > best.damage ||
+        (q.damage === best.damage &&
+          q.input.role === "dps" &&
+          best.input.role !== "dps")
+      )
+        best = q;
+    }
+    return best ?? h;
+  };
+  /**
+   * Solvente Universal: a skill que sai solta nesta janela de Vulnerável (uma vez por janela, sem
+   * gastar o recurso; a recarga corre normal).
+   */
+  const looseNow = (h: Hero, s: SkillDef): boolean => {
+    if (s.vulnerable?.free !== true) return false;
+    const window = focus(h)?.vulnerableUntil ?? 0;
+    return window > t && h.looseAt !== window;
+  };
+  /** O herói tem uma poção de vida para arremessar (do estoque, ou a que o Destilar já pagou). */
+  const canThrow = (h: Hero): boolean => {
+    const ds = h.input.talents?.distill;
+    if (ds && h.distilled + 1e-9 >= ds.every) return true;
+    return h.hpPots === null ? h.pots > 0 : h.hpPots > 0;
+  };
+  /** Gasta 1 poção de vida do estoque do herói; o Destilar paga a próxima com o recurso gasto. */
+  const spendHpPotion = (h: Hero): void => {
+    const ds = h.input.talents?.distill;
+    if (ds && h.distilled + 1e-9 >= ds.every) {
+      h.distilled -= ds.every;
+      return;
+    }
+    h.pots--;
+    if (h.hpPots !== null) h.hpPots--;
+    h.potionsUsed++;
+    h.hpPotions++;
+  };
+  /** Reciclar: a poção que alguém bebeu devolve 1 do recurso a quem está com a janela aberta. */
+  const recycle = (): void => {
+    for (const p of heroes) if (p.alive && p.recycleUntil > t) gainRes(p, 1);
+  };
+  /**
+   * A poção arremessada (Tônico): o valor da poção de vida de quem lança, com o que o alvo ganha
+   * de poção, em quem a skill escolheu. Com `spend`, sai do estoque dele.
+   */
+  const throwPotion = (
+    h: Hero,
+    eff: Extract<Effect, { type: "pocao" }>,
+    ally: Hero | undefined,
+    spend: boolean,
+  ): void => {
+    if (spend) {
+      if (!canThrow(h)) return;
+      spendHpPotion(h);
+    }
+    const tl = h.input.talents;
+    const base = h.input.potions.hp * eff.mult * (1 + (tl?.potionThrow ?? 0));
+    const list =
+      eff.target === "grupo" ? aliveHeroes() : healTargets("aliado", h, ally);
+    for (const q of list) {
+      if (!q.alive) continue;
+      let amount = base * (q.ch.potionMult ?? 1);
+      // Receita da Casa: em quem tem cura contínua ou escudo de outro herói, vale mais.
+      if (
+        tl?.potionSynergy &&
+        (q.hots.some((x) => x.src !== h && x.until > t && started(x)) ||
+          (q.shield > 0 &&
+            q.shieldUntil > t &&
+            q.shieldBy !== null &&
+            q.shieldBy !== h))
+      )
+        amount *= 1 + tl.potionSynergy;
+      if (tl?.potionLow && ratio(q) < tl.potionLow.below)
+        amount *= 1 + tl.potionLow.value;
+      heal(q, amount, h);
+      if (eff.hot) {
+        const seconds = eff.hot.durationMs / 1000;
+        plantHot(q, {
+          key: "pocao:hot",
+          perSec: 0,
+          // No grupo inteiro (Borrifar) a recuperação vai pela metade.
+          pctMaxHpPerSec:
+            eff.hot.pctMaxHpPerSec * (eff.target === "grupo" ? 0.5 : 1),
+          until: t + seconds,
+          src: h,
+          dur: seconds,
+          cap: 1,
+        });
+      }
+      if (eff.manaPct) q.mp = Math.min(q.ch.mp, q.mp + eff.manaPct * q.ch.mp);
+      if (eff.resetPotion) {
+        q.potCd = 0;
+        q.mpCd = 0;
+      }
+    }
+    // Juramento do Boticário: uma poção de mana vai junto, para o aliado com menos mana.
+    if (spend && tl?.throwMana && eff.target === "aliado") {
+      let low: Hero | null = null;
+      for (const q of heroes)
+        if (q !== h && q.alive && (!low || q.mp / q.ch.mp < low.mp / low.ch.mp))
+          low = q;
+      const has = h.mpPots === null ? h.pots > 0 : h.mpPots > 0;
+      if (has && low && low.mp / low.ch.mp < THROW_MANA_BELOW) {
+        h.pots--;
+        if (h.mpPots !== null) h.mpPots--;
+        h.potionsUsed++;
+        h.mpPotions++;
+        low.mp = Math.min(
+          low.ch.mp,
+          low.mp +
+            h.input.potions.mp *
+              (1 + (tl.potionThrow ?? 0)) *
+              (low.ch.manaPotionMult ?? 1),
+        );
+      }
+    }
+  };
+  /**
+   * Catalisar: os DoTs vivos no inimigo, de qualquer herói, causam `pct` do que faltava, por
+   * conta de `h`; com `consume`, acabam. Devolve o dano causado.
+   */
+  const detonate = (
+    h: Hero,
+    e: Enemy,
+    pct: number,
+    consume: boolean,
+  ): number => {
+    let out = 0;
+    for (const q of heroes)
+      for (const d of q.dots) {
+        if (d.enemy !== e.i || d.until <= t || !e.alive) continue;
+        const left = d.perSec * (d.until - t) * pct;
+        // O `until` zerado é o DoT que saiu do lugar: não dispara o fim dele.
+        if (consume) d.until = 0;
+        out += deal(h, e, left, { dot: d.kind });
+      }
+    return out;
+  };
+
   const healTargets = (
     target: "aliado" | "grupo" | "proprio",
     h: Hero,
@@ -4243,6 +4581,15 @@ export function fight(
           // Na skill de gasto variável, o DoT que pede vale por ponto gasto (Estripar).
           if (eff.perSpend && s.resourceSpend) per *= h.spendPoints;
           const key = `${s.id}:dot:${eff.element}:${eff.coefPerSec}`;
+          // Toxicologia: no alvo Corroído por quem tem o nó, o DoT de um aliado dele dura mais.
+          let long = 1;
+          for (const p of corrosives) {
+            const ex = x.states.get("corroido");
+            if (p !== h && p.alive && ex && ex.until > t && ex.by === who(p)) {
+              long = 1 + p.input.talents!.corrodedDots!;
+              break;
+            }
+          }
           const mine = h.dots.filter(
             (d) => d.key === key && d.enemy === x.i && d.until > t,
           );
@@ -4254,8 +4601,8 @@ export function fight(
             key,
             kind: eff.poison || green ? "veneno" : (eff.kind ?? "dot"),
             perSec: per,
-            until: dur(ms),
-            dur: ms / 1000,
+            until: dur(ms * long),
+            dur: (ms * long) / 1000,
             enemy: x.i,
             nextPulse: t + 1,
             ...(eff.tickStun && eff.tickStun.chance > 0
@@ -4602,7 +4949,17 @@ export function fight(
           return;
         }
         // O buff de um aliado só vai em quem a IA escolheu ou em quem mais inimigos miram.
-        const one = eff.target === "aliado" ? (ally ?? mostTargeted() ?? h) : h;
+        const one =
+          eff.target !== "aliado"
+            ? h
+            : eff.pick === "maiorDano"
+              ? topDamage(h)
+              : eff.pick === "tanque"
+                ? (heroes.find((q) => q.alive && q.input.role === "tanque") ??
+                  ally ??
+                  mostTargeted() ??
+                  h)
+                : (ally ?? mostTargeted() ?? h);
         const map = eff.target === "grupo" ? partyBuffs : one.buffs;
         const key = eff.group ?? `${s.id}:${eff.stat}`;
         const until = eff.aura ? Infinity : dur(eff.durationMs);
@@ -4633,6 +4990,15 @@ export function fight(
           if (eff.stat === "velocidadeAtaque") hasteBuffs = true;
           if (eff.stat === "reducaoInvestida") chargeGuards = true;
           if (eff.stat === "adiamento") staggerBuffs = true;
+          if (eff.stat === "resistenciaEfeitos") effectWards = true;
+          if (
+            eff.stat === "pocaoValor" ||
+            eff.stat === "pocaoSemRecarga" ||
+            eff.stat === "pocaoGratis"
+          )
+            potionBuffs = true;
+          if (eff.stat === "sangria") bleeders = true;
+          if (eff.stat === "ameaca") threatBuffs = true;
           if (eff.stat === "esquivaArea") areaDodges = true;
           if (eff.stat === "custoMana") manaEases = true;
           if (eff.stat === "escolaLivre") freeSchools = true;
@@ -4678,7 +5044,9 @@ export function fight(
           x.debuffs.set(eff.group ?? `${s.id}:${eff.stat}`, {
             stat: eff.stat,
             value,
-            until: dur(eff.durationMs),
+            until: dur(
+              eff.durationMs * (1 + (h.input.talents?.debuffTime ?? 0)),
+            ),
             src: s.id,
             by: who(h),
           });
@@ -4808,6 +5176,18 @@ export function fight(
         return;
       }
       case "anjo": {
+        if (eff.group) {
+          partyWard = {
+            until: dur(eff.durationMs),
+            hpPct: eff.hpPct,
+            by: h,
+            src: s.id,
+            shieldPct: eff.shieldPct ?? 0,
+            shieldMs: eff.shieldMs ?? BACK_SHIELD_MS,
+            reset: eff.resetCooldowns === true,
+          };
+          return;
+        }
         const q = ally ?? lowest(Infinity);
         if (!q) return;
         q.ward = {
@@ -4824,8 +5204,16 @@ export function fight(
       case "estado": {
         if (!ctx.landed) return;
         const targets = scoped(eff.targets, eff.max, e);
+        // A duração dos debuffs de quem tem o nó vale também no estado que ele põe (Corrosivo).
+        const longer = 1 + (h.input.talents?.debuffTime ?? 0);
         for (const x of targets)
-          mark_(h, x, eff.state, eff.durationMs / 1000, eff.healPct ?? 0);
+          mark_(
+            h,
+            x,
+            eff.state,
+            (eff.durationMs / 1000) * longer,
+            eff.healPct ?? 0,
+          );
         return;
       }
       case "espinhos": {
@@ -4902,6 +5290,95 @@ export function fight(
         h.taken += lost;
         return;
       }
+      case "pocao":
+        throwPotion(h, eff, ally, true);
+        return;
+      case "catalisar": {
+        if (!e) return;
+        const states = eff.perState || eff.refund ? statesOn(e) : 0;
+        if (eff.refund)
+          gainRes(
+            h,
+            Math.min(eff.refund * states, eff.refundMax ?? Infinity),
+          );
+        if (eff.accel) {
+          e.dotHasteUntil = dur(eff.accel.ms);
+          e.dotHaste =
+            1 + (eff.accel.mult - 1) * (1 + (eff.perState ?? 0) * states);
+          dotHastes = true;
+        } else {
+          const got = detonate(
+            h,
+            e,
+            eff.pct * (1 + (eff.perState ?? 0) * states),
+            eff.consume === true,
+          );
+          ctx.dealt = (ctx.dealt ?? 0) + got;
+        }
+        // Catálise Benigna: as curas contínuas dos aliados também adiantam a parte delas.
+        if (eff.hots)
+          for (const q of aliveHeroes())
+            for (const x of q.hots)
+              if (x.until > t && started(x))
+                heal(q, hotLeft(q, x) * eff.pct, h);
+        return;
+      }
+      case "transmutar": {
+        const others = heroes.filter((q) => q !== h && q.alive);
+        let low: Hero | null = null;
+        for (const q of others)
+          if (!low || q.mp / q.ch.mp < low.mp / low.ch.mp) low = q;
+        const list = eff.target === "grupo" ? others : low ? [low] : [];
+        // Sem ninguém para receber, não gasta nada.
+        if (list.length === 0) return;
+        const want = eff.pct * h.ch.mp;
+        let paid = Math.min(h.mp, want);
+        h.mp -= paid;
+        // Sangue em Ouro: o que faltou de mana sai da vida, na mesma fração; não mata.
+        if (eff.fromHp && paid + 1e-9 < want) {
+          const lack = (want - paid) / want;
+          const lost = Math.min(
+            eff.pct * lack * maxHp(h),
+            Math.max(0, h.hp - 1),
+          );
+          h.hp -= lost;
+          h.taken += lost;
+          paid = want;
+        }
+        for (const q of list) {
+          q.mp = Math.min(q.ch.mp, q.mp + (paid * eff.mult) / list.length);
+          // Pedra Bruta: o recurso de classe de quem recebe.
+          if (
+            eff.resource &&
+            q.input.resource &&
+            !q.input.resource.counts &&
+            !q.input.resource.streak
+          )
+            gainRes(q, Math.max(1, q.input.resource.max * 0.2));
+        }
+        if (eff.recycleMs) {
+          h.recycleUntil = dur(eff.recycleMs);
+          recyclers = true;
+        }
+        return;
+      }
+      case "vacina": {
+        const list =
+          eff.target === "grupo"
+            ? aliveHeroes()
+            : healTargets("aliado", h, ally);
+        for (const q of list) q.vaccineUntil = dur(eff.durationMs);
+        vaccines = true;
+        return;
+      }
+      case "depois":
+        pending.push({
+          at: dur(eff.durationMs),
+          by: h,
+          skill: s,
+          effects: eff.effects,
+        });
+        return;
       case "purificar": {
         if (
           eff.chance !== undefined &&
@@ -5107,6 +5584,7 @@ export function fight(
   ) => {
     const gone = purge(q, eff.count);
     if (gone.length === 0) return;
+    if (eff.healPct) heal(q, eff.healPct * gone.length * maxHp(q), h);
     if (eff.resource) gainRes(h, eff.resource * gone.length);
     if (eff.immuneMs)
       for (const d of gone) q.immune.set(d.kind, t + eff.immuneMs / 1000);
@@ -5213,6 +5691,50 @@ export function fight(
         gainRes(h, hook.resource);
       }
     }
+    for (const hook of s.hooks ?? []) {
+      // Mistura: o estado que o herói pôs no alvo passa para os outros que a skill atinge.
+      if (hook.on === "espalha" && e && ctx.landed) {
+        const d = e.states.get(hook.state);
+        if (d && d.until > t && d.by === who(h))
+          for (const x of reached(s, e)) {
+            if (x === e) continue;
+            const cur = x.states.get(hook.state);
+            if (!(cur && cur.until >= d.until))
+              x.states.set(hook.state, { ...d });
+            // Com `src`, os debuffs que essa skill dele pôs no alvo vão junto, com o tempo que
+            // falta (no mesmo grupo continua valendo o mais forte de outro herói).
+            if (hook.src)
+              for (const [key, b] of e.debuffs) {
+                if (b.src !== hook.src || b.by !== who(h) || !(b.until > t))
+                  continue;
+                const had = x.debuffs.get(key);
+                if (
+                  had &&
+                  had.until > t &&
+                  (had.by !== who(h) ? had.value > b.value : had.until >= b.until)
+                )
+                  continue;
+                x.debuffs.set(key, { ...b });
+              }
+          }
+      }
+      // Derreter: a Carapaça do chefe cai como se a Postura tivesse quebrado.
+      else if (hook.on === "derrete" && e && ctx.landed && e.input.armor)
+        e.melted = true;
+    }
+    // Grande Explosão: os DoTs de quem a skill atingiu saem de uma vez e acabam.
+    if (h.blast) {
+      h.blast = false;
+      for (const x of reached(s, e)) detonate(h, x, 1, true);
+    }
+    // O dano de fogo que vira vida (Pirotécnico): o da skill que queima.
+    const fl = h.input.talents?.fireLeech;
+    if (
+      fl &&
+      (ctx.dealt ?? 0) > 0 &&
+      s.effects.some((x) => x.type === "dot" && x.kind === "queimadura")
+    )
+      heal(h, ctx.dealt! * fl, null);
     if (s.impact && ctx.landed) {
       const wide = s.effects.some(
         (x) =>
@@ -5302,6 +5824,7 @@ export function fight(
       h.input.resource !== undefined &&
       s.resourceRefresh !== undefined &&
       h.res + 1e-9 >= s.resourceRefresh;
+    const loose = looseNow(h, s);
     if (h.input.resource) {
       // O golpe que gasta tudo ganha por ponto acima do mínimo (com o recurso preso, pelo que tem).
       h.dumpBonus = s.resourceDump
@@ -5323,7 +5846,14 @@ export function fight(
         s.resourceSpend !== undefined &&
         h.input.talents?.fullSpend !== undefined &&
         h.res + 1e-9 >= h.input.resource.max;
-      const want = s.resourceDump
+      // Grande Explosão: com o recurso cheio, a skill gasta tudo e vale mais por ponto.
+      const fd = h.input.talents?.fullDump;
+      h.blast =
+        fd !== undefined &&
+        fd.skill === s.id &&
+        h.res + 1e-9 >= h.input.resource.max;
+      if (h.blast) h.castBonus += fd!.perPoint * h.res;
+      const want = s.resourceDump || h.blast
         ? h.res
         : s.resourceSpend
           ? h.spendPoints
@@ -5331,13 +5861,17 @@ export function fight(
             ? s.resourceRefresh!
             : emp
               ? emp.cost
-              : (s.resourceCost ?? 0);
+              : loose
+                ? 0
+                : (s.resourceCost ?? 0);
       // O que a skill que gasta o recurso tinha na saída (Sangue Frio) e gastou (Assassinato).
       h.castRes = s.resourceDump || s.resourceSpend ? h.res : 0;
       const spent = h.resHoldUntil > t ? 0 : Math.min(h.res, want);
       h.res -= spent;
       h.resSpent += spent;
       h.lastSpent = spent;
+      // Destilar: o recurso gasto vai pagando poções.
+      if (h.input.talents?.distill) h.distilled += spent;
       gainRes(h, (s.resourceGain ?? 0) + resOn(h, "lancar"));
       // A skill que conta como golpes básicos para o recurso (Palma de Ferro).
       if (s.resourceHits) gainRes(h, s.resourceHits * resOn(h, "golpe"));
@@ -5355,6 +5889,8 @@ export function fight(
         (1 - h.ch.cooldownCut) *
         (1 - (s.ownCooldownCut ?? 0)),
     );
+    // Solvente Universal: em alvo Vulnerável a skill sai sem gastar o recurso, uma vez por janela.
+    if (loose) h.looseAt = focus(h)?.vulnerableUntil ?? 0;
     if (quick) {
       // A recarga não começa (e a que estava correndo segue).
     } else if (s.charges && s.charges > 1) {
@@ -5450,6 +5986,7 @@ export function fight(
       return { ok: false };
     for (const eff of s.effects) {
       if (eff.type === "reviver" && !fallen()) return { ok: false };
+      if (eff.type === "pocao" && !canThrow(h)) return { ok: false };
       if (eff.type === "hot" && eff.target === "aliado") {
         const cap = hotCap(h, eff);
         const key = `${s.id}:hot:${eff.coefMatkPerSec ?? 0}:${eff.pctMaxHpPerSec ?? 0}`;
@@ -5479,6 +6016,19 @@ export function fight(
     heroes.some((h) => h.alive)
   ) {
     const alive = aliveHeroes();
+
+    // Os efeitos que ficaram para depois (`depois`): saem na hora marcada, se quem lançou está vivo.
+    if (pending.length > 0)
+      for (let i = pending.length - 1; i >= 0; i--) {
+        const p = pending[i]!;
+        if (p.at > t + 1e-9) continue;
+        pending.splice(i, 1);
+        if (!p.by.alive) continue;
+        for (const eff of p.effects)
+          applyEffect(p.by, p.skill, eff, focus(p.by), undefined, {
+            landed: true,
+          });
+      }
 
     // Alvo de cada inimigo: provocação; senão quem passar de 110% da ameaça do alvo atual.
     for (const e of enemies) {
@@ -5647,7 +6197,7 @@ export function fight(
           const raw = cu.rawPerSecond !== undefined;
           for (const q of hit) {
             // Imunizar: o efeito que acabou de ser tirado não pega de novo.
-            if ((q.immune.get(kind) ?? 0) > t) continue;
+            if (immuneTo(q, kind)) continue;
             q.debuffs.set(kind, {
               kind,
               until: t + cu.maxSeconds * effectTime(q),
@@ -5670,7 +6220,7 @@ export function fight(
             if (
               q.alive &&
               CASTERS.has(q.input.cls) &&
-              !((q.immune.get("drenar") ?? 0) > t)
+              !immuneTo(q, "drenar")
             )
               q.debuffs.set("drenar", {
                 kind: "drenar",
@@ -5760,7 +6310,7 @@ export function fight(
           });
           const q = carrier ?? pickNonTank();
           // Imunizar: o efeito que acabou de ser tirado não pega de novo.
-          if (q && !((q.immune.get("peste") ?? 0) > t)) {
+          if (q && !immuneTo(q, "peste")) {
             announce(e, "peste", q);
             const cur = carrier ? q.debuffs.get("peste") : undefined;
             q.debuffs.set("peste", {
@@ -5864,7 +6414,7 @@ export function fight(
           const at = heroes.indexOf(h);
           for (let k = 1; k < heroes.length; k++) {
             const q = heroes[(at + k) % heroes.length]!;
-            if (!q.alive || (q.immune.get("peste") ?? 0) > t) continue;
+            if (!q.alive || immuneTo(q, "peste")) continue;
             q.debuffs.set("peste", {
               ...pest,
               until: t + pest.jump * effectTime(q),
@@ -5898,7 +6448,8 @@ export function fight(
         h.taken += Math.max(0, Math.min(pay, h.hp));
         h.hp -= pay;
         if (h.hp <= 0) {
-          if (!(h.ward && wardSaves(h))) die(h, "golpe");
+          if (!(h.ward && wardSaves(h)) && !(partyWard && groupWard(h)))
+            die(h, "golpe");
           if (!h.alive) continue;
         }
       }
@@ -5991,6 +6542,15 @@ export function fight(
       // A regeneração da VIT (27/11/2026) soma com a dos buffs.
       const hpRegen = buffOf(h, "regenVidaPct") + (ch.hpRegenPct ?? 0);
       if (hpRegen > 0) heal(h, maxHp(h) * hpRegen * DT, null);
+      // Efeito Colateral: quem tomou o Elixir perde vida por segundo; não morre disso.
+      if (bleeders) {
+        const drip = buffOf(h, "sangria");
+        if (drip > 0) {
+          const lost = Math.min(drip * maxHp(h) * DT, Math.max(0, h.hp - 1));
+          h.hp -= lost;
+          h.taken += lost;
+        }
+      }
 
       if (h.manaShield && h.manaShield.until <= t) {
         const ms = h.manaShield;
@@ -6064,6 +6624,26 @@ export function fight(
 
       h.potCd -= DT;
       h.mpCd -= DT;
+      // Alquimista: o que as poções deste herói valem a mais, a recarga delas e o estoque.
+      let potVal = 1;
+      let potCdMult = 1;
+      let potFree = false;
+      let potNoCd = 0;
+      const ptl = h.input.talents;
+      if (ptl?.potionSelf) potVal += ptl.potionSelf;
+      if (ptl?.potionHaste) potCdMult /= 1 + ptl.potionHaste;
+      for (const p of pharmacists)
+        if (p !== h && p.alive) {
+          const pa = p.input.talents!.potionAura!;
+          potVal += pa.value;
+          potCdMult *= 1 - pa.cooldown;
+          break;
+        }
+      if (potionBuffs) {
+        potVal += buffOf(h, "pocaoValor");
+        potNoCd = buffOf(h, "pocaoSemRecarga");
+        potFree = buffOf(h, "pocaoGratis") > 0;
+      }
       const hasHp = h.hpPots === null ? h.pots > 0 : h.hpPots > 0;
       const hasMp = h.mpPots === null ? h.pots > 0 : h.mpPots > 0;
       const potRule = cfg.potions.cooldownRule ?? "compartilhada";
@@ -6073,22 +6653,24 @@ export function fight(
         if (h.potCd <= 0 && hasHp && ratio(h) < at.hp) {
           const before = h.hp;
           source = "pocao";
-          heal(h, h.input.potions.hp * (ch.potionMult ?? 1), null);
+          heal(h, h.input.potions.hp * (ch.potionMult ?? 1) * potVal, null);
           source = "auto";
           emit({ k: "pocao", a: who(h), v: Math.round(h.hp - before) });
-          h.pots--;
-          if (h.hpPots !== null) h.hpPots--;
-          h.potionsUsed++;
-          h.hpPotions++;
+          if (!potFree) spendHpPotion(h);
+          if (recyclers) recycle();
           h.potCd =
-            (h.input.potions.hpCooldownMs ?? cfg.potions.cooldownMs) / 1000;
+            potNoCd > 0
+              ? 0
+              : ((h.input.potions.hpCooldownMs ?? cfg.potions.cooldownMs) /
+                  1000) *
+                potCdMult;
         }
         const stillMp = h.mpPots === null ? h.pots > 0 : h.mpPots > 0;
         if (h.mpCd <= 0 && stillMp && h.mp / ch.mp < at.mp) {
           const before = h.mp;
           h.mp = Math.min(
             ch.mp,
-            h.mp + h.input.potions.mp * (ch.manaPotionMult ?? 1),
+            h.mp + h.input.potions.mp * (ch.manaPotionMult ?? 1) * potVal,
           );
           emit({
             k: "pocao",
@@ -6096,12 +6678,19 @@ export function fight(
             v: Math.round(h.mp - before),
             mana: true,
           });
-          h.pots--;
-          if (h.mpPots !== null) h.mpPots--;
-          h.potionsUsed++;
-          h.mpPotions++;
+          if (!potFree) {
+            h.pots--;
+            if (h.mpPots !== null) h.mpPots--;
+            h.potionsUsed++;
+            h.mpPotions++;
+          }
+          if (recyclers) recycle();
           h.mpCd =
-            (h.input.potions.mpCooldownMs ?? cfg.potions.cooldownMs) / 1000;
+            potNoCd >= 2
+              ? 0
+              : ((h.input.potions.mpCooldownMs ?? cfg.potions.cooldownMs) /
+                  1000) *
+                potCdMult;
         }
       } else if (h.potCd <= 0 && (hasHp || hasMp)) {
         const at = h.input.potionAt ?? { hp: 0.5, mp: 0.3 };
@@ -6121,21 +6710,23 @@ export function fight(
           h.lastPot = "hp";
           const before = h.hp;
           source = "pocao";
-          heal(h, h.input.potions.hp * (ch.potionMult ?? 1), null);
+          heal(h, h.input.potions.hp * (ch.potionMult ?? 1) * potVal, null);
           source = "auto";
           emit({ k: "pocao", a: who(h), v: Math.round(h.hp - before) });
-          h.pots--;
-          if (h.hpPots !== null) h.hpPots--;
-          h.potionsUsed++;
-          h.hpPotions++;
+          if (!potFree) spendHpPotion(h);
+          if (recyclers) recycle();
           h.potCd =
-            (h.input.potions.hpCooldownMs ?? cfg.potions.cooldownMs) / 1000;
+            potNoCd > 0
+              ? 0
+              : ((h.input.potions.hpCooldownMs ?? cfg.potions.cooldownMs) /
+                  1000) *
+                potCdMult;
         } else if (h.mp / ch.mp < at.mp && hasMp) {
           h.lastPot = "mp";
           const before = h.mp;
           h.mp = Math.min(
             ch.mp,
-            h.mp + h.input.potions.mp * (ch.manaPotionMult ?? 1),
+            h.mp + h.input.potions.mp * (ch.manaPotionMult ?? 1) * potVal,
           );
           emit({
             k: "pocao",
@@ -6143,12 +6734,19 @@ export function fight(
             v: Math.round(h.mp - before),
             mana: true,
           });
-          h.pots--;
-          if (h.mpPots !== null) h.mpPots--;
-          h.potionsUsed++;
-          h.mpPotions++;
+          if (!potFree) {
+            h.pots--;
+            if (h.mpPots !== null) h.mpPots--;
+            h.potionsUsed++;
+            h.mpPotions++;
+          }
+          if (recyclers) recycle();
           h.potCd =
-            (h.input.potions.mpCooldownMs ?? cfg.potions.cooldownMs) / 1000;
+            potNoCd >= 2
+              ? 0
+              : ((h.input.potions.mpCooldownMs ?? cfg.potions.cooldownMs) /
+                  1000) *
+                potCdMult;
         }
       }
 
@@ -6187,10 +6785,19 @@ export function fight(
           const dealt = deal(
             h,
             e,
-            x.perSec * DT * (x.kind === "veneno" ? poisonMult(h, e) : 1),
+            x.perSec *
+              DT *
+              (x.kind === "veneno" ? poisonMult(h, e) : 1) *
+              (dotHastes && e.dotHasteUntil > t ? e.dotHaste : 1),
             { dot: x.kind },
           );
           if (x.auto) h.autoDamage += dealt;
+          // Pirotécnico: parte do dano da queimadura vira vida em quem a pôs.
+          if (x.kind === "queimadura" && h.input.talents?.fireLeech) {
+            flowing = true;
+            heal(h, dealt * h.input.talents.fireLeech, null);
+            flowing = false;
+          }
           if (x.threatMult)
             gainThreat(h, e, dealt * h.ch.threat * (x.threatMult - 1));
           if (x.selfHeal) {
@@ -6213,6 +6820,55 @@ export function fight(
         }
         return true;
       });
+      // Panaceia Viva: uma vez por luta, o aliado que cai abaixo do limiar ganha um Tônico que
+      // não gasta poção.
+      const at = h.input.talents?.autoTonic;
+      if (at && !h.autoTonicUsed) {
+        let low: Hero | null = null;
+        for (const q of heroes)
+          if (q.alive && (!low || q.hp / maxHp(q) < low.hp / maxHp(low)))
+            low = q;
+        if (low && low.hp / maxHp(low) < at.below) {
+          h.autoTonicUsed = true;
+          const was = source;
+          source = "panaceia-viva";
+          throwPotion(
+            h,
+            { type: "pocao", target: "aliado", mult: at.mult },
+            low,
+            false,
+          );
+          source = was;
+        }
+      }
+      // Terra Arrasada: o inimigo com uma queimadura do herói bate mais fraco.
+      const bw = h.input.talents?.burnWeaken;
+      if (bw)
+        for (const d of h.dots) {
+          const e = enemies[d.enemy];
+          if (d.kind === "queimadura" && d.until > t && e?.alive)
+            e.debuffs.set("terra-arrasada", {
+              stat: "danoCausado",
+              value: bw,
+              until: t + 2 * DT,
+              src: "terra-arrasada",
+              by: h.i,
+            });
+        }
+      // Ponto de Fusão: cada estado diferente no alvo faz ele sofrer mais de todo o grupo.
+      const sm = h.input.talents?.stateMelt;
+      if (sm)
+        for (const e of enemies) {
+          const n = e.alive ? Math.min(sm.max, statesOn(e)) : 0;
+          if (n > 0)
+            e.debuffs.set("ponto-de-fusao", {
+              stat: "danoRecebido",
+              value: sm.per * n,
+              until: t + 2 * DT,
+              src: "ponto-de-fusao",
+              by: h.i,
+            });
+        }
       const venom = h.input.talents;
       if (venom?.poisonWeaken || venom?.poisonBurst) {
         // Toxina Debilitante: o inimigo bate mais fraco por veneno do herói nele, até o teto.
@@ -6275,7 +6931,12 @@ export function fight(
           ? full * Math.max(0, 1 - ease * Math.min(10, ownHots(h)))
           : full;
         if (cost > h.mp) continue;
-        if (h.input.resource && (s.resourceCost ?? 0) > h.res + 1e-9) continue;
+        if (
+          h.input.resource &&
+          (s.resourceCost ?? 0) > h.res + 1e-9 &&
+          !looseNow(h, s)
+        )
+          continue;
         const cond = anyCondition(h, s);
         if (!cond.ok) continue;
         if (!tauntAllowed(h, s)) continue;
@@ -6380,6 +7041,7 @@ export function fight(
           : {}),
         ...(h.intervened ? { intervened: true } : {}),
         ...(h.debt > 0 ? { debt: h.debt } : {}),
+        ...(h.distilled > 0 ? { distilled: h.distilled } : {}),
       },
     })),
   };

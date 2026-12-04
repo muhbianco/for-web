@@ -61,6 +61,8 @@ export function classBlurb(cls: ClassId): string {
       return t`Corpo a corpo de crítico alto e veneno; precisa de sorte.`;
     case "monge":
       return t`Tanque sem escudo: adia parte de cada golpe como dívida e a apaga com Chi; esquiva muito e precisa de cura.`;
+    case "alquimista":
+      return t`Suporte de frascos: arremessa a poção do próprio estoque nos aliados, corrói o chefe e cobra de uma vez os danos contínuos do grupo; gasta ouro, não mana.`;
   }
 }
 
@@ -112,6 +114,15 @@ export function traitText(cls: ClassId): string {
       const above = pct(bigHit?.above);
       return t`${part}% de cada golpe sofrido vira dívida, paga aos poucos em ${seconds} s (${big}% no golpe maior que ${above}% da vida máxima). A dívida segue de sala em sala e pode matar.`;
     }
+    case "alquimista": {
+      // Como no monge: os números do traço estão na passiva inata da ficha.
+      const sets = (KITS_V2[cls]?.innate ?? []).flatMap((m) =>
+        m.kind === "talento" ? [m.set] : [],
+      );
+      const value = pct(sets.find((s) => s.potionSelf)?.potionSelf);
+      const haste = pct(sets.find((s) => s.potionHaste)?.potionHaste);
+      return t`as poções que ele mesmo bebe valem +${value}% e recarregam ${haste}% mais rápido.`;
+    }
   }
 }
 
@@ -150,6 +161,8 @@ export function weaponSourceName(s: string): string | undefined {
   if (s === "marcado") return t`Marcado`;
   // O estado do Mago: o inimigo lento, que as magias e os nós de gelo cobram.
   if (s === "gelado") return t`Gelado`;
+  // O estado do Alquimista: o inimigo que o Frasco de Ácido corroeu.
+  if (s === "corroido") return t`Corroído`;
   // A sequência do recurso do Mago: o elemento das magias seguidas (o efeito no herói).
   if (s === "fogo") return t`Sequência de fogo`;
   if (s === "gelo") return t`Sequência de gelo`;
@@ -612,6 +625,10 @@ export function conditionText(c: Condition, res?: string): string {
     }
     case "aliadoAlvoAnunciado":
       return t`Aliado na mira do golpe anunciado`;
+    case "alvoComDots":
+      return c.min <= 1
+        ? t`Alvo com dano contínuo ainda pela metade`
+        : t`Alvo com ${c.min}+ danos contínuos ainda pela metade`;
     case "invocados": {
       const min = c.min ?? 1;
       return min <= 1
@@ -639,6 +656,8 @@ export function defaultCondition(kind: ConditionKind): Condition {
       return { kind, min: 1 };
     case "divida":
       return { kind, pct: 0.3 };
+    case "alvoComDots":
+      return { kind, min: 1 };
     default:
       return { kind } as Condition;
   }

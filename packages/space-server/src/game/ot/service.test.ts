@@ -413,10 +413,44 @@ test("Fase 5: quem já tem o herói da classe nova troca para ele mesmo com a cl
   assert.equal(shut.s.hero()!.hero.cls, "monge");
 });
 
+test("Fase 5: o Alquimista também nasce fechado; aberto sozinho, nasce na build nova e vence a primeira Caçada", async () => {
+  const shut = setup();
+  await shut.send("rpg.open");
+  assert.ok(!offeredTo(shut.s).includes("alquimista"));
+  const no = await shut.send("rpg.class", { cls: "alquimista" });
+  assert.deepEqual(shut.s.errors(no), [
+    { code: "rpg_invalid", reason: "class_locked" },
+  ]);
+  assert.equal(shut.s.hero(), null);
+  // Cada classe nova tem a sua chave: abrir o Alquimista não abre o Monge.
+  const t = setup(undefined, { openClasses: ["alquimista"] });
+  await t.send("rpg.open");
+  assert.ok(offeredTo(t.s).includes("alquimista"));
+  assert.ok(!offeredTo(t.s).includes("monge"));
+  const born = await t.send("rpg.class", { cls: "alquimista" });
+  assert.deepEqual(t.s.errors(born), []);
+  const h = t.s.hero()!.hero;
+  assert.equal(h.cls, "alquimista");
+  assert.ok(isV2(h.skills), "nasce na build nova");
+  assert.ok(h.equipment.arma, "com o kit inicial");
+  await t.send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });
+  const start = await t.send("rpg.lobby.start");
+  assert.deepEqual(t.s.errors(start), []);
+  t.clock.advance(LOBBY.countdownMs);
+  await t.tick();
+  const run = t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d.run;
+  assert.equal(run.members[0]!.cls, "alquimista");
+  t.clock.advance(t.runStore.docs.get(run.id)!.seconds * 1000);
+  await t.svc.tickRuns();
+  await t.svc.idle("U1");
+  assert.equal(t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d.end!.outcome, "vitoria");
+});
+
 test("a chave das classes novas: só vale o nome de classe que nasceu fechada", () => {
   assert.deepEqual(classesFromEnv(undefined), []);
   assert.deepEqual(classesFromEnv(""), []);
   assert.deepEqual(classesFromEnv(" Monge , mago,nada"), ["monge"]);
+  assert.deepEqual(classesFromEnv("alquimista,monge"), ["monge", "alquimista"]);
 });
 
 async function huntRun(t: ReturnType<typeof setup>) {

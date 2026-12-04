@@ -1076,6 +1076,18 @@ export const BALANCE = {
         colar: ["VIT", "hpPct", "FOR", "atkPct"],
         anel: ["VIT", "hpPct", "FOR", "atkPct"],
       },
+      // Fase 5 do rework (04/12/2026): a cura dele é a poção, que cresce com a VIT de quem bebe e
+      // não com atributo dele; o que o afixo dele compra é dano (DES) e ficar de pé (VIT).
+      alquimista: {
+        arma: ["DES", "atkPct", "hastePct"],
+        secundaria: ["VIT", "DES", "defPct"],
+        elmo: ["DES", "VIT", "hpPct"],
+        armadura: ["DES", "VIT", "hpPct"],
+        calcas: ["DES", "VIT", "hpPct"],
+        botas: ["DES", "VIT", "hastePct"],
+        colar: ["DES", "atkPct", "VIT", "cooldownPct"],
+        anel: ["atkPct", "DES", "VIT", "hpPct"],
+      },
     } as Partial<Record<string, Partial<Record<string, readonly string[]>>>>,
     /**
      * Margem abaixo do ponto em que o grupo de calibração no limite deixa de vencer (scripts/gen-edge.ts):

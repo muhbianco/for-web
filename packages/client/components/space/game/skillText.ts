@@ -97,6 +97,8 @@ export function stateName(s: EnemyState): string {
       return t`Marcado`;
     case "gelado":
       return t`Gelado`;
+    case "corroido":
+      return t`Corroído`;
   }
 }
 
@@ -182,6 +184,20 @@ function buffText(stat: BuffStat, v: number, res?: string): string {
     }
     case "esquivaArea":
       return t`${p} de chance de escapar do golpe em todos (Pulso, Talho, Conjuração)`;
+    case "resistenciaEfeitos":
+      return t`os efeitos negativos duram ${p} menos`;
+    case "pocaoValor":
+      return t`as poções bebidas valem ${up}`;
+    case "pocaoSemRecarga":
+      return v >= 2
+        ? t`as poções de vida e de mana não entram em recarga`
+        : t`as poções de vida não entram em recarga`;
+    case "pocaoGratis":
+      return t`as poções bebidas não saem do estoque`;
+    case "sangria":
+      return t`perde ${p} da vida máxima por segundo (não morre disso)`;
+    case "ameaca":
+      return t`${up} de ameaça`;
   }
 }
 
@@ -225,6 +241,8 @@ function debuffText(stat: DebuffStat, v: number): string {
       return t`${up} de chance de levar crítico`;
     case "criticoDano":
       return t`os críticos nele causam ${up} de dano`;
+    case "defesaMagica":
+      return t`${down} de DEF mágica`;
   }
 }
 
@@ -506,7 +524,11 @@ export function effectLines(
               ? t`Bônus nos aliados por ${dur}: ${what}.`
               : t`Bônus no grupo todo por ${dur}: ${what}.`
             : e.target === "aliado"
-              ? t`Bônus no herói mais visado por ${dur}: ${what}.`
+              ? e.pick === "maiorDano"
+                ? t`Bônus no aliado que mais causa dano por ${dur}: ${what}.`
+                : e.pick === "tanque"
+                  ? t`Bônus no tanque por ${dur}: ${what}.`
+                  : t`Bônus no herói mais visado por ${dur}: ${what}.`
               : t`Bônus em você por ${dur}: ${what}.`,
         );
       if (e.requires === "duasMaos") out.push(t`Só com arma de duas mãos.`);
@@ -643,7 +665,9 @@ export function effectLines(
       const p = pct(e.hpPct);
       const dur = secs(e.durationMs);
       out.push(
-        t`Marca um aliado por ${dur}: o golpe que o mataria nesse tempo o deixa com ${p} da vida e gasta a marca.`,
+        e.group
+          ? t`Por ${dur}, o primeiro golpe que mataria alguém do grupo o deixa com ${p} da vida.`
+          : t`Marca um aliado por ${dur}: o golpe que o mataria nesse tempo o deixa com ${p} da vida e gasta a marca.`,
       );
       out.push(...comebackLines(e));
       return out;
@@ -666,6 +690,12 @@ export function effectLines(
       if (e.chance !== undefined && e.chance < 1) {
         const c = pct(e.chance);
         out.push(t`${c} de chance de funcionar.`);
+      }
+      if (e.healPct) {
+        const h = pct(e.healPct);
+        out.push(
+          t`Cada efeito tirado cura ${h} da vida máxima de quem o tinha.`,
+        );
       }
       if (e.resource) {
         const v = num(e.resource);
@@ -833,6 +863,110 @@ export function effectLines(
         const s = e.paySeconds;
         out.push(t`A dívida posta enquanto dura é paga em ${s} s.`);
       }
+      return out;
+    }
+    case "pocao": {
+      const v = pct(e.mult);
+      out.push(
+        e.target === "grupo"
+          ? t`Arremessa 1 poção de vida do seu estoque: ${v} do valor dela em cada um do grupo.`
+          : t`Arremessa 1 poção de vida do seu estoque no aliado que mais precisa: ${v} do valor dela, sem usar a recarga de poção de quem recebe.`,
+      );
+      if (e.hot) {
+        // No grupo inteiro a recuperação vai pela metade (a regra do motor).
+        const per = pct(
+          e.hot.pctMaxHpPerSec * (e.target === "grupo" ? 0.5 : 1),
+        );
+        const dur = secs(e.hot.durationMs);
+        out.push(
+          t`Quem recebe recupera ${per} da vida máxima por segundo por ${dur}.`,
+        );
+      }
+      if (e.manaPct) {
+        const m = pct(e.manaPct);
+        out.push(t`Quem recebe recupera ${m} da mana.`);
+      }
+      if (e.resetPotion)
+        out.push(t`A recarga de poção de quem recebe volta a zero.`);
+      out.push(t`Sem poção de vida no estoque, não sai.`);
+      return out;
+    }
+    case "catalisar": {
+      if (e.accel) {
+        const x = times(e.accel.mult);
+        const dur = secs(e.accel.ms);
+        out.push(
+          t`Por ${dur}, os danos contínuos no alvo, de qualquer herói, valem ${x}.`,
+        );
+      } else {
+        const p = pct(e.pct);
+        out.push(
+          e.consume
+            ? t`Os danos contínuos no alvo, de qualquer herói, causam na hora ${p} do que faltava e acabam.`
+            : t`Os danos contínuos no alvo, de qualquer herói, causam na hora ${p} do que faltava e continuam.`,
+        );
+      }
+      if (e.perState) {
+        const more = plus(e.perState);
+        out.push(t`${more} por estado diferente no alvo.`);
+      }
+      if (e.hots)
+        out.push(
+          t`Vale também nas curas contínuas dos aliados: adiantam a mesma fração e continuam.`,
+        );
+      if (e.refund) {
+        const n = num(e.refund);
+        const r = resName(res);
+        const most = e.refundMax;
+        out.push(
+          most
+            ? t`Devolve ${n} de ${r} por estado diferente no alvo, até ${most}.`
+            : t`Devolve ${n} de ${r} por estado diferente no alvo.`,
+        );
+      }
+      return out;
+    }
+    case "transmutar": {
+      const p = pct(e.pct);
+      const x = times(e.mult);
+      out.push(
+        e.target === "grupo"
+          ? t`${p} da sua mana máxima vai, ${x}, dividida entre os aliados.`
+          : t`${p} da sua mana máxima vai, ${x}, para o aliado com menos mana.`,
+      );
+      if (e.fromHp)
+        out.push(
+          t`Sem mana, você paga com a mesma fração da vida (não morre disso).`,
+        );
+      if (e.resource)
+        out.push(
+          t`Quem recebe ganha também recurso de classe: um quinto do teto dele, pelo menos 1.`,
+        );
+      if (e.recycleMs) {
+        const dur = secs(e.recycleMs);
+        const r = resName(res);
+        out.push(
+          t`Por ${dur}, cada poção bebida pelo grupo devolve 1 de ${r}.`,
+        );
+      }
+      return out;
+    }
+    case "vacina": {
+      const dur = secs(e.durationMs);
+      out.push(
+        e.target === "grupo"
+          ? t`Por ${dur}, o próximo efeito negativo de chefe em cada um do grupo não pega.`
+          : t`Por ${dur}, o próximo efeito negativo de chefe em quem recebeu não pega.`,
+      );
+      return out;
+    }
+    case "depois": {
+      const what = e.effects
+        .map((x) => effectLines(x, d, res)[0])
+        .filter((l): l is string => !!l)
+        .map((l) => lowerFirst(l.replace(/\.$/, "")))
+        .join("; ");
+      if (what) out.push(t`Ao acabar: ${what}.`);
       return out;
     }
   }
@@ -1066,6 +1200,22 @@ export function hookLine(
       const v = plus(h.more);
       return t`Com o chefe preparando um golpe anunciado, ${v} de impacto na Postura.`;
     }
+    case "morteDot": {
+      if (h.coef <= 0) return null;
+      const a = scaled(h.coef, h.element, d);
+      const kind = elementName(h.element);
+      return h.kind === "queimadura"
+        ? t`O inimigo que morre queimando explode: ${a} de dano ${kind} em todos os outros.`
+        : t`O inimigo que morre com o dano contínuo desta skill explode: ${a} de dano ${kind} em todos os outros.`;
+    }
+    case "espalha": {
+      const name = stateName(h.state);
+      return h.src
+        ? t`Em alvo com a marca ${name}, passa a marca, com o que o frasco deixou nele, para os outros inimigos que atinge.`
+        : t`Em alvo com a marca ${name}, passa a marca para os outros inimigos que atinge.`;
+    }
+    case "derrete":
+      return t`No chefe com Carapaça, conta como a quebra que a derruba.`;
   }
 }
 
@@ -1139,6 +1289,10 @@ export function skillLines(
     );
   if (def.vulnerable?.instant)
     out.push(t`Em alvo Vulnerável, sai sem conjuração.`);
+  if (def.vulnerable?.free)
+    out.push(
+      t`A primeira em cada janela de alvo Vulnerável sai sem gastar o recurso da classe.`,
+    );
   if (def.school) {
     const el = schoolName(def.school);
     out.push(t`Elemento: ${el}.`);
@@ -1274,6 +1428,14 @@ export function skillIcon(cls: ClassId, id: string): string {
       return "shield_person";
     case "serenidade":
       return "self_improvement";
+    case "pocao":
+      return "medication_liquid";
+    case "catalisar":
+      return "bubble_chart";
+    case "transmutar":
+      return "swap_vert";
+    case "vacina":
+      return "vaccines";
   }
   return "star";
 }

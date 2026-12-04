@@ -15,6 +15,7 @@ export const SKILLS_BY_CLASS: Record<ClassId, SkillContent[]> = {
   assassino: ASSASSINO,
   // As classes da Fase 5 nasceram na build nova (`skills/v2`): não têm skill na antiga.
   monge: [],
+  alquimista: [],
 };
 
 export const SKILLS: SkillContent[] = Object.values(SKILLS_BY_CLASS).flat();
@@ -69,6 +70,7 @@ export const REFERENCE_KITS: Record<ClassId, string[]> = {
   ],
   // Nasceu na build nova: o kit de referência dele é o plano de `sim/referenceBuild.ts`.
   monge: [],
+  alquimista: [],
 };
 
 /**

@@ -55,3 +55,13 @@ test("D101: o Monge chega ao 100 sozinho, com o Dojô em dia, sem empacar", () =
   assert.equal(r.stuckAt, null, `empacou no L${r.stuckAt}`);
   assert.ok(r.reached >= 100, `L${r.reached}`);
 });
+
+// D102 (Fase 5): o Alquimista também nasceu fora da calibragem. Com a adaga pedindo FOR ele empacava
+// no 90 (o Cataclismo da Caçada 80 chegava com o chefe a 0,3% da vida); a regra da classe (o ATQ dele
+// vem da DES com qualquer arma) é o que este teste guarda. A conta dele é a de poção: 30% do ouro até
+// o 100, contra 18% do padre.
+test("D102: o Alquimista chega ao 100 sozinho, com o Dojô em dia, sem empacar", () => {
+  const r = simulateJourney("alquimista", { proficiency: "dojo", to: 100 });
+  assert.equal(r.stuckAt, null, `empacou no L${r.stuckAt}`);
+  assert.ok(r.reached >= 100, `L${r.reached}`);
+});

@@ -33,7 +33,11 @@ import { isV2 } from "../skills/v2/build.ts";
 import { KITS_V2 } from "../skills/v2/index.ts";
 import { planBuild, planFor } from "../skills/v2/plan.ts";
 import { createEncounters } from "./encounters.ts";
-import { referenceGear, referencePlan } from "./referenceBuild.ts";
+import {
+  REFERENCE_BELT,
+  referenceGear,
+  referencePlan,
+} from "./referenceBuild.ts";
 
 /**
  * A jornada de um jogador (P81, pedida pelo dono em 25/11/2026): um herói recém-criado sobe com as regras
@@ -266,6 +270,9 @@ export function simulateJourney(
   let n = 0;
   const newId = () => `j${++n}`;
   let h = createHero(cls, newId, B);
+  // O cinto do herói de referência (o alquimista leva a poção de vida grande).
+  const beltSize = REFERENCE_BELT[cls];
+  if (beltSize) h = { ...h, belt: { ...h.belt, hp: beltSize } };
   let runs = 0;
   let losses = 0;
   let streak = 0;
@@ -380,13 +387,16 @@ export function simulateJourney(
         }
       }
     }
-    // Repõe as poções pequenas até 100 de cada, com o ouro que tiver.
+    // Repõe as poções do cinto até 100 pequenas de cada (ou o mesmo em poções maiores), com o
+    // ouro que tiver.
     for (const kind of ["hp", "mp"] as const) {
-      const want = 100 - h.potions[kind].pequena;
-      const price = potionPrice(h.level, B)[kind];
+      const size = h.belt[kind];
+      const mult = B.cfg.potions.sizes[size].mult;
+      const want = Math.ceil(100 / mult) - h.potions[kind][size];
+      const price = potionPrice(h.level, B)[kind] * mult;
       const can = Math.min(want, Math.floor(h.gold / Math.max(1, price)));
       if (can > 0) {
-        const b = buyPotions(h, kind, "pequena", can, B);
+        const b = buyPotions(h, kind, size, can, B);
         if (b.ok) {
           h = b.hero;
           spentOnPotions += b.cost;

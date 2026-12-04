@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { fight } from "../../combat/fight.ts";
-import type { EnemyInput, FighterInput } from "../../combat/types.ts";
+import type {
+  EnemyInput,
+  FighterInput,
+  HeroCarry,
+} from "../../combat/types.ts";
 import {
   type ClassId,
   type FamilyId,
@@ -141,6 +145,9 @@ function scenarios(f: FighterInput): Record<string, EnemyInput[]> {
         },
       },
     ],
+    // Um chefe com Carapaça e Postura longa: o que derruba a Carapaça sem quebrar a barra aparece
+    // aqui (o Derreter do Alquimista).
+    carapaça: [{ ...boss, posture: { max: 400 }, armor: { reduction: 0.3 } }],
     // Uma fila de monstros fracos com o chefe atrás, e ninguém ali bate de verdade (quem luta
     // sozinho dura a luta toda): o golpe que mata o alvo dele, e o que isso devolve, aparecem
     // aqui.
@@ -218,7 +225,12 @@ function allyV2(cls: ClassId): FighterInput {
  * As classes em que o segundo do trio vem com a build nova de grupo. O druida do Monge: a Canção
  * (o Ímpeto que o Vento a Favor lê) e a cura contínua (a que a Dívida Partilhada lê).
  */
-const TRIO_V2: Partial<Record<ClassId, ClassId>> = { monge: "druida" };
+const TRIO_V2: Partial<Record<ClassId, ClassId | [ClassId, ClassId]>> = {
+  monge: "druida",
+  // O Alquimista cobra o que os outros plantam: o veneno do Assassino (o Catalisar, a Toxicologia,
+  // o recurso que a Pedra Bruta devolve) e a cura contínua do Druida (a Catálise Benigna).
+  alquimista: ["assassino", "druida"],
+};
 
 /**
  * As bifurcações que a prova dos nós liga, na base e na build com o nó: o nó que mexe na opção de
@@ -289,15 +301,45 @@ function battery(
   const v2 = TRIO_V2[kit.cls];
   for (const w of cases) {
     const f = heroFighter(heroOf(kit.cls, w.family, w.shield), hs);
-    const trio = [f, v2 ? allyV2(v2) : ally(second), ally(third)];
-    for (const [name, foes] of Object.entries(scenarios(f)))
+    const trio = Array.isArray(v2)
+      ? [f, allyV2(v2[0]), allyV2(v2[1])]
+      : [f, v2 ? allyV2(v2) : ally(second), ally(third)];
+    const all = scenarios(f);
+    for (const [name, foes] of Object.entries(all))
       for (const party of [[f], [f, ally()], trio])
         out.set(
           `${w.family} · ${name} · ${party.length}`,
           fingerprint(fight(party, foes, { maxSeconds: 60, mode: "esperado" })),
         );
+    for (const party of [[f], [f, ally()], trio])
+      out.set(
+        `${w.family} · seco · ${party.length}`,
+        fingerprint(
+          fight(party, all.chefe!, {
+            maxSeconds: 60,
+            mode: "esperado",
+            carry: party.map(dry),
+          }),
+        ),
+      );
   }
   return out;
+}
+
+/**
+ * O herói que chega à sala quase sem mana (a quarta sala de uma corrida longa): o que só aparece
+ * com a mana no fim (o Sangue em Ouro do Alquimista) aparece na luta "seco".
+ */
+function dry(p: FighterInput): HeroCarry {
+  return {
+    hp: p.stats.hp,
+    mp: p.stats.mp * 0.05,
+    alive: true,
+    pots: p.potions.stock,
+    cooldowns: {},
+    revived: false,
+    cheatedDeath: false,
+  };
 }
 
 /** A empunhadura em que a build recomendada luta: a arma dela, com escudo se ela pede. */
