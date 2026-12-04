@@ -15,6 +15,7 @@ import { gameFrame } from "./gameTheme";
 import { type GameLink, Grip, Tabs } from "./gameUi";
 import { num } from "./heroModel";
 import { dungeonName } from "./partyUi";
+import { clockText as clock } from "./runStory";
 import { runCast } from "./runUi";
 import { useWide, useWindowDrag } from "./windowDrag";
 
@@ -39,13 +40,6 @@ export const CLASS_COLOR: Record<ClassId, string> = {
   monge: "#3fe0a8",
   alquimista: "#b48cf2",
 };
-
-/** "1 min 23 s" / "45 s" (o tempo da corrida até agora). */
-function clock(s: number): string {
-  const m = Math.floor(s / 60);
-  const r = Math.round(s % 60);
-  return m > 0 ? `${m} min ${r} s` : `${r} s`;
-}
 
 /**
  * O medidor da corrida (26/11/2026, no jeito do Details!/Recount e do medidor nativo do WoW):

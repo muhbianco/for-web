@@ -1154,6 +1154,21 @@ const SCENARIOS: Scenario[] = [
     run: { dungeon: "masmorra-40", seek: "fim" },
   },
   {
+    id: "corrida-solo-fim",
+    label: "Corrida sozinho (fim)",
+    screen: "run",
+    // Fase 7: sozinho o resumo do fim não tem "quem segurou"; diz de onde vieram o dano e a cura.
+    build: () =>
+      world(stateOf(mage45()), {
+        lobbies: {
+          x: lobbyOf("cacada-40", [
+            { id: "u-ana", name: "Ana", cls: "mago", level: 45 },
+          ]),
+        },
+      }),
+    run: { dungeon: "cacada-40", seek: "fim" },
+  },
+  {
     id: "avisos",
     label: "Quadro de avisos",
     screen: "news",

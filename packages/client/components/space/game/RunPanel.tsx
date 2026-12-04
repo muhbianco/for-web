@@ -21,6 +21,7 @@ import {
   FOE_BASE,
   buyBackPrice,
   dungeonById,
+  skillInfoOf,
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
@@ -37,6 +38,7 @@ import {
   mechanicName,
   rarityName,
   slotName,
+  weaponSourceName,
 } from "./gameText";
 import { type GameLink, Gold, Grip, ItemIcon, useCommands } from "./gameUi";
 import { BOSS_ARCHETYPES, ammoState, bagMarks, gold, num } from "./heroModel";
@@ -47,6 +49,7 @@ import {
   prepText,
   startView,
 } from "./partyUi";
+import { clockText, runStory, shareText } from "./runStory";
 import { feedLine, runCast } from "./runUi";
 import { useWide, useWindowDrag } from "./windowDrag";
 
@@ -885,6 +888,122 @@ function EndCard(props: {
     return l;
   };
   const leader = () => party()?.leader === props.myId;
+  // O resumo conta a corrida (Fase 7): do medidor, quem fez o quê. Uma frase por linha.
+  const story = createMemo(() => runStory(props.state.meter));
+  const storyLines = createMemo(() => {
+    const s = story();
+    const members = props.state.run.members;
+    const solo = members.length === 1;
+    const heroName = (i: number) => members[i]?.name ?? "?";
+    const sourceName = (i: number, id: string) => {
+      const cls = members[i]?.cls;
+      if (id === "auto") return t`Ataque básico`;
+      if (id === "pocao") return t`Poção`;
+      return (cls && skillInfoOf(cls, id)?.name) ?? weaponSourceName(id) ?? id;
+    };
+    const out: string[] = [];
+    // Na derrota, primeiro onde parou: a sala e, se o chefe estava de pé, quanto faltava nele.
+    const last = props.state.frame;
+    if (props.outcome === "derrota" && last) {
+      const c = runCast(props.state);
+      const room = last.st + 1;
+      const rooms = c.rooms.length;
+      let left: string | null = null;
+      last.x.forEach((hp, i) => {
+        const e = c.enemyOf(last.st, i);
+        if (e && BOSS_ARCHETYPES.has(e.archetype) && hp > 0)
+          left = shareText(hp / e.hp);
+      });
+      out.push(
+        left
+          ? t`O grupo caiu na sala ${room} de ${rooms}, com o chefe a ${left} da vida.`
+          : t`O grupo caiu na sala ${room} de ${rooms}.`,
+      );
+    }
+    const d = s.damage;
+    if (d) {
+      const who = heroName(d.hero);
+      const share = shareText(d.share);
+      const source = d.by ? sourceName(d.hero, d.by) : null;
+      const sourceShare = shareText(d.byShare);
+      if (solo) {
+        if (source)
+          out.push(t`O que mais deu dano foi ${source} (${sourceShare}).`);
+      } else
+        out.push(
+          source
+            ? t`${who} fez ${share} do dano; ${source} foi o que mais pesou.`
+            : t`${who} fez ${share} do dano.`,
+        );
+    }
+    const k = s.taken;
+    if (k) {
+      const who = heroName(k.hero);
+      const share = shareText(k.share);
+      out.push(t`${who} recebeu ${share} do dano que o grupo tomou.`);
+    }
+    const h = s.heal;
+    if (h) {
+      const who = heroName(h.hero);
+      const share = shareText(h.share);
+      const total = num(h.total);
+      const source = h.by ? sourceName(h.hero, h.by) : null;
+      if (solo)
+        out.push(
+          source
+            ? t`${total} de vida curada; ${source} foi o que mais pesou.`
+            : t`${total} de vida curada.`,
+        );
+      else
+        out.push(
+          source
+            ? t`${who} fez ${share} da cura; ${source} foi o que mais pesou.`
+            : t`${who} fez ${share} da cura.`,
+        );
+    }
+    const p = s.posture;
+    if (p) {
+      const breaks = p.breaks;
+      out.push(
+        breaks === 0
+          ? t`A Postura do chefe encheu, mas não quebrou.`
+          : breaks === 1
+            ? t`A Postura do chefe quebrou 1 vez.`
+            : t`A Postura do chefe quebrou ${breaks} vezes.`,
+      );
+      if (p.lead && !solo) {
+        const who = heroName(p.lead.hero);
+        const share = shareText(p.lead.share);
+        out.push(t`${who} foi quem mais encheu a barra (${share}).`);
+      }
+    }
+    const pulses = props.state.cataclysm;
+    if (pulses > 0)
+      out.push(
+        pulses === 1
+          ? t`O Cataclismo pulsou 1 vez.`
+          : t`O Cataclismo pulsou ${pulses} vezes.`,
+      );
+    return out;
+  });
+  const groupDps = () => num(story().dps);
+  // Na derrota o resumo vem antes (onde parou é a pergunta); na vitória, depois do que cada um
+  // levou: a primeira coisa na tela segue sendo a recompensa, também no celular.
+  const storyBox = () => (
+    <Show when={story().damage}>
+      <Story aria-label={t`Como foi a corrida`}>
+        <p>
+          <strong>{clockText(story().seconds)}</strong>
+          {" · "}
+          {t`${groupDps()} de dano por segundo`}
+        </p>
+        <For each={storyLines()}>{(line) => <p>{line}</p>}</For>
+        <Show when={!props.state.meterFromStart}>
+          <small>{t`Contando desde que você abriu a corrida.`}</small>
+        </Show>
+      </Story>
+    </Show>
+  );
   return (
     <Card data-outcome={props.outcome}>
       <h3>
@@ -897,6 +1016,7 @@ function EndCard(props: {
       <Show when={!win()}>
         <small>{t`Ninguém perde XP ao cair: leva o que rendeu até cair, sem o bônus de fim.`}</small>
       </Show>
+      <Show when={!win()}>{storyBox()}</Show>
       <ul>
         <For each={props.members}>
           {(m) => (
@@ -987,6 +1107,7 @@ function EndCard(props: {
           )}
         </For>
       </ul>
+      <Show when={win()}>{storyBox()}</Show>
       <Show when={party()}>
         {(l) => (
           <PartyBox role="group" aria-label={t`Grupo`}>
@@ -1922,6 +2043,22 @@ const Card = styled("div", {
 });
 
 const Up = styled("strong", { base: { color: "#7ee08a" } });
+
+/** O resumo que conta a corrida: o tempo e o dano do grupo em cima, uma frase por linha. */
+const Story = styled("section", {
+  base: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "3px",
+    padding: "8px 10px",
+    borderRadius: "8px",
+    background: "rgba(255, 255, 255, 0.04)",
+    fontSize: "0.86rem",
+    lineHeight: 1.35,
+    "& p": { margin: 0 },
+    "& p:first-child": { fontVariantNumeric: "tabular-nums" },
+  },
+});
 
 const Rewards = styled("div", {
   base: {
