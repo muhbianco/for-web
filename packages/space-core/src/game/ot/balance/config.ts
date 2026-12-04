@@ -521,6 +521,44 @@ export const BALANCE = {
      */
     refineKeep: 0.7,
   },
+  /**
+   * D112 "Escolher o melhor sozinho" pelo objetivo da build (items/autoequip.ts). Cada candidato
+   * passa por uma luta de prova de `seconds` no modo esperado, contra um chefe do nível do herói
+   * que bate, com barra de Postura e um lacaio parado ao lado; a nota é a soma dos pesos do objetivo
+   * sobre o que a luta mediu, cada medida dividida pela do equipamento de agora.
+   * - `fire`: o fogo do chefe, em fração das linhas do monstro do nível (`monsters.row`): golpe
+   *   físico por segundo (× `menorHit`), pulso mágico a cada 5 s (× `pulse`) e uma maldição
+   *   mágica de 6 s a cada 10 s (× `pulse` por segundo). O herói luta sem poção de vida (a de mana
+   *   ele tem). Medido em 04/12/2026 em nove níveis do 5 ao 500: com este fogo nenhuma build de
+   *   referência cai nos 30 s e só o Arcanista termina abaixo de 40% da vida (20% a 37%). Com
+   *   0,25 / 0,1 / 0,02 ele caía aos 20 s, e a taxa de dano de quem morre mais cedo ou mais tarde
+   *   não se compara. Quem cai mesmo assim perde o dano do resto da janela: a conta divide pelos
+   *   `seconds`, não pelo tempo de luta.
+   * - `sideTarget`: quanto vale o dano no lacaio ao lado. É nele que a área e o alcance da arma
+   *   aparecem; contado inteiro, a lança do tanque valia +39% de dano. Metade: sala cheia e chefe
+   *   sozinho dividem o jogo.
+   * - `ward`: a medida de cura. Quem cura entra com `patients` guerreiros de referência sem
+   *   skill, em `startHp` da vida, e o chefe não bate. A janela é curta de propósito: em 15 s os
+   *   feridos enchiam nos níveis altos e a cura melhor não aparecia (a arma 20 níveis acima rendia
+   *   +0,4% a +2,4% no nível 500; em `seconds` rende os +3,6% que ela tem). O escudo posto no
+   *   aliado não entra: sem golpe não há o que ele segure.
+   * - `maxPerSlot`: quantos candidatos por espaço entram na conta, os de maior nível de item. É o
+   *   teto do custo: a mochila não tem limite e cada candidato custa uma luta (3 a 7 ms).
+   * - `goals`: os pesos de cada objetivo; somam 1.
+   */
+  autoEquip: {
+    seconds: 30,
+    fire: { hit: 0.12, pulse: 0.05, curse: 0.01 },
+    sideTarget: 0.5,
+    ward: { patients: 4, startHp: 0.05, seconds: 10 },
+    maxPerSlot: 12,
+    goals: {
+      dano: { dano: 0.85, aguentar: 0.15, ameaca: 0, cura: 0, impacto: 0 },
+      aguentar: { dano: 0, aguentar: 0.7, ameaca: 0.3, cura: 0, impacto: 0 },
+      curar: { dano: 0, aguentar: 0.3, ameaca: 0, cura: 0.7, impacto: 0 },
+      quebrar: { dano: 0.35, aguentar: 0.15, ameaca: 0, cura: 0, impacto: 0.5 },
+    },
+  },
 
   /**
    * Reencantar (Fase 6, D104): trocar UM afixo da peça por outro sorteado. O ouro é `gold` × o ouro

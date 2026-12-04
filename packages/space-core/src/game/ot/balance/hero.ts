@@ -78,6 +78,7 @@ import {
 } from "./skills/v2/build.ts";
 import { hasKitV2 } from "./skills/v2/index.ts";
 import { type WieldNow, migrateSkillsV1 } from "./skills/v2/plan.ts";
+import { type BuildGoal, BUILD_GOALS } from "./skills/v2/schema.ts";
 
 /**
  * O herói v5 (Fase 8): tudo o que o jogador guarda na engine nova, e cada ação dele como função pura
@@ -538,6 +539,19 @@ export function setBurstHold(h: HeroV5, hold: boolean) {
   });
 }
 
+/**
+ * O objetivo da build em uso (D112): o que o "escolher o melhor sozinho" procura no equipamento.
+ * `null` volta ao automático (o da trilha principal). Só na classe que já tem a build nova.
+ */
+export function setBuildGoal(h: HeroV5, goal: BuildGoal | null) {
+  if (!isV2(h.skills)) return fail("build-antiga" as const);
+  // O protocolo já barra; aqui é a segunda porta, porque o que entra fica gravado no herói.
+  if (goal !== null && !BUILD_GOALS.includes(goal))
+    return fail("objetivo-invalido" as const);
+  const { goal: _was, ...rest } = h.skills;
+  return done({ ...h, skills: goal ? { ...rest, goal } : rest });
+}
+
 /** A IA de uma skill: as condições do jogador, ou `null` para voltar à padrão. */
 export function setSkillAi(
   h: HeroV5,
@@ -739,7 +753,10 @@ export function unequipItem(h: HeroV5, slot: GearSlot) {
   return done({ ...h, equipment: out as OwnedEquipment, bag: [...h.bag, it] });
 }
 
-/** "Escolher o melhor sozinho" (§9.8): troca o que melhora; o que esbarra num +7 volta para confirmar. */
+/**
+ * "Escolher o melhor sozinho" (§9.8): troca o que melhora; o que esbarra num +7, ou num Lendário com
+ * perk que a luta de prova não mede, volta para confirmar.
+ */
 export function autoEquipBag(h: HeroV5, B: Balance = gameBalance) {
   const r = autoEquip(balanceHero(h), h.skills, h.bag, B);
   const byItem = new Map<ItemInstance, OwnedItem>(h.bag.map((x) => [x, x]));
@@ -754,9 +771,11 @@ export function autoEquipBag(h: HeroV5, B: Balance = gameBalance) {
     { ...h, equipment: equipment as OwnedEquipment, bag },
     {
       changed: r.changes.length,
+      goal: r.goal,
       confirm: r.needsConfirmation.map((x) => ({
         slot: x.slot,
         uid: byItem.get(x.candidate)!.uid,
+        why: x.why,
       })),
     },
   );

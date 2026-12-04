@@ -540,6 +540,7 @@ const MONTANHA: TrackDef = {
   name: "Montanha",
   cls: "monge",
   text: "Tanque de chefe por adiamento.",
+  goal: "aguentar",
   fundamentals: [
     node("montanha-vida", "Corpo de Rocha", "+3% de vida.", [
       stat("hp", 0.03),
@@ -597,6 +598,7 @@ const VENDAVAL: TrackDef = {
   name: "Vendaval",
   cls: "monge",
   text: "Esquiva e contra-ataque, autossuficiente.",
+  goal: "dano",
   fundamentals: [
     node("vendaval-esquiva", "Pés Leves", "+2% de esquiva.", [
       stat("dodge", 0.02),
@@ -660,6 +662,7 @@ const PUNHO_DE_FERRO: TrackDef = {
   name: "Punho de Ferro",
   cls: "monge",
   text: "Postura e dano.",
+  goal: "quebrar",
   fundamentals: [
     node("punho-ataque", "Punho Cerrado", "+2% de ATQ.", [stat("atk", 0.02)]),
     node("punho-impacto", "Peso do Golpe", "+3% de impacto na Postura.", [

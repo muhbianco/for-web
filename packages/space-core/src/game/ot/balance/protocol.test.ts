@@ -43,6 +43,9 @@ test("os comandos novos passam com os dados certos", () => {
     ["rpg.build.swap", { to: 0 }],
     ["rpg.build.hold", { hold: false }],
     ["rpg.build.hold", { hold: true }],
+    ["rpg.build.goal", { goal: "dano" }],
+    ["rpg.build.goal", { goal: "quebrar" }],
+    ["rpg.build.goal", { goal: null }],
     ["rpg.skill.ai", { skill: "curar", conditions: [{ kind: "precisaCura" }] }],
     [
       "rpg.skill.ai",
@@ -114,6 +117,9 @@ test("dados errados e comandos antigos são recusados; o que não é rpg. passa 
     ["rpg.build.hold", {}],
     ["rpg.build.hold", { hold: 1 }],
     ["rpg.build.hold", { hold: true, extra: true }],
+    ["rpg.build.goal", {}],
+    ["rpg.build.goal", { goal: "sorte" }],
+    ["rpg.build.goal", { goal: "dano", extra: true }],
     [
       "rpg.skill.ai",
       { skill: "curar", conditions: [{ kind: "precisaCura", anyone: "sim" }] },

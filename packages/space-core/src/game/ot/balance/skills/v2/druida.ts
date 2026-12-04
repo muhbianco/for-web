@@ -563,6 +563,7 @@ const BOSQUE: TrackDef = {
   name: "Bosque Eterno",
   cls: "druida",
   text: "Cura contínua.",
+  goal: "curar",
   fundamentals: [
     node("bosque-cura", "Seiva Farta", "+3% nas curas contínuas.", [
       stat("hot", 0.03),
@@ -625,6 +626,7 @@ const ESPINHEIRO: TrackDef = {
   name: "Espinheiro",
   cls: "druida",
   text: "O dano contínuo que cura, autossuficiente.",
+  goal: "dano",
   fundamentals: [
     node("espinheiro-dot", "Seiva Ácida", "+2% no dano contínuo.", [
       stat("dot", 0.02),
@@ -685,6 +687,7 @@ const GUARDIAO: TrackDef = {
   name: "Guardião do Bosque",
   cls: "druida",
   text: "Controle e proteção.",
+  goal: "aguentar",
   fundamentals: [
     node(
       "guardiao-duracao",

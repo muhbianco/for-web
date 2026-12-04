@@ -757,6 +757,25 @@ test("build nova: o guerreiro gravado na build antiga migra ao ser lido, grava u
   assert.deepEqual(later.s.hero()!.hero.skills, after);
 });
 
+test("objetivo da build (D112): fica gravado com a build em uso, volta ao automático e recusa o que não existe", async () => {
+  const t = setup();
+  await t.send("rpg.class", { cls: "guerreiro" });
+  await t.send("rpg.open");
+  const before = t.s.hero()!.hero.skills;
+  const goal = await t.send("rpg.build.goal", { goal: "dano" });
+  assert.deepEqual(t.s.errors(goal), []);
+  assert.equal((t.s.hero()!.hero.skills as { goal?: string }).goal, "dano");
+  // O que não é objetivo é recusado mesmo que passe do protocolo: a build fica como estava.
+  const noGoal = await t.send("rpg.build.goal", { goal: "sorte" });
+  assert.deepEqual(t.s.errors(noGoal), [
+    { code: "rpg_invalid", reason: "objetivo-invalido" },
+  ]);
+  assert.equal((t.s.hero()!.hero.skills as { goal?: string }).goal, "dano");
+  const auto = await t.send("rpg.build.goal", { goal: null });
+  assert.deepEqual(t.s.errors(auto), []);
+  assert.deepEqual(t.s.hero()!.hero.skills, before);
+});
+
 test("builds salvas (D92): a troca vale fora da corrida, fica gravada e espera na corrida", async () => {
   const t = setup();
   await t.send("rpg.class", { cls: "guerreiro" });

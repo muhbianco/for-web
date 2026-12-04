@@ -527,6 +527,7 @@ const LUZ: TrackDef = {
   name: "Luz",
   cls: "padre",
   text: "Cura de resgate.",
+  goal: "curar",
   fundamentals: [
     node("luz-cura", "Mãos de Luz", "+3% de cura causada.", [
       stat("heal", 0.03),
@@ -585,6 +586,7 @@ const RESGUARDO: TrackDef = {
   name: "Resguardo",
   cls: "padre",
   text: "Prevenção: o golpe que não chega.",
+  goal: "curar",
   fundamentals: [
     node("resguardo-escudo", "Mãos que Guardam", "+8% de potência de escudo.", [
       stat("shield", 0.08),
@@ -648,6 +650,7 @@ const INQUISIDOR: TrackDef = {
   name: "Inquisidor",
   cls: "padre",
   text: "Dano sagrado que cura, autossuficiente.",
+  goal: "dano",
   fundamentals: [
     node("inquisidor-sagrado", "Luz Ardente", "+2% de dano sagrado.", [
       stat("holy", 0.02),

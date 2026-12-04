@@ -3,6 +3,7 @@ import type {
   AmmoGrade,
   ArchetypeKey,
   AskingMechanic,
+  BuildGoal,
   Capability,
   ClassId,
   Condition,
@@ -222,6 +223,34 @@ export function derivedName(k: DerivedKey): string {
       return t`Poção de vida`;
     case "manaPotionMult":
       return t`Poção de mana`;
+  }
+}
+
+/** O objetivo da build (D112): o que o "escolher o melhor sozinho" procura no equipamento. */
+export function goalName(g: BuildGoal): string {
+  switch (g) {
+    case "dano":
+      return t`Dano`;
+    case "aguentar":
+      return t`Aguentar`;
+    case "curar":
+      return t`Curar`;
+    case "quebrar":
+      return t`Abrir a janela`;
+  }
+}
+
+/** O que cada objetivo procura, em uma linha. */
+export function goalText(g: BuildGoal): string {
+  switch (g) {
+    case "dano":
+      return t`Procura o dano por segundo, com um pouco de defesa.`;
+    case "aguentar":
+      return t`Procura ficar de pé debaixo do chefe e segurar a ameaça.`;
+    case "curar":
+      return t`Procura a cura nos aliados e, depois, aguentar.`;
+    case "quebrar":
+      return t`Procura quebrar a Postura do chefe, com o dano logo atrás.`;
   }
 }
 

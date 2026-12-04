@@ -27,6 +27,7 @@ import type { Material } from "./items/generate.ts";
 import { BUILD_SLOTS } from "./skills/v2/build.ts";
 import type { RunMeter } from "./run/meter.ts";
 import type { RunFrame, RunOutcome } from "./run/simulate.ts";
+import { BUILD_GOALS } from "./skills/v2/schema.ts";
 
 /**
  * O protocolo do jogo idle na engine nova (Fase 8): os comandos `rpg.*` que o app manda e os eventos
@@ -136,6 +137,14 @@ export const RpgBuildSwapCmd = cmd(
 export const RpgBuildHoldCmd = cmd(
   "rpg.build.hold",
   z.object({ hold: z.boolean() }).strict(),
+);
+/**
+ * O objetivo da build em uso (D112): o que o "escolher o melhor sozinho" procura no equipamento.
+ * `null` volta ao automático, o da trilha principal.
+ */
+export const RpgBuildGoalCmd = cmd(
+  "rpg.build.goal",
+  z.object({ goal: z.enum(BUILD_GOALS).nullable() }).strict(),
 );
 /** Os 4 slots, em ordem de prioridade. */
 export const RpgSkillSlotsCmd = cmd(
@@ -510,6 +519,7 @@ export const RpgCommand = z.discriminatedUnion("t", [
   RpgBuildSpendCmd,
   RpgBuildSwapCmd,
   RpgBuildHoldCmd,
+  RpgBuildGoalCmd,
   RpgSkillSlotsCmd,
   RpgRankCmd,
   RpgSkillAiCmd,

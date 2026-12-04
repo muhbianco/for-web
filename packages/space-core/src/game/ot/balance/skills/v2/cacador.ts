@@ -603,6 +603,7 @@ const ATIRADOR: TrackDef = {
   name: "Atirador de Elite",
   cls: "cacador",
   text: "O tiro que decide: besta, chefe.",
+  goal: "dano",
   fundamentals: [
     node("atirador-penetracao", "Ponta de Aço", "+0,6% de penetração.", [
       stat("penetration", 0.006),
@@ -695,6 +696,7 @@ const BATEDOR: TrackDef = {
   name: "Batedor",
   cls: "cacador",
   text: "O tiro que não para: arco, dano constante.",
+  goal: "dano",
   fundamentals: [
     node("batedor-velocidade", "Mão Leve", "+1,5% de velocidade de ataque.", [
       stat("attackSpeed", 0.015),
@@ -785,6 +787,7 @@ const ARMADILHEIRO: TrackDef = {
   name: "Armadilheiro",
   cls: "cacador",
   text: "O terreno preparado: controle, autossuficiente.",
+  goal: "dano",
   fundamentals: [
     node("armadilheiro-dano", "Pólvora", "+3% no dano das armadilhas.", [
       nasSkills(ARMADILHAS, [potencia([0, 1], 0.03)]),

@@ -587,6 +587,7 @@ const BASTIAO: TrackDef = {
   name: "Bastião",
   cls: "guerreiro",
   text: "Tanque de chefe, de escudo.",
+  goal: "aguentar",
   fundamentals: [
     node("bastiao-bloqueio", "Guarda", "+2% de bloqueio (pede escudo).", [
       stat("block", 0.02),
@@ -639,6 +640,7 @@ const BERSERKER: TrackDef = {
   name: "Berserker",
   cls: "guerreiro",
   text: "Duas mãos, autossuficiente.",
+  goal: "dano",
   fundamentals: [
     node(
       "berserker-duas-maos",
@@ -702,6 +704,7 @@ const SENHOR_DA_GUERRA: TrackDef = {
   name: "Senhor da Guerra",
   cls: "guerreiro",
   text: "Segundo tanque, comando.",
+  goal: "aguentar",
   fundamentals: [
     node(
       "senhor-duracao",

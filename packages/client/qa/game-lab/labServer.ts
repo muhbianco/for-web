@@ -55,6 +55,7 @@ import {
   sellItems,
   setAmmo,
   setBelt,
+  setBuildGoal,
   setBurstHold,
   setSkillAi,
   setSkillSlots,
@@ -372,6 +373,8 @@ export class LabServer implements TvLink {
         return this.apply(re, swapBuild(h, Number(d.to)));
       case "rpg.build.hold":
         return this.apply(re, setBurstHold(h, d.hold === true));
+      case "rpg.build.goal":
+        return this.apply(re, setBuildGoal(h, (d.goal ?? null) as never));
       case "rpg.skill.slots":
         return this.apply(re, setSkillSlots(h, d.slots as string[]));
       case "rpg.skill.ai":

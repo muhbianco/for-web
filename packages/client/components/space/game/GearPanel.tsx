@@ -7,9 +7,13 @@ import {
   type OwnedItem,
   type PotionSize,
   type RpgHeroState,
+  BUILD_GOALS,
   FAMILIES,
   MATERIALS,
+  balance,
+  buildGoal,
   buyBackPrice,
+  isV2,
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
@@ -19,6 +23,8 @@ import { ItemTip } from "./ItemTip";
 import {
   ammoName,
   ammoWarnText,
+  goalName,
+  goalText,
   rarityName,
   sizeName,
   slotName,
@@ -139,6 +145,18 @@ export function GearPanel(props: {
     return uid ? findItem(h(), uid) : null;
   });
   const auto = createMemo(() => (plan() ? autoPlan(h()) : null));
+  /** O objetivo da build em uso e de onde ele vem (o jogador, a trilha principal ou a classe). */
+  const goal = createMemo(() => buildGoal(h().cls, h().skills));
+  const goalFrom = () => {
+    const g = goal();
+    if (g.from === "jogador")
+      return t`Você escolheu este objetivo para a build em uso.`;
+    if (g.track) {
+      const track = g.track.name;
+      return t`Vem da trilha com mais pontos da build em uso: ${track}.`;
+    }
+    return t`A build ainda não tem ponto em trilha: vale o papel da classe.`;
+  };
   const visible = createMemo(() => bag().slice(0, shown()));
 
   const act = async (
@@ -283,7 +301,7 @@ export function GearPanel(props: {
             <Legend>
               <span>
                 <b style={{ color: "#7ee08a" }}>▲</b>{" "}
-                {t`melhor para o seu papel`}
+                {t`melhor para o objetivo`}
               </span>
               <span>
                 <b style={{ color: "#ff8a7a" }}>▼</b> {t`pior`}
@@ -369,29 +387,47 @@ export function GearPanel(props: {
           >
             <h3>{t`Escolher o melhor sozinho`}</h3>
             <Row>
-              <Toggle>
-                <input
-                  type="checkbox"
-                  checked={h().autoEquip}
-                  disabled={cmd.busy()}
-                  onChange={(e) =>
-                    act(
-                      "rpg.autoequip",
-                      { on: e.currentTarget.checked },
-                      e.currentTarget.checked
-                        ? t`Depois de cada corrida o herói veste o que for melhor.`
-                        : t`Desligado: você escolhe o que vestir.`,
-                    )
-                  }
-                />
-                <span>{t`Ligado depois de cada corrida`}</span>
-              </Toggle>
+              <Goal>
+                <span>{t`Objetivo`}</span>
+                <Show
+                  when={isV2(h().skills)}
+                  fallback={<strong>{goalName(goal().goal)}</strong>}
+                >
+                  <Select
+                    aria-label={t`Objetivo da build`}
+                    value={goal().from === "jogador" ? goal().goal : ""}
+                    disabled={cmd.busy()}
+                    onChange={(e) => {
+                      const v = e.currentTarget.value;
+                      void act(
+                        "rpg.build.goal",
+                        { goal: v === "" ? null : v },
+                        v === ""
+                          ? t`Objetivo de volta ao automático.`
+                          : t`Objetivo da build trocado.`,
+                      );
+                    }}
+                  >
+                    <option value="">
+                      {goal().from === "jogador"
+                        ? t`Automático`
+                        : t`Automático: ${goalName(goal().goal)}`}
+                    </option>
+                    <For each={BUILD_GOALS}>
+                      {(g) => <option value={g}>{goalName(g)}</option>}
+                    </For>
+                  </Select>
+                </Show>
+              </Goal>
               <Btn type="button" onClick={() => setPlan(!plan())}>
                 {plan() ? t`Fechar a prévia` : t`Ver o que trocaria agora`}
               </Btn>
             </Row>
             <Muted>
-              {t`Compara pela mesma conta do combate (dano contra o chefe do nível, vida efetiva ou cura). Não mexe em colar e anel, e nunca tira um item +7 ou mais sem você confirmar.`}
+              {goalText(goal().goal)} {goalFrom()}
+            </Muted>
+            <Muted>
+              {t`Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os ${balance.cfg.autoEquip.maxPerSlot} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação.`}
             </Muted>
             <Show when={auto()}>
               {(a) => (
@@ -427,13 +463,17 @@ export function GearPanel(props: {
                             await act(
                               "rpg.autoequip",
                               { apply: true },
-                              t`Trocado: ${a().changes.length} peças.`,
+                              a().changes.length === 1
+                                ? t`Trocado: 1 peça.`
+                                : t`Trocado: ${a().changes.length} peças.`,
                             )
                           )
                             setPlan(false);
                         }}
                       >
-                        {t`Aplicar ${a().changes.length} trocas`}
+                        {a().changes.length === 1
+                          ? t`Aplicar 1 troca`
+                          : t`Aplicar ${a().changes.length} trocas`}
                       </Btn>
                     </Show>
                     <For each={a().confirm}>
@@ -441,7 +481,11 @@ export function GearPanel(props: {
                         <Swap data-risky="">
                           <span>
                             {slotName(c.slot)}{" "}
-                            <strong>+{c.current.refine}</strong>
+                            <strong>
+                              {c.why === "perk"
+                                ? t`perk fora da conta`
+                                : `+${c.current.refine}`}
+                            </strong>
                           </span>
                           <SwapIcon item={c.current} hero={h()} />
                           <span aria-hidden="true">→</span>
@@ -450,7 +494,11 @@ export function GearPanel(props: {
                             size="sm"
                             disabled={props.locked || cmd.busy()}
                             label={t`Trocar mesmo assim`}
-                            confirm={t`Tirar o +${c.current.refine}? Toque de novo`}
+                            confirm={
+                              c.why === "perk"
+                                ? t`Tirar o Lendário? Toque de novo`
+                                : t`Tirar o +${c.current.refine}? Toque de novo`
+                            }
                             onConfirm={() =>
                               act(
                                 "rpg.equip",
@@ -790,14 +838,12 @@ const Legend = styled("div", {
     color: "var(--md-sys-color-on-surface-variant)",
   },
 });
-const Toggle = styled("label", {
+const Goal = styled("label", {
   base: {
     display: "inline-flex",
     alignItems: "center",
     gap: "8px",
     minHeight: "44px",
-    cursor: "pointer",
-    "& > input": { width: "20px", height: "20px", accentColor: "#d9b45a" },
   },
 });
 const Swap = styled("div", {

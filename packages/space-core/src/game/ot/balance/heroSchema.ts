@@ -28,6 +28,7 @@ import { LEGENDARIES } from "./items/legendary.ts";
 import { PERKS } from "./items/perks.ts";
 import { skillPoints, skillPointsSpent } from "./skills/tree.ts";
 import { BUILD_SLOTS, isV2, pointsSpentV2 } from "./skills/v2/build.ts";
+import { BUILD_GOALS } from "./skills/v2/schema.ts";
 
 /**
  * Validação do herói v5 lido do banco (Fase 8). Um documento que não passa NÃO é consertado em
@@ -147,6 +148,8 @@ const buildV2 = {
   ai: skillAi,
   // D94: a build que solta as explosões (sem o campo, segura pela ameaça do tanque).
   burstFree: z.boolean().optional(),
+  // D112: o objetivo que o jogador escolheu para a build (sem o campo, o da trilha principal).
+  goal: z.enum(BUILD_GOALS).optional(),
 };
 const skillsV2 = z.object({
   v: z.literal(2),

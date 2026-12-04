@@ -1,5 +1,5 @@
 import type { Condition } from "../../combat/types.ts";
-import type { ClassId } from "../../content.ts";
+import { type ClassId, CLASSES } from "../../content.ts";
 import {
   type Balance,
   type Tier,
@@ -7,7 +7,13 @@ import {
 } from "../../formulas.ts";
 import { type HeroSkills, MAX_SLOTS, skillPoints } from "../tree.ts";
 import { KITS_V2 } from "./index.ts";
-import type { ClassKit, ForkPick, SkillContentV2, TrackDef } from "./schema.ts";
+import type {
+  BuildGoal,
+  ClassKit,
+  ForkPick,
+  SkillContentV2,
+  TrackDef,
+} from "./schema.ts";
 
 /**
  * As regras da build nova (GDD §8): 1 ponto por nível de job acima do 1 (149 no teto), gasto em
@@ -53,6 +59,12 @@ export interface BuildV2 {
    * a redistribuição não mexe nela.
    */
   burstFree?: boolean;
+  /**
+   * O objetivo que o jogador escolheu para a build (D112); sem o campo, vale o da trilha principal
+   * (`buildGoal`). É da build, como os slots e a IA: troca junto na build salva e a redistribuição
+   * não mexe nele.
+   */
+  goal?: BuildGoal;
 }
 
 /** Quantas builds a classe guarda (GDD §8): a ativa e a outra. Uma terceira vaga ainda não existe. */
@@ -147,6 +159,56 @@ export function trackPoints(tb: TrackBuild, B: Balance = gameBalance): number {
   return n;
 }
 
+/** O objetivo de quem não pôs ponto em trilha nenhuma: o do papel da classe. */
+const ROLE_GOAL: Record<"tanque" | "suporte" | "dps", BuildGoal> = {
+  tanque: "aguentar",
+  suporte: "curar",
+  dps: "dano",
+};
+
+/**
+ * A trilha principal da build: a que tem mais pontos gastos (no empate, a primeira na ordem da
+ * ficha); `null` sem ponto em trilha nenhuma.
+ */
+export function mainTrackV2(
+  cls: ClassId,
+  hs: BuildV2,
+  B: Balance = gameBalance,
+): TrackDef | null {
+  let best: TrackDef | null = null;
+  let most = 0;
+  for (const t of KITS_V2[cls]?.tracks ?? []) {
+    const n = trackPoints(trackOf(hs, t.id), B);
+    if (n > most) {
+      most = n;
+      best = t;
+    }
+  }
+  return best;
+}
+
+/**
+ * O objetivo da build (D112), que é o que o "escolher o melhor sozinho" procura no equipamento: o
+ * que o jogador escolheu; sem escolha, o da trilha principal; sem ponto em trilha (e na build
+ * antiga), o do papel da classe. `from` diz de onde veio, para a tela.
+ */
+export function buildGoal(
+  cls: ClassId,
+  skills: AnyHeroSkills,
+  B: Balance = gameBalance,
+): {
+  goal: BuildGoal;
+  from: "jogador" | "trilha" | "classe";
+  track?: TrackDef;
+} {
+  if (isV2(skills)) {
+    if (skills.goal) return { goal: skills.goal, from: "jogador" };
+    const track = mainTrackV2(cls, skills, B);
+    if (track) return { goal: track.goal, from: "trilha", track };
+  }
+  return { goal: ROLE_GOAL[CLASSES[cls].role], from: "classe" };
+}
+
 /** Os pontos gastos numa skill: os ranks acima do 1 e as bifurcações escolhidas. */
 export function skillCostV2(
   hs: BuildV2,
@@ -226,6 +288,7 @@ function buildOf(b: BuildV2): BuildV2 {
     slots: [...b.slots],
     ai,
     ...(b.burstFree ? { burstFree: true } : {}),
+    ...(b.goal ? { goal: b.goal } : {}),
   };
 }
 
@@ -262,8 +325,8 @@ export function swapBuildV2(
   saved[from] = buildOf(hs);
   const next = saved[to] ?? cleared(kit, { slots: [], ai: {} }, hs.tier);
   saved[to] = null;
-  // A regra das explosões é da build: a da que sai não pode sobrar na que entra.
-  const { burstFree: _leaving, ...rest } = hs;
+  // A regra das explosões e o objetivo são da build: os da que sai não podem sobrar na que entra.
+  const { burstFree: _leaving, goal: _goal, ...rest } = hs;
   return {
     ok: true,
     skills: { ...rest, ...buildOf(next), active: to, saved },
@@ -445,7 +508,7 @@ export function evolveV2(
 /** A build zerada no tier: todas as skills do tier no rank 1, nada escolhido, os slots que valem. */
 function cleared(
   kit: ClassKit,
-  b: Pick<BuildV2, "slots" | "ai" | "burstFree">,
+  b: Pick<BuildV2, "slots" | "ai" | "burstFree" | "goal">,
   tier: Tier,
 ): BuildV2 {
   const allowed = learnableSkillsV2(kit, tier).map((s) => s.id);
@@ -464,6 +527,7 @@ function cleared(
     slots,
     ai,
     ...(b.burstFree ? { burstFree: true } : {}),
+    ...(b.goal ? { goal: b.goal } : {}),
   };
 }
 

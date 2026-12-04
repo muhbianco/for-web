@@ -8,6 +8,7 @@ import {
   type EnemyInput,
   type ForkPick,
   type GearSlot,
+  type GoalMeasures,
   type HeroSkills,
   type HeroSkillsV2,
   type HeroStats,
@@ -35,10 +36,12 @@ import {
   balance as B,
   balanceHero,
   BUILD_SLOTS,
+  buildGoal,
   cannotEquip,
   CLASSES,
   compileSkill,
   createMonsters,
+  createProof,
   createReference,
   dungeonById,
   dungeonRooms,
@@ -48,6 +51,8 @@ import {
   finalTrack,
   freshBuild,
   GEAR_SLOTS,
+  goalMeasures,
+  goalScore,
   heroBuildStats,
   heroDerived,
   heroSkillDef,
@@ -69,9 +74,7 @@ import {
   POTION_SIZES,
   potionPrice,
   previewSkillV2,
-  roleScore,
   savedBuildV2,
-  scoreHero,
   skillManaCostFor,
   skillPoints,
   skillPointsSpent,
@@ -328,33 +331,60 @@ export function findItem(
 
 export type BagMark = "up" | "down" | "same" | "blocked";
 
+type Mark = { mark: BagMark; score: number; reason?: string };
+
+/** O banco de prova das setas: os inimigos de cada nível ficam guardados nele. */
+const proof = createProof(B, R);
+/**
+ * As notas já calculadas, para o herói como a luta o lê (classe, nível, atributos, equipamento e
+ * build) e por item. Vários painéis pedem as setas a cada estado que chega do servidor, e cada nota
+ * custa uma luta (1 a 3 ms): sem guardar, a mochila grande travaria a tela. Mudou o herói, zera.
+ */
+let seen: {
+  key: string;
+  base: GoalMeasures | null;
+  byItem: Map<string, Mark>;
+} = { key: "", base: null, byItem: new Map() };
+
 /**
  * A comparação de cada item da mochila com o vestido, pela MESMA nota do "escolher o melhor
- * sozinho" (§9.8: dano por segundo contra o chefe do nível, HP efetivo, cura), não por pesos à parte.
- * `blocked` traz o motivo (classe, peso, nível, mãos). Custa ~0,5 ms por item.
+ * sozinho" (D112: a luta de prova, pelo objetivo da build), não por pesos à parte. `blocked` traz o
+ * motivo (classe, peso, nível, mãos).
  */
-export function bagMarks(
-  h: HeroV5,
-): Record<string, { mark: BagMark; score: number; reason?: string }> {
-  const out: Record<string, { mark: BagMark; score: number; reason?: string }> =
-    {};
-  const role = CLASSES[h.cls].role;
-  const base = scoreHero(balanceHero(h), h.skills, B, R);
+export function bagMarks(h: HeroV5): Record<string, Mark> {
+  const out: Record<string, Mark> = {};
+  if (h.bag.length === 0) return out;
+  const { goal } = buildGoal(h.cls, h.skills);
+  const key = JSON.stringify([
+    h.cls,
+    h.level,
+    h.job,
+    h.proficiency,
+    h.attrs,
+    h.equipment,
+    h.skills,
+  ]);
+  if (seen.key !== key) seen = { key, base: null, byItem: new Map() };
+  const now = seen;
   for (const it of h.bag) {
-    const r = equipItem(h, it.uid);
-    if (!r.ok) {
-      out[it.uid] = { mark: "blocked", score: 0, reason: r.error };
-      continue;
+    const id = JSON.stringify(it);
+    let m = now.byItem.get(id);
+    if (!m) {
+      const r = equipItem(h, it.uid);
+      if (!r.ok) m = { mark: "blocked", score: 0, reason: r.error };
+      else {
+        now.base ??= goalMeasures(balanceHero(h), h.skills, goal, proof);
+        const s = goalScore(
+          goal,
+          goalMeasures(balanceHero(r.hero), h.skills, goal, proof),
+          now.base,
+          B,
+        );
+        m = { mark: s > 1.005 ? "up" : s < 0.995 ? "down" : "same", score: s };
+      }
+      now.byItem.set(id, m);
     }
-    const s = roleScore(
-      role,
-      scoreHero(balanceHero(r.hero), h.skills, B, R),
-      base,
-    );
-    out[it.uid] = {
-      mark: s > 1.005 ? "up" : s < 0.995 ? "down" : "same",
-      score: s,
-    };
+    out[it.uid] = m;
   }
   return out;
 }
@@ -371,8 +401,16 @@ export function equipPreview(
 export interface AutoPlan {
   /** O que troca: o que sai (ou nada) e o que entra. */
   changes: { slot: GearSlot; from?: OwnedItem; to: OwnedItem }[];
-  /** Trocas que esbarram num item +7 ou mais: só com confirmação, uma a uma (§9.8). */
-  confirm: { slot: GearSlot; current: OwnedItem; candidate: OwnedItem }[];
+  /**
+   * Trocas que só saem com confirmação, uma a uma (§9.8): o item de agora é +7 ou mais (`refino`)
+   * ou é um Lendário com perk que a luta de prova não mede (`perk`).
+   */
+  confirm: {
+    slot: GearSlot;
+    current: OwnedItem;
+    candidate: OwnedItem;
+    why: "refino" | "perk";
+  }[];
   after: HeroV5;
 }
 
@@ -392,7 +430,7 @@ export function autoPlan(h: HeroV5): AutoPlan | null {
     const current = equippedIn(h, c.slot);
     const candidate = h.bag.find((x) => x.uid === c.uid);
     if (current && candidate)
-      confirm.push({ slot: c.slot, current, candidate });
+      confirm.push({ slot: c.slot, current, candidate, why: c.why });
   }
   return { changes, confirm, after: r.hero };
 }

@@ -590,6 +590,7 @@ const BOTICARIO: TrackDef = {
   name: "Boticário",
   cls: "alquimista",
   text: "Sustento por poção.",
+  goal: "curar",
   fundamentals: [
     node(
       "boticario-arremesso",
@@ -658,6 +659,7 @@ const CORROSIVO: TrackDef = {
   name: "Corrosivo",
   cls: "alquimista",
   text: "Debuff e catálise.",
+  goal: "dano",
   fundamentals: [
     node(
       "corrosivo-duracao",
@@ -740,6 +742,7 @@ const BOMBARDEIRO: TrackDef = {
   name: "Bombardeiro",
   cls: "alquimista",
   text: "Área, autossuficiente.",
+  goal: "dano",
   fundamentals: [
     node("bombardeiro-area", "Carga Larga", "+3% de dano em área.", [
       soma({ areaBonus: 0.03 }),

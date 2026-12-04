@@ -314,12 +314,24 @@ export interface NodeDef {
   mods: TalentMod[];
 }
 
+/**
+ * O objetivo de uma build (D112): o que o "escolher o melhor sozinho" procura no equipamento.
+ * - `dano`: o dano por segundo, com um pouco de quanto o herói aguenta.
+ * - `aguentar`: quanto tempo o herói fica de pé debaixo do chefe, e a ameaça que ele gera.
+ * - `curar`: a cura e o escudo que ele põe nos aliados, e quanto ele mesmo aguenta.
+ * - `quebrar`: o impacto na Postura do chefe (abrir a janela), com o dano logo atrás.
+ */
+export const BUILD_GOALS = ["dano", "aguentar", "curar", "quebrar"] as const;
+export type BuildGoal = (typeof BUILD_GOALS)[number];
+
 export interface TrackDef {
   id: string;
   name: string;
   cls: ClassId;
   /** O arquétipo em uma linha. */
   text: string;
+  /** O objetivo de quem faz da trilha a principal (D112): é o que o automático procura no item. */
+  goal: BuildGoal;
   /** Quatro nós de número, 5 ranks cada (os valores dos mods são por rank). */
   fundamentals: [NodeDef, NodeDef, NodeDef, NodeDef];
   /** Quatro nós que mudam comportamento; o 4º é o de sinergia. */

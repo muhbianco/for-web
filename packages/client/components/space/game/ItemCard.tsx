@@ -242,12 +242,12 @@ export function ItemCard(props: {
                 data-dir={
                   p().score > 1.005 ? "1" : p().score < 0.995 ? "-1" : "0"
                 }
-                title={t`A mesma nota do "escolher o melhor sozinho": dano por segundo, vida efetiva ou cura, pelo papel da classe.`}
+                title={t`A mesma nota do "escolher o melhor sozinho": uma luta curta contra um chefe do seu nível, pelo objetivo da build em uso.`}
               >
                 {p().score > 1.005
-                  ? t`▲ melhor para o seu papel (+${Math.round((p().score - 1) * 100)}%)`
+                  ? t`▲ melhor para o objetivo (+${Math.round((p().score - 1) * 100)}%)`
                   : p().score < 0.995
-                    ? t`▼ pior para o seu papel (${Math.round((p().score - 1) * 100)}%)`
+                    ? t`▼ pior para o objetivo (${Math.round((p().score - 1) * 100)}%)`
                     : t`= quase igual`}
               </Verdict>
             </CompareHead>

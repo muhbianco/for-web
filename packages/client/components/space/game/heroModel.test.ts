@@ -155,6 +155,45 @@ test("bag marks: a better weapon is ▲, a weapon of another class is blocked", 
   assert.equal(pending({ ...h, bag: [better, staff] }).upgrades, 1);
 });
 
+test("bag marks follow the goal of the build, like the auto-equip (D112)", () => {
+  // No nível do kit de criação: com o equipamento muito abaixo do nível o herói cai na luta de
+  // prova, e aí a vida também vira dano (quem cai perde o resto da janela).
+  const h = at("guerreiro", 1, 1);
+  const armor = h.equipment.armadura!;
+  const life = {
+    ...armor,
+    uid: "life",
+    affixes: [{ id: "VIT" as const, value: 2 }],
+  };
+  const attack = {
+    ...armor,
+    uid: "atk",
+    affixes: [{ id: "FOR" as const, value: 2 }],
+  };
+  const bare = {
+    ...h,
+    equipment: { ...h.equipment, armadura: { ...armor, affixes: [] } },
+    bag: [life, attack],
+  };
+  const want = (goal: "dano" | "aguentar") => {
+    const m = bagMarks({ ...bare, skills: { ...bare.skills, goal } } as HeroV5);
+    return m.atk!.score - m.life!.score;
+  };
+  // A vantagem da peça de ataque sobre a de vida é maior para quem busca dano.
+  assert.ok(want("dano") > 0, "buscando dano, a de vida ficou na frente");
+  assert.ok(
+    want("dano") > want("aguentar") + 0.05,
+    `${want("dano")} / ${want("aguentar")}`,
+  );
+  // A mesma pergunta de novo sai igual (as notas ficam guardadas), e a prévia concorda com a seta.
+  assert.equal(want("dano"), want("dano"));
+  const plan = autoPlan({
+    ...bare,
+    skills: { ...bare.skills, goal: "dano" },
+  } as HeroV5);
+  assert.equal(plan!.changes.find((c) => c.slot === "armadura")?.to.uid, "atk");
+});
+
 test("auto-equip preview never swaps a +7 without asking", () => {
   const h = at("guerreiro", 30, 10);
   const worn = { ...h.equipment.arma!, refine: 8 };

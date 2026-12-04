@@ -543,6 +543,7 @@ const CARRASCO: TrackDef = {
   name: "Carrasco",
   cls: "assassino",
   text: "O golpe na hora certa: crítico, finalizador e a janela do chefe.",
+  goal: "dano",
   fundamentals: [
     node("carrasco-critico", "Fio da Navalha", "+1% de chance de crítico.", [
       stat("crit", 0.01),
@@ -633,6 +634,7 @@ const ENVENENADOR: TrackDef = {
   name: "Envenenador",
   cls: "assassino",
   text: "Dano sustentado: o veneno que acumula.",
+  goal: "dano",
   fundamentals: [
     node("envenenador-veneno", "Dose Dupla", "+1,5% no dano de veneno.", [
       stat("poison", 0.015),
@@ -702,6 +704,7 @@ const DUELISTA: TrackDef = {
   name: "Duelista",
   cls: "assassino",
   text: "Esquiva e sustento: quem caça sozinho.",
+  goal: "dano",
   fundamentals: [
     node("duelista-esquiva", "Reflexo", "+2% de esquiva.", [
       stat("dodge", 0.02),

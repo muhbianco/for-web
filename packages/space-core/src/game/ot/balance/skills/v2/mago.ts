@@ -523,6 +523,7 @@ const ARCANISTA: TrackDef = {
   name: "Arcanista",
   cls: "mago",
   text: "Alvo único e chefe: a magia arcana e a mana como arma.",
+  goal: "dano",
   fundamentals: [
     node("arcanista-matk", "Estudo", "+1% de MATQ.", [stat("matk", 0.01)]),
     node("arcanista-recarga", "Fôlego Curto", "−1% de recarga das skills.", [
@@ -600,6 +601,7 @@ const CRIOMANTE: TrackDef = {
   name: "Criomante",
   cls: "mago",
   text: "Controle e defesa, autossuficiente.",
+  goal: "dano",
   fundamentals: [
     node("criomante-gelo", "Frio", "+3% de dano de gelo.", [
       soma({ school: { gelo: 0.03 } }),
@@ -676,6 +678,7 @@ const PIROMANTE: TrackDef = {
   name: "Piromante",
   cls: "mago",
   text: "Salas e invocados: o fogo que fica e se espalha.",
+  goal: "dano",
   fundamentals: [
     node("piromante-fogo", "Chama", "+1% de dano de fogo.", [
       soma({ school: { fogo: 0.01 } }),

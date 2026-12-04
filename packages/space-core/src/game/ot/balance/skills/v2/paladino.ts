@@ -575,6 +575,7 @@ const EGIDE: TrackDef = {
   name: "Égide",
   cls: "paladino",
   text: "O escudo do grupo.",
+  goal: "aguentar",
   fundamentals: [
     node(
       "egide-bloqueio",
@@ -631,6 +632,7 @@ const JUIZ: TrackDef = {
   name: "Juiz",
   cls: "paladino",
   text: "Dano sagrado, autossuficiente.",
+  goal: "dano",
   fundamentals: [
     node("juiz-sagrado", "Chama", "+2% de dano sagrado.", [stat("holy", 0.02)]),
     node("juiz-ataque", "Braço Firme", "+2% de dano com arma de duas mãos.", [
@@ -717,6 +719,7 @@ const HOSPITALARIO: TrackDef = {
   name: "Hospitalário",
   cls: "paladino",
   text: "O tanque que cura.",
+  goal: "aguentar",
   fundamentals: [
     node("hospitalario-cura", "Mãos Firmes", "+3% de cura causada.", [
       stat("heal", 0.03),

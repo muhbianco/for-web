@@ -692,6 +692,7 @@ import {
   BUILD_BATCH_MAX,
   SKILLS_V1_KEEP_MS,
   fitHeroSkills,
+  setBuildGoal,
   setBurstHold,
   setSkillAi,
   setSkillSlots,
@@ -700,7 +701,12 @@ import {
   spendSkillPoint,
   swapBuild,
 } from "./hero.ts";
-import { isV2, pointsSpentV2, savedBuildV2 } from "./skills/v2/build.ts";
+import {
+  buildGoal,
+  isV2,
+  pointsSpentV2,
+  savedBuildV2,
+} from "./skills/v2/build.ts";
 import { hasKitV2, KITS_V2 } from "./skills/v2/index.ts";
 
 /** Um guerreiro como o banco guarda hoje: na build antiga, com pontos gastos e os slots dele. */
@@ -958,6 +964,47 @@ test("builds salvas: recusas (a vaga em uso, a build antiga) e a guardada acima 
   assert.match(
     (checkHero(cheat) as { reason: string }).reason,
     /build guardada acima dos pontos do job/,
+  );
+});
+
+// ------------------------------------------------------------ o objetivo da build (D112)
+
+test("objetivo da build: o jogador escolhe na build em uso, a validação aceita e o automático obedece", () => {
+  const one = fitHeroSkills(oldWarrior(), B, 1).hero;
+  assert.ok(isV2(one.skills));
+  assert.equal(one.skills.goal, undefined);
+  const set = ok(setBuildGoal(one, "quebrar")).hero;
+  assert.ok(isV2(set.skills));
+  assert.equal(set.skills.goal, "quebrar");
+  assert.equal(buildGoal(set.cls, set.skills).from, "jogador");
+  assert.equal(ok(autoEquipBag(set)).goal, "quebrar");
+  // O documento passa na validação, vai e volta do banco e não muda na leitura.
+  const checked = checkHero(JSON.parse(JSON.stringify(set)));
+  assert.equal(checked.ok, true, JSON.stringify(checked));
+  assert.deepEqual((checked as { hero: HeroV5 }).hero, set);
+  assert.equal(fitHeroSkills(set, B, 2).changed, false);
+  // Um objetivo que não existe não passa: nem pelo comando, nem pela validação do documento.
+  assert.equal(
+    (setBuildGoal(one, "sorte" as never) as { error: string }).error,
+    "objetivo-invalido",
+  );
+  const bad = JSON.parse(JSON.stringify(set));
+  bad.skills.goal = "sorte";
+  assert.equal(checkHero(bad).ok, false);
+  // É da build: a outra vaga começa no automático e voltar traz a escolha de volta.
+  const two = ok(swapBuild(set, 1)).hero;
+  assert.ok(isV2(two.skills));
+  assert.equal(two.skills.goal, undefined);
+  const back = ok(swapBuild(two, 0)).hero;
+  assert.ok(isV2(back.skills));
+  assert.equal(back.skills.goal, "quebrar");
+  // `null` volta ao automático e apaga o campo; a build antiga não tem objetivo.
+  const auto = ok(setBuildGoal(set, null)).hero;
+  assert.equal("goal" in auto.skills, false);
+  assert.notEqual(buildGoal(auto.cls, auto.skills).from, "jogador");
+  assert.equal(
+    (setBuildGoal(oldWarrior(), "dano") as { error: string }).error,
+    "build-antiga",
   );
 });
 

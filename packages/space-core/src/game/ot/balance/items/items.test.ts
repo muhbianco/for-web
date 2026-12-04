@@ -328,7 +328,7 @@ test("Cajado da Aurora: a chance de não gastar mana dá mais Curar quando a man
   assert.ok(casts(true) > casts(false));
 });
 
-test("auto-equipar: troca pelo que dá mais dano; não mexe em colar/anel; +7 só com confirmação", () => {
+test("auto-equipar: troca pelo que dá mais dano; colar e anel entram (D112); +7 só com confirmação", () => {
   const hero: BalanceHero = R.referenceBalanceHero("cacador", 100);
   const hs = referenceSkills("cacador", 4, 49, false, B);
   const weak: ItemInstance = {
@@ -357,8 +357,8 @@ test("auto-equipar: troca pelo que dá mais dano; não mexe em colar/anel; +7 s�
   const start = { ...hero, equipment: { ...hero.equipment, arma: weak } };
   const r = autoEquip(start, hs, [strong, ring]);
   assert.equal(r.equipment.arma, strong);
-  assert.equal(r.equipment.anel, hero.equipment.anel, "mexeu no anel");
-  assert.equal(r.changes.length, 1);
+  assert.equal(r.equipment.anel, ring, "não vestiu o anel melhor");
+  assert.equal(r.changes.length, 2);
 
   const keep = {
     ...hero,

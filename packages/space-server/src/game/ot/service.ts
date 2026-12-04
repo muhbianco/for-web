@@ -74,6 +74,7 @@ import {
   sellItems,
   setAmmo,
   setBelt,
+  setBuildGoal,
   setBurstHold,
   setSkillAi,
   setSkillSlots,
@@ -803,6 +804,9 @@ export class RpgService {
         return act((d) => apply(d, swapBuild(d.hero, cmd.d.to)), undefined, POWER);
       case "rpg.build.hold":
         return act((d) => apply(d, setBurstHold(d.hero, cmd.d.hold)), undefined, POWER);
+      case "rpg.build.goal":
+        // O objetivo é preferência do automático: não mexe na luta, então vale na corrida.
+        return act((d) => apply(d, setBuildGoal(d.hero, cmd.d.goal)));
       case "rpg.skill.slots":
         return act((d) => apply(d, setSkillSlots(d.hero, cmd.d.slots)), undefined, POWER);
       case "rpg.skill.ai":
