@@ -13,6 +13,7 @@ import {
   type RunResult,
   CHEST_ITEM_TTL_MS,
   CHEST_SLOTS,
+  CLASS_IDS,
   ammoSum,
   ammoTotal,
   applyRun,
@@ -201,6 +202,10 @@ export class LabServer implements TvLink {
   onGame(listener: (e: GameWireEvent) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+  /** No laboratório toda classe está aberta (a chave do operador não existe aqui). */
+  gameClasses(): readonly ClassId[] {
+    return CLASS_IDS;
   }
   requestBoard() {}
   knowsRun(id: string) {

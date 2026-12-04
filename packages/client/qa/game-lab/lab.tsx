@@ -444,6 +444,25 @@ const SCENARIOS: Scenario[] = [
       world(stateOf(planHero("mago", 300, 150, "criomante-solo"))),
   },
   {
+    id: "ficha-monge",
+    label: "Ficha (monge 120: Montanha, 30 pontos livres)",
+    screen: "hero",
+    // Fase 5: o Chi, o Dano Adiado, as oito skills e as três trilhas da primeira classe nova.
+    build: () => world(stateOf(planHero("monge", 120, 90, "montanha", 30))),
+  },
+  {
+    id: "ficha-vendaval",
+    label: "Ficha (monge 300: Vendaval solo cheio)",
+    screen: "hero",
+    build: () => world(stateOf(planHero("monge", 300, 150, "vendaval-solo"))),
+  },
+  {
+    id: "ficha-guarda-costas",
+    label: "Ficha (monge 300: Guarda-Costas cheio)",
+    screen: "hero",
+    build: () => world(stateOf(planHero("monge", 300, 150, "guarda-costas"))),
+  },
+  {
     id: "mercador",
     label: "Mercador",
     screen: "npc",
@@ -635,6 +654,14 @@ const SCENARIOS: Scenario[] = [
     screen: "classes",
     // Um herói por classe (28/11/2026): o mago em uso, guerreiro e padre guardados.
     build: () => world(stateOf(withClasses(mage45(), ["guerreiro", "padre"]))),
+  },
+  {
+    id: "classes-monge",
+    label: "Classes (o monge criado: 4 heróis na conta)",
+    screen: "classes",
+    // Fase 5: no laboratório a classe nova está aberta; no servidor, só depois da chave do operador.
+    build: () =>
+      world(stateOf(withClasses(mage45(), ["guerreiro", "padre", "monge"]))),
   },
   {
     id: "classes-corrida",
@@ -848,6 +875,42 @@ const SCENARIOS: Scenario[] = [
         lobbies: { x: partyMage() },
       }),
     run: { dungeon: "masmorra-40", seek: 12 },
+  },
+  {
+    id: "corrida-monge",
+    label: "Corrida de monge (Chi e a dívida do Dano Adiado)",
+    screen: "run",
+    // Fase 5: eu de monge no lugar do tanque, no chefe (é nele que a dívida cresce e a purga sai).
+    build: () =>
+      world(stateOf(planHero("monge", 75, 60, "montanha")), {
+        lobbies: {
+          x: lobbyOf("masmorra-70", [
+            { id: "u-ana", name: "Ana", cls: "monge", level: 75 },
+            { id: "u-caio", name: "Caio", cls: "padre", level: 73 },
+            { id: "u-duda", name: "Duda", cls: "cacador", level: 74 },
+            { id: "u-bia", name: "Bia", cls: "mago", level: 74 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-70", seek: "chefe" },
+  },
+  {
+    id: "corrida-monge-grupo",
+    label: "Corrida com monge no grupo (a dívida na barra do aliado)",
+    screen: "run",
+    // Eu de padre: a vida do monge mostra, riscada, a parte que a dívida ainda vai cobrar.
+    build: () =>
+      world(stateOf(planHero("padre", 75, 60, "luz-de-masmorra")), {
+        lobbies: {
+          x: lobbyOf("masmorra-70", [
+            { id: "u-ana", name: "Ana", cls: "padre", level: 75 },
+            { id: "u-caio", name: "Caio", cls: "monge", level: 75 },
+            { id: "u-duda", name: "Duda", cls: "cacador", level: 74 },
+            { id: "u-bia", name: "Bia", cls: "mago", level: 74 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-70", seek: "chefe" },
   },
   {
     id: "corrida-cacador",

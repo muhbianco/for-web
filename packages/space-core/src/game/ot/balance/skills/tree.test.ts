@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { SKILLS_BY_CLASS } from "./index.ts";
+import { LEGACY_CLASS_IDS, SKILLS_BY_CLASS } from "./index.ts";
 import {
   type HeroSkills,
   evolve,
@@ -142,9 +142,11 @@ test("evolução: marco do job + pontos gastos (o que cabe); aprende as skills n
 });
 
 test("D51: skills por tier em toda classe — 2 no T1, 1 no T2, 2 no T3, 1 no T4", () => {
-  for (const [cls, list] of Object.entries(SKILLS_BY_CLASS))
+  for (const cls of LEGACY_CLASS_IDS)
     assert.deepEqual(
-      [1, 2, 3, 4].map((t) => list.filter((s) => s.tier === t).length),
+      [1, 2, 3, 4].map(
+        (t) => SKILLS_BY_CLASS[cls].filter((s) => s.tier === t).length,
+      ),
       [2, 1, 2, 1],
       cls,
     );

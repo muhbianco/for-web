@@ -28,6 +28,7 @@ export type SkillFields = Partial<
     SkillDef,
     | "resourceCost"
     | "resourceGain"
+    | "resourceHits"
     | "resourceDump"
     | "resourceSpend"
     | "resourceRefresh"
@@ -151,6 +152,8 @@ export interface SkillContentV2 extends Omit<SkillContent, "mechanics"> {
   /** Recurso de classe que a skill gasta para sair e que ela dá ao sair. */
   resourceCost?: number;
   resourceGain?: number;
+  /** A skill conta como estes golpes básicos para o recurso (Palma de Ferro: 2 para o Chi). */
+  resourceHits?: number;
   /** Gasto variável: gasta os pontos que o herói tem, até `max`, e vale por ponto (Julgamento). */
   resourceSpend?: { max: number };
   /** Gasta tudo: +`perPoint` no número principal por ponto acima de `above` (Emboscada). */
@@ -222,6 +225,13 @@ export type FighterStat =
   /** + de dano no inimigo que não mira o herói, no balde dos aumentos (negativo é preço). */
   | "unaware";
 
+/** Qualquer pedaço dos números de `Talents`: o que o `soma` de um nó leva (o resto fica como está). */
+export type TalentSums = {
+  [K in keyof Talents]?: NonNullable<Talents[K]> extends object
+    ? Partial<NonNullable<Talents[K]>>
+    : Talents[K];
+};
+
 /**
  * O que um nó de trilha faz. Num nó fundamental os valores são por rank; nos outros, o valor inteiro.
  *
@@ -229,7 +239,8 @@ export type FighterStat =
  * - `talento`: liga uma regra que a luta lê (`Talents`); com `hands`, só com essa empunhadura;
  * - `recurso`: mexe no recurso de classe (ganho por evento, multiplicador geral, estado por limiar);
  *   com `chance`, é um ganho à parte que só vem nessa proporção, e `hands` pede a empunhadura;
- *   `max` sobe o teto do recurso (vale o maior);
+ *   `max` sobe o teto do recurso (vale o maior); `perPoint` faz cada ponto guardado somar num
+ *   atributo (Punho Carregado);
  * - `contraFamilia`: + de dano contra famílias de monstro;
  * - `skill`: aplica mods em skills da classe (por id);
  * - `alcance`: o golpe básico de duas mãos pega um segundo inimigo com esta fração (Golpes Largos);
@@ -264,6 +275,7 @@ export type TalentMod =
       };
       state?: { id: string; min: number; stat: BuffStat; value: number };
       max?: number;
+      perPoint?: { stat: BuffStat; value: number };
       streak?: {
         free?: boolean;
         extras?: Partial<Record<School, StreakExtra>>;
@@ -281,7 +293,7 @@ export type TalentMod =
       mods?: SkillMod[];
     }
   | { kind: "semSkill"; skills: string[] }
-  | { kind: "soma"; set: Talents }
+  | { kind: "soma"; set: TalentSums }
   | { kind: "semEscola"; schools: School[] }
   | {
       kind: "conjuraEscola";

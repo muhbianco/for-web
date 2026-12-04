@@ -79,8 +79,15 @@ import { rewardsFor } from "./rewards.ts";
  * Investida, Marca, Conjuração) caem um de cada vez, com folga entre eles. A cura se adianta ao
  * golpe mirado e à Conjuração já anunciados. O aperto das Masmorras e das Regiões foi regerado com
  * elas; as Caçadas e a tabela de monstros não mudam.
+ *
+ * 40 (04/12/2026, D101, Fase 5 do rework): o Monge, a primeira classe que nasceu na build nova. O
+ * motor ganha o Dano Adiado (parte do golpe vira dívida, paga em segundos, que segue de sala em
+ * sala e mata), a purga, o Interpor, a Serenidade, o Chi da esquiva, o teto de esquiva por talento
+ * e a condição de IA da dívida. As sete classes lutam igual, golpe a golpe (a bateria só delas dá o
+ * hash de antes); a bateria ganhou as corridas do Monge sozinho. Nenhuma tabela foi regerada: o
+ * mundo segue calibrado com as sete.
  */
-export const ENGINE_VERSION = 39;
+export const ENGINE_VERSION = 40;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

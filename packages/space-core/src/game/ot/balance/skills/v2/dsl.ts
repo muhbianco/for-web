@@ -17,6 +17,7 @@ import type {
   SkillFields,
   SkillMod,
   TalentMod,
+  TalentSums,
 } from "./schema.ts";
 
 /** Vocabulário curto para escrever as fichas (08a, 08b, 08c) sem ruído. */
@@ -156,6 +157,11 @@ export const estado = (
   s: BuffStat,
   value: number,
 ): TalentMod => ({ kind: "recurso", state: { id, min, stat: s, value } });
+/** Cada ponto guardado do recurso de classe soma `value` no atributo. */
+export const porPonto = (s: BuffStat, value: number): TalentMod => ({
+  kind: "recurso",
+  perPoint: { stat: s, value },
+});
 /** O teto do recurso de classe sobe para `max`. */
 export const teto = (max: number): TalentMod => ({ kind: "recurso", max });
 export const nasSkills = (skills: string[], mods: SkillMod[]): TalentMod => ({
@@ -184,7 +190,7 @@ export const conjura = (
   cast,
   ...(mods ? { mods } : {}),
 });
-export const soma = (set: Talents): TalentMod => ({ kind: "soma", set });
+export const soma = (set: TalentSums): TalentMod => ({ kind: "soma", set });
 export const semEscola = (...schools: School[]): TalentMod => ({
   kind: "semEscola",
   schools,

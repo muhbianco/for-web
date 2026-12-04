@@ -13,7 +13,8 @@ import type { RandomSource } from "./generate.ts";
  * de não gastar mana", "−20% de recarga"...).
  *
  * Reescritos contra a build nova (D90, peça 15 da Fase 3 do rework): um perk para cada uma das 56
- * skills dos kits, e cada um vale em qualquer bifurcação da skill dele. Por isso quase todos mexem
+ * skills dos sete kits (as 8 do Monge entraram na Fase 5, D101), e cada um vale em qualquer
+ * bifurcação da skill dele. Por isso quase todos mexem
  * no que não depende de índice de efeito: o número principal da skill (`principal`: o dano, a cura,
  * o escudo, o DoT; em skill de apoio puro, o valor dos buffs e debuffs), a recarga ou um efeito a
  * mais que entra por fora. O que o texto promete em valor fixo entra depois do rank (`depois`), e o
@@ -272,6 +273,22 @@ export const PERKS: Record<string, PerkTemplate> = {
     { legacy: [0.4, 0.6] },
   ),
   "danca-das-laminas": mais(0.08, 0.16, "Dança das Lâminas"),
+
+  // ---------------------------------------------------------------- Monge (Fase 5 do rework)
+  "palma-de-ferro": mais(0.08, 0.16, "Palma de Ferro"),
+  "postura-do-salgueiro": recarga(0.1, 0.2, "Postura do Salgueiro"),
+  // O efeito 0 é a purga em toda bifurcação. Com a Transmutar a Dor, soma na cura dela.
+  "purgar-tormento": perk(
+    0.06,
+    0.12,
+    (v) => `Purgar Tormento cura o monge em ${v} do que apagou.`,
+    (v) => [valor(0, "healPct", v)],
+  ),
+  "chute-giratorio": mais(0.08, 0.16, "Chute Giratório"),
+  "ponto-de-pressao": mais(0.06, 0.12, "Ponto de Pressão"),
+  interpor: recarga(0.1, 0.2, "Interpor"),
+  "palma-trovejante": mais(0.08, 0.16, "Palma Trovejante"),
+  serenidade: recarga(0.1, 0.2, "Serenidade"),
 
   // ---------------------------------------------------------------- fora das skills
   [JOB_XP_PERK]: perk(

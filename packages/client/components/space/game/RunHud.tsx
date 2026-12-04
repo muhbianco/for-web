@@ -61,6 +61,14 @@ export function RunHud(props: {
     const r = props.frame.r?.[props.index];
     return { kit, value: r !== undefined && r >= 0 ? r : kit.resource.start };
   };
+  /**
+   * Fase 5 do rework: a dívida do Dano Adiado (Monge). O quadro traz a de cada herói no fim do
+   * segundo (−1 em quem não adia); sem o campo, ninguém do grupo adia.
+   */
+  const debt = () => {
+    const v = props.frame.dv?.[props.index];
+    return v !== undefined && v >= 0 ? v : null;
+  };
   return (
     <HudBox>
       <Hud
@@ -94,6 +102,9 @@ export function RunHud(props: {
         <Center>
           <Show when={resource()}>
             {(r) => <ResourceBar kit={r().kit} value={r().value} />}
+          </Show>
+          <Show when={debt() !== null}>
+            <DebtBar value={debt()!} max={props.member.hp_max} life={hp()} />
           </Show>
           <SkillBar
             member={props.member}
@@ -364,6 +375,51 @@ function ResourceBar(props: { kit: ClassKit; value: number }) {
   );
 }
 
+// ------------------------------------------------------------ dívida do Dano Adiado
+
+/** A fração da vida máxima em que a dívida pede a purga (a regra padrão do Purgar Tormento). */
+const DEBT_HIGH = 0.3;
+
+/**
+ * A dívida do Dano Adiado (Fase 5 do rework): o que o Monge ainda vai pagar com vida, contra a vida
+ * máxima dele. Acende quando passa de 30% (a hora de apagar) e fica em alerta quando passa da vida
+ * que ele tem agora: sem cura nem purga, ela o derruba.
+ */
+function DebtBar(props: { value: number; max: number; life: number }) {
+  const { t } = useLingui();
+  const share = () => (props.max > 0 ? props.value / props.max : 0);
+  const lethal = () => props.value > 0 && props.value >= props.life;
+  const label = () => {
+    const owed = num(Math.round(props.value));
+    const part = Math.round(share() * 100);
+    return lethal()
+      ? t`Dívida do Dano Adiado: ${owed} (${part}% da vida máxima), mais que a vida de agora`
+      : t`Dívida do Dano Adiado: ${owed} (${part}% da vida máxima)`;
+  };
+  return (
+    <Debt
+      role="meter"
+      aria-label={label()}
+      aria-valuemin={0}
+      aria-valuemax={Math.round(props.max)}
+      aria-valuenow={Math.round(Math.min(props.value, props.max))}
+      title={label()}
+      data-high={share() > DEBT_HIGH ? "" : undefined}
+      data-lethal={lethal() ? "" : undefined}
+    >
+      <DebtFill
+        style={{ width: `${Math.max(0, Math.min(100, share() * 100))}%` }}
+      />
+      <ResText aria-hidden="true">
+        {t`Dívida`} <strong>{num(Math.round(props.value))}</strong>
+        <Show when={lethal()}>
+          <em>{t`passa da vida`}</em>
+        </Show>
+      </ResText>
+    </Debt>
+  );
+}
+
 // ------------------------------------------------------------ cinto
 
 export const FLASK_SIZE: Record<PotionSize, 1 | 3 | 5> = {
@@ -530,6 +586,7 @@ export const CLASS_ICON: Record<ClassId, string> = {
   mago: "wand_stars",
   cacador: "my_location",
   assassino: "skull",
+  monge: "sports_martial_arts",
 };
 
 /**
@@ -824,6 +881,47 @@ const ResFill = styled("span", {
     transition: "width 0.35s ease",
     "[data-on] > &": {
       background: "linear-gradient(to bottom, #ffb04a, #e0541a)",
+    },
+    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+  },
+});
+
+/** A dívida do Dano Adiado: uma barra mais fina, embaixo do recurso, na cor de sangue velho. */
+const Debt = styled("div", {
+  base: {
+    position: "relative",
+    width: "232px",
+    maxWidth: "100%",
+    height: "12px",
+    borderRadius: "999px",
+    overflow: "hidden",
+    background: "rgba(255, 255, 255, 0.08)",
+    boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.12)",
+    transition: "box-shadow 0.3s ease",
+    "&[data-high]": {
+      boxShadow:
+        "inset 0 0 0 1px rgba(255, 140, 170, 0.75), 0 0 8px rgba(214, 51, 108, 0.55)",
+    },
+    "&[data-lethal]": {
+      boxShadow: "inset 0 0 0 1px #ffd0d8, 0 0 12px 2px rgba(255, 60, 90, 0.85)",
+    },
+    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+  },
+});
+
+const DebtFill = styled("span", {
+  base: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    background: "linear-gradient(to bottom, #b0406a, #6b1f3f)",
+    transition: "width 0.35s ease",
+    "[data-high] > &": {
+      background: "linear-gradient(to bottom, #d6336c, #8c1d45)",
+    },
+    "[data-lethal] > &": {
+      background: "linear-gradient(to bottom, #ff4d6d, #b3123a)",
     },
     "@media (prefers-reduced-motion: reduce)": { transition: "none" },
   },

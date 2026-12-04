@@ -13,6 +13,7 @@ import type { BalanceHero } from "../../equipment.ts";
 import { heroFighter } from "../../fighter.ts";
 import { reference as R } from "../../reference.ts";
 import { referenceSkills } from "../../sim/encounters.ts";
+import { referenceBuild } from "../../sim/referenceBuild.ts";
 import { MAX_SLOTS } from "../tree.ts";
 import {
   type HeroSkillsV2,
@@ -207,6 +208,27 @@ function ally(cls: ClassId = "cacador"): FighterInput {
   );
 }
 
+/** O aliado com a build de grupo da build nova: é ela que traz as assinaturas (o Ímpeto). */
+function allyV2(cls: ClassId): FighterInput {
+  const b = referenceBuild(cls, L, "grupo");
+  return heroFighter(b.hero, b.skills);
+}
+
+/**
+ * As classes em que o segundo do trio vem com a build nova de grupo. O druida do Monge: a Canção
+ * (o Ímpeto que o Vento a Favor lê) e a cura contínua (a que a Dívida Partilhada lê).
+ */
+const TRIO_V2: Partial<Record<ClassId, ClassId>> = { monge: "druida" };
+
+/**
+ * As bifurcações que a prova dos nós liga, na base e na build com o nó: o nó que mexe na opção de
+ * uma bifurcação não tem o que mexer sem ela (o Redemoinho de Golpes, no contra-ataque do Desviar
+ * e Devolver).
+ */
+const NODE_FORKS: Partial<Record<ClassId, HeroSkillsV2["forks"]>> = {
+  monge: { "postura-do-salgueiro": ["a", null] },
+};
+
 /** Os dois aliados do trio da bateria, quando não são o caçador e o padre. */
 const TRIO: Partial<Record<ClassId, [ClassId, ClassId]>> = {
   padre: ["cacador", "druida"],
@@ -264,10 +286,12 @@ function battery(
   // Compartilhada e a Luz sobre Escudo leem). O trio do Druida tem um tanque no lugar do caçador
   // (a Casca de Espinhos, o Cipó e a Pele num herói só leem quem segura o chefe).
   const [second, third] = TRIO[kit.cls] ?? ["cacador", "padre"];
+  const v2 = TRIO_V2[kit.cls];
   for (const w of cases) {
     const f = heroFighter(heroOf(kit.cls, w.family, w.shield), hs);
+    const trio = [f, v2 ? allyV2(v2) : ally(second), ally(third)];
     for (const [name, foes] of Object.entries(scenarios(f)))
-      for (const party of [[f], [f, ally()], [f, ally(second), ally(third)]])
+      for (const party of [[f], [f, ally()], trio])
         out.set(
           `${w.family} · ${name} · ${party.length}`,
           fingerprint(fight(party, foes, { maxSeconds: 60, mode: "esperado" })),
@@ -321,12 +345,15 @@ for (const kit of Object.values(KITS_V2)) {
 
   test(`${kit.cls}: nenhum nó de trilha é inerte na luta`, () => {
     const slotSets = [ids.slice(0, MAX_SLOTS), ids.slice(MAX_SLOTS)];
-    const bases = slotSets.map((slots) => battery(kit, build(kit, slots)));
+    const forks = NODE_FORKS[kit.cls] ?? {};
+    const bases = slotSets.map((slots) =>
+      battery(kit, build(kit, slots, forks)),
+    );
     const changes = (tree: Record<string, Partial<TrackBuild>>): boolean =>
       slotSets.some(
         (slots, k) =>
-          differs(bases[k]!, battery(kit, build(kit, slots, {}, tree))).length >
-          0,
+          differs(bases[k]!, battery(kit, build(kit, slots, forks, tree)))
+            .length > 0,
       );
     const inert: string[] = [];
     for (const t of kit.tracks) {

@@ -1,4 +1,4 @@
-import type { ClassId } from "../content.ts";
+import { type ClassId, CLASS_IDS } from "../content.ts";
 import { ASSASSINO, CACADOR, MAGO } from "./dps.ts";
 import type { SkillContent } from "./schema.ts";
 import { DRUIDA, PADRE } from "./suportes.ts";
@@ -13,9 +13,20 @@ export const SKILLS_BY_CLASS: Record<ClassId, SkillContent[]> = {
   mago: MAGO,
   cacador: CACADOR,
   assassino: ASSASSINO,
+  // As classes da Fase 5 nasceram na build nova (`skills/v2`): não têm skill na antiga.
+  monge: [],
 };
 
 export const SKILLS: SkillContent[] = Object.values(SKILLS_BY_CLASS).flat();
+
+/**
+ * As classes que têm a build de antes (6 skills e a árvore de adereços): as sete do lançamento. O
+ * que mede o modelo antigo (os kits do gabarito, o §14 do spec) roda só nelas; a classe que nasceu
+ * na build nova (o Monge, Fase 5) é medida na ficha dela (`skills/v2`).
+ */
+export const LEGACY_CLASS_IDS: readonly ClassId[] = CLASS_IDS.filter(
+  (c) => SKILLS_BY_CLASS[c].length > 0,
+);
 
 /** Skill por classe e id (os ids se repetem entre classes? não; mas a busca é sempre pela classe). */
 export function skillOf(cls: ClassId, id: string): SkillContent | undefined {
@@ -56,6 +67,8 @@ export const REFERENCE_KITS: Record<ClassId, string[]> = {
     "sequencia-letal",
     "lamina-envenenada",
   ],
+  // Nasceu na build nova: o kit de referência dele é o plano de `sim/referenceBuild.ts`.
+  monge: [],
 };
 
 /**

@@ -243,6 +243,7 @@ export const DERIVED_MAIN: Record<ClassId, DerivedKey[]> = {
     "attacksPerSecond",
     "hp",
   ],
+  monge: ["hp", "flee", "def", "mdef", "atk", "skillAtk", "potionMult"],
 };
 export const DERIVED_ALL: DerivedKey[] = [
   "hp",

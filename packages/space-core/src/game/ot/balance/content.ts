@@ -18,8 +18,24 @@ export const CLASS_IDS = [
   "mago",
   "cacador",
   "assassino",
+  // Fase 5 do rework: as duas classes novas entram no fim, para a ordem das sete não mudar.
+  "monge",
 ] as const;
 export type ClassId = (typeof CLASS_IDS)[number];
+
+/**
+ * As classes que nasceram depois do lançamento (Fase 5 do rework). O servidor só deixa criar o
+ * herói de uma delas quando o operador abre (`SPACE_GAME_CLASSES`): o deploy sobe com elas
+ * fechadas e a abertura é uma chave, sem deploy. Quem já tem o herói continua com ele.
+ */
+export const GATED_CLASS_IDS: readonly ClassId[] = ["monge"];
+
+/** As classes que um servidor oferece para criar: as do lançamento e, das novas, as que ele abriu. */
+export function offeredClasses(open: readonly ClassId[] = []): ClassId[] {
+  return CLASS_IDS.filter(
+    (c) => !GATED_CLASS_IDS.includes(c) || open.includes(c),
+  );
+}
 
 export const FAMILY_IDS = [
   "espada",
@@ -359,6 +375,39 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     referenceWeapon: "katar",
     referenceOffhand: null,
     trait: { id: "laminas-gemeas", name: "Lâminas Gêmeas", poisonBonus: 0.2 },
+  },
+  // Fase 5 do rework (ficha 08a): o tanque que não diminui o golpe, desvia ou adia. Armadura leve e
+  // arma de duas mãos; o Dano Adiado e o Corpo Leve são nós inatos do kit (`skills/v2/monge.ts`),
+  // não números daqui.
+  monge: {
+    id: "monge",
+    role: "tanque",
+    titles: ["Noviço", "Monge", "Mestre", "Grão-Mestre"],
+    weapons: ["bastao", "katar", "lanca"],
+    offhands: [],
+    armor: "leve",
+    hp0: 135,
+    hpPerLevel: 12,
+    mp0: 40,
+    mpPerLevel: 4,
+    threat: 5,
+    proficiency: {
+      hp: 0.7,
+      mp: 0.25,
+      atk: 0.4,
+      matk: 0.05,
+      def: 0.3,
+      mdef: 0.6,
+    },
+    referenceBuild: [
+      ["AGI", 35],
+      ["VIT", 35],
+      ["FOR", 20],
+      ["DES", 10],
+    ],
+    referenceWeapon: "bastao",
+    referenceOffhand: null,
+    trait: { id: "dano-adiado", name: "Dano Adiado" },
   },
 };
 

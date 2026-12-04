@@ -283,6 +283,8 @@ export const GABARITO_KITS: Record<ClassId, SkillDef[]> = {
       },
     ]),
   ],
+  // Nasceu na build nova (Fase 5): não tem kit do gabarito antigo.
+  monge: [],
 };
 
 /** Kits solo (§8): tanques trocam uma defensiva por área; padre com Luz Sagrada; druida com Raízes. */

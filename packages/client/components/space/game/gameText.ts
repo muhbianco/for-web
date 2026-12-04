@@ -59,6 +59,8 @@ export function classBlurb(cls: ClassId): string {
       return t`Ataca de longe sem parar; gasta flechas e ajuda com utilidades.`;
     case "assassino":
       return t`Corpo a corpo de crítico alto e veneno; precisa de sorte.`;
+    case "monge":
+      return t`Tanque sem escudo: adia parte de cada golpe como dívida e a apaga com Chi; esquiva muito e precisa de cura.`;
   }
 }
 
@@ -97,6 +99,19 @@ export function traitText(cls: ClassId): string {
       const poison = pct(trait.poisonBonus);
       return t`+${poison}% de dano de veneno.`;
     }
+    case "monge": {
+      // Os números do traço estão na passiva inata da ficha (o kit), não na classe.
+      const sets = (KITS_V2[cls]?.innate ?? []).flatMap((m) =>
+        m.kind === "talento" ? [m.set] : [],
+      );
+      const stagger = sets.find((s) => s.stagger)?.stagger;
+      const bigHit = sets.find((s) => s.staggerBig)?.staggerBig;
+      const part = pct(stagger?.pct);
+      const seconds = stagger?.seconds ?? 0;
+      const big = pct((stagger?.pct ?? 0) + (bigHit?.extra ?? 0));
+      const above = pct(bigHit?.above);
+      return t`${part}% de cada golpe sofrido vira dívida, paga aos poucos em ${seconds} s (${big}% no golpe maior que ${above}% da vida máxima). A dívida segue de sala em sala e pode matar.`;
+    }
   }
 }
 
@@ -127,6 +142,8 @@ export function statBlurb(s: Stat): string {
  */
 export function weaponSourceName(s: string): string | undefined {
   if (s === "talho") return t`Talho`;
+  // O Dano Adiado do Monge: o que a dívida cobra por segundo.
+  if (s === "divida") return t`Dívida (Dano Adiado)`;
   // A marca do Paladino (o que ela cura sai com este nome no medidor).
   if (s === "julgado") return t`Julgado`;
   // A marca do Caçador (o que os tiros dele cobram).
@@ -583,7 +600,16 @@ export function conditionText(c: Condition, res?: string): string {
     case "alvoAbaixo":
       return t`Alvo abaixo de ${Math.round(c.pct * 100)}% da vida`;
     case "chefeVulneravel":
-      return t`Chefe Vulnerável (Postura quebrada)`;
+      return c.strict
+        ? t`Só com o chefe Vulnerável (Postura quebrada)`
+        : t`Chefe Vulnerável (Postura quebrada)`;
+    case "divida": {
+      const debt = Math.round(c.pct * 100);
+      if (c.full === undefined) return t`Dívida acima de ${debt}% da vida`;
+      const small = Math.round(c.full * 100);
+      const r = res ?? t`recurso da classe`;
+      return t`Dívida acima de ${debt}% da vida, ou ${r} cheio e dívida acima de ${small}%`;
+    }
     case "aliadoAlvoAnunciado":
       return t`Aliado na mira do golpe anunciado`;
     case "invocados": {
@@ -611,6 +637,8 @@ export function defaultCondition(kind: ConditionKind): Condition {
       return { kind, min: 50 };
     case "invocados":
       return { kind, min: 1 };
+    case "divida":
+      return { kind, pct: 0.3 };
     default:
       return { kind } as Condition;
   }
@@ -813,6 +841,8 @@ export function errorText(code?: string, reason?: string): string {
       return t`Escolha a classe primeiro.`;
     case "has_hero":
       return t`Você já tem um herói.`;
+    case "class_locked":
+      return t`Esta classe ainda não foi liberada neste servidor.`;
     case "changed":
       return t`O herói mudou enquanto isso. Confira e tente de novo.`;
     case "game_disabled":

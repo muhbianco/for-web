@@ -5,6 +5,7 @@ import { type ClassId, CLASS_IDS, CLASSES, FAMILIES } from "../content.ts";
 import { cannotEquip } from "../equipment.ts";
 import { balance as B } from "../formulas.ts";
 import { createReference } from "../reference.ts";
+import { LEGACY_CLASS_IDS } from "../skills/index.ts";
 import { MAX_SLOTS, skillPoints } from "../skills/tree.ts";
 import { pointsSpentV2 } from "../skills/v2/build.ts";
 import { KITS_V2 } from "../skills/v2/index.ts";
@@ -86,8 +87,13 @@ test("o herói do limite e o do farm lutam com a build nova; `kit: antigo` guard
     const plan = referencePlan(cls, "grupo");
     const ids = now.skills.map((s) => s.id);
     for (const id of plan.slots) assert.ok(ids.includes(id), `${cls}: ${id}`);
-    // O kit de antes continua montável (as comparações de antes e depois usam).
-    assert.ok(old.skills.length > 0, `${cls}: kit antigo`);
+    // O kit de antes continua montável (as comparações de antes e depois usam); a classe que
+    // nasceu na build nova não tem um.
+    assert.equal(
+      old.skills.length > 0,
+      LEGACY_CLASS_IDS.includes(cls),
+      `${cls}: kit antigo`,
+    );
     const solo = limitFighter(cls, 300, { solo: true }, B);
     for (const id of referencePlan(cls, "solo").slots)
       assert.ok(

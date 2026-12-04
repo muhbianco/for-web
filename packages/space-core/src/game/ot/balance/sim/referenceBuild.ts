@@ -42,6 +42,7 @@ export const REFERENCE_PLANS: Record<ReferenceRole, Record<ClassId, string>> = {
     mago: "arcanista",
     cacador: "batedor",
     assassino: "envenenador",
+    monge: "montanha",
   },
   solo: {
     guerreiro: "berserker-solo",
@@ -51,6 +52,7 @@ export const REFERENCE_PLANS: Record<ReferenceRole, Record<ClassId, string>> = {
     mago: "criomante-solo",
     cacador: "armadilheiro-solo",
     assassino: "duelista-solo",
+    monge: "vendaval-solo",
   },
 };
 

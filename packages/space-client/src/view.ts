@@ -29,6 +29,7 @@ const clampPos = (s: number) =>
   Math.max(0, Math.min(MAX_TV_POS_S, Number.isFinite(s) ? s : 0));
 
 import type {
+  ClassId,
   HeroCarry,
   RpgBoardRun,
   RpgHeroState,
@@ -41,6 +42,7 @@ import type {
   RunFrame,
   RunMeter,
 } from "@muchat/space-core/game/ot/balance";
+import { CLASS_IDS, offeredClasses } from "@muchat/space-core/game/ot/balance";
 import { type ConnStatus, SpaceConnection } from "./connection.ts";
 import { type EditorState, Editor } from "./editor.ts";
 import { myHeroOf, dojoPeers } from "./hero.ts";
@@ -126,13 +128,15 @@ export interface SpaceUiState {
   /**
    * Idle game (docs/espaco/jogo/ot, engine v5): our hero as the server last sent it (null: no
    * class chosen yet), with the server's clock then (`serverNow`) and ours (`at`), so the app
-   * projects the Dojô training. `rev` grows with every change the server saves.
+   * projects the Dojô training. `rev` grows with every change the server saves. `classes`: the
+   * classes this server lets a player create (the new ones only once the operator opens them).
    */
   rpg: {
     hero: RpgHeroState | null;
     serverNow: number;
     at: number;
     rev: number;
+    classes: ClassId[];
   } | null;
   /** Others training at a dummy in our zone now (the Dojô bonus the app shows; 0 when we don't train). */
   dojoPeers: number;
@@ -353,6 +357,14 @@ export class SpaceView {
       this.gameCommands.delete(this.gameCommands.values().next().value!);
     this.conn.send({ v: 1, t, id, ...(d === undefined ? {} : { d }) });
     return id;
+  }
+
+  /**
+   * The classes this server lets a player create, as it last said; before it says anything (and
+   * for a server older than the new classes), the launch ones.
+   */
+  gameClasses(): ClassId[] {
+    return this.state.rpg?.classes ?? offeredClasses();
   }
 
   /** Listens to the game's events; returns the unsubscribe. The map's UI state is not touched. */
@@ -832,6 +844,9 @@ export class SpaceView {
                 typeof d.server_now === "number" ? d.server_now : Date.now(),
               at: Date.now(),
               rev,
+              classes: Array.isArray(d.classes)
+                ? CLASS_IDS.filter((c) => (d.classes as unknown[]).includes(c))
+                : offeredClasses(),
             },
           });
           // In a run we already see (it can arrive before we know who we are, on reload).

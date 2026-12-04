@@ -1065,6 +1065,17 @@ export const BALANCE = {
         colar: ["atkPct", "FOR", "DES", "SOR"],
         anel: ["atkPct", "FOR", "critMultPct", "DES"],
       },
+      // Fase 5 do rework: medido com o mesmo script (04/12/2026). A nota de tanque dá ao Monge o
+      // plano do Guerreiro sem a mão secundária: vida primeiro, que é o que paga a dívida.
+      monge: {
+        arma: ["VIT", "FOR", "atkPct"],
+        elmo: ["hpPct", "VIT", "defPct"],
+        armadura: ["hpPct", "VIT", "defPct"],
+        calcas: ["hpPct", "VIT", "defPct"],
+        botas: ["VIT", "hpPct", "defPct"],
+        colar: ["VIT", "hpPct", "FOR", "atkPct"],
+        anel: ["VIT", "hpPct", "FOR", "atkPct"],
+      },
     } as Partial<Record<string, Partial<Record<string, readonly string[]>>>>,
     /**
      * Margem abaixo do ponto em que o grupo de calibração no limite deixa de vencer (scripts/gen-edge.ts):

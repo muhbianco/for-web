@@ -243,6 +243,7 @@ export function compileSkillV2(
     fields: {
       ...(content.resourceCost ? { resourceCost: content.resourceCost } : {}),
       ...(content.resourceGain ? { resourceGain: content.resourceGain } : {}),
+      ...(content.resourceHits ? { resourceHits: content.resourceHits } : {}),
       ...(content.resourceSpend
         ? { resourceSpend: { ...content.resourceSpend } }
         : {}),
@@ -347,6 +348,16 @@ export function compileSkillV2(
   acc.effects.forEach((e, i) => {
     if (!acc.removed.has(i) && e.type === "devocao") e.pct *= support * plus;
   });
+  // As três do Monge crescem na taxa de apoio: a fração que a Purga apaga (até tudo), o corte do
+  // golpe que o Interpor traz (até 90%) e o tempo da Serenidade.
+  acc.effects.forEach((e, i) => {
+    if (acc.removed.has(i)) return;
+    if (e.type === "purga") e.pct = Math.min(1, e.pct * support * plus);
+    else if (e.type === "interpor")
+      e.cut = Math.min(0.9, e.cut * support * plus);
+    else if (e.type === "serenidade")
+      e.durationMs = Math.round((e.durationMs * support * plus) / 100) * 100;
+  });
   // O Escudo de Mana: a fração do golpe que a mana paga (a do herói e a do aliado), também.
   acc.effects.forEach((e, i) => {
     if (acc.removed.has(i) || e.type !== "escudoDeMana") return;
@@ -393,6 +404,7 @@ export function compileSkillV2(
     condition: opts.ai && opts.ai.length > 0 ? opts.ai : (acc.ai ?? content.ai),
     ...(pos(f.resourceCost) ? { resourceCost: f.resourceCost } : {}),
     ...(pos(f.resourceGain) ? { resourceGain: f.resourceGain } : {}),
+    ...(pos(f.resourceHits) ? { resourceHits: f.resourceHits } : {}),
     ...(f.resourceDump ? { resourceDump: f.resourceDump } : {}),
     ...(f.resourceSpend ? { resourceSpend: f.resourceSpend } : {}),
     ...(pos(f.resourceRefresh) ? { resourceRefresh: f.resourceRefresh } : {}),
@@ -615,6 +627,7 @@ export function compileBuildV2(
         }
         if (mod.state) (resource.states ??= []).push({ ...mod.state });
         if (mod.max) resource.max = Math.max(resource.max, mod.max);
+        if (mod.perPoint) resource.perPoint = { ...mod.perPoint };
         // A sequência: o nó liga o "sem custo" e troca o extra de uma escola (o que ele diz vale).
         if (mod.streak && resource.streak) {
           if (mod.streak.free) resource.streak.free = true;

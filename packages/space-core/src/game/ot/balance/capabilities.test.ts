@@ -54,6 +54,11 @@ const REVIEWED: [ClassId, string, string, string | null][] = [
   ["mago", "arcanista", "controlar recursos", "impeto"],
   ["mago", "piromante", "controlar", "impeto"],
   ["mago", "criomante-solo", "controlar quebrar", null],
+  // Fase 5 (D101): a Montanha só aguenta (não protege ninguém: a fraqueza declarada da ficha); o
+  // Guarda-Costas troca isso por tirar o golpe mirado do aliado.
+  ["monge", "montanha", "aguentar", "exposicao"],
+  ["monge", "vendaval-solo", "controlar quebrar", null],
+  ["monge", "guarda-costas", "interceptar controlar quebrar", "exposicao"],
 ];
 
 test("D98: o que cada build recomendada entrega (tabela revista) e a assinatura no slot", () => {

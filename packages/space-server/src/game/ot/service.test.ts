@@ -5,6 +5,7 @@ import {
   CHEST_ITEM_TTL_MS,
   CHEST_SLOTS,
   CLASS_IDS,
+  type ClassId,
   hasKitV2,
   isV2,
   learnableSkills,
@@ -15,6 +16,7 @@ import {
   type RpgRankEvent,
   type RpgRunEvent,
   type RpgRunTickEvent,
+  type RpgStateEvent,
   type RpgStatsEvent,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -25,7 +27,12 @@ import { RUN_STALE_MS } from "./hero.ts";
 import { LOBBY, LobbyHub } from "./lobby.ts";
 import { MemoryRecordStore } from "./records.ts";
 import { MemoryRunStore } from "./runs.ts";
-import { type RpgHost, RpgService, ratesFromEnv } from "./service.ts";
+import {
+  type RpgHost,
+  RpgService,
+  classesFromEnv,
+  ratesFromEnv,
+} from "./service.ts";
 import { MemoryRpgStore } from "./store.ts";
 
 // O serviço do jogo idle na engine nova (Fase 8).
@@ -196,11 +203,14 @@ class FakeHost implements RpgHost {
   }
 }
 
-function setup(stores?: {
-  store: MemoryRpgStore;
-  runStore: MemoryRunStore;
-  chests?: MemoryChestStore;
-}) {
+function setup(
+  stores?: {
+    store: MemoryRpgStore;
+    runStore: MemoryRunStore;
+    chests?: MemoryChestStore;
+  },
+  opts: { openClasses?: readonly ClassId[] } = {},
+) {
   let now = 1_000_000;
   const store = stores?.store ?? new MemoryRpgStore();
   const runStore = stores?.runStore ?? new MemoryRunStore();
@@ -214,6 +224,7 @@ function setup(stores?: {
     log: silentLog,
     now: () => now,
     autoTick: false,
+    ...(opts.openClasses ? { openClasses: opts.openClasses } : {}),
   });
   const host = new FakeHost();
   host.now = () => now;
@@ -339,6 +350,75 @@ test("Dojô: treina ao lado do boneco e o tempo vira Proficiência ao parar", as
 });
 
 /** Uma Caçada solo do começo ao fim: quadros a cada segundo e o fechamento com a recompensa. */
+/** As classes que o servidor disse que oferece, no último estado mandado. */
+const offeredTo = (s: FakeSession) =>
+  s.of<RpgStateEvent>("rpg.state").at(-1)!.d.classes!;
+
+test("Fase 5: classe nova fechada não nasce (nem na criação, nem na troca) e o estado diz o que há", async () => {
+  const t = setup();
+  await t.send("rpg.open");
+  assert.ok(offeredTo(t.s).includes("guerreiro"));
+  assert.ok(!offeredTo(t.s).includes("monge"));
+  const born = await t.send("rpg.class", { cls: "monge" });
+  assert.deepEqual(t.s.errors(born), [
+    { code: "rpg_invalid", reason: "class_locked" },
+  ]);
+  assert.equal(t.s.hero(), null);
+  assert.equal(t.store.writes, 0);
+  await t.send("rpg.class", { cls: "guerreiro" });
+  const swap = await t.send("rpg.hero.switch", { cls: "monge" });
+  assert.deepEqual(t.s.errors(swap), [
+    { code: "rpg_invalid", reason: "class_locked" },
+  ]);
+  assert.equal(t.s.hero()!.hero.cls, "guerreiro");
+  assert.equal(t.s.hero()!.hero.roster?.monge, undefined);
+});
+
+test("Fase 5: aberta pelo operador, o Monge nasce na build nova e vence a primeira Caçada", async () => {
+  const t = setup(undefined, { openClasses: ["monge"] });
+  await t.send("rpg.open");
+  assert.ok(offeredTo(t.s).includes("monge"));
+  const born = await t.send("rpg.class", { cls: "monge" });
+  assert.deepEqual(t.s.errors(born), []);
+  const h = t.s.hero()!.hero;
+  assert.equal(h.cls, "monge");
+  assert.ok(isV2(h.skills), "nasce na build nova");
+  assert.ok(h.equipment.arma, "com o kit inicial");
+  await t.send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });
+  const start = await t.send("rpg.lobby.start");
+  assert.deepEqual(t.s.errors(start), []);
+  t.clock.advance(LOBBY.countdownMs);
+  await t.tick();
+  const run = t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d.run;
+  assert.equal(run.members[0]!.cls, "monge");
+  t.clock.advance(t.runStore.docs.get(run.id)!.seconds * 1000);
+  await t.svc.tickRuns();
+  await t.svc.idle("U1");
+  assert.equal(t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d.end!.outcome, "vitoria");
+});
+
+test("Fase 5: quem já tem o herói da classe nova troca para ele mesmo com a classe fechada de novo", async () => {
+  const open = setup(undefined, { openClasses: ["monge"] });
+  await open.send("rpg.class", { cls: "guerreiro" });
+  const made = await open.send("rpg.hero.switch", { cls: "monge" });
+  assert.deepEqual(open.s.errors(made), []);
+  await open.send("rpg.hero.switch", { cls: "guerreiro" });
+  assert.ok(open.s.hero()!.hero.roster?.monge);
+  // Outro processo, o mesmo banco, a chave desligada.
+  const shut = setup({ store: open.store, runStore: open.runStore });
+  await shut.send("rpg.open");
+  assert.ok(!offeredTo(shut.s).includes("monge"));
+  const back = await shut.send("rpg.hero.switch", { cls: "monge" });
+  assert.deepEqual(shut.s.errors(back), []);
+  assert.equal(shut.s.hero()!.hero.cls, "monge");
+});
+
+test("a chave das classes novas: só vale o nome de classe que nasceu fechada", () => {
+  assert.deepEqual(classesFromEnv(undefined), []);
+  assert.deepEqual(classesFromEnv(""), []);
+  assert.deepEqual(classesFromEnv(" Monge , mago,nada"), ["monge"]);
+});
+
 async function huntRun(t: ReturnType<typeof setup>) {
   await t.send("rpg.class", { cls: "mago" });
   await t.send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });

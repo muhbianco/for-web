@@ -173,6 +173,15 @@ function buffText(stat: BuffStat, v: number, res?: string): string {
       return t`toda magia continua a sequência, seja qual for o elemento`;
     case "custoMana":
       return t`as skills custam ${p} menos mana`;
+    case "adiamento":
+      return t`${up} de Dano Adiado (mais do golpe vira dívida)`;
+    case "recursoEsquiva": {
+      const x = times(1 + v);
+      const r = resName(res);
+      return t`cada esquiva rende ${x} de ${r}, sem o limite por segundo`;
+    }
+    case "esquivaArea":
+      return t`${p} de chance de escapar do golpe em todos (Pulso, Talho, Conjuração)`;
   }
 }
 
@@ -214,6 +223,8 @@ function debuffText(stat: DebuffStat, v: number): string {
       return t`${down} de DEF`;
     case "criticoRecebido":
       return t`${up} de chance de levar crítico`;
+    case "criticoDano":
+      return t`os críticos nele causam ${up} de dano`;
   }
 }
 
@@ -770,6 +781,60 @@ export function effectLines(
       );
       return out;
     }
+    case "purga": {
+      const p = pct(Math.min(1, e.pct));
+      out.push(t`Apaga ${p} da dívida do Dano Adiado.`);
+      if (e.healPct) {
+        const h = pct(e.healPct);
+        out.push(t`${h} do que apagou vira cura em você.`);
+      }
+      if (e.burstPct) {
+        const b = pct(e.burstPct);
+        out.push(t`${b} do que apagou vira dano físico em todos os inimigos.`);
+      }
+      return out;
+    }
+    case "interpor": {
+      const dur = secs(e.durationMs);
+      const cut = minus(Math.min(0.9, e.cut));
+      const n = e.hits;
+      out.push(
+        n > 1
+          ? t`Por ${dur}, os próximos ${n} golpes mirados num aliado que não é tanque vêm para você, com ${cut}.`
+          : t`Por ${dur}, o próximo golpe mirado num aliado que não é tanque vem para você, com ${cut}.`,
+      );
+      out.push(
+        e.dodge
+          ? t`Você pode esquivar do golpe desviado.`
+          : t`O golpe desviado não é esquivado; o golpe em todos e o dano contínuo não são desviados.`,
+      );
+      if (e.allyDamage) {
+        const more = plus(e.allyDamage);
+        const allyDur = secs(e.allyMs ?? 0);
+        out.push(t`O aliado protegido causa ${more} de dano por ${allyDur}.`);
+      }
+      if (e.counter) {
+        const a = scaled(e.counter, "fisico", d);
+        out.push(t`Você devolve ${a} de dano físico em quem bateu.`);
+      }
+      return out;
+    }
+    case "serenidade": {
+      const dur = secs(e.durationMs);
+      const r = resName(res);
+      out.push(
+        t`Por ${dur}, nada gasta ${r} e todo golpe sofrido vira dívida do Dano Adiado inteiro.`,
+      );
+      if (e.purge) {
+        const p = pct(e.purge);
+        out.push(t`Ao acabar, apaga ${p} da dívida.`);
+      }
+      if (e.paySeconds) {
+        const s = e.paySeconds;
+        out.push(t`A dívida posta enquanto dura é paga em ${s} s.`);
+      }
+      return out;
+    }
   }
 }
 
@@ -988,6 +1053,19 @@ export function hookLine(
       if (h.refund) return t`Se matar o alvo, devolve o que gastou de ${r}.`;
       return null;
     }
+    case "alvoVulneravel": {
+      if (h.resource <= 0) return null;
+      const v = h.resource;
+      const r = resName(res);
+      return t`Em alvo Vulnerável, devolve ${v} de ${r}.`;
+    }
+    case "quebra":
+      return t`Se quebrar a Postura do alvo, a recarga zera.`;
+    case "preparo": {
+      if (h.more <= 0) return null;
+      const v = plus(h.more);
+      return t`Com o chefe preparando um golpe anunciado, ${v} de impacto na Postura.`;
+    }
   }
 }
 
@@ -1154,6 +1232,7 @@ export function skillIcon(cls: ClassId, id: string): string {
             ? "flare"
             : "local_fire_department";
       if (e.targets === "area") return "cyclone";
+      if (cls === "monge") return "front_hand";
       return cls === "cacador" ? "north_east" : "swords";
     }
     case "dot":
@@ -1189,6 +1268,12 @@ export function skillIcon(cls: ClassId, id: string): string {
       return "bolt";
     case "estado":
       return "gavel";
+    case "purga":
+      return "air";
+    case "interpor":
+      return "shield_person";
+    case "serenidade":
+      return "self_improvement";
   }
   return "star";
 }

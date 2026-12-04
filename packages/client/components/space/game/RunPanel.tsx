@@ -123,6 +123,8 @@ export default function RunPanel(props: {
   const focus = () => Math.max(0, meIndex());
   const focusMember = () => run().members[focus()]!;
   const hpOf = (i: number) => frame()?.h[i] ?? run().members[i]?.hp_max ?? 0;
+  /** A dívida do Dano Adiado de um herói (Fase 5; 0 em quem não adia). */
+  const debtOf = (i: number) => Math.max(0, frame()?.dv?.[i] ?? 0);
   const focusDead = () => !!frame() && hpOf(focus()) <= 0;
   const lowLife = () => {
     const m = focusMember();
@@ -293,8 +295,22 @@ export default function RunPanel(props: {
               aria-valuemax={m.hp_max}
               aria-valuenow={Math.round(hpOf(i()))}
               data-low={hpOf(i()) / m.hp_max < 0.3 ? "" : undefined}
+              title={
+                debtOf(i()) > 0
+                  ? t`Dívida do Dano Adiado: ${num(Math.round(debtOf(i())))}`
+                  : undefined
+              }
             >
               <span style={{ width: `${pctOf(hpOf(i()), m.hp_max)}%` }} />
+              {/* A parte da vida que a dívida ainda vai cobrar: riscada, no fim da barra. */}
+              <Show when={debtOf(i()) > 0}>
+                <i
+                  style={{
+                    left: `${pctOf(Math.max(0, hpOf(i()) - debtOf(i())), m.hp_max)}%`,
+                    width: `${pctOf(Math.min(hpOf(i()), debtOf(i())), m.hp_max)}%`,
+                  }}
+                />
+              </Show>
             </Meter>
             <Meter
               data-mana=""
@@ -1444,10 +1460,21 @@ const Pots = styled("div", {
 
 const Meter = styled("div", {
   base: {
+    position: "relative",
     height: "5px",
     borderRadius: "999px",
     background: "rgba(255, 255, 255, 0.12)",
     overflow: "hidden",
+    // A dívida do Dano Adiado: a ponta da vida que já está devida, riscada de escuro.
+    "& > i": {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      background:
+        "repeating-linear-gradient(135deg, rgba(40, 0, 20, 0.85) 0 3px, rgba(214, 51, 108, 0.9) 3px 6px)",
+      transition: "left 0.35s ease, width 0.35s ease",
+      pointerEvents: "none",
+    },
     "& > span": {
       display: "block",
       height: "100%",

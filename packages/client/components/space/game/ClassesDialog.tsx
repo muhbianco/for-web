@@ -31,6 +31,7 @@ import {
   ItemIcon,
   Muted,
   Notice,
+  classesOf,
   useCommands,
 } from "./gameUi";
 import { freePoints, num } from "./heroModel";
@@ -72,7 +73,13 @@ export default function ClassesDialog(props: {
   const [pick, setPick] = createSignal<ClassId>(h().cls);
   const [ok, setOk] = createSignal<string | null>(null);
   const owned = (c: ClassId) => heroAs(h(), c);
-  const count = () => CLASS_IDS.filter((c) => owned(c)).length;
+  // As classes da tela: as que o servidor deixa criar e as que a conta já tem (a classe nova que
+  // o operador fechou de novo continua jogável para quem a criou).
+  const shown = () => {
+    const offered = classesOf(props.link);
+    return CLASS_IDS.filter((c) => offered.includes(c) || !!owned(c));
+  };
+  const count = () => shown().filter((c) => owned(c)).length;
   const inRun = () => !!props.state.run;
 
   const play = async (cls: ClassId) => {
@@ -92,7 +99,7 @@ export default function ClassesDialog(props: {
       id="rpg-classes"
       wide
       title={t`Classes`}
-      subtitle={t`Nível ${h().level} da conta · ${count()} de ${CLASS_IDS.length} classes`}
+      subtitle={t`Nível ${h().level} da conta · ${count()} de ${shown().length} classes`}
       onClose={props.onClose}
     >
       <Wrap>
@@ -119,7 +126,7 @@ export default function ClassesDialog(props: {
             <Group aria-label={roleName(role)}>
               <h3>{roleName(role)}</h3>
               <Cards>
-                <For each={CLASS_IDS.filter((c) => CLASSES[c].role === role)}>
+                <For each={shown().filter((c) => CLASSES[c].role === role)}>
                   {(cls) => {
                     const mine = () => owned(cls);
                     const todo = createMemo(() =>

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CLASS_IDS } from "../content.ts";
 import { compileSkill } from "./compile.ts";
 import {
+  LEGACY_CLASS_IDS,
   REFERENCE_KITS,
   REFERENCE_SOLO_KITS,
   SKILLS,
@@ -16,7 +16,8 @@ import { freshBuild, totalAbsorbable } from "./tree.ts";
 
 test("42 skills, 6 por classe: 2 no T1, 1 no T2, 2 no T3, 1 no T4 (D51), todas no schema", () => {
   assert.equal(SKILLS.length, 42);
-  for (const cls of CLASS_IDS) {
+  assert.equal(LEGACY_CLASS_IDS.length, 7);
+  for (const cls of LEGACY_CLASS_IDS) {
     const list = SKILLS_BY_CLASS[cls];
     assert.deepEqual(list.map((s) => s.tier).sort(), [1, 1, 2, 3, 3, 4], cls);
     assert.equal(new Set(list.map((s) => s.id)).size, 6, `${cls}: id repetido`);
@@ -62,7 +63,8 @@ test("D52: nenhuma recarga passa de 30 s, fora a Ressurreição (60 s)", () => {
 });
 
 test("§7: 204 pontos absorvíveis por classe (114 Potência + 30 Eficiência + 60 Mecânicas)", () => {
-  for (const cls of CLASS_IDS) assert.equal(totalAbsorbable(cls), 204, cls);
+  for (const cls of LEGACY_CLASS_IDS)
+    assert.equal(totalAbsorbable(cls), 204, cls);
 });
 
 test("cada adereço muda a skill compilada (no 1 e no 5/5) e os índices de efeito existem", () => {
@@ -96,7 +98,7 @@ test("cada adereço muda a skill compilada (no 1 e no 5/5) e os índices de efei
 
 test("os kits de referência do §8 existem e cabem nos 4 slots", () => {
   for (const kits of [REFERENCE_KITS, REFERENCE_SOLO_KITS])
-    for (const cls of CLASS_IDS) {
+    for (const cls of LEGACY_CLASS_IDS) {
       assert.equal(kits[cls].length, 4, cls);
       for (const id of kits[cls])
         assert.ok(

@@ -177,6 +177,18 @@ const BOSS_DOTS: ReadonlySet<string> = new Set<string>([
   "veneno",
   "peste",
 ]);
+/** Os golpes mirados num herói só (o Interpor os desvia) e os que caem em todos de uma vez. */
+const AIMED_HITS: ReadonlySet<string> = new Set<string>([
+  "golpe",
+  "golpe-pesado",
+  "investida",
+  "marca",
+]);
+const AREA_HITS: ReadonlySet<string> = new Set<string>([
+  "pulso",
+  "talho",
+  "conjuracao",
+]);
 const DOT_KIND: Record<string, DotKind> = {
   maldicao: "dot",
   sangramento: "sangramento",
@@ -321,6 +333,41 @@ interface Hero {
   /** Frenesi (Fúria Imortal): até quando vale; depois, quantos golpes básicos não enchem o recurso. */
   frenzyUntil: number;
   resLockHits: number;
+  /**
+   * Dano Adiado (Monge): a dívida por pagar, quanto ela cobra por segundo e o inimigo do último
+   * golpe adiado; e o que virou dívida, o que foi pago com vida e o que foi apagado nesta luta.
+   */
+  debt: number;
+  debtRate: number;
+  debtBy: number;
+  debtIn: number;
+  debtPaid: number;
+  debtPurged: number;
+  /** Serenidade: até quando dura, o que apaga ao acabar e até quando a dívida dela cobra devagar. */
+  serenity: {
+    until: number;
+    purge: number;
+    paySeconds: number;
+    slowUntil: number;
+    done: boolean;
+  } | null;
+  /** Interpor: até quando vale, quantos golpes ainda desvia e com que regras. */
+  interpose: {
+    until: number;
+    left: number;
+    cut: number;
+    dodge: boolean;
+    allyDamage: number;
+    allyMs: number;
+    counter: number;
+    src: string;
+  } | null;
+  /** Quando cada ganho de recurso com limite por tempo volta a valer (`ResourceGain.everyMs`). */
+  resGate: Map<string, number>;
+  /** Passo Leve: o próximo golpe básico é crítico. Mil Palmas: as esquivas contadas e o golpe pronto. */
+  nextCrit: boolean;
+  dodgeCount: number;
+  comboReady: boolean;
   /** Recarga própria das skills que disparam sozinhas (`autoCast`): id → quando volta. */
   autoCds: Map<string, number>;
   /** A Muralha de Guerra já segurou um golpe nesta luta. */
@@ -600,6 +647,20 @@ export function fight(
       resHoldUntil: 0,
       frenzyUntil: 0,
       resLockHits: 0,
+      debt: Math.max(0, opts.carry?.[i]?.debt ?? 0),
+      debtRate:
+        Math.max(0, opts.carry?.[i]?.debt ?? 0) /
+        Math.max(1, input.talents?.stagger?.seconds ?? 1),
+      debtBy: 0,
+      debtIn: 0,
+      debtPaid: 0,
+      debtPurged: 0,
+      serenity: null,
+      interpose: null,
+      resGate: new Map(),
+      nextCrit: false,
+      dodgeCount: 0,
+      comboReady: false,
       autoCds: new Map(),
       lastWallUsed: false,
       dumpBonus: 0,
@@ -705,6 +766,14 @@ export function fight(
   const rooters = heroes.filter((h) => h.input.talents?.summonRoot);
   const hunters = heroes.filter((h) => h.input.talents?.slowCrit);
   const growers = heroes.filter((h) => h.input.talents?.breakWindow);
+  /** Alguém do grupo tem Dano Adiado: só então o quadro leva a dívida. */
+  const tracksDebt = heroes.some((h) => h.input.talents?.stagger);
+  /** Quem está com o Interpor no ar; e se alguém pôs o Dano Adiado a mais ou a esquiva do golpe em todos. */
+  let interposers: Hero[] = [];
+  let staggerBuffs = false;
+  let areaDodges = false;
+  /** Alguém pôs o debuff que aumenta o dano dos críticos no alvo (Nervo Exposto). */
+  let critWounds = false;
   /** Alguém pôs velocidade de ataque ou proteção contra a Investida: só então a luta consulta. */
   let hasteBuffs = false;
   let chargeGuards = false;
@@ -972,6 +1041,13 @@ export function fight(
           }
         : {}),
       ...(ip && ip.some((v) => v > 0) ? { ip } : {}),
+      ...(tracksDebt
+        ? {
+            dv: heroes.map((h) =>
+              h.input.talents?.stagger ? Math.max(0, Math.round(h.debt)) : -1,
+            ),
+          }
+        : {}),
       ...(ev ? { ev } : {}),
     });
   };
@@ -1303,6 +1379,9 @@ export function fight(
     // Raiz de Ferro: o protegido pela Casca de Espinhos chama mais atenção.
     const th = h.thorns;
     if (th && th.threat > 0 && th.until > t && th.by.alive) v *= 1 + th.threat;
+    // Montanha Imóvel: com a dívida alta, o monge chama mais atenção.
+    const dg = h.input.talents?.debtGuard;
+    if (dg && h.debt > dg.above * maxHp(h)) v *= 1 + dg.threat;
     h.threat[e.i]! += v;
     const area = buffOf(h, "ameacaArea");
     if (area > 0)
@@ -1378,7 +1457,27 @@ export function fight(
     if (!gain) return 0;
     let n = 0;
     for (const g of gain)
-      if (g.on === on && g.chance === undefined) n += g.value;
+      if (g.on === on && g.chance === undefined && g.everyMs === undefined)
+        n += g.value;
+    return n;
+  };
+  /**
+   * O ganho com limite por tempo (`ResourceGain.everyMs`): vale se a janela anterior já fechou, e
+   * abre outra. Fluir (o buff `recursoEsquiva`) tira o limite da esquiva enquanto dura, e a
+   * esquiva dá +x a mais.
+   */
+  const resGated = (h: Hero, on: ResourceGain["on"]): number => {
+    const gain = h.input.resource?.gain;
+    if (!gain) return 0;
+    let n = 0;
+    for (const g of gain) {
+      if (g.on !== on || g.everyMs === undefined) continue;
+      const more = on === "esquiva" ? buffOf(h, "recursoEsquiva") : 0;
+      const key = `${on}:${g.everyMs}`;
+      if (more <= 0 && (h.resGate.get(key) ?? -Infinity) > t + 1e-9) continue;
+      h.resGate.set(key, t + g.everyMs / 1000);
+      n += g.value * (1 + Math.max(0, more));
+    }
     return n;
   };
   /**
@@ -1815,7 +1914,10 @@ export function fight(
         ? B.critChance(ch.critRating, mon.critRes, o.critFlat ?? 0) * share
         : 0;
     if (o.forceCrit && !magic) c = 1;
-    const critMult = cfg.crit.multiplier + (o.critMult ?? 0);
+    const critMult =
+      cfg.crit.multiplier +
+      (o.critMult ?? 0) +
+      (critWounds ? sum(active(e.debuffs, "criticoDano")) : 0);
     const hit = ch.hit * (1 + buffOf(h, "precisao"));
     const miss = magic || o.sure ? 0 : B.heroMissChance(hit, mon.flee, false);
     const red =
@@ -2128,6 +2230,9 @@ export function fight(
     for (const q of growers)
       if (q.alive)
         longer = Math.max(longer, q.input.talents!.breakWindow!.seconds);
+    // Abrir a Guarda: quando é o monge que quebra, a janela dura mais (vale o maior).
+    const own = h.input.talents?.breakOwn;
+    if (own) longer = Math.max(longer, own.seconds);
     e.vulnerableUntil = t + cfg.posture.vulnerableSeconds + longer;
     e.debuffs.set("vulneravel", {
       stat: "danoRecebido",
@@ -2356,9 +2461,12 @@ export function fight(
     };
     // Primeiro Sangue: o primeiro golpe do herói em cada inimigo é crítico.
     const first = h.input.talents?.firstBlood === true && !h.struck.has(e.i);
+    // Passo Leve: depois de uma esquiva, o próximo golpe básico é crítico.
+    const sure = first || (h.nextCrit && !magic);
+    if (h.nextCrit && !magic) h.nextCrit = false;
     const r = magic
       ? heroHit(h, e, h.input.magicAutoAttack ?? 0.6, "magico")
-      : heroHit(h, e, 1, "fisico", first ? { ...phys, forceCrit: true } : phys);
+      : heroHit(h, e, 1, "fisico", sure ? { ...phys, forceCrit: true } : phys);
     if (first && r.landed) h.struck.add(e.i);
     h.autos++;
     if (!free) spendAmmo(h);
@@ -2511,6 +2619,11 @@ export function fight(
       for (const b of active(h.buffs, "reducaoFerido")) m *= 1 - b.value;
       for (const b of partyActive(h, "reducaoFerido")) m *= 1 - b.value;
     }
+    const tl = h.input.talents;
+    // Intocável: o golpe que entra pesa mais. Montanha Imóvel: com a dívida alta, pesa menos.
+    if (tl?.takenMore) m *= 1 + tl.takenMore;
+    if (tl?.debtGuard && h.debt > tl.debtGuard.above * maxHp(h))
+      m *= 1 - tl.debtGuard.cut;
     return m;
   };
 
@@ -2535,11 +2648,81 @@ export function fight(
       devoted?: boolean;
       /** D71: tique de DoT de chefe (a cor do número). */
       dot?: DotKind;
+      /** O golpe que o Interpor trouxe e que não pode ser esquivado. */
+      noAvoid?: boolean;
     } = {},
   ) => {
     if (!h.alive) return;
     // Intervenção Divina: o aliado salvo não sofre golpes por alguns segundos.
     if (h.immuneUntil > t) return;
+    // Interpor: o golpe mirado num aliado que não é tanque vem para o monge, menor.
+    if (
+      interposers.length > 0 &&
+      !o.devoted &&
+      !o.dot &&
+      h.input.role !== "tanque" &&
+      AIMED_HITS.has(foeSource)
+    ) {
+      const p = interposers.find(
+        (q) =>
+          q !== h &&
+          q.alive &&
+          q.interpose !== null &&
+          q.interpose.until > t &&
+          q.interpose.left > 0,
+      );
+      const ip = p?.interpose;
+      if (p && ip) {
+        ip.left--;
+        if (ip.left <= 0) {
+          interposers = interposers.filter((q) => q !== p);
+          p.buffs.delete(`${ip.src}:interpor`);
+        }
+        const was = foeSource;
+        foeSource = ip.src;
+        hurt(p, e, raw * (1 - ip.cut), {
+          ...o,
+          devoted: true,
+          noAvoid: !ip.dodge,
+        });
+        foeSource = was;
+        // Mestre e Discípulo: o protegido bate mais forte por um tempo.
+        if (ip.allyDamage > 0)
+          h.buffs.set(`${ip.src}:dano`, {
+            stat: "dano",
+            value: ip.allyDamage,
+            until: t + ip.allyMs / 1000,
+            src: ip.src,
+            by: who(p),
+          });
+        // Contragolpe: o monge devolve em quem bateu.
+        if (ip.counter > 0 && e.alive && p.alive) {
+          const wasSrc = source;
+          source = ip.src;
+          const y = heroHit(p, e, ip.counter, "fisico", {
+            critFlat: buffOf(p, "critico"),
+            critMult: buffOf(p, "multCritico") + p.ch.critMultBonus,
+            sure: true,
+            skill: true,
+          });
+          deal(p, e, y.value, { crit: y.crit ?? false });
+          source = wasSrc;
+        }
+        return;
+      }
+    }
+    // Sombra que Dança: o golpe em todos pode errar o herói.
+    if (areaDodges && !o.dot && AREA_HITS.has(foeSource)) {
+      const miss = Math.min(1, buffOf(h, "esquivaArea"));
+      if (miss > 0) {
+        if (expected) raw *= 1 - miss;
+        else if (rnd() < miss) {
+          h.dodges++;
+          emit({ k: "golpe", a: FOE_BASE + e.i, b: who(h), v: 0, bl: "erro" });
+          return;
+        }
+      }
+    }
     // D66 Devoção: parte do golpe vai para o paladino, com as defesas dele; o resto segue no aliado.
     let dv = h.devotion;
     if (
@@ -2600,12 +2783,14 @@ export function fight(
       const hitE =
         B.monsterStats(e.input.archetype, m).hit *
         prod(active(e.debuffs, "precisao"));
-      const av = magicBlock
-        ? 0
-        : B.avoidChance(ch.flee, ch.luck, hitE, m, {
+      const av =
+        magicBlock || o.noAvoid || tl?.noDodge
+          ? 0
+          : B.avoidChance(ch.flee, ch.luck, hitE, m, {
             attackers: Math.max(1, attackers),
             fleeMult: 1 + buffOf(h, "fuga"),
             flat: buffOf(h, "esquiva"),
+            ...(tl?.dodgeCap !== undefined ? { cap: tl.dodgeCap } : {}),
           });
       // A espada (Aparar, D79) bloqueia com ou sem escudo; o bônus de bloqueio do traço segue
       // pedindo escudo.
@@ -2643,6 +2828,15 @@ export function fight(
       if (dodged) {
         h.dodges++;
         gainRes(h, resOn(h, "esquiva"));
+        // O Chi da esquiva tem limite por segundo (`everyMs`).
+        if (h.input.resource) gainRes(h, resGated(h, "esquiva"));
+        // Passo Leve e Mil Palmas.
+        if (tl?.dodgeCrit) h.nextCrit = true;
+        const dc = tl?.dodgeCombo;
+        if (dc && ++h.dodgeCount >= dc.every) {
+          h.dodgeCount = 0;
+          h.comboReady = true;
+        }
         // Sangue por Sangue: a esquiva cura.
         if (tl?.dodgeHeal) {
           const was = source;
@@ -2665,7 +2859,9 @@ export function fight(
         for (const { s, hook } of equippedHooks(h, "esquiva"))
           if (hook.on === "esquiva" && proc(h, `${s.id}:esquiva`, hook.chance))
             for (const eff of hook.effects)
-              applyEffect(h, s, eff, e, undefined, { landed: true });
+              // Redemoinho de Golpes: o contra-ataque acerta todos os inimigos.
+              for (const x of hook.all ? aliveEnemies() : [e])
+                applyEffect(h, s, eff, x, undefined, { landed: true });
       if (blocked) {
         // Escudo de Todos: o bloqueio dá um escudo pequeno ao aliado com menos vida.
         const bs = tl?.blockShield;
@@ -2850,6 +3046,24 @@ export function fight(
       if (h.shieldBreak) {
         h.shieldBreak.absorbed += a;
         if (h.shield <= 0) breakShield(h, e);
+      }
+    }
+    // Dano Adiado (Monge): parte do golpe que sobrou não entra na hora, vira dívida. A cobrança
+    // recomeça do golpe: a dívida inteira é paga no prazo, a contar de agora.
+    const sg = tl?.stagger;
+    if (sg && !tl.noStagger && !o.dot && d > 0) {
+      let pct = sg.pct + (staggerBuffs ? buffOf(h, "adiamento") : 0);
+      const big = tl.staggerBig;
+      if (big && d > big.above * maxHp(h)) pct += big.extra;
+      const put = d * Math.min(1, Math.max(0, pct));
+      if (put > 0) {
+        d -= put;
+        h.debt += put;
+        h.debtIn += put;
+        h.debtBy = e.i;
+        const calm = h.serenity;
+        const slow = calm && calm.slowUntil > t ? calm.paySeconds : 0;
+        h.debtRate = h.debt / Math.max(1, sg.seconds, slow);
       }
     }
     // Muralha de Guerra: uma vez por luta, o golpe certeiro que mataria é bloqueado inteiro e o
@@ -3478,7 +3692,8 @@ export function fight(
         return {
           ok:
             (e !== null && e.vulnerableUntil > t) ||
-            !enemies.some((x) => x.alive && x.input.posture !== undefined),
+            (!c.strict &&
+              !enemies.some((x) => x.alive && x.input.posture !== undefined)),
         };
       }
       case "aliadoAlvoAnunciado": {
@@ -3500,7 +3715,39 @@ export function fight(
           if (enemies[k]!.alive) n++;
         return { ok: n >= (c.min ?? 1) };
       }
+      case "divida": {
+        const res = h.input.resource;
+        const brimming =
+          c.full !== undefined &&
+          res !== undefined &&
+          h.res + 1e-9 >= res.max &&
+          h.debt > c.full * maxHp(h) &&
+          !bossPreparing();
+        return { ok: brimming || h.debt > c.pct * maxHp(h) };
+      }
     }
+  };
+
+  /** Um chefe está com um golpe anunciado em preparo (a janela de aviso de qualquer mecânica). */
+  const bossPreparing = (): boolean => {
+    const w = cfg.monsters.warningSeconds;
+    return enemies.some(
+      (e) =>
+        e.alive &&
+        ((e.input.buster !== undefined && e.busterTimer <= w) ||
+          (e.input.pulse !== undefined && e.pulseTimer <= w) ||
+          (e.input.charge !== undefined && e.chargeTimer <= w) ||
+          (e.input.execution !== undefined &&
+            e.execPicked &&
+            e.execTimer <= e.input.execution.delaySeconds) ||
+          (e.input.conjure !== undefined &&
+            e.conjTimer <= e.input.conjure.castSeconds)),
+    );
+  };
+  /** O valor da assinatura de Ímpeto que vale para o herói agora (o grupo "impeto" dos buffs). */
+  const impetoOf = (h: Hero): number => {
+    const b = partyBuffs.get("impeto");
+    return b && b.until > t && !(b.selfless && b.by === h.i) ? b.value : 0;
   };
 
   /**
@@ -3555,7 +3802,7 @@ export function fight(
   };
   /** O monstro da provocação de alvo: o solto que bate no aliado com menos vida. */
   const tauntFoe = (h: Hero, s: SkillDef): Enemy | null => {
-    if (tauntScope(s) !== "alvo") return null;
+    if (h.input.talents?.noTaunt || tauntScope(s) !== "alvo") return null;
     let best: Enemy | null = null;
     for (const e of looseFoes(h))
       if (!best || ratio(e.target!) < ratio(best.target!)) best = e;
@@ -3876,6 +4123,8 @@ export function fight(
       if (hook.on === "porInimigo") {
         heal(h, enemiesHit * hook.healPctMaxHp * maxHp(h) * healMult(h), null);
         if (hook.resource) gainRes(h, enemiesHit * hook.resource);
+        if (hook.resourceHits)
+          gainRes(h, enemiesHit * hook.resourceHits * resOn(h, "golpe"));
       }
     }
   };
@@ -4383,6 +4632,8 @@ export function fight(
           if (eff.stat === "reducaoFerido") woundGuards = true;
           if (eff.stat === "velocidadeAtaque") hasteBuffs = true;
           if (eff.stat === "reducaoInvestida") chargeGuards = true;
+          if (eff.stat === "adiamento") staggerBuffs = true;
+          if (eff.stat === "esquivaArea") areaDodges = true;
           if (eff.stat === "custoMana") manaEases = true;
           if (eff.stat === "escolaLivre") freeSchools = true;
           if (eff.stat === "hpMaxPct")
@@ -4423,6 +4674,7 @@ export function fight(
           if (cur && cur.until > t && cur.by !== who(h) && cur.value > value)
             continue;
           if (eff.stat === "criticoRecebido") critDebuffs = true;
+          if (eff.stat === "criticoDano") critWounds = true;
           x.debuffs.set(eff.group ?? `${s.id}:${eff.stat}`, {
             stat: eff.stat,
             value,
@@ -4454,7 +4706,65 @@ export function fight(
         }
         return;
       }
+      case "purga": {
+        const cut = h.debt * Math.min(1, Math.max(0, eff.pct));
+        if (cut <= 0) return;
+        // A cobrança cai na mesma proporção: o que sobra segue no prazo que tinha.
+        h.debtRate *= 1 - cut / h.debt;
+        h.debt -= cut;
+        h.debtPurged += cut;
+        if (eff.healPct) heal(h, cut * eff.healPct, null);
+        if (eff.burstPct)
+          for (const x of aliveEnemies()) deal(h, x, cut * eff.burstPct);
+        return;
+      }
+      case "interpor": {
+        const until = dur(eff.durationMs);
+        h.interpose = {
+          until,
+          left: Math.max(1, Math.round(eff.hits)),
+          cut: Math.min(0.9, Math.max(0, eff.cut)),
+          dodge: eff.dodge === true,
+          allyDamage: eff.allyDamage ?? 0,
+          allyMs: eff.allyMs ?? 0,
+          counter: eff.counter ?? 0,
+          src: s.id,
+        };
+        if (!interposers.includes(h)) interposers.push(h);
+        // Só para a tela: o ícone de que o monge está de guarda (não soma nada).
+        h.buffs.set(`${s.id}:interpor`, {
+          stat: "adiamento",
+          value: 0,
+          until,
+          src: s.id,
+          by: who(h),
+        });
+        return;
+      }
+      case "serenidade": {
+        const until = dur(eff.durationMs);
+        h.serenity = {
+          until,
+          purge: eff.purge ?? 0,
+          paySeconds: eff.paySeconds ?? 0,
+          slowUntil: until + (eff.paySeconds ?? 0),
+          done: false,
+        };
+        // Enquanto dura, todo o golpe vira dívida e nada gasta o recurso.
+        h.buffs.set(`${s.id}:adiamento`, {
+          stat: "adiamento",
+          value: 1,
+          until,
+          src: s.id,
+          by: who(h),
+        });
+        staggerBuffs = true;
+        if (h.input.resource) h.resHoldUntil = Math.max(h.resHoldUntil, until);
+        return;
+      }
       case "provocar": {
+        // Caminho do Punho: as provocações de quem tem o nó não pegam.
+        if (h.input.talents?.noTaunt) return;
         // Cipó: os inimigos viram para o tanque vivo; sem tanque, para quem conjurou.
         const holder =
           eff.to === "tanque"
@@ -4847,6 +5157,12 @@ export function fight(
   const resolveSkill = (h: Hero, s: SkillDef, ally: Hero | undefined) => {
     const e = tauntFoe(h, s) ?? focus(h);
     const ctx: Ctx = { landed: true };
+    // O que a skill lê do alvo e do chefe vale como estava antes do golpe dela.
+    const wasVulnerable = e !== null && e.vulnerableUntil > t;
+    const breaksBefore = breaks;
+    const prep = s.hooks?.find((k) => k.on === "preparo");
+    const impactMult =
+      prep && prep.on === "preparo" && bossPreparing() ? 1 + prep.more : 1;
     for (const eff of s.effects) applyEffect(h, s, eff, e, ally, ctx);
     // A primeira vez da skill na sala (`opener`): os efeitos a mais.
     const op = s.opener && !h.opened.has(s.id) ? s.opener : null;
@@ -4892,6 +5208,9 @@ export function fight(
           h.res += back;
           h.resSpent -= back;
         }
+      } else if (hook.on === "alvoVulneravel" && wasVulnerable) {
+        // Golpe Vital: o golpe em alvo Vulnerável devolve recurso.
+        gainRes(h, hook.resource);
       }
     }
     if (s.impact && ctx.landed) {
@@ -4900,8 +5219,11 @@ export function fight(
           (x.type === "dano" || x.type === "atordoar") && x.targets === "area",
       );
       for (const x of wide ? aliveEnemies() : e ? [e] : [])
-        addImpact(h, x, s.impact);
+        addImpact(h, x, s.impact * impactMult);
     }
+    // Golpe de Uma Polegada: a skill que quebrou a Postura volta sem recarga.
+    if (breaks > breaksBefore && s.hooks?.some((k) => k.on === "quebra"))
+      h.cds.delete(s.id);
     // O impacto a mais da primeira vez da skill na sala (`opener.impact`).
     if (op?.impact && ctx.landed) {
       const wide = [...s.effects, ...(op.effects ?? [])].some(
@@ -5017,6 +5339,14 @@ export function fight(
       h.resSpent += spent;
       h.lastSpent = spent;
       gainRes(h, (s.resourceGain ?? 0) + resOn(h, "lancar"));
+      // A skill que conta como golpes básicos para o recurso (Palma de Ferro).
+      if (s.resourceHits) gainRes(h, s.resourceHits * resOn(h, "golpe"));
+    }
+    // Mil Palmas: com as esquivas contadas, o golpe da skill sai várias vezes.
+    const combo = h.input.talents?.dodgeCombo;
+    if (combo && h.comboReady && combo.skill === s.id) {
+      h.comboReady = false;
+      h.castBonus += combo.hits - 1;
     }
     const base = (s.baseCooldownMs ?? s.cooldownMs) / 1000;
     const cd = Math.max(
@@ -5543,6 +5873,35 @@ export function fight(
           }
         }
       }
+      // Serenidade: ao acabar, o Vazio apaga parte da dívida; passado o prazo lento, some.
+      const calm = h.serenity;
+      if (calm && !calm.done && calm.until <= t) {
+        calm.done = true;
+        if (calm.purge > 0 && h.debt > 0) {
+          const cut = h.debt * Math.min(1, calm.purge);
+          h.debtRate *= 1 - cut / h.debt;
+          h.debt -= cut;
+          h.debtPurged += cut;
+        }
+      }
+      if (calm && calm.done && calm.slowUntil <= t) h.serenity = null;
+      // Dano Adiado: a dívida cobra por segundo, direto da vida (as defesas já valeram no golpe).
+      if (h.debt > 0) {
+        const pay = Math.min(h.debt, h.debtRate * DT);
+        h.debt -= pay;
+        if (h.debt < 1e-6) h.debt = 0;
+        h.debtPaid += pay;
+        const by = enemies[h.debtBy] ?? enemies[0]!;
+        add(FOE_BASE + by.i, who(h), "divida", pay, false, false, {
+          dot: "dot",
+        });
+        h.taken += Math.max(0, Math.min(pay, h.hp));
+        h.hp -= pay;
+        if (h.hp <= 0) {
+          if (!(h.ward && wardSaves(h))) die(h, "golpe");
+          if (!h.alive) continue;
+        }
+      }
       // Maldição e Drenar Mana: por segundo, até acabar ou ser purificado.
       for (const d of h.debuffs.values()) {
         if (d.until <= t) continue;
@@ -5661,6 +6020,14 @@ export function fight(
           flowing = false;
           source = "auto";
           // Raízes Fundas: o que sobrou num alvo de vida cheia fica guardado.
+          // Dívida Partilhada: a cura contínua que sobraria no monge apaga dívida.
+          const owed = h.input.talents?.debtHot;
+          if (owed && over > 0 && h.debt > 0) {
+            const cut = Math.min(h.debt, over * owed);
+            h.debtRate *= 1 - cut / h.debt;
+            h.debt -= cut;
+            h.debtPurged += cut;
+          }
           const bank = x.src.input.talents?.hotBank;
           if (bank && x.src.alive) {
             kept.over += over;
@@ -5797,10 +6164,13 @@ export function fight(
           const e = focus(h);
           if (e) basicAttack(h, e);
           // Canto da Fera: o golpe básico sai mais rápido enquanto o buff dura.
+          // Vento a Favor: com o Ímpeto valendo no grupo, o mesmo valor em velocidade de ataque.
+          const wind = h.input.talents?.impetoHaste ? impetoOf(h) : 0;
           h.auto +=
             1 /
-            (hasteBuffs
-              ? ch.attacksPerSecond * (1 + buffOf(h, "velocidadeAtaque"))
+            (hasteBuffs || wind > 0
+              ? ch.attacksPerSecond *
+                (1 + (hasteBuffs ? buffOf(h, "velocidadeAtaque") : 0) + wind)
               : ch.attacksPerSecond);
         }
       }
@@ -5969,6 +6339,16 @@ export function fight(
             },
           }
         : {}),
+      ...(h.input.talents?.stagger
+        ? {
+            debt: {
+              deferred: h.debtIn,
+              paid: h.debtPaid,
+              purged: h.debtPurged,
+              end: h.debt,
+            },
+          }
+        : {}),
       threat: [...h.threat],
       carry: {
         hp: Math.max(0, h.hp),
@@ -5999,6 +6379,7 @@ export function fight(
             }
           : {}),
         ...(h.intervened ? { intervened: true } : {}),
+        ...(h.debt > 0 ? { debt: h.debt } : {}),
       },
     })),
   };

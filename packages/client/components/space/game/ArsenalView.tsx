@@ -27,6 +27,7 @@ import {
   LEGENDARIES,
   MATERIALS,
   OFFHAND_IDS,
+  offeredClasses,
   RARITY_IDS,
   affixCount,
   affixLabel,
@@ -135,8 +136,14 @@ function sample(b: ItemBase, ilvl: number, rarity: RarityId, refine: number) {
   return { ...it, refine: refinable(it) ? refine : 0 } as ItemInstance;
 }
 
-export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
+export function ArsenalView(props: {
+  onBack?: () => void;
+  cls?: ClassId;
+  /** As classes das colunas: as que o servidor oferece (sem isso, as do lançamento). */
+  classes?: readonly ClassId[];
+}) {
   const { t } = useLingui();
+  const shown = () => props.classes ?? offeredClasses();
   const [mat, setMat] = createSignal(0);
   const [cls, setCls] = createSignal<ClassId | null>(props.cls ?? null);
   const [ref, setRef] = createSignal<number>(0);
@@ -259,7 +266,7 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
     heavy?: readonly ClassId[] | undefined;
   }) => (
     <WhoRow>
-      <For each={CLASS_IDS}>
+      <For each={shown()}>
         {(c) => (
           <WhoChip
             data-yes={p.classes.includes(c) ? "" : undefined}
@@ -321,7 +328,7 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
           >
             {t`Todas`}
           </Chip>
-          <For each={CLASS_IDS}>
+          <For each={shown()}>
             {(c) => (
               <Chip
                 type="button"
@@ -663,7 +670,7 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
             <thead>
               <tr>
                 <th>{t`Item`}</th>
-                <For each={CLASS_IDS}>
+                <For each={shown()}>
                   {(c) => (
                     <th data-me={cls() === c ? "" : undefined}>{title(c)}</th>
                   )}
@@ -675,13 +682,13 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
                 {(g) => (
                   <>
                     <tr data-group="">
-                      <td colSpan={CLASS_IDS.length + 1}>{g.title}</td>
+                      <td colSpan={shown().length + 1}>{g.title}</td>
                     </tr>
                     <For each={BASES.filter((b) => b.group === g.id)}>
                       {(b) => (
                         <tr>
                           <td>{baseName(b)}</td>
-                          <For each={CLASS_IDS}>
+                          <For each={shown()}>
                             {(c) => (
                               <td
                                 data-yes={
@@ -704,7 +711,7 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
                 )}
               </For>
               <tr data-group="">
-                <td colSpan={CLASS_IDS.length + 1}>{t`Lendários`}</td>
+                <td colSpan={shown().length + 1}>{t`Lendários`}</td>
               </tr>
               <For each={LEGENDARIES}>
                 {(l) => {
@@ -712,7 +719,7 @@ export function ArsenalView(props: { onBack?: () => void; cls?: ClassId }) {
                   return (
                     <tr>
                       <td>{l.name}</td>
-                      <For each={CLASS_IDS}>
+                      <For each={shown()}>
                         {(c) => (
                           <td
                             data-yes={b.classes.includes(c) ? "" : undefined}

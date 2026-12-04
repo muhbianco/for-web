@@ -4,7 +4,7 @@ import test from "node:test";
 import { Rng } from "../../../rng.ts";
 import { randomSource } from "../combat/fight.ts";
 import type { ClassId } from "../content.ts";
-import { CLASS_IDS } from "../content.ts";
+import { LEGACY_CLASS_IDS as CLASS_IDS } from "../skills/index.ts";
 import { balance as B } from "../formulas.ts";
 import { encounters as E } from "./encounters.ts";
 import { GABARITO_SOLO_KITS } from "./kits.ts";

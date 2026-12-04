@@ -117,7 +117,7 @@ const perkOf = (skill: string, value: number): ItemPerk => ({
   v: 2,
 });
 
-test("toda skill dos 7 kits tem perk, com faixa válida e texto, e ele muda a skill em toda bifurcação", () => {
+test("toda skill de todo kit tem perk, com faixa válida e texto, e ele muda a skill em toda bifurcação", () => {
   let total = 0;
   for (const cls of CLASS_IDS) {
     const kit = KITS_V2[cls]!;
@@ -145,9 +145,9 @@ test("toda skill dos 7 kits tem perk, com faixa válida e texto, e ele muda a sk
       assert.equal(perkClass(perkOf(s.id, t.min)), cls);
     }
   }
-  // Só as 56 skills e o da Coroa.
-  assert.equal(total, 56);
-  assert.equal(Object.keys(PERKS).length, 57);
+  // Só as 8 skills de cada classe (64 com o Monge) e o da Coroa.
+  assert.equal(total, 8 * CLASS_IDS.length);
+  assert.equal(Object.keys(PERKS).length, total + 1);
   assert.equal(perkClass({ skill: JOB_XP_PERK, value: 0.05 }), null);
 });
 
@@ -525,10 +525,11 @@ test("o perk entra na skill do herói que o veste (Arco do Vendaval rolado para 
   );
 });
 
-test("luta de verdade: as 56 skills com o perk no máximo rodam na Masmorra 290 (sem travar)", () => {
+test("luta de verdade: todas as skills com o perk no máximo rodam na Masmorra 290 (sem travar)", () => {
   const groups: ClassId[][] = [
     ["guerreiro", "padre", "mago", "cacador", "assassino"],
     ["paladino", "druida", "mago", "cacador", "assassino"],
+    ["monge", "padre", "druida", "mago", "cacador"],
   ];
   const d = dungeonById("masmorra-290")!;
   const SLOTS = ["elmo", "armadura", "calcas", "botas"] as const;
@@ -571,7 +572,7 @@ test("luta de verdade: as 56 skills com o perk no máximo rodam na Masmorra 290 
         assert.notEqual(r.outcome, "travada", `${g.join("+")} ${half} ${i}`);
       }
     }
-  assert.equal(used.size, 56);
+  assert.equal(used.size, 8 * CLASS_IDS.length);
 });
 
 test("Coroa do Mentor vestida: o XP de job da corrida ganha +5%; rolada para skill, perde", () => {

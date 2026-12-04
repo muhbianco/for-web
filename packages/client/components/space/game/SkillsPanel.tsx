@@ -732,8 +732,14 @@ function AiEditor(props: {
   const { t } = useLingui();
   // A condição do recurso só existe para a classe que tem um; o número de partida é o que a skill
   // já usa, ou a metade do teto.
-  const kinds = (): ConditionKind[] =>
-    props.resource ? [...CONDITION_KINDS, "recurso"] : CONDITION_KINDS;
+  // A da dívida (Monge) só aparece na skill cuja regra padrão já olha a dívida (Purgar Tormento).
+  const kinds = (): ConditionKind[] => [
+    ...CONDITION_KINDS,
+    ...(props.resource ? (["recurso"] as const) : []),
+    ...(props.fallback.some((c) => c.kind === "divida")
+      ? (["divida"] as const)
+      : []),
+  ];
   // O que só a skill sabe pedir (o alvo quase morto, o efeito para colher) não entra numa regra do
   // jogador: o servidor só aceita as condições da lista (`conditionSchema`). O editor parte do
   // resto, e diz o que fica só na padrão.
@@ -748,6 +754,10 @@ function AiEditor(props: {
   const set = (i: number, c: Condition) =>
     setList(list().map((x, j) => (j === i ? c : x)));
   const fresh = (k: ConditionKind): Condition => {
+    if (k === "divida") {
+      const own = props.fallback.find((c) => c.kind === "divida");
+      return own ? { ...own } : defaultCondition(k);
+    }
     if (k !== "recurso" || !props.resource) return defaultCondition(k);
     const own = props.fallback.find((c) => c.kind === "recurso");
     return own

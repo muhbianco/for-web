@@ -102,7 +102,12 @@ function skillCapabilities(
       case "buff":
         if (x.target === "grupo" && (MITIGATION.has(x.stat) || x.stat === "reducaoFerido"))
           out.add("proteger");
-        if (x.target === "proprio" && role === "tanque" && SELF_GUARD.has(x.stat))
+        if (
+          x.target === "proprio" &&
+          role === "tanque" &&
+          // O Dano Adiado a mais segura o golpe certeiro; a esquiva, não (ele não é esquivado).
+          (SELF_GUARD.has(x.stat) || x.stat === "adiamento")
+        )
           out.add("aguentar");
         if (x.stat === "reducaoInvestida") out.add("interceptar");
         if (x.target !== "proprio" && (x.stat === "regenManaPct" || x.stat === "custoMana"))
@@ -113,6 +118,14 @@ function skillCapabilities(
         // Parte de todo golpe nos aliados vai para quem protege: o mirado e o de grupo.
         out.add("interceptar");
         if (!x.single) out.add("proteger");
+        break;
+      case "interpor":
+        // O golpe mirado num aliado vem para o monge.
+        out.add("interceptar");
+        break;
+      case "serenidade":
+        // Todo o golpe vira dívida enquanto dura: é a defesa do tanque para o golpe anunciado.
+        if (role === "tanque") out.add("aguentar");
         break;
       case "hot":
         out.add("sustentar");

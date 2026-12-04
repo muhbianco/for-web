@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 
 import {
   CHEST_SLOTS,
+  type ClassId,
   type FighterInput,
   type HeroResult,
   type HeroV5,
@@ -26,6 +27,7 @@ import {
   type RunSpoils,
   ENGINE_VERSION,
   GAIN_MAX_RUNS,
+  GATED_CLASS_IDS,
   Rng,
   autoEquipBag,
   buyAmmo,
@@ -47,6 +49,7 @@ import {
   memberCaps,
   meterOf,
   normalizeCleared,
+  offeredClasses,
   skillManaCostFor,
   skillCooldownMs,
   planTransfer,
@@ -359,6 +362,8 @@ export class RpgService {
   private rank: { at: number; d: RpgRankEvent["d"] } | null = null;
   /** O nome de um servidor do Muchat (o ranking diz de onde é cada herói). */
   private readonly serverName: (id: string) => string | null;
+  /** As classes que este servidor deixa criar (as novas, só as que o operador abriu). */
+  private readonly offered: readonly ClassId[];
   private readonly autoTick: boolean;
   private readonly active = new Map<string, ActiveRun>();
   /**
@@ -386,6 +391,11 @@ export class RpgService {
     chests?: ChestStore;
     /** O nome de um servidor (o Stoat); sem ele, o ranking manda só o id. */
     serverName?: (id: string) => string | null;
+    /**
+     * As classes novas que o operador abriu (`SPACE_GAME_CLASSES`, Fase 5 do rework). Sem nada,
+     * ninguém cria o herói de uma classe nova; quem já tem continua com ele.
+     */
+    openClasses?: readonly ClassId[];
     /** false nos testes: o teste chama `tickRuns()`. */
     autoTick?: boolean;
   }) {
@@ -398,6 +408,7 @@ export class RpgService {
     this.records = deps.records ?? new MemoryRecordStore();
     this.chests = deps.chests ?? new MemoryChestStore();
     this.serverName = deps.serverName ?? (() => null);
+    this.offered = offeredClasses(deps.openClasses ?? []);
     this.autoTick = deps.autoTick ?? true;
   }
 
@@ -719,6 +730,8 @@ export class RpgService {
       case "rpg.class": {
         // Jogador novo (D34): escolhe a classe uma vez; quem já tem herói não troca por aqui.
         if (await this.load(userId)) return fail("rpg_invalid", "has_hero");
+        if (!this.offered.includes(cmd.d.cls))
+          return fail("rpg_invalid", "class_locked");
         const out = await this.mutate(
           userId,
           (t) => newRpgHero(userId, cmd.d.cls, t, randomUUID),
@@ -815,7 +828,16 @@ export class RpgService {
       case "rpg.hero.switch": {
         // Um herói por classe (28/11/2026): a tela Classes troca de qualquer lugar do Espaço. O treino
         // no Dojô fecha antes (credita a classe que treinava, com os colegas), como na largada.
-        const from = (await this.load(userId))?.hero.cls;
+        const cur = (await this.load(userId))?.hero;
+        const from = cur?.cls;
+        // Classe nova que o operador não abriu: só troca para ela quem já tem o herói dela.
+        if (
+          cur &&
+          cmd.d.cls !== cur.cls &&
+          !cur.roster?.[cmd.d.cls] &&
+          !this.offered.includes(cmd.d.cls)
+        )
+          return fail("rpg_invalid", "class_locked");
         const peers = host.trainingPeers(userId);
         let created = false;
         let closed = false;
@@ -2259,6 +2281,7 @@ export class RpgService {
         server_now: this.now(),
         rev: doc?.rev ?? 0,
         hero: doc ? rpgHeroState(doc, this.rates) : null,
+        classes: [...this.offered],
       },
     };
     session.send(ev as unknown as Record<string, unknown>);
@@ -2441,6 +2464,16 @@ export function ratesFromEnv(raw: string | undefined): RpgRates {
     if (k === "exp") out.exp = n;
   }
   return out;
+}
+
+/**
+ * As classes novas que o operador abriu: `SPACE_GAME_CLASSES="monge"` (separadas por vírgula). Só
+ * valem as que nasceram fechadas (`GATED_CLASS_IDS`); o resto é ignorado. Ausente: nenhuma.
+ */
+export function classesFromEnv(raw: string | undefined): ClassId[] {
+  if (!raw) return [];
+  const asked = raw.split(",").map((x) => x.trim().toLowerCase());
+  return GATED_CLASS_IDS.filter((c) => asked.includes(c));
 }
 
 /** A região de um Chefe de Região (null para Caçada e Masmorra). */

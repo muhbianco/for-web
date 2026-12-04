@@ -607,7 +607,13 @@ export function createBalance(cfg: BalanceConfig = BALANCE) {
     luck: number,
     attackerHit: number,
     attackerLevel: number,
-    opts: { attackers?: number; fleeMult?: number; flat?: number } = {},
+    opts: {
+      attackers?: number;
+      fleeMult?: number;
+      flat?: number;
+      /** O teto do herói, quando não é o geral (Intocável, do Monge). */
+      cap?: number;
+    } = {},
   ): number {
     const a = cfg.avoid;
     const attackers = opts.attackers ?? 1;
@@ -619,7 +625,7 @@ export function createBalance(cfg: BalanceConfig = BALANCE) {
     const dodge =
       hyper(effective, attackerHit, a.dodgeCurveCap) + (opts.flat ?? 0);
     const perfect = hyper(luck, normalizer(attackerLevel), a.perfectCurveCap);
-    return Math.min(a.hardCap, 1 - (1 - dodge) * (1 - perfect));
+    return Math.min(opts.cap ?? a.hardCap, 1 - (1 - dodge) * (1 - perfect));
   }
 
   /** Erro do herói = hyper(Fuga do monstro, Precisão, 40%); magia e dano sagrado nunca erram. */

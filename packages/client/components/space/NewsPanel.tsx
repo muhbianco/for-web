@@ -157,6 +157,7 @@ export default function NewsPanel(props: {
           <Match when={arsenal()}>
             <Scroll>
               <ArsenalView
+                classes={props.view.gameClasses()}
                 onBack={
                   props.mode === "arsenal" ? undefined : () => setArsenal(false)
                 }

@@ -108,7 +108,16 @@ export type BuffStat =
    */
   | "escolaLivre"
   /** As skills de quem tem o buff custam −x de mana (Mente Clara). */
-  | "custoMana";
+  | "custoMana"
+  /** Dano Adiado +x enquanto vale: mais do golpe vira dívida (Raiz Firme). */
+  | "adiamento"
+  /**
+   * Enquanto vale, a esquiva dá o recurso sem o limite por segundo e +x a mais (Fluir: com 1, o
+   * dobro).
+   */
+  | "recursoEsquiva"
+  /** O golpe em todos (Pulso, Talho, Conjuração) erra o herói com esta chance (Sombra que Dança). */
+  | "esquivaArea";
 
 /**
  * Estado: um efeito com nome que outra skill pode ler (GDD §6). Julgado (Paladino): quem pôs cura
@@ -131,7 +140,9 @@ export type DebuffStat =
   /** Precisão do inimigo −x (Fumaça, Clarão). */
   | "precisao"
   /** DEF do inimigo −x (Quebra-Guarda). */
-  | "defesa";
+  | "defesa"
+  /** Os críticos de todo herói no inimigo causam +x: soma no multiplicador de crítico (Nervo Exposto). */
+  | "criticoDano";
 
 /** Escopo de efeitos no inimigo. */
 export type EnemyScope = "alvo" | "area";
@@ -468,7 +479,40 @@ export type Effect =
    * Copia nos outros inimigos vivos os DoTs do herói que estão no alvo (só os do tipo `kind`, quando
    * vem), com o tempo que falta e dentro do teto de camadas de cada um (Contágio).
    */
-  | { type: "copiaDots"; kind?: DotKind };
+  | { type: "copiaDots"; kind?: DotKind }
+  /**
+   * Purga (Monge): apaga `pct` da dívida do Dano Adiado de quem lança. `healPct` do apagado vira
+   * cura nele (Transmutar a Dor) e `burstPct` vira dano físico em todos os inimigos (Eco da Dor).
+   */
+  | { type: "purga"; pct: number; healPct?: number; burstPct?: number }
+  /**
+   * Interpor (Monge): por `durationMs`, os próximos `hits` golpes mirados num aliado que não é
+   * tanque (o golpe básico, o Golpe Pesado, a Investida e a Marca; não o golpe em todos nem o dano
+   * contínuo) vêm para quem lançou, com −`cut` e as defesas dele. Sem `dodge`, o golpe desviado
+   * não é esquivado. `allyDamage`: o protegido causa mais dano por `allyMs`. `counter`: quem
+   * lançou devolve `counter` × ATQ de skill em quem bateu.
+   */
+  | {
+      type: "interpor";
+      durationMs: number;
+      cut: number;
+      hits: number;
+      dodge?: boolean;
+      allyDamage?: number;
+      allyMs?: number;
+      counter?: number;
+    }
+  /**
+   * Serenidade (Monge): por `durationMs` nada gasta o recurso e o golpe sofrido vira dívida do
+   * Dano Adiado inteiro. `purge`: ao acabar, apaga esta fração da dívida (Vazio). `paySeconds`:
+   * a dívida posta enquanto dura é paga neste tempo (Corpo de Diamante).
+   */
+  | {
+      type: "serenidade";
+      durationMs: number;
+      purge?: number;
+      paySeconds?: number;
+    };
 
 /** As condições da IA (spec §5): o herói só usa a skill quando a condição vale. */
 export type Condition =
@@ -506,11 +550,18 @@ export type Condition =
    * Fase 4 do rework, a regra "guardar para a quebra": o alvo do herói está Vulnerável (a Postura
    * dele quebrou). Sem inimigo vivo com barra de Postura não há o que esperar, e vale sempre.
    */
-  | { kind: "chefeVulneravel" }
+  | { kind: "chefeVulneravel"; strict?: boolean }
   /** Um aliado (não o próprio herói) é o alvo de um golpe anunciado; a skill vai nele. */
   | { kind: "aliadoAlvoAnunciado" }
   /** Há `min` ou mais invocados vivos (sem o campo, 1). */
-  | { kind: "invocados"; min?: number };
+  | { kind: "invocados"; min?: number }
+  /**
+   * A dívida do Dano Adiado do herói passa de `pct` da vida máxima dele (Purgar Tormento). Com
+   * `full`, vale também com o recurso de classe cheio e a dívida acima de `full`: guarda o recurso
+   * para a dívida grande sem deixar de ganhar o que não cabe mais. Com um chefe preparando um golpe
+   * anunciado essa segunda regra não vale: o recurso fica para o golpe que vem.
+   */
+  | { kind: "divida"; pct: number; full?: number };
 
 /**
  * Efeitos de adereço que agem durante a luta (os que só mudam números entram já somados no efeito).
@@ -534,8 +585,11 @@ export type SkillHook =
     }
   /** Ao bloquear, chance de zerar a recarga desta skill (Revide). */
   | { on: "bloqueio"; chance: number; resetCooldown: true }
-  /** Ao esquivar, chance de contra-atacar (Contra-Ataque). */
-  | { on: "esquiva"; chance: number; effects: Effect[] }
+  /**
+   * Ao esquivar, chance de contra-atacar (Contra-Ataque). Com `all`, o contra-ataque acerta todos
+   * os inimigos vivos (Redemoinho de Golpes).
+   */
+  | { on: "esquiva"; chance: number; effects: Effect[]; all?: boolean }
   /** +x de dano/cura quando a condição vale (Lâminas Giratórias, Combustão, Prece, Sobrecarga, Expurgo). */
   | {
       on: "bonus";
@@ -572,7 +626,13 @@ export type SkillHook =
    */
   | { on: "danoCura"; pct: number; target: "proprio" | "menorHp" | "grupo" }
   /** Cada inimigo atingido cura x do HP máximo (Fôlego) e dá `resource` do recurso de classe. */
-  | { on: "porInimigo"; healPctMaxHp: number; resource?: number }
+  | {
+      on: "porInimigo";
+      healPctMaxHp: number;
+      resource?: number;
+      /** Cada inimigo atingido conta como estes golpes básicos para o recurso (Giro Contínuo). */
+      resourceHits?: number;
+    }
   /** x da cura que sobra vira escudo no alvo (Luz Remanescente). */
   | { on: "sobracura"; shieldPct: number }
   /**
@@ -631,7 +691,16 @@ export type SkillHook =
    * Se a skill mata o alvo dela: `reset` zera a recarga da skill e `refund` devolve o recurso que
    * ela gastou (Assassinato).
    */
-  | { on: "abate"; reset?: boolean; refund?: boolean };
+  | { on: "abate"; reset?: boolean; refund?: boolean }
+  /** A skill que sai em alvo Vulnerável devolve `resource` do recurso de classe (Golpe Vital). */
+  | { on: "alvoVulneravel"; resource: number }
+  /** Se o impacto da skill quebra a Postura, a recarga dela zera (Golpe de Uma Polegada). */
+  | { on: "quebra"; reset: true }
+  /**
+   * Com um chefe preparando um golpe anunciado, o impacto da skill na Postura vale
+   * × (1 + `more`) (Quebra-Montanhas).
+   */
+  | { on: "preparo"; more: number };
 
 export interface SkillDef {
   id: string;
@@ -658,6 +727,11 @@ export interface SkillDef {
    */
   resourceCost?: number;
   resourceGain?: number;
+  /**
+   * A skill conta como estes golpes básicos para o recurso de classe: ao sair, dá o que eles
+   * dariam, com os nós que mexem no ganho por golpe (Palma de Ferro: 2 golpes para o Chi).
+   */
+  resourceHits?: number;
   /**
    * Gasta todo o recurso ao sair (o `resourceCost` segue sendo o mínimo para sair) e o golpe ganha
    * `perPoint` de dano por ponto que o herói tinha acima de `above` (Golpe Contínuo).
@@ -733,6 +807,8 @@ export interface ResourceGain {
   chance?: number;
   /** Só em `cura`: a fração máxima da cura que pode sobrar (sem o campo, qualquer cura conta). */
   over?: number;
+  /** No máximo um ganho deste a cada `everyMs` (o Chi da esquiva: 1 por segundo). */
+  everyMs?: number;
 }
 
 /**
@@ -1181,6 +1257,48 @@ export interface Talents {
    * inimigos e fica com `hpPct` da vida e `mpPct` da mana (Fênix).
    */
   rebirth?: { coef: number; hpPct: number; mpPct: number };
+  /**
+   * Dano Adiado (Monge): `pct` de cada golpe sofrido, depois das defesas e dos escudos, não entra
+   * na hora: vira dívida, paga em `seconds` a contar do último golpe adiado. Não diminui o total,
+   * espalha. O dano contínuo do chefe e o Cataclismo não são adiados.
+   */
+  stagger?: { pct: number; seconds: number };
+  /** Do golpe maior que `above` da vida máxima, mais `extra` vai para a dívida (Pele de Pedra). */
+  staggerBig?: { above: number; extra: number };
+  /** Esta fração da cura contínua que sobraria no herói apaga dívida (Dívida Partilhada). */
+  debtHot?: number;
+  /**
+   * Com a dívida acima de `above` da vida máxima, o herói sofre −`cut` e gera +`threat` de
+   * ameaça (Montanha Imóvel).
+   */
+  debtGuard?: { above: number; cut: number; threat: number };
+  /** O herói não esquiva (o preço do Inabalável). */
+  noDodge?: boolean;
+  /** O teto de esquiva do herói, no lugar do geral de 60% (Intocável). */
+  dodgeCap?: number;
+  /** O herói não tem Dano Adiado (o preço do Intocável). */
+  noStagger?: boolean;
+  /** Cada golpe que entra no herói vale +x (o preço do Intocável). */
+  takenMore?: number;
+  /** Depois de esquivar, o próximo golpe básico do herói é crítico (Passo Leve). */
+  dodgeCrit?: boolean;
+  /**
+   * Com a assinatura de Ímpeto valendo no grupo, o herói ganha o mesmo valor em velocidade de
+   * ataque (Vento a Favor).
+   */
+  impetoHaste?: boolean;
+  /**
+   * A cada `every` esquivas, o próximo uso da skill `skill` causa o golpe dela `hits` vezes
+   * (Mil Palmas).
+   */
+  dodgeCombo?: { every: number; skill: string; hits: number };
+  /**
+   * Quando é este herói que quebra a Postura, a janela de Vulnerável dura +`seconds`; não soma
+   * com outro prolongamento, vale o maior (Abrir a Guarda).
+   */
+  breakOwn?: { seconds: number };
+  /** As provocações do herói não pegam (o preço do Caminho do Punho). */
+  noTaunt?: boolean;
 }
 
 /** Um herói na luta: os derivados já calculados, o kit na ordem de prioridade e as poções. */
@@ -1467,6 +1585,8 @@ export interface HeroCarry {
   charges?: Record<string, number[]>;
   /** A Intervenção Divina já saiu nesta corrida. */
   intervened?: boolean;
+  /** A dívida do Dano Adiado que ficou por pagar: segue para a próxima sala. */
+  debt?: number;
 }
 
 export interface FightOptions {
@@ -1522,6 +1642,11 @@ export interface FighterResult {
   impact?: number;
   /** O recurso de classe nesta luta: quanto entrou, quanto as skills gastaram e com quanto acabou. */
   resource?: { gained: number; spent: number; end: number };
+  /**
+   * O Dano Adiado nesta luta (só de quem tem): quanto virou dívida, quanto dela foi pago com vida,
+   * quanto foi apagado e quanto ficou por pagar.
+   */
+  debt?: { deferred: number; paid: number; purged: number; end: number };
   /** Ameaça no fim, em cada inimigo (na ordem de `enemiesLeft`, invocados no fim). */
   threat: number[];
   /** Estado no fim, para a próxima sala. */
@@ -1720,6 +1845,11 @@ export interface FightFrame {
    * casa). Só vem no segundo em que alguém pôs; é o que o medidor da corrida soma (Fase 4, D99).
    */
   ip?: number[];
+  /**
+   * A dívida do Dano Adiado de cada herói no fim do segundo (−1: não tem Dano Adiado). Só vem
+   * quando alguém do grupo tem; é a segunda barra sobre a vida.
+   */
+  dv?: number[];
   /** A linha do tempo do segundo, em ordem (só com `FightOptions.timeline`). */
   ev?: TimelineEvent[];
 }

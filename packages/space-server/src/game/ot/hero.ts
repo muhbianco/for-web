@@ -196,6 +196,7 @@ const LOOK_VOCATION: Record<ClassId, number> = {
   guerreiro: 4,
   paladino: 4,
   assassino: 4,
+  monge: 4,
 };
 
 /** O herói no avatar do mapa: nível, classe e a aparência do que veste (família, peso, munição). */

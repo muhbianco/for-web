@@ -36,6 +36,7 @@ export const CLASS_COLOR: Record<ClassId, string> = {
   mago: "#69ccf0",
   cacador: "#abd473",
   assassino: "#fff27a",
+  monge: "#3fe0a8",
 };
 
 /** "1 min 23 s" / "45 s" (o tempo da corrida até agora). */

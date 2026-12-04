@@ -28,11 +28,16 @@ import {
  * D99 (04/12/2026): o quadro ganhou `ip` (o impacto de cada herói na Postura, por segundo). O
  * resultado das corridas é o mesmo (`runs` não mudou) e o motor segue no 39; só o hash dos
  * quadros foi regravado.
+ *
+ * D101 (04/12/2026, motor 40): o Monge entrou. A bateria ganhou as corridas dele sozinho (ela roda
+ * toda classe) e os quadros, uma Masmorra com ele de tanque. Antes de regravar, a bateria só das
+ * sete classes deu os dois hashes de antes (`99108e3efd8a0b63` e `a45ba0c8ab189b14`): nada mudou
+ * na luta delas.
  */
 const GOLDEN = {
-  engine: 39,
-  runs: "99108e3efd8a0b63",
-  frames: "a45ba0c8ab189b14",
+  engine: 40,
+  runs: "8eb0d273f14fe616",
+  frames: "7034715a3d4701ba",
 };
 
 const num = (x: number): number => Number(x.toPrecision(10));
@@ -176,6 +181,8 @@ test("trava: os quadros gravados para a tela são os mesmos, byte a byte", () =>
     ["masmorra", LIMIT_GROUP_PARTIES[0]!, 110, 7],
     ["regional", REGION_PARTIES[0]!, 300, 11],
     ["cacada", ["cacador"], 150, 13],
+    // Fase 5: o Monge de tanque (a dívida do Dano Adiado vai no quadro, `dv`).
+    ["masmorra", ["monge", "padre", "mago", "cacador", "assassino"], 150, 17],
   ] as const) {
     const d = dungeonAt(kind, level);
     for (const mode of ["esperado", "aleatorio"] as const)

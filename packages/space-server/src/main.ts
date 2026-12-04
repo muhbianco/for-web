@@ -10,7 +10,7 @@ import { MongoChestStore } from "./game/ot/chest.ts";
 import { MongoRecordStore } from "./game/ot/records.ts";
 import { MongoRunStore } from "./game/ot/runs.ts";
 import { MongoRpgStore } from "./game/ot/store.ts";
-import { RpgService, ratesFromEnv } from "./game/ot/service.ts";
+import { RpgService, classesFromEnv, ratesFromEnv } from "./game/ot/service.ts";
 import { gameSwitch } from "./game/switch.ts";
 import { jsonLog as log } from "./log.ts";
 import { startLoopDelayLog } from "./loopDelay.ts";
@@ -146,6 +146,8 @@ async function main() {
     serverName: (id) => cache.servers.get(id)?.name ?? null,
     log,
     rates: ratesFromEnv(process.env.SPACE_GAME_RATES),
+    // As classes novas (Fase 5) nascem fechadas: o operador abre cada uma aqui, sem deploy de código.
+    openClasses: classesFromEnv(process.env.SPACE_GAME_CLASSES),
   });
   // The sweeper's view of LiveKit feeds presence (ADR 0008); the registry
   // exists only after media starts, hence the late binding.

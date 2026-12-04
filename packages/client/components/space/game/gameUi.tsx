@@ -9,8 +9,12 @@ import {
 
 import { useLingui } from "@lingui/solid/macro";
 import type { GameWireEvent } from "@muchat/space-client";
-import type { ItemInstance } from "@muchat/space-core/game/ot/balance";
-import { BATCH_MAX, itemVisual } from "@muchat/space-core/game/ot/balance";
+import type { ClassId, ItemInstance } from "@muchat/space-core/game/ot/balance";
+import {
+  BATCH_MAX,
+  itemVisual,
+  offeredClasses,
+} from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
 import { Symbol } from "@revolt/ui/components/utils/Symbol";
@@ -59,7 +63,13 @@ if (
 export interface GameLink {
   gameSend(t: string, d?: Record<string, unknown>): string;
   onGame(listener: (e: GameWireEvent) => void): () => void;
+  /** As classes que o servidor deixa criar (Fase 5: as novas, só as que o operador abriu). */
+  gameClasses?(): readonly ClassId[];
 }
+
+/** As classes que a tela oferece para criar: as que o servidor disse; sem isso, as do lançamento. */
+export const classesOf = (link: GameLink): readonly ClassId[] =>
+  link.gameClasses?.() ?? offeredClasses();
 
 export type CommandResult =
   | { ok: true; e: GameWireEvent }

@@ -7,6 +7,7 @@
  *   pnpm --filter @muchat/space-client dev  → http://localhost:5180/?as=ana
  */
 import { findPath, MAX_SPEED, MOVE_SEND_HZ, Perm, TILE, tileCenter } from "@muchat/space-core";
+import { GATED_CLASS_IDS } from "@muchat/space-core/game/ot/balance";
 
 import { MemoryRpgStore } from "./game/ot/store.ts";
 import { RpgService } from "./game/ot/service.ts";
@@ -108,7 +109,12 @@ const devLk = new FakeLiveKit();
 const devMedia = new MediaController({ lk: devLk, leases: new FakeLeases(), minter: new FakeMinter(), publicUrl: "wss://dev.invalid/livekit" });
 const hub = new MediaHub({ media: devMedia, log: jsonLog });
 // Jogo idle (docs/espaco/jogo/ot) em memória, com as taxas padrão.
-const rpg = new RpgService({ store: new MemoryRpgStore(), log: jsonLog });
+// As classes novas (Fase 5) abertas: no dev a chave do operador está sempre ligada.
+const rpg = new RpgService({
+  store: new MemoryRpgStore(),
+  log: jsonLog,
+  openClasses: GATED_CLASS_IDS,
+});
 const registry = new Registry({
   cache,
   store: new MemoryAssignmentStore(),

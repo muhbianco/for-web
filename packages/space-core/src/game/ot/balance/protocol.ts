@@ -171,12 +171,17 @@ export const conditionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("sendoAlvo") }),
   z.object({ kind: z.literal("recurso"), min: z.number().min(0).max(1000) }),
   // Fase 4 do rework: o chefe Vulnerável, o aliado na mira do golpe anunciado e os invocados.
-  z.object({ kind: z.literal("chefeVulneravel") }),
+  z.object({
+    kind: z.literal("chefeVulneravel"),
+    strict: z.boolean().optional(),
+  }),
   z.object({ kind: z.literal("aliadoAlvoAnunciado") }),
   z.object({
     kind: z.literal("invocados"),
     min: z.number().int().min(1).max(10).optional(),
   }),
+  // Fase 5 do rework: a dívida do Dano Adiado do Monge.
+  z.object({ kind: z.literal("divida"), pct, full: pct.optional() }),
 ]);
 /** A IA de uma skill: até 3 condições (vale se qualquer uma valer), ou null para a padrão. */
 export const RpgSkillAiCmd = cmd(
@@ -594,8 +599,17 @@ export interface RpgStateEvent {
   v: 1;
   t: "rpg.state";
   re?: string;
-  /** `hero` null: a pessoa ainda não escolheu a classe (jogador novo). */
-  d: { server_now: number; rev: number; hero: RpgHeroState | null };
+  /**
+   * `hero` null: a pessoa ainda não escolheu a classe (jogador novo). `classes`: as classes que este
+   * servidor deixa criar (Fase 5: as novas só entram quando o operador abre); ausente em servidor
+   * anterior a isso, que só conhece as do lançamento.
+   */
+  d: {
+    server_now: number;
+    rev: number;
+    hero: RpgHeroState | null;
+    classes?: ClassId[];
+  };
 }
 
 /** Um membro do grupo como a sala vê. */

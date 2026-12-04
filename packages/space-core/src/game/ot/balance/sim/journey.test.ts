@@ -46,3 +46,12 @@ test("D95: as sete classes chegam ao 100 sozinhas, com o Dojô em dia, sem empac
     assert.ok(r.reached >= 100, `${cls}: L${r.reached}`);
   }
 });
+
+// D101 (Fase 5): o Monge nasceu fora da calibragem; a jornada solo dele é a prova de que as Caçadas
+// feitas para as sete não o param. Sem cura própria, a conta dele é a de poção (27% do ouro até o
+// 200, contra 6% do guerreiro): a trava é não empacar, não o custo.
+test("D101: o Monge chega ao 100 sozinho, com o Dojô em dia, sem empacar", () => {
+  const r = simulateJourney("monge", { proficiency: "dojo", to: 100 });
+  assert.equal(r.stuckAt, null, `empacou no L${r.stuckAt}`);
+  assert.ok(r.reached >= 100, `L${r.reached}`);
+});

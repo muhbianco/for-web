@@ -106,7 +106,9 @@ export function feedLine(
               ? t`Cataclismo`
               : ev.s === "intervencao-divina"
                 ? t`Devoção`
-                : ev.s;
+                : ev.s === "divida"
+                  ? t`Dívida`
+                  : ev.s;
         return {
           text: t`${who(ev.a)}: ${name} em ${who(ev.b)} (${num(ev.v)})`,
           tone: "bad",

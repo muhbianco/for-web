@@ -5,7 +5,6 @@ import { useLingui } from "@lingui/solid/macro";
 import {
   type ClassId,
   CLASSES,
-  CLASS_IDS,
   FAMILIES,
   balanceHero,
   createHero,
@@ -26,6 +25,7 @@ import {
   Confirm,
   Muted,
   Notice,
+  classesOf,
   useCommands,
 } from "./gameUi";
 
@@ -51,8 +51,9 @@ function kitText(h: ReturnType<typeof createHero>): string {
 }
 
 /**
- * O jogador novo (D34, wipe geral; §15.7): o aviso de que o jogo recomeçou e as 7 classes agrupadas
- * pelo papel no grupo (a decisão que importa: tanque, suporte ou dano). Escolher mostra o detalhe;
+ * O jogador novo (D34, wipe geral; §15.7): o aviso de que o jogo recomeçou e as classes que o
+ * servidor oferece (as novas só depois que o operador abre), agrupadas pelo papel no grupo (a
+ * decisão que importa: tanque, suporte ou dano). Escolher mostra o detalhe;
  * começar pede um 2º toque. As outras classes ficam na tela Classes (um herói por classe, 28/11/2026).
  */
 export function ClassPicker(props: { link: GameLink; onDone?: () => void }) {
@@ -83,7 +84,11 @@ export function ClassPicker(props: { link: GameLink; onDone?: () => void }) {
           <Group aria-label={roleName(role)}>
             <h3>{roleName(role)}</h3>
             <Cards>
-              <For each={CLASS_IDS.filter((c) => CLASSES[c].role === role)}>
+              <For
+                each={classesOf(props.link).filter(
+                  (c) => CLASSES[c].role === role,
+                )}
+              >
                 {(cls) => (
                   <ClassCard
                     type="button"

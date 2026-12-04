@@ -6,6 +6,7 @@ import { CACADOR_KIT } from "./cacador.ts";
 import { DRUIDA_KIT } from "./druida.ts";
 import { GUERREIRO_KIT } from "./guerreiro.ts";
 import { MAGO_KIT } from "./mago.ts";
+import { MONGE_KIT } from "./monge.ts";
 import { PADRE_KIT } from "./padre.ts";
 import { PALADINO_KIT } from "./paladino.ts";
 import type { ClassKit } from "./schema.ts";
@@ -22,6 +23,7 @@ export const KITS_V2: Partial<Record<ClassId, ClassKit>> = {
   assassino: ASSASSINO_KIT,
   cacador: CACADOR_KIT,
   mago: MAGO_KIT,
+  monge: MONGE_KIT,
 };
 
 /** A classe já virou? */
