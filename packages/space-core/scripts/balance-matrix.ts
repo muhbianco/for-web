@@ -3,8 +3,13 @@
 // tem de comparar antes de fechar: quem vence, em quanto tempo, quem morre, e de onde vem o dano, a
 // cura e o que o grupo aguenta. Só leitura: nada é gravado no jogo.
 //
-//   node scripts/balance-matrix.ts [--sementes 40] [--niveis 40,110,290,490] [--so solo|grupo]
+//   node scripts/balance-matrix.ts [--sementes 40] [--niveis 40,110,290,490] [--so solo|grupo|trilhas]
 //                                  [--json caminho.json] [--md caminho.md]
+//
+// O eixo das trilhas (Fase 3, D93): cada build recomendada de cada classe, sozinha nas duas Caçadas,
+// no lugar do herói da classe no trio e no grupo de 5, e no grupo de 4 da Região com o papel dela
+// dobrado, com o resumo que o GDD pede (seção 13): em quantos cenários cada build é a melhor da classe
+// e quanto ela fica atrás, no geral e em cada metade (sozinho e em grupo).
 //
 // Custa CPU: rode com prioridade baixa (nice -n 10) e uma rodada por vez.
 import { writeFileSync } from "node:fs";
@@ -31,6 +36,7 @@ import {
   limitFighter,
 } from "../src/game/ot/balance/sim/calibration.ts";
 import { encounters } from "../src/game/ot/balance/sim/encounters.ts";
+import { KITS_V2 } from "../src/game/ot/balance/skills/v2/index.ts";
 import { Rng } from "../src/game/rng.ts";
 
 const arg = (name: string): string | undefined => {
@@ -54,11 +60,8 @@ function fighter(
 ): FighterInput {
   if (profile === "limite") return limitFighter(cls, level, { solo });
   if (profile === "farm") return belowLimitFighter(cls, level, { solo });
-  return encounters.fighter(cls, level, {
-    source: "spec",
-    referenceAi: "gabarito",
-    solo,
-  });
+  // D91: o Raro +4 do spec com a build recomendada da classe (a de grupo, ou a solo).
+  return encounters.fighter(cls, level, { source: "build", solo });
 }
 
 const dungeonAt = (kind: DungeonDef["kind"], level: number): DungeonDef =>
@@ -101,9 +104,15 @@ function measure(
   profile: Profile,
   /** O nível dos heróis (sem ele, o da DG). */
   heroLevel: number = d.level,
+  /** A build recomendada de cada herói, pelo id (sem ela, a de referência); só no perfil do limite. */
+  plans: readonly (string | undefined)[] = [],
 ): Cell {
   const solo = classes.length === 1;
-  const party = classes.map((c) => fighter(profile, c, heroLevel, solo));
+  const party = classes.map((c, j) =>
+    plans[j]
+      ? limitFighter(c, heroLevel, { plan: plans[j]! })
+      : fighter(profile, c, heroLevel, solo),
+  );
   let wins = 0;
   let secs = 0;
   let deaths = 0;
@@ -231,7 +240,10 @@ const table = (head: string[], rows: string[][]): void => {
   say();
 };
 
-const cells: (Cell & { axis: "solo" | "grupo"; label: string })[] = [];
+const cells: (Cell & {
+  axis: "solo" | "grupo" | "trilha";
+  label: string;
+})[] = [];
 const started = Date.now();
 say(`# Matriz de balanceamento — motor ${ENGINE_VERSION}`);
 say();
@@ -240,7 +252,7 @@ say(
 );
 say();
 
-if (ONLY !== "grupo") {
+if (!ONLY || ONLY === "solo") {
   // Sozinho joga-se a Caçada de entrada (10 níveis abaixo: é a que o aperto garante, D41) e tenta-se
   // a do próprio nível.
   const HUNTS = [
@@ -308,7 +320,7 @@ if (ONLY !== "grupo") {
   );
 }
 
-if (ONLY !== "solo") {
+if (!ONLY || ONLY === "grupo") {
   const groupLevels = LEVELS.filter((L) => L >= 40);
   for (const [kind, title] of [
     ["masmorra", "Masmorra"],
@@ -365,6 +377,196 @@ if (ONLY !== "solo") {
   }
   table(
     ["DG", "grupo", "herói", "dano", "recebido", "cura + escudo", "quedas"],
+    rows,
+  );
+}
+
+if (!ONLY || ONLY === "trilhas") {
+  // O eixo das trilhas: cada build recomendada da classe, com a arma e o segundo item que ela pede.
+  const groupLevels = LEVELS.filter((L) => L >= 40);
+  const plansOf = (cls: ClassId) => KITS_V2[cls]?.plans ?? [];
+  /** O grupo em que a build entra: o herói da classe, ou quem tem o papel dela, dá o lugar. */
+  const around = (cls: ClassId, size: 3 | 5): ClassId[] => {
+    const role = CLASSES[cls].role;
+    const t = role === "tanque" ? cls : T;
+    const s = role === "suporte" ? cls : S;
+    if (size === 3) return [t, s, role === "dps" ? cls : D1];
+    return [t, s, D1, D2, D3];
+  };
+  /**
+   * O grupo de 4 da Região (D53): o papel da build dobrado. A build de tanque entra de segundo tanque,
+   * a de suporte de segundo suporte e a de dano ao lado de outro dano. É onde as builds "de Região"
+   * mostram o que valem: de tanque ou suporte único elas não foram feitas para ficar.
+   */
+  const around4 = (cls: ClassId): ClassId[] => {
+    const role = CLASSES[cls].role;
+    const other = (list: ClassId[]) => list.find((c) => c !== cls)!;
+    if (role === "tanque") return [other(tanks), cls, S, D1];
+    if (role === "suporte") return [T, other(supports), cls, D1];
+    return [T, S, cls, other(dps)];
+  };
+  interface Scene {
+    key: string;
+    title: string;
+    run: (cls: ClassId, plan: string, L: number) => Cell;
+  }
+  const inGroup =
+    (kind: DungeonDef["kind"], size: 3 | 5) =>
+    (cls: ClassId, plan: string, L: number): Cell => {
+      const comp = around(cls, size);
+      return measure(
+        dungeonAt(kind, L),
+        comp,
+        "limite",
+        undefined,
+        comp.map((c) => (c === cls ? plan : undefined)),
+      );
+    };
+  const SCENES: Scene[] = [
+    {
+      key: "entrada",
+      title: "sozinho, a Caçada 10 níveis abaixo",
+      run: (cls, plan, L) =>
+        measure(dungeonAt("cacada", L - 10), [cls], "limite", L, [plan]),
+    },
+    {
+      key: "nivel",
+      title: "sozinho, a Caçada do próprio nível",
+      run: (cls, plan, L) => {
+        const d = dungeonAt("cacada", L);
+        return measure(d, [cls], "limite", d.level, [plan]);
+      },
+    },
+    {
+      key: "trio",
+      title: "no trio (tanque + suporte + dano), Masmorra",
+      run: inGroup("masmorra", 3),
+    },
+    {
+      key: "masmorra",
+      title: "no grupo de 5 equilibrado, Masmorra",
+      run: inGroup("masmorra", 5),
+    },
+    {
+      key: "regiao",
+      title: "no grupo de 5 equilibrado, Chefe de Região",
+      run: inGroup("regional", 5),
+    },
+    {
+      key: "regiao4",
+      title: "no grupo de 4 com o papel dobrado, Chefe de Região",
+      run: (cls, plan, L) => {
+        const comp = around4(cls);
+        return measure(
+          dungeonAt("regional", L),
+          comp,
+          "limite",
+          undefined,
+          comp.map((c) => (c === cls ? plan : undefined)),
+        );
+      },
+    },
+  ];
+  say("## Trilhas: cada build recomendada, equipamento do limite");
+  say();
+  say(
+    "A build entra com a arma e o segundo item que ela pede. Em grupo, os outros heróis usam a build de grupo de referência da classe. Cada célula: vitórias · tempo médio das vitórias · vitórias por hora.",
+  );
+  say();
+  /** Por classe e build: o ritmo (vitórias por hora) em cada cenário e nível. */
+  const pace = new Map<string, Map<string, number>>();
+  for (const scene of SCENES) {
+    const solo = scene.key === "entrada" || scene.key === "nivel";
+    const levels = solo ? LEVELS : groupLevels;
+    say(`### ${scene.title}`);
+    say();
+    const rows: string[][] = [];
+    for (const cls of CLASS_IDS)
+      for (const plan of plansOf(cls)) {
+        const row = [cls, plan.name];
+        for (const L of levels) {
+          const c = scene.run(cls, plan.id, L);
+          cells.push({
+            ...c,
+            axis: "trilha",
+            label: `${cls}|${plan.id}|${scene.key}`,
+          });
+          row.push(`${pct(c.win)} · ${sec(c)} · ${c.perHour.toFixed(0)}/h`);
+          const id = `${cls}|${plan.id}`;
+          if (!pace.has(id)) pace.set(id, new Map());
+          pace.get(id)!.set(`${scene.key}|${L}`, c.perHour);
+        }
+        rows.push(row);
+      }
+    table(["classe", "build", ...levels.map((L) => `nível ${L}`)], rows);
+  }
+  // O critério do GDD (seção 13): cada build é a melhor da classe em pelo menos um cenário, e nenhuma
+  // fica mais de 25% atrás no geral. "No geral" é a média, pelos cenários, do ritmo dela sobre o da
+  // melhor build da classe naquele cenário (o cenário que ninguém da classe vence fica de fora). A
+  // média sai também por metade, sozinho e em grupo: a build de grupo não caça sozinha e a de caça
+  // não é feita para o grupo, então "na metade dela" é a melhor das duas.
+  say("### Resumo por classe: onde cada build é a melhor e quanto fica atrás");
+  say();
+  const rows: string[][] = [];
+  for (const cls of CLASS_IDS) {
+    const plans = plansOf(cls);
+    const scenes = [...(pace.get(`${cls}|${plans[0]?.id}`)?.keys() ?? [])];
+    for (const plan of plans) {
+      const mine = pace.get(`${cls}|${plan.id}`)!;
+      let best = 0;
+      let sum = 0;
+      let n = 0;
+      const half = { solo: [0, 0], grupo: [0, 0] };
+      const where = new Set<string>();
+      for (const sc of scenes) {
+        const top = Math.max(
+          ...plans.map((p) => pace.get(`${cls}|${p.id}`)!.get(sc) ?? 0),
+        );
+        if (top <= 0) continue;
+        const v = mine.get(sc) ?? 0;
+        n++;
+        sum += v / top;
+        const h = sc.startsWith("entrada|") || sc.startsWith("nivel|");
+        const acc = h ? half.solo : half.grupo;
+        acc[0]! += v / top;
+        acc[1]!++;
+        if (v >= top * 0.999) {
+          best++;
+          where.add(sc.split("|")[0]!);
+        }
+      }
+      const overall = n ? sum / n : 0;
+      const alone = half.solo[1] ? half.solo[0]! / half.solo[1]! : 0;
+      const grouped = half.grupo[1] ? half.grupo[0]! / half.grupo[1]! : 0;
+      rows.push([
+        cls,
+        plan.name,
+        `${best} de ${n}`,
+        [...where].join(", ") || "—",
+        pct(alone),
+        pct(grouped),
+        pct(overall),
+        best === 0
+          ? "nenhum cenário"
+          : overall < 0.75
+            ? "mais de 25% atrás"
+            : "ok",
+        Math.max(alone, grouped) < 0.75 ? "mais de 25% atrás" : "ok",
+      ]);
+    }
+  }
+  table(
+    [
+      "classe",
+      "build",
+      "é a melhor em",
+      "onde",
+      "sozinho",
+      "em grupo",
+      "ritmo sobre a melhor (média)",
+      "critério do GDD",
+      "na metade dela",
+    ],
     rows,
   );
 }
