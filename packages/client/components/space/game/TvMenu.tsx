@@ -7,6 +7,7 @@ import {
   type RpgHeroState,
   type RpgLobbyView,
   CLASSES,
+  SIGNATURE_CATEGORIES,
   dungeonById,
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
@@ -25,8 +26,16 @@ import {
   dungeonRow,
   membersWithoutRegion,
   partySizeFor,
+  readinessOf,
 } from "./dungeonUi";
-import { roleName } from "./gameText";
+import {
+  capabilityHint,
+  capabilityName,
+  riskText,
+  roleName,
+  signatureHint,
+  signatureName,
+} from "./gameText";
 import {
   type GameLink,
   Btn,
@@ -434,6 +443,12 @@ function MyGroup(props: {
   };
   const few = () => props.lobby.members.length < (d()?.party.min ?? 1);
   const needsRoles = () => d()?.kind !== "cacada";
+  // Fase 4 (D98): o grupo diante do que o chefe pede. Na Caçada não aparece (joga-se sozinho).
+  const ready = createMemo(() => {
+    const def = d();
+    return def && def.kind !== "cacada" ? readinessOf(props.lobby.members, def) : null;
+  });
+  const mark = { tem: "✓", kit: "•", falta: "✗" } as const;
   return (
     <Section aria-label={t`Seu grupo`}>
       <h3>{t`Seu grupo`}</h3>
@@ -481,6 +496,41 @@ function MyGroup(props: {
               {t`Sem tanque o dano morre; sem suporte o tanque cai; sem dano chega o Cataclismo do chefe. Uns 10 a 20 níveis acima compensam um papel que falta.`}
             </Muted>
           </Show>
+        </Show>
+        <Show when={ready()}>
+          {(r) => (
+            <>
+              <CapsRow aria-label={t`Assinaturas de grupo`}>
+                <Muted>{t`Assinaturas:`}</Muted>
+                <For each={SIGNATURE_CATEGORIES}>
+                  {(c) => (
+                    <span
+                      data-state={r().signatures[c] ? "tem" : "apagada"}
+                      title={signatureHint(c)}
+                    >
+                      {r().signatures[c] ? "●" : "○"} {signatureName(c)}
+                    </span>
+                  )}
+                </For>
+              </CapsRow>
+              <CapsRow aria-label={t`O que o chefe pede`}>
+                <Muted>{t`O chefe pede:`}</Muted>
+                <For each={r().asked}>
+                  {(a) => (
+                    <span data-state={a.state} title={capabilityHint(a.cap)}>
+                      {mark[a.state]} {capabilityName(a.cap)}
+                    </span>
+                  )}
+                </For>
+              </CapsRow>
+              <Muted>
+                {t`✓ alguém tem na build ativa · • alguém tem no kit, fora da build ativa · ✗ ninguém do grupo tem`}
+              </Muted>
+              <Show when={r().risk}>
+                {(k) => <Muted role="note">⚠ {riskText(k())}</Muted>}
+              </Show>
+            </>
+          )}
         </Show>
         <Show when={low().length > 0}>
           <Muted role="note">
@@ -619,6 +669,22 @@ const Members = styled("ul", {
     "& > li[data-low]": { color: "#ff8a7a" },
   },
 });
+/** As assinaturas e as capacidades pedidas: verde tem, amarelo está no kit, vermelho falta. */
+const CapsRow = styled("div", {
+  base: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    gap: "4px 12px",
+    fontWeight: 700,
+    "& > span[data-state=tem]": { color: "#7ee08a" },
+    "& > span[data-state=kit]": { color: "#e8c66a" },
+    "& > span[data-state=falta]": { color: "#ff8a7a" },
+    // Assinatura sem ninguém: é bônus que o grupo não leva, não um buraco.
+    "& > span[data-state=apagada]": { color: "#8a8f98", fontWeight: 400 },
+  },
+});
+
 const RolesRow = styled("div", {
   base: {
     display: "flex",

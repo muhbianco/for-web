@@ -2,6 +2,8 @@ import { t } from "@lingui/core/macro";
 import type {
   AmmoGrade,
   ArchetypeKey,
+  AskingMechanic,
+  Capability,
   ClassId,
   Condition,
   DungeonDef,
@@ -10,8 +12,10 @@ import type {
   GearSlot,
   MechanicEvent,
   OffhandId,
+  PartyReadiness,
   PotionSize,
   RarityId,
+  SignatureCategory,
   Stat,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -386,6 +390,93 @@ export function mechanicName(m: MechanicEvent): string {
     case "peste":
       return t`Peste`;
   }
+}
+
+/** A capacidade que uma mecânica de chefe pede (GDD §4), como a TV a mostra. */
+export function capabilityName(c: Capability): string {
+  switch (c) {
+    case "aguentar":
+      return t`Aguentar`;
+    case "proteger":
+      return t`Proteger o grupo`;
+    case "interceptar":
+      return t`Interceptar`;
+    case "sustentar":
+      return t`Sustentar`;
+    case "resgatar":
+      return t`Resgatar`;
+    case "purificar":
+      return t`Purificar`;
+    case "controlar":
+      return t`Controlar a sala`;
+    case "quebrar":
+      return t`Quebrar a Postura`;
+    case "recursos":
+      return t`Recursos`;
+  }
+}
+
+/** O que a capacidade resolve, em uma linha (a dica na TV). */
+export function capabilityHint(c: Capability): string {
+  switch (c) {
+    case "aguentar":
+      return t`Segurar o Golpe Pesado: a defesa do tanque na hora, ou um escudo em quem o chefe mira.`;
+    case "proteger":
+      return t`Escudo ou redução de dano para o grupo inteiro.`;
+    case "interceptar":
+      return t`Tirar de um aliado o golpe mirado nele.`;
+    case "sustentar":
+      return t`Cura contínua ou de grupo.`;
+    case "resgatar":
+      return t`Cura forte num aliado, reviver ou impedir a queda.`;
+    case "purificar":
+      return t`Tirar o dano por segundo que o chefe põe.`;
+    case "controlar":
+      return t`Dano em área, lentidão ou atordoamento nos lacaios e invocados.`;
+    case "quebrar":
+      return t`Skill de impacto alto (ou martelo) para encher a barra de Postura.`;
+    case "recursos":
+      return t`Mana para o grupo.`;
+  }
+}
+
+/** A categoria de assinatura de grupo (GDD §5). */
+export function signatureName(c: SignatureCategory): string {
+  switch (c) {
+    case "exposicao":
+      return t`Exposição`;
+    case "impeto":
+      return t`Ímpeto`;
+    case "guarda":
+      return t`Guarda`;
+  }
+}
+
+/** O que a categoria faz, em uma linha. */
+export function signatureHint(c: SignatureCategory): string {
+  switch (c) {
+    case "exposicao":
+      return t`O alvo sofre mais dano de todos.`;
+    case "impeto":
+      return t`O grupo causa mais dano.`;
+    case "guarda":
+      return t`O grupo sofre menos dano.`;
+  }
+}
+
+/** A mecânica que pede a capacidade: as da luta e a Carapaça, que é um estado do chefe. */
+export function askingMechanicName(m: AskingMechanic): string {
+  return m === "carapaca" ? t`Carapaça` : mechanicName(m);
+}
+
+/** A frase de risco da TV: a mecânica que ficou sem saída, ou sem a saída principal. */
+export function riskText(r: NonNullable<PartyReadiness["risk"]>): string {
+  const mechanic = askingMechanicName(r.mechanic);
+  const missing = capabilityName(r.missing);
+  if (r.fallback === undefined)
+    return t`Sem resposta para ${mechanic}: ninguém do grupo tem "${missing}" na build ativa.`;
+  const fallback = capabilityName(r.fallback);
+  return t`Sem "${missing}" no grupo: ${mechanic} vai depender de "${fallback}".`;
 }
 
 /** O que a mecânica faz, em uma linha (o aviso na tela da corrida). */

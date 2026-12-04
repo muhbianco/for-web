@@ -9,6 +9,7 @@ import {
 
 import {
   bossLoot,
+  dungeonAsksOf,
   dungeonCatalog,
   dungeonLock,
   dungeonRow,
@@ -17,6 +18,7 @@ import {
   partySizeFor,
   partySizes,
   rarityRows,
+  readinessOf,
   recommendedDungeons,
   topRarities,
 } from "./dungeonUi.ts";
@@ -124,4 +126,40 @@ test("no grupo do chefe: quem ainda não concluiu a região (sem dado, ninguém)
     ["b", "d"],
   );
   assert.deepEqual(membersWithoutRegion(members, dg("masmorra-40")), []);
+});
+
+test("o cartão do grupo: o que o chefe pede contra a build ativa de cada um (D98)", () => {
+  const m = (id: string, have?: string[], kit: string[] = []) => ({
+    user_id: id,
+    name: id,
+    cls: "mago" as const,
+    level: 300,
+    ...(have ? { caps: { have, kit: [...have, ...kit] } as never } : {}),
+  });
+  const d = dg("masmorra-210");
+  // O chefe da 210 traz a Marca: a saída principal dela é interceptar.
+  assert.ok(dungeonAsksOf(d).some((a) => a.mechanic === "marca"));
+  assert.equal(dungeonAsksOf(d), dungeonAsksOf(d));
+  // Servidor anterior à D98 (ninguém traz capacidades): o cartão não aparece.
+  assert.equal(readinessOf([m("a"), m("b")], d), null);
+  // Um membro sem capacidades não esconde o que os outros trazem.
+  const r = readinessOf(
+    [m("a", ["aguentar", "proteger", "sustentar"], ["interceptar"]), m("b")],
+    d,
+  )!;
+  const state = (c: string) => r.asked.find((x) => x.cap === c)?.state;
+  assert.equal(state("aguentar"), "tem");
+  assert.equal(state("interceptar"), "kit");
+  assert.equal(state("purificar"), "falta");
+  // Toda mecânica grande tem saída: o risco é a primeira sem a saída principal.
+  assert.deepEqual(r.risk, {
+    mechanic: "marca",
+    missing: "interceptar",
+    fallback: "proteger",
+  });
+  // Sem purificar nem sustentar, a Peste fica sem saída nenhuma: ela passa na frente.
+  assert.deepEqual(
+    readinessOf([m("a", ["aguentar", "proteger"], ["interceptar"])], d)!.risk,
+    { mechanic: "peste", missing: "purificar" },
+  );
 });

@@ -1,12 +1,16 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  type BuildCaps,
+  type Capability,
   type DungeonDef,
   type RpgLobbyMember,
   type RpgLobbyView,
   type RpgLoopStop,
   type RpgPrepKind,
   type RpgRunEnd,
+  CAPABILITIES,
+  SIGNATURE_CATEGORIES,
   dungeonById,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -626,6 +630,15 @@ export type SavedLobby = Omit<Lobby, "prep">;
 const STATES = new Set(["forming", "running", "ready"]);
 const isStr = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const isCapList = (v: unknown): v is Capability[] =>
+  Array.isArray(v) && v.length <= CAPABILITIES.length && v.every((c) => (CAPABILITIES as readonly unknown[]).includes(c));
+/** As capacidades do membro como foram gravadas (D98); fora do formato, o membro volta sem elas. */
+function restoredCaps(v: unknown): BuildCaps | undefined {
+  const x = v as Record<string, unknown> | null | undefined;
+  if (!x || typeof x !== "object" || !isCapList(x.have) || !isCapList(x.kit)) return undefined;
+  const signature = SIGNATURE_CATEGORIES.find((c) => c === x.signature);
+  return { have: x.have, kit: x.kit, ...(signature ? { signature } : {}) };
+}
 const strOrNull = (v: unknown) => v === null || isStr(v);
 const numOrNull = (v: unknown) => v === null || isNum(v);
 
@@ -652,6 +665,7 @@ export function savedLobby(raw: unknown): SavedLobby | null {
       cls: x.cls as RpgLobbyMember["cls"],
       level: x.level,
       ...(regions ? { regions } : {}),
+      ...(restoredCaps(x.caps) ? { caps: restoredCaps(x.caps)! } : {}),
     });
   }
   return {

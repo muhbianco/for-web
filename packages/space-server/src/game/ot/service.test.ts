@@ -175,9 +175,14 @@ class FakeHost implements RpgHost {
   isPresent() {
     return true;
   }
-  lobbyHero(u: string, cls: Parameters<LobbyHub["join"]>[2]["cls"], level: number) {
+  lobbyHero(
+    u: string,
+    cls: Parameters<LobbyHub["join"]>[2]["cls"],
+    level: number,
+    caps?: Parameters<LobbyHub["join"]>[2]["caps"],
+  ) {
     const m = this.lobbies.of(u)?.members.find((x) => x.user_id === u);
-    if (m) Object.assign(m, { cls, level });
+    if (m) Object.assign(m, { cls, level }, caps ? { caps } : {});
   }
   lobbyOf(u: string) {
     return this.lobbies.of(u);
@@ -953,6 +958,10 @@ test("Classes (28/11/2026): troca de herói de qualquer lugar; nível da conta, 
   edit(t, "U1", (h) => ({ ...h, level: 30, job: 12, proficiency: 200 }));
   await send("rpg.open");
   await send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });
+  // D98: o membro leva o que a build ativa entrega e o que o kit ainda tem.
+  const asTank = t.host.lobbyOf("U1")!.members[0]!.caps!;
+  assert.ok(asTank, "o membro entra com as capacidades");
+  assert.ok([...asTank.have, ...asTank.kit].includes("aguentar"));
   const kit = s.hero()!.hero.equipment.arma!.uid;
   const c = await send("rpg.hero.switch", { cls: "mago" });
   assert.deepEqual(s.errors(c), []);
@@ -960,6 +969,9 @@ test("Classes (28/11/2026): troca de herói de qualquer lugar; nível da conta, 
   assert.deepEqual([h.cls, h.level, h.job, h.proficiency], ["mago", 30, 1, 1]);
   assert.equal(h.roster!.guerreiro!.equipment.arma!.uid, kit);
   assert.equal(t.host.lobbyOf("U1")!.members[0]!.cls, "mago");
+  const asMage = t.host.lobbyOf("U1")!.members[0]!.caps!;
+  assert.ok(![...asMage.have, ...asMage.kit].includes("aguentar"), "as capacidades são as da classe nova");
+  assert.ok([...asMage.have, ...asMage.kit].includes("controlar"));
   assert.equal(t.store.docs.get("U1")!.hero.cls, "mago");
   const back = await send("rpg.hero.switch", { cls: "guerreiro" });
   assert.deepEqual(s.errors(back), []);

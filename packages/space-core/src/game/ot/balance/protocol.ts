@@ -4,6 +4,7 @@ import {
   MAX_FRAME_BYTES,
   PROTOCOL_VERSION,
 } from "../../../protocol/messages.ts";
+import type { BuildCaps } from "./capabilities.ts";
 import type { HeroCarry } from "./combat/types.ts";
 import {
   type ClassId,
@@ -608,6 +609,11 @@ export interface RpgLobbyMember {
    * Ausente: servidor anterior a isso.
    */
   regions?: number[];
+  /**
+   * O que a build ativa do herói entrega e o que o kit ainda tem (Fase 4, D98): a TV mostra o grupo
+   * diante do que o chefe da DG pede. Ausente: servidor anterior a isso.
+   */
+  caps?: BuildCaps;
 }
 
 /** Como a corrida acabou para o grupo: o resultado da luta, ou "retirada" (todos saíram antes). */

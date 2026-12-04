@@ -44,6 +44,7 @@ import {
   gainByDungeon,
   heroRunFighter,
   isV2,
+  memberCaps,
   meterOf,
   normalizeCleared,
   skillManaCostFor,
@@ -230,8 +231,16 @@ export interface RpgHost {
     detail?: string,
   ): void;
   isPresent(userId: string): boolean;
-  /** O herói trocou de classe no Mestre: o grupo em que ele está mostra a classe nova. */
-  lobbyHero(userId: string, cls: RpgLobbyMember["cls"], level: number): void;
+  /**
+   * O herói trocou de classe no Mestre, ou mexeu na build (Fase 4, D98): o grupo em que ele está
+   * mostra a classe nova e o que a build ativa entrega.
+   */
+  lobbyHero(
+    userId: string,
+    cls: RpgLobbyMember["cls"],
+    level: number,
+    caps?: RpgLobbyMember["caps"],
+  ): void;
   lobbyOf(userId: string): Lobby | undefined;
   allLobbies(): Lobby[];
   sendRun(
@@ -444,6 +453,7 @@ export class RpgService {
         name: m.name,
         cls: m.hero.cls,
         level: m.hero.level,
+        caps: memberCaps(heroRunFighter(m.hero)),
         // Quem corria o Chefe de Região já tinha a região dele (a próxima do loop confere).
         ...(regionOf(d.dungeon) !== null ? { regions: [regionOf(d.dungeon)!] } : {}),
       })),
@@ -650,6 +660,15 @@ export class RpgService {
       this.remember(userId, cmd.id);
       if (log)
         this.log.info(log, { server: host.serverId, user: userId, cmd: cmd.t });
+      // D98: o que mexe no poder do herói pode mexer no que a build entrega; quem está num grupo
+      // leva a leitura nova para a TV.
+      if (power && host.lobbyOf(userId))
+        host.lobbyHero(
+          userId,
+          out.doc.hero.cls,
+          out.doc.hero.level,
+          memberCaps(heroRunFighter(out.doc.hero)),
+        );
       return this.push(session, out.doc, cmd.id, host);
     };
     /** Na corrida, a peça vestida não passa pelo Ferreiro (mexe no poder); a da mochila passa. */
@@ -822,7 +841,12 @@ export class RpgService {
             // `level` é o campo do log (info/warn): o nível do herói vai em outro nome.
             hero_level: doc.hero.level,
           });
-          host.lobbyHero(userId, doc.hero.cls, doc.hero.level);
+          host.lobbyHero(
+            userId,
+            doc.hero.cls,
+            doc.hero.level,
+            memberCaps(heroRunFighter(doc.hero)),
+          );
         }
         return;
       }
@@ -995,6 +1019,7 @@ export class RpgService {
           cls: doc.hero.cls,
           level: doc.hero.level,
           regions: bossRegions(doc.cleared ?? []),
+          caps: memberCaps(heroRunFighter(doc.hero)),
         };
         const res =
           cmd.t === "rpg.lobby.create"

@@ -674,13 +674,27 @@ export class SpaceRuntime implements MediaHost, TvHost {
     this.broadcastLobby(lobby, true, {});
   }
 
-  /** The hero changed class at the Mestre (26/11/2026): the group shows the new class. */
-  lobbyHero(userId: string, cls: RpgLobbyMember["cls"], level: number): void {
+  /**
+   * The hero changed class at the Mestre (26/11/2026) or touched the build (D98): the group shows
+   * the new class and what the active build delivers. Nothing changed, nothing is sent.
+   */
+  lobbyHero(
+    userId: string,
+    cls: RpgLobbyMember["cls"],
+    level: number,
+    caps?: RpgLobbyMember["caps"],
+  ): void {
     const lobby = this.lobbies.of(userId);
     const m = lobby?.members.find((x) => x.user_id === userId);
     if (!lobby || !m) return;
+    const same =
+      m.cls === cls &&
+      m.level === level &&
+      (caps === undefined || JSON.stringify(m.caps) === JSON.stringify(caps));
+    if (same) return;
     m.cls = cls;
     m.level = level;
+    if (caps !== undefined) m.caps = caps;
     this.broadcastLobby(lobby, true, {});
   }
 

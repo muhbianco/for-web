@@ -4,14 +4,18 @@ import {
   type DungeonDef,
   type DungeonKind,
   type DungeonLootOdds,
+  type MechanicAsk,
+  type PartyReadiness,
   type RarityId,
   type Region,
   type RpgLobbyMember,
   balance as B,
   bossMissing,
+  dungeonAsks,
   dungeonLootOdds,
   ALL_DUNGEONS,
   normalizeCleared,
+  partyReadiness,
   RARITY_IDS,
   ALL_REGIONS,
 } from "@muchat/space-core/game/ot/balance";
@@ -188,6 +192,30 @@ export function membersWithoutRegion(
   // Servidor anterior a 26/11/2026 não manda `regions`: sem dado, ninguém aparece.
   return members.filter(
     (m) => m.regions !== undefined && !m.regions.includes(d.region.index),
+  );
+}
+
+const asksCache = new Map<string, MechanicAsk[]>();
+
+/** O que o chefe da DG pede (Fase 4, D98); a conta monta as salas, então fica guardada por DG. */
+export function dungeonAsksOf(d: DungeonDef): MechanicAsk[] {
+  let asks = asksCache.get(d.id);
+  if (!asks) asksCache.set(d.id, (asks = dungeonAsks(d, B)));
+  return asks;
+}
+
+/**
+ * O grupo diante do que o chefe da DG pede: as três categorias de assinatura, cada capacidade
+ * pedida (tem, tem no kit, falta) e a frase de risco. `null` com servidor anterior à D98 (os
+ * membros vêm sem `caps`) ou quando o chefe não pede nada.
+ */
+export function readinessOf(
+  members: readonly RpgLobbyMember[],
+  d: DungeonDef,
+): PartyReadiness | null {
+  return partyReadiness(
+    members.map((m) => m.caps),
+    dungeonAsksOf(d),
   );
 }
 

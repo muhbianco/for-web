@@ -708,6 +708,25 @@ const SCENARIOS: Scenario[] = [
       }),
   },
   {
+    id: "tv-capacidades",
+    label: "TV (o que o chefe pede e o que o grupo tem)",
+    screen: "tv",
+    // Fase 4 (D98): a Masmorra 210 pede resposta à Marca, à Conjuração, à Carapaça e à Peste; o
+    // cartão do grupo mostra o que a build ativa de cada um cobre. Edu veio de um servidor antigo
+    // (sem capacidades): o cartão conta com os outros.
+    build: () =>
+      world(stateOf(grow("mago", 300, 186)), {
+        lobbies: {
+          x: lobbyOf("masmorra-210", [
+            { id: "u-ana", name: "Ana", cls: "mago", level: 300 },
+            { id: "u-bia", name: "Bia", cls: "guerreiro", level: 300 },
+            { id: "u-caio", name: "Caio", cls: "cacador", level: 300 },
+            { id: "u-edu", name: "Edu", cls: "assassino", level: 300, caps: null },
+          ]),
+        },
+      }),
+  },
+  {
     id: "tv-cacada-5",
     label: "TV (Caçada com 5)",
     screen: "tv",

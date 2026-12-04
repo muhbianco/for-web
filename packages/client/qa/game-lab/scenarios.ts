@@ -1,4 +1,5 @@
 import {
+  type BuildCaps,
   type BuildPlan,
   type ClassId,
   type HeroV5,
@@ -20,8 +21,10 @@ import {
   dungeonById,
   evolveTier,
   generateItem,
+  heroRunFighter,
   heroWield,
   isV2,
+  memberCaps,
   planFor,
   planPurchases,
   raiseAttributes,
@@ -358,6 +361,23 @@ export const PEOPLE = [
   { id: "u-duda", name: "Duda" },
 ];
 
+const capsCache = new Map<string, BuildCaps>();
+/**
+ * As capacidades da build ativa do herói do laboratório nessa classe e nível (D98), como o servidor
+ * manda em cada membro do grupo. O job acompanha o nível na proporção dos heróis do laboratório.
+ */
+export function labCaps(cls: ClassId, level: number): BuildCaps {
+  const key = `${cls}:${level}`;
+  let caps = capsCache.get(key);
+  if (!caps) {
+    caps = memberCaps(
+      heroRunFighter(grow(cls, level, Math.max(1, Math.round(level * 0.62)))),
+    );
+    capsCache.set(key, caps);
+  }
+  return caps;
+}
+
 export function lobbyOf(
   dungeon: string,
   members: {
@@ -366,6 +386,8 @@ export function lobbyOf(
     cls: ClassId;
     level: number;
     regions?: number[];
+    /** `null`: membro sem capacidades, como vinha do servidor antes da Fase 4. */
+    caps?: BuildCaps | null;
   }[],
   extra: Partial<RpgLobbyView> = {},
 ): RpgLobbyView {
@@ -381,6 +403,7 @@ export function lobbyOf(
       cls: m.cls,
       level: m.level,
       ...(m.regions ? { regions: m.regions } : {}),
+      ...(m.caps === null ? {} : { caps: m.caps ?? labCaps(m.cls, m.level) }),
     })),
     max: dungeonById(dungeon)?.party.max ?? 4,
     expires_at: Date.now() + 600_000,

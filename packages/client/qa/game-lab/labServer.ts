@@ -38,6 +38,7 @@ import {
   isWorn,
   heroRunFighter,
   jobXpOf,
+  memberCaps,
   planTransfer,
   raiseAttributes,
   refineItem,
@@ -261,6 +262,31 @@ export class LabServer implements TvLink {
       re,
       d: { server_now: Date.now(), rev, hero: next },
     });
+    if (hero) this.syncMember(hero);
+  }
+  /** Como o servidor (D98): quem está num grupo leva a classe, o nível e as capacidades da build ativa. */
+  private syncMember(h: HeroV5) {
+    const mine = Object.entries(this.world.lobbies).find(([, l]) =>
+      l.members.some((m) => m.user_id === this.me),
+    );
+    if (!mine) return;
+    const [key, l] = mine;
+    const caps = memberCaps(heroRunFighter(h));
+    const cur = l.members.find((m) => m.user_id === this.me)!;
+    if (
+      cur.cls === h.cls &&
+      cur.level === h.level &&
+      JSON.stringify(cur.caps) === JSON.stringify(caps)
+    )
+      return;
+    const next = {
+      ...l,
+      members: l.members.map((m) =>
+        m.user_id === this.me ? { ...m, cls: h.cls, level: h.level, caps } : m,
+      ),
+    };
+    this.set({ lobbies: { ...this.world.lobbies, [key]: next } });
+    this.emit({ t: "rpg.lobby", d: { tv: next.tv, id: next.id, lobby: next } });
   }
   private refuse(re: string, reason: string, code = "refused") {
     this.emit({ t: "error", re, d: { code, reason } });
@@ -686,6 +712,7 @@ export class LabServer implements TvLink {
           cls: h.cls,
           level: h.level,
           regions: bossRegions(this.cleared()),
+          caps: memberCaps(heroRunFighter(h)),
         },
       ],
       max: d?.party.max ?? 4,

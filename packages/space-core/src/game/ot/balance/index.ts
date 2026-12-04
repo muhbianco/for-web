@@ -4,6 +4,7 @@ export { Rng } from "../../rng.ts";
 export * from "./ammo.ts";
 export * from "./anchors.ts";
 export * from "./attributes.ts";
+export * from "./capabilities.ts";
 export * from "./combat/fight.ts";
 export * from "./combat/types.ts";
 export * from "./config.ts";

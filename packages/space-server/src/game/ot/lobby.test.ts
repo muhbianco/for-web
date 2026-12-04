@@ -365,6 +365,29 @@ test("reinício: grupo rodando cuja corrida não voltou fica pronto (loop marcad
   assert.equal(again.length, 0);
 });
 
+test("reinício: as capacidades do membro voltam como foram gravadas; fora do formato, o membro volta sem elas (D98)", () => {
+  const hub = new LobbyHub();
+  hub.create(
+    "tv1",
+    "R1",
+    "masmorra-40",
+    { ...m("A"), caps: { have: ["aguentar"], kit: ["quebrar"], signature: "impeto" } },
+    0,
+  );
+  hub.join("tv1", undefined, { ...m("B", 41, "padre"), caps: { have: ["resgatar"], kit: [] } });
+  hub.join("tv1", undefined, m("C"));
+  const saved = JSON.parse(JSON.stringify(hub.snapshot())) as { members: Record<string, unknown>[] }[];
+  // Um snapshot mexido: capacidade que não existe e assinatura que não existe.
+  saved[0]!.members[1]!.caps = { have: ["voar"], kit: [] };
+  const next = new LobbyHub();
+  next.restore(saved, new Set(), 5000);
+  const back = next.of("A")!.members;
+  assert.deepEqual(back[0]!.caps, { have: ["aguentar"], kit: ["quebrar"], signature: "impeto" });
+  assert.equal(back[1]!.caps, undefined);
+  assert.equal(back[2]!.caps, undefined);
+  assert.deepEqual(lobbyView(next.of("A")!).members[0]!.caps?.have, ["aguentar"]);
+});
+
 test("reinício sem snapshot: a corrida em andamento refaz o grupo (o primeiro como líder, loop do auto)", () => {
   const hub = new LobbyHub();
   const run = {
