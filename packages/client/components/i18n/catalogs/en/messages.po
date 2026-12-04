@@ -663,6 +663,11 @@ msgstr "{0}/{1} concluídas"
 msgid "{0}/s"
 msgstr "{0}/s"
 
+#. placeholder {0}: p().pct
+#: components/space/game/RunPanel.tsx
+msgid "{0}% até quebrar"
+msgstr "{0}% até quebrar"
+
 #. placeholder {0}: c.min
 #. placeholder {1}: Math.round(c.pct * 100)
 #: components/space/game/gameText.ts
@@ -785,6 +790,10 @@ msgstr "{hp} poções de vida"
 #: components/space/game/skillText.ts
 msgid "{m} contra {fs}."
 msgstr "{m} contra {fs}."
+
+#: components/space/game/gameText.ts
+msgid "{min}+ lacaios do chefe de pé"
+msgstr "{min}+ lacaios do chefe de pé"
 
 #: components/space/game/ClassPicker.tsx
 msgid "{mp} de mana"
@@ -1180,6 +1189,17 @@ msgstr "▲ melhor para o seu papel (+{0}%)"
 #: components/space/game/ItemCard.tsx
 msgid "▼ pior para o seu papel ({0}%)"
 msgstr "▼ pior para o seu papel ({0}%)"
+
+#. placeholder {0}: who(ev.a)
+#. placeholder {1}: mechanicName(ev.s)
+#: components/space/game/runUi.ts
+msgid "◆ {0}: {1}"
+msgstr "◆ {0}: {1}"
+
+#. placeholder {0}: p().broken
+#: components/space/game/RunPanel.tsx
+msgid "◆ Vulnerável {0} s"
+msgstr "◆ Vulnerável {0} s"
 
 #. placeholder {0}: ev.n
 #: components/space/game/runUi.ts
@@ -1790,6 +1810,14 @@ msgstr "Aliado caído"
 #: components/space/game/gameText.ts
 msgid "Aliado com mana abaixo de {0}%"
 msgstr "Aliado com mana abaixo de {0}%"
+
+#: components/space/game/gameText.ts
+msgid "Aliado na mira"
+msgstr "Aliado na mira"
+
+#: components/space/game/gameText.ts
+msgid "Aliado na mira do golpe anunciado"
+msgstr "Aliado na mira do golpe anunciado"
 
 #: components/space/game/gameText.ts
 msgid "Aliado sem mana"
@@ -2959,6 +2987,10 @@ msgstr "Chefe preparando golpe"
 msgid "Chefe preparando golpe ou Investida"
 msgstr "Chefe preparando golpe ou Investida"
 
+#: components/space/game/gameText.ts
+msgid "Chefe Vulnerável (Postura quebrada)"
+msgstr "Chefe Vulnerável (Postura quebrada)"
+
 #: components/space/game/ArsenalView.tsx
 msgid "Chefes: dano em área e por segundo"
 msgstr "Chefes: dano em área e por segundo"
@@ -3186,6 +3218,10 @@ msgstr "Com a ficha aberta, a próxima corrida do grupo espera você fechar."
 #: components/space/game/gameText.ts
 msgid "com escudo, +{block}% de chance de bloqueio."
 msgstr "com escudo, +{block}% de chance de bloqueio."
+
+#: components/space/game/gameText.ts
+msgid "Com lacaios do chefe de pé"
+msgstr "Com lacaios do chefe de pé"
 
 #: components/space/chat/ChatDock.tsx
 msgid "Com o mouse em cima ou digitando, ele volta a ficar sólido."
@@ -5757,6 +5793,10 @@ msgid "Guarda para a sala do chefe."
 msgstr "Guarda para a sala do chefe."
 
 #: components/space/game/gameText.ts
+msgid "Guarda para quando o chefe chama lacaios."
+msgstr "Guarda para quando o chefe chama lacaios."
+
+#: components/space/game/gameText.ts
 msgid "Guarda para quando o chefe prepara o golpe."
 msgstr "Guarda para quando o chefe prepara o golpe."
 
@@ -5781,6 +5821,10 @@ msgstr "Guardar {0} no cofre"
 #: components/space/game/VaultPanel.tsx
 msgid "Guardar no cofre"
 msgstr "Guardar no cofre"
+
+#: components/space/game/gameText.ts
+msgid "Guardar para a quebra"
+msgstr "Guardar para a quebra"
 
 #: components/space/game/VaultPanel.tsx
 msgid "Guarde aqui o que quer tirar da mochila sem vender nem perder."
@@ -6243,6 +6287,10 @@ msgstr "Lacaio"
 #: components/space/game/runUi.ts
 msgid "Lacaio invocado"
 msgstr "Lacaio invocado"
+
+#: components/space/game/gameText.ts
+msgid "Lacaios do chefe"
+msgstr "Lacaios do chefe"
 
 #: components/app/interface/settings/user/Sync.tsx
 #: components/app/interface/settings/UserSettings.tsx
@@ -7581,6 +7629,10 @@ msgstr "no alvo e em mais {hops}, perdendo {loss} a cada salto"
 #~ msgid "no Banqueiro"
 #~ msgstr "no Banqueiro"
 
+#: components/space/game/gameText.ts
+msgid "No chefe, só com a Postura quebrada (ele Vulnerável). Onde não há barra de Postura, usa sempre."
+msgstr "No chefe, só com a Postura quebrada (ele Vulnerável). Onde não há barra de Postura, usa sempre."
+
 #: components/space/game/skillText.ts
 msgid "No chefe: {b}."
 msgstr "No chefe: {b}."
@@ -7806,6 +7858,10 @@ msgid "O Chefe de Região só abre para quem concluiu as Caçadas e Masmorras da
 msgstr "O Chefe de Região só abre para quem concluiu as Caçadas e Masmorras da região. Alguém do grupo ainda não concluiu."
 
 #: components/space/game/gameText.ts
+msgid "O chefe fica Vulnerável por {seconds} s: não age, sofre {more}% a mais e perde o golpe que preparava."
+msgstr "O chefe fica Vulnerável por {seconds} s: não age, sofre {more}% a mais e perde o golpe que preparava."
+
+#: components/space/game/gameText.ts
 msgid "O chefe ficou mais forte e mais rápido."
 msgstr "O chefe ficou mais forte e mais rápido."
 
@@ -7853,6 +7909,10 @@ msgstr "o golpe que mataria deixa de pé"
 #: components/space/game/RunPanel.tsx
 msgid "O grupo caiu"
 msgstr "O grupo caiu"
+
+#: components/space/game/RunPanel.tsx
+msgid "O grupo conseguiu"
+msgstr "O grupo conseguiu"
 
 #: components/space/SpacePage.tsx
 msgid "O grupo de {names} entrou na dungeon {dungeon}."
@@ -8797,6 +8857,30 @@ msgstr "pôs"
 msgid "Posição do vídeo"
 msgstr "Posição do vídeo"
 
+#: components/space/game/RunPanel.tsx
+msgid "Postura"
+msgstr "Postura"
+
+#. placeholder {0}: v().name
+#: components/space/game/RunPanel.tsx
+msgid "Postura de {0}"
+msgstr "Postura de {0}"
+
+#: components/space/game/gameText.ts
+msgid "Postura quebrada"
+msgstr "Postura quebrada"
+
+#. placeholder {0}: posture.vulnerableSeconds
+#. placeholder {1}: pct(posture.vulnerableBonus)
+#. placeholder {2}: pct(posture.growth)
+#: components/space/game/ArsenalView.tsx
+msgid "Postura: todo chefe de Masmorra e de Região tem uma barra de Postura sob a vida. Todo dano enche a barra (metade da vida dele em dano vale uma barra cheia) e o impacto das skills de quebra e de controle enche mais; o martelo dobra o que o herói põe nela. Cheia, o chefe fica Vulnerável por {0} s: não age, sofre {1} a mais e perde o golpe que preparava. A barra volta {2} maior a cada quebra."
+msgstr "Postura: todo chefe de Masmorra e de Região tem uma barra de Postura sob a vida. Todo dano enche a barra (metade da vida dele em dano vale uma barra cheia) e o impacto das skills de quebra e de controle enche mais; o martelo dobra o que o herói põe nela. Cheia, o chefe fica Vulnerável por {0} s: não age, sofre {1} a mais e perde o golpe que preparava. A barra volta {2} maior a cada quebra."
+
+#: components/space/game/RunPanel.tsx
+msgid "Postura: todo dano enche a barra e o impacto das skills enche mais. Cheia, o chefe fica Vulnerável."
+msgstr "Postura: todo dano enche a barra e o impacto das skills enche mais. Cheia, o chefe fica Vulnerável."
+
 #: components/space/game/SkillsPanel.tsx
 msgid "Potência"
 msgstr "Potência"
@@ -9068,6 +9152,11 @@ msgstr "Quantos no mínimo"
 #: components/space/game/GearPanel.tsx
 #~ msgid "Quase cheia: o que cair na dungeon e não couber vai para o cofre do Banqueiro."
 #~ msgstr "Quase cheia: o que cair na dungeon e não couber vai para o cofre do Banqueiro."
+
+#. placeholder {0}: p().broken
+#: components/space/game/RunPanel.tsx
+msgid "Quebrada: Vulnerável por {0} s"
+msgstr "Quebrada: Vulnerável por {0} s"
 
 #: components/space/game/StatusIcons.tsx
 msgid "queimadura"
@@ -10580,6 +10669,10 @@ msgstr "Só o que a classe usa"
 #: components/space/InteractionDialog.tsx
 msgid "Só páginas https podem ser mostradas aqui."
 msgstr "Só páginas https podem ser mostradas aqui."
+
+#: components/space/game/gameText.ts
+msgid "Só quando o golpe que o chefe anuncia vai cair num aliado."
+msgstr "Só quando o golpe que o chefe anuncia vai cair num aliado."
 
 #: components/space/game/gameText.ts
 msgid "Só quando um monstro está batendo em mim."
@@ -12163,6 +12256,10 @@ msgstr "Voz do TTS no Espaço"
 #: components/space/game/ItemCard.tsx
 msgid "vs vestido"
 msgstr "vs vestido"
+
+#: components/space/game/StatusIcons.tsx
+msgid "Vulnerável"
+msgstr "Vulnerável"
 
 #: components/app/interface/settings/user/profile/UserProfileEditor.tsx
 msgid "Want to change username?"
