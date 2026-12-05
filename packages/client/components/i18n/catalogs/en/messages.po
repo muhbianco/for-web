@@ -1673,6 +1673,10 @@ msgid "A TV não aceitou o comando."
 msgstr "A TV não aceitou o comando."
 
 #: components/space/game/RunPanel.tsx
+msgid "A vida de {who} nunca ficou abaixo de {group}."
+msgstr "A vida de {who} nunca ficou abaixo de {group}."
+
+#: components/space/game/RunPanel.tsx
 msgid "A vista da dungeon não abriu neste aparelho; segue o resumo em barras."
 msgstr "A vista da dungeon não abriu neste aparelho; segue o resumo em barras."
 
@@ -7679,6 +7683,10 @@ msgstr "na Mula"
 msgid "Na primeira vez em cada sala, também: {what}."
 msgstr "Na primeira vez em cada sala, também: {what}."
 
+#: components/space/game/RunPanel.tsx
+msgid "na sala {room}"
+msgstr "na sala {room}"
+
 #: components/ui/components/features/voice/VoiceChannelPreview.tsx
 msgid "Na sala, fora da chamada"
 msgstr "Na sala, fora da chamada"
@@ -8035,6 +8043,10 @@ msgstr "no alvo e em mais {hops}, perdendo {loss} a cada salto"
 #: components/space/game/partyUi.ts
 #~ msgid "no Banqueiro"
 #~ msgstr "no Banqueiro"
+
+#: components/space/game/RunPanel.tsx
+msgid "no chefe"
+msgstr "no chefe"
 
 #: components/space/game/skillText.ts
 msgid "No chefe com Carapaça, conta como a quebra que a derruba."
@@ -8394,6 +8406,10 @@ msgstr "O grupo de {names} entrou na dungeon {dungeon}."
 msgid "O grupo está cheio."
 msgstr "O grupo está cheio."
 
+#: components/space/game/RunPanel.tsx
+msgid "O grupo nunca ficou abaixo de {group} da vida."
+msgstr "O grupo nunca ficou abaixo de {group} da vida."
+
 #: components/space/game/gameText.ts
 msgid "O grupo sofre menos dano."
 msgstr "O grupo sofre menos dano."
@@ -8502,6 +8518,14 @@ msgstr "o pacote de {0}"
 #: components/app/interface/settings/user/Support.tsx
 msgid "O pagamento abre numa janela do navegador. Quando confirmar, volte aqui — o VIP entra sozinho, sem precisar reabrir o app."
 msgstr "O pagamento abre numa janela do navegador. Quando confirmar, volte aqui — o VIP entra sozinho, sem precisar reabrir o app."
+
+#: components/space/game/RunPanel.tsx
+msgid "O pior momento foi aos {when}, {where}: {who} com {group} da vida."
+msgstr "O pior momento foi aos {when}, {where}: {who} com {group} da vida."
+
+#: components/space/game/RunPanel.tsx
+msgid "O pior momento foi aos {when}, {where}: o grupo com {group} da vida."
+msgstr "O pior momento foi aos {when}, {where}: o grupo com {group} da vida."
 
 #: components/space/game/MasterPanel.tsx
 #~ msgid "O preço é o job e a Proficiência: os dois voltam ao 1, e as habilidades da classe nova começam no tier 1. Ficam o nível, a experiência, o ouro, os itens, as poções, a munição e o minério. Os atributos voltam para você distribuir de novo, sem gastar a redistribuição."
@@ -9421,6 +9445,18 @@ msgstr "Por raridade"
 #: components/space/game/ArsenalView.tsx
 msgid "Por segundo"
 msgstr "Por segundo"
+
+#: components/space/game/RunPanel.tsx
+msgid "Por um fio aos {when}, {where}: {who} ficou com {group} da vida."
+msgstr "Por um fio aos {when}, {where}: {who} ficou com {group} da vida."
+
+#: components/space/game/RunPanel.tsx
+msgid "Por um fio aos {when}, {where}: {who} ficou com {weak} da vida e o grupo com {group}."
+msgstr "Por um fio aos {when}, {where}: {who} ficou com {weak} da vida e o grupo com {group}."
+
+#: components/space/game/RunPanel.tsx
+msgid "Por um fio aos {when}, {where}: só {up} de {all} de pé, com {group} da vida do grupo."
+msgstr "Por um fio aos {when}, {where}: só {up} de {all} de pé, com {group} da vida do grupo."
 
 #: components/space/game/skillText.ts
 msgid "por uso anterior desta skill na luta, até {n} usos"

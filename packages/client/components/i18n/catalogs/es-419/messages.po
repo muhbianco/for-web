@@ -1675,6 +1675,10 @@ msgid "A TV não aceitou o comando."
 msgstr ""
 
 #: components/space/game/RunPanel.tsx
+msgid "A vida de {who} nunca ficou abaixo de {group}."
+msgstr ""
+
+#: components/space/game/RunPanel.tsx
 msgid "A vista da dungeon não abriu neste aparelho; segue o resumo em barras."
 msgstr ""
 
@@ -7695,6 +7699,10 @@ msgstr ""
 msgid "Na primeira vez em cada sala, também: {what}."
 msgstr ""
 
+#: components/space/game/RunPanel.tsx
+msgid "na sala {room}"
+msgstr ""
+
 #: components/ui/components/features/voice/VoiceChannelPreview.tsx
 msgid "Na sala, fora da chamada"
 msgstr ""
@@ -8051,6 +8059,10 @@ msgstr ""
 #: components/space/game/partyUi.ts
 #~ msgid "no Banqueiro"
 #~ msgstr ""
+
+#: components/space/game/RunPanel.tsx
+msgid "no chefe"
+msgstr ""
 
 #: components/space/game/skillText.ts
 msgid "No chefe com Carapaça, conta como a quebra que a derruba."
@@ -8410,6 +8422,10 @@ msgstr ""
 msgid "O grupo está cheio."
 msgstr ""
 
+#: components/space/game/RunPanel.tsx
+msgid "O grupo nunca ficou abaixo de {group} da vida."
+msgstr ""
+
 #: components/space/game/gameText.ts
 msgid "O grupo sofre menos dano."
 msgstr ""
@@ -8517,6 +8533,14 @@ msgstr ""
 
 #: components/app/interface/settings/user/Support.tsx
 msgid "O pagamento abre numa janela do navegador. Quando confirmar, volte aqui — o VIP entra sozinho, sem precisar reabrir o app."
+msgstr ""
+
+#: components/space/game/RunPanel.tsx
+msgid "O pior momento foi aos {when}, {where}: {who} com {group} da vida."
+msgstr ""
+
+#: components/space/game/RunPanel.tsx
+msgid "O pior momento foi aos {when}, {where}: o grupo com {group} da vida."
 msgstr ""
 
 #: components/space/game/MasterPanel.tsx
@@ -9436,6 +9460,18 @@ msgstr ""
 
 #: components/space/game/ArsenalView.tsx
 msgid "Por segundo"
+msgstr ""
+
+#: components/space/game/RunPanel.tsx
+msgid "Por um fio aos {when}, {where}: {who} ficou com {group} da vida."
+msgstr ""
+
+#: components/space/game/RunPanel.tsx
+msgid "Por um fio aos {when}, {where}: {who} ficou com {weak} da vida e o grupo com {group}."
+msgstr ""
+
+#: components/space/game/RunPanel.tsx
+msgid "Por um fio aos {when}, {where}: só {up} de {all} de pé, com {group} da vida do grupo."
 msgstr ""
 
 #: components/space/game/skillText.ts
