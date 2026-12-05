@@ -7,7 +7,7 @@ import { type FighterInput, FOE_BASE } from "../combat/types.ts";
 import type { ClassId } from "../content.ts";
 import { DUNGEONS, bossVariantOf, dungeonById } from "../dungeons/catalog.ts";
 import { limitEncounters as E } from "../sim/encounters.ts";
-import { addFrame, cloneMeter, meterOf } from "./meter.ts";
+import { addFrame, cloneMeter, emptyMeter, meterOf } from "./meter.ts";
 import { belowLimitFighter } from "../sim/calibration.ts";
 import { simulateRun } from "./simulate.ts";
 
@@ -318,4 +318,65 @@ test("a marca do DoT traz o tipo do número e o quadro traz quem cada monstro mi
     }
   }
   assert.ok(seen > 0, "a ameaça aparece nas salas");
+});
+
+test("medidor: o pior momento do grupo é o segundo de menor vida somada (D113)", () => {
+  const d = dungeonById("masmorra-70")!;
+  // Oito níveis abaixo da Masmorra: o grupo passa aperto.
+  const heroes = party(REF, 62);
+  const max = heroes.map((p) => Math.round(p.stats.hp));
+  const r = simulateRun(d, heroes, { mode: "esperado", record: true });
+  const f = r.frames!;
+  const m = meterOf(f, 4, f.length, max);
+  const low = m.low!;
+  // A conta à mão: a vida de cada um até a máxima, quem caiu conta zero; no empate, o primeiro.
+  const total = max.reduce((a, b) => a + b, 0);
+  let best = { s: 0, hp: 2 };
+  for (const fr of f) {
+    const sum = fr.h.reduce((a, h, i) => a + Math.min(h, max[i]!), 0);
+    const hp = Math.round((sum / total) * 1e4) / 1e4;
+    if (hp < best.hp) best = { s: fr.s, hp };
+  }
+  assert.equal(low.from, 1);
+  assert.equal(low.s, best.s);
+  assert.equal(low.hp, best.hp);
+  assert.ok(low.hp < 0.9, `o grupo não passou aperto (${low.hp})`);
+  const at = f.find((fr) => fr.s === low.s)!;
+  assert.equal(low.st, at.st);
+  assert.equal(low.up, at.h.filter((h) => h > 0).length);
+  if (r.outcome === "vitoria") assert.ok(low.up > 0);
+  if (low.up > 0) {
+    assert.ok(at.h[low.weak]! > 0, "o mais fraco está de pé");
+    at.h.forEach((h, i) => {
+      if (h > 0) assert.ok(Math.min(h, max[i]!) / max[i]! >= low.weakHp - 1e-4);
+    });
+  } else assert.equal(low.weak, -1);
+
+  // Quem chega no meio leva o que já passou, e somar o resto dá o mesmo que a corrida inteira.
+  const half = meterOf(f, 4, 10, max);
+  assert.equal(half.low!.from, 1);
+  const rest = cloneMeter(half);
+  for (const fr of f) addFrame(rest, fr);
+  assert.deepEqual(rest, m);
+
+  // Sem a vida máxima não há pior momento, e o resto do medidor não muda.
+  const plain = meterOf(f, 4);
+  assert.equal(plain.low, undefined);
+  assert.equal(plain.hpMax, undefined);
+  const { low: _low, hpMax: _max, ...same } = m;
+  assert.deepEqual(same, plain);
+
+  // Quem começa a contar no meio guarda desde quando.
+  const late = emptyMeter(4, max);
+  late.s = 10;
+  for (const fr of f) addFrame(late, fr);
+  assert.equal(late.low!.from, 11);
+
+  // O que vem torto da rede não entra.
+  assert.equal(
+    cloneMeter({ ...m, low: { ...low, hp: Number.NaN } }).low,
+    undefined,
+  );
+  assert.equal(cloneMeter({ ...m, hpMax: [1, 2] }).hpMax, undefined);
+  assert.equal(emptyMeter(4, [1, 2, 3]).hpMax, undefined);
 });

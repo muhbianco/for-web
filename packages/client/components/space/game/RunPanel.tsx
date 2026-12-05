@@ -924,6 +924,45 @@ function EndCard(props: {
           : t`O grupo caiu na sala ${room} de ${rooms}.`,
       );
     }
+    // O pior momento do grupo (D113). Na derrota ele é o fim, que a linha de cima já contou.
+    const low = s.low;
+    if (low && props.outcome !== "derrota") {
+      const boss = runCast(props.state).rooms[low.st]?.some((e) =>
+        BOSS_ARCHETYPES.has(e.archetype),
+      );
+      const room = low.st + 1;
+      const where = boss ? t`no chefe` : t`na sala ${room}`;
+      const when = clockText(low.s);
+      const group = shareText(low.hp);
+      const who = heroName(low.weak);
+      const weak = shareText(low.weakHp);
+      const up = low.up;
+      const all = members.length;
+      if (low.kind === "folga")
+        out.push(
+          solo
+            ? t`A vida de ${who} nunca ficou abaixo de ${group}.`
+            : t`O grupo nunca ficou abaixo de ${group} da vida.`,
+        );
+      else if (low.kind === "meio")
+        out.push(
+          solo
+            ? t`O pior momento foi aos ${when}, ${where}: ${who} com ${group} da vida.`
+            : t`O pior momento foi aos ${when}, ${where}: o grupo com ${group} da vida.`,
+        );
+      else if (solo)
+        out.push(
+          t`Por um fio aos ${when}, ${where}: ${who} ficou com ${group} da vida.`,
+        );
+      else if (up < all)
+        out.push(
+          t`Por um fio aos ${when}, ${where}: só ${up} de ${all} de pé, com ${group} da vida do grupo.`,
+        );
+      else
+        out.push(
+          t`Por um fio aos ${when}, ${where}: ${who} ficou com ${weak} da vida e o grupo com ${group}.`,
+        );
+    }
     const d = s.damage;
     if (d) {
       const who = heroName(d.hero);

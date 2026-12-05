@@ -1695,16 +1695,25 @@ export class RpgService {
         feed.push({ ...f.e[k]!, at: f.s, st: f.st });
     }
     feed.reverse();
+    const view = this.runView(run.doc);
     return {
       v: 1,
       t: "rpg.run",
       d: {
-        run: this.runView(run.doc),
+        run: view,
         frame: sec > 0 ? (frames[sec - 1] ?? null) : null,
         feed,
         ...(end ? { end } : {}),
         ...(run.frames
-          ? { meter: meterOf(frames, run.doc.members.length, sec) }
+          ? {
+              // Com a vida máxima de cada um o medidor leva o pior momento do grupo (D113).
+              meter: meterOf(
+                frames,
+                view.members.length,
+                sec,
+                view.members.map((m) => m.hp_max),
+              ),
+            }
           : {}),
       },
     };

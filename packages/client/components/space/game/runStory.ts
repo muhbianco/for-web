@@ -1,9 +1,27 @@
-import type { RunMeter } from "@muchat/space-core/game/ot/balance";
+import type { MeterLow, RunMeter } from "@muchat/space-core/game/ot/balance";
 
 /**
- * O resumo que conta a corrida (Fase 7 do rework): do medidor, quem fez o quê. Só o que o medidor
- * prova: sem a linha do tempo na tela, o resumo não diz "o momento em que quase caiu".
+ * O resumo que conta a corrida (Fase 7 do rework): do medidor, quem fez o quê e o pior momento do
+ * grupo (D113). Só o que o medidor prova.
  */
+
+/**
+ * Como o resumo conta o pior momento:
+ * - "fio" (por um fio): naquele segundo havia alguém caído, ou o herói de pé com menos vida estava
+ *   com `LOW_TIGHT_HERO` ou menos, ou o grupo somava `LOW_TIGHT_GROUP` ou menos;
+ * - "folga": a vida do grupo nunca ficou abaixo de `LOW_CALM`;
+ * - "meio": o resto.
+ * Os limites saíram de corridas de referência: quem vence no nível desce a 68–83% da vida do grupo,
+ * com o herói mais baixo entre 33% e 55%; dez níveis abaixo, o grupo desce a 31–59% e alguém a 3–23%.
+ */
+export type LowKind = "fio" | "meio" | "folga";
+export const LOW_TIGHT_HERO = 0.15;
+export const LOW_TIGHT_GROUP = 0.35;
+export const LOW_CALM = 0.9;
+
+export interface StoryLow extends Omit<MeterLow, "from"> {
+  kind: LowKind;
+}
 
 /** Quem liderou uma conta do medidor. */
 export interface StoryLead {
@@ -28,6 +46,34 @@ export interface RunStory {
   heal: StoryLead | null;
   /** A Postura do chefe: quantas vezes quebrou e quem mais encheu a barra. */
   posture: { breaks: number; lead: StoryLead | null } | null;
+  /**
+   * O pior momento do grupo. Só de quem contou a corrida inteira, e nunca o segundo em que todos
+   * caíram: esse é a derrota, que o resumo conta de outro jeito.
+   */
+  low: StoryLow | null;
+}
+
+function lowOf(m: RunMeter): StoryLow | null {
+  const l = m.low;
+  if (!l || l.from > 1 || l.up <= 0 || l.weak < 0) return null;
+  const heroes = m.dmg.length;
+  const kind: LowKind =
+    l.up < heroes ||
+    l.weakHp <= LOW_TIGHT_HERO ||
+    (heroes > 1 && l.hp <= LOW_TIGHT_GROUP)
+      ? "fio"
+      : l.hp >= LOW_CALM
+        ? "folga"
+        : "meio";
+  return {
+    s: l.s,
+    st: l.st,
+    hp: l.hp,
+    up: l.up,
+    weak: l.weak,
+    weakHp: l.weakHp,
+    kind,
+  };
 }
 
 /** O herói com o maior valor (no empate, o primeiro) e a origem que mais pesou no total dele. */
@@ -71,6 +117,7 @@ export function runStory(m: RunMeter): RunStory {
     taken: m.dmg.length > 1 ? lead(m.taken) : null,
     heal: lead(m.heal, m.healBy),
     posture: m.breaks > 0 || impact ? { breaks: m.breaks, lead: impact } : null,
+    low: lowOf(m),
   };
 }
 

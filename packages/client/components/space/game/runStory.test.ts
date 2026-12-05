@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { clockText, runStory, shareText } from "./runStory.ts";
+import {
+  LOW_CALM,
+  LOW_TIGHT_GROUP,
+  LOW_TIGHT_HERO,
+  clockText,
+  runStory,
+  shareText,
+} from "./runStory.ts";
 
 const meter = (o: Partial<Parameters<typeof runStory>[0]> = {}) => ({
   s: 120,
@@ -95,4 +102,61 @@ test("o resumo da corrida: os textos de tempo e de fatia", () => {
   assert.equal(shareText(0.001), "1%");
   assert.equal(shareText(0), "0%");
   assert.equal(shareText(1), "100%");
+});
+
+test("o pior momento (D113): por um fio, folgado ou no meio; só de quem contou a corrida inteira", () => {
+  const low = (o: object) => ({
+    from: 1,
+    s: 168,
+    st: 3,
+    hp: 0.6,
+    up: 3,
+    weak: 1,
+    weakHp: 0.4,
+    ...o,
+  });
+  const kind = (o: object, m: object = {}) =>
+    runStory(meter({ low: low(o), ...m })).low?.kind;
+
+  // O medidor de antes do D113, ou o de um servidor antigo, não traz o campo.
+  assert.equal(runStory(meter()).low, null);
+  assert.deepEqual(runStory(meter({ low: low({}) })).low, {
+    s: 168,
+    st: 3,
+    hp: 0.6,
+    up: 3,
+    weak: 1,
+    weakHp: 0.4,
+    kind: "meio",
+  });
+
+  // Por um fio: alguém caído naquele segundo, um herói no limite, ou o grupo inteiro baixo.
+  assert.equal(kind({ up: 2 }), "fio");
+  assert.equal(kind({ weakHp: LOW_TIGHT_HERO }), "fio");
+  assert.equal(kind({ weakHp: LOW_TIGHT_HERO + 0.01 }), "meio");
+  assert.equal(kind({ hp: LOW_TIGHT_GROUP, weakHp: 0.3 }), "fio");
+  assert.equal(kind({ hp: LOW_TIGHT_GROUP + 0.01, weakHp: 0.3 }), "meio");
+  // Folga: a vida do grupo nunca desceu do limite de cima.
+  assert.equal(kind({ hp: LOW_CALM, weakHp: 0.8 }), "folga");
+  assert.equal(kind({ hp: LOW_CALM - 0.01, weakHp: 0.8 }), "meio");
+
+  // Sozinho a vida do grupo é a do herói: o limite do grupo não vale, só o do herói.
+  const solo = {
+    dmg: [10],
+    taken: [5],
+    heal: [0],
+    dmgBy: [{}],
+    healBy: [{}],
+    impact: [0],
+  };
+  assert.equal(kind({ up: 1, weak: 0, hp: 0.3, weakHp: 0.3 }, solo), "meio");
+  assert.equal(kind({ up: 1, weak: 0, hp: 0.1, weakHp: 0.1 }, solo), "fio");
+
+  // Quem abriu a corrida no meio não viu o começo: não há como dizer qual foi o pior momento.
+  assert.equal(runStory(meter({ low: low({ from: 38 }) })).low, null);
+  // O segundo em que todos caíram é a derrota, não um aperto.
+  assert.equal(
+    runStory(meter({ low: low({ up: 0, weak: -1, hp: 0, weakHp: 0 }) })).low,
+    null,
+  );
 });

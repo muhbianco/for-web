@@ -8,6 +8,25 @@ import type { RunFrame } from "./simulate.ts";
  * chegam depois. O divisor do DPS e do HPS é o segundo da corrida (desde a D40 não há descanso
  * entre as salas).
  */
+/**
+ * O pior momento do grupo na corrida (Fase 7 do rework, D113): o segundo em que a vida somada dos
+ * heróis ficou mais baixa. É o que o resumo do fim conta ("por um fio aos 2 min 48 s, no chefe").
+ */
+export interface MeterLow {
+  /** O primeiro segundo que entrou na conta (1: a corrida inteira; mais que isso, só um pedaço). */
+  from: number;
+  /** O segundo da corrida e a sala do pior momento. */
+  s: number;
+  st: number;
+  /** A vida do grupo naquele segundo sobre a máxima, de 0 a 1 (quem caiu conta zero). */
+  hp: number;
+  /** Quantos heróis estavam de pé. */
+  up: number;
+  /** O herói de pé com menos vida (−1: ninguém) e a vida dele sobre a máxima. */
+  weak: number;
+  weakHp: number;
+}
+
 export interface RunMeter {
   /** O último segundo da corrida somado. */
   s: number;
@@ -22,10 +41,22 @@ export interface RunMeter {
   impact: number[];
   /** Quantas vezes a Postura quebrou na corrida. */
   breaks: number;
+  /** A vida máxima de cada herói (D113): sem ela o medidor não acha o pior momento. */
+  hpMax?: number[];
+  /** O pior momento até agora (D113); nasce no primeiro segundo somado com `hpMax`. */
+  low?: MeterLow;
 }
 
-export function emptyMeter(heroes: number): RunMeter {
+const validMax = (max: unknown, heroes: number): max is number[] =>
+  Array.isArray(max) &&
+  max.length === heroes &&
+  max.every((x) => typeof x === "number" && x > 0 && Number.isFinite(x));
+
+const round4 = (x: number) => Math.round(x * 1e4) / 1e4;
+
+export function emptyMeter(heroes: number, hpMax?: number[]): RunMeter {
   return {
+    ...(validMax(hpMax, heroes) ? { hpMax: [...hpMax] } : {}),
     s: 0,
     dmg: Array.from({ length: heroes }, () => 0),
     taken: Array.from({ length: heroes }, () => 0),
@@ -42,12 +73,53 @@ const bump = (m: Record<string, number> | undefined, k: string, v: number) => {
 };
 
 /**
+ * O pior momento: a vida no fim do segundo, somada (a de cada herói conta até a máxima dele; quem
+ * caiu conta zero). No empate fica o primeiro. Quem começou a contar no meio guarda em `from` o
+ * segundo em que começou, e o resumo só fala do pior momento de quem viu a corrida inteira.
+ */
+function trackLow(m: RunMeter, f: RunFrame): void {
+  const max = m.hpMax;
+  if (!max || max.length !== m.dmg.length) return;
+  let total = 0;
+  let sum = 0;
+  let up = 0;
+  let weak = -1;
+  let weakHp = 0;
+  for (let i = 0; i < max.length; i++) {
+    const cap = max[i]!;
+    const hp = Math.min(Math.max(f.h[i] ?? 0, 0), cap);
+    total += cap;
+    sum += hp;
+    if (hp <= 0) continue;
+    up++;
+    if (weak < 0 || hp / cap < weakHp) {
+      weak = i;
+      weakHp = hp / cap;
+    }
+  }
+  if (!(total > 0)) return;
+  const hp = round4(sum / total);
+  const cur = m.low;
+  if (cur && hp >= cur.hp) return;
+  m.low = {
+    from: cur?.from ?? f.s,
+    s: f.s,
+    st: f.st,
+    hp,
+    up,
+    weak,
+    weakHp: round4(weakHp),
+  };
+}
+
+/**
  * Soma um segundo ao medidor (muda `m`). Um quadro já somado (`f.s <= m.s`) fica de fora, então
  * repetir um envio não conta duas vezes.
  */
 export function addFrame(m: RunMeter, f: RunFrame): void {
   if (f.s <= m.s) return;
   m.s = f.s;
+  trackLow(m, f);
   const n = m.dmg.length;
   if (f.ip) for (let i = 0; i < n; i++) m.impact[i]! += f.ip[i] ?? 0;
   for (const ev of f.e) {
@@ -71,13 +143,17 @@ export function addFrame(m: RunMeter, f: RunFrame): void {
   }
 }
 
-/** O medidor dos primeiros `upTo` segundos (o servidor, para quem chega no meio). */
+/**
+ * O medidor dos primeiros `upTo` segundos (o servidor, para quem chega no meio). Com `hpMax` (a
+ * vida máxima de cada herói), leva também o pior momento.
+ */
 export function meterOf(
   frames: readonly RunFrame[],
   heroes: number,
   upTo: number = frames.length,
+  hpMax?: number[],
 ): RunMeter {
-  const m = emptyMeter(heroes);
+  const m = emptyMeter(heroes, hpMax);
   for (let i = 0; i < Math.min(upTo, frames.length); i++)
     addFrame(m, frames[i]!);
   return m;
@@ -85,7 +161,16 @@ export function meterOf(
 
 /** Uma cópia que dá para somar sem mexer na original (o estado do app é imutável). */
 export function cloneMeter(m: RunMeter): RunMeter {
+  const low = m.low;
+  // O que vem da rede pode ser de um servidor de antes do D113 (sem os campos) ou vir torto.
+  const lowOk =
+    !!low &&
+    [low.from, low.s, low.st, low.hp, low.up, low.weak, low.weakHp].every(
+      (x) => typeof x === "number" && Number.isFinite(x),
+    );
   return {
+    ...(validMax(m.hpMax, m.dmg.length) ? { hpMax: [...m.hpMax] } : {}),
+    ...(lowOk ? { low: { ...low } } : {}),
     s: m.s,
     dmg: [...m.dmg],
     taken: [...m.taken],

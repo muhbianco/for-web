@@ -7,6 +7,7 @@ import {
   createHero,
   dungeonById,
   heroRunFighter,
+  meterOf,
   simulateRun,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -234,4 +235,49 @@ test("the boss mechanic shows from its warning until it lands (Fase 4, D97)", ()
     at: 30,
     hit: 30,
   });
+});
+
+test("the worst moment of the group (D113): counted from the first second, kept from the server, and honest about a late start", () => {
+  const { run, frames } = recorded();
+  const max = run.members.map((m) => m.hp_max);
+  const whole = meterOf(frames, 2, frames.length, max);
+  assert.equal(whole.low!.from, 1);
+
+  // The app that saw the run from the start finds the same moment as the server.
+  let st = runStateFrom({ run, frame: null, feed: [] });
+  for (const f of frames) st = applyFrames(st, [f]);
+  assert.deepEqual(st.meter.low, whole.low);
+  assert.deepEqual(st.meter.hpMax, max);
+
+  // Joining in the middle: the server meter brings what already happened.
+  const k = Math.floor(frames.length / 2);
+  let mid = runStateFrom({
+    run,
+    frame: frames[k - 1]!,
+    feed: [],
+    meter: meterOf(frames, 2, k, max),
+  });
+  mid = applyFrames(mid, frames.slice(k));
+  assert.deepEqual(mid.meter.low, whole.low);
+
+  // A server from before D113 sends no max health: the app uses its own, and says since when.
+  const old = meterOf(frames, 2, k);
+  let late = runStateFrom({ run, frame: frames[k - 1]!, feed: [], meter: old });
+  late = applyFrames(late, frames.slice(k));
+  assert.equal(late.meter.low!.from, k + 1);
+  // At the very start an old server costs nothing: the count begins at second 1.
+  let fresh = runStateFrom({
+    run,
+    frame: null,
+    feed: [],
+    meter: meterOf(frames, 2, 0),
+  });
+  fresh = applyFrames(fresh, frames);
+  assert.deepEqual(fresh.meter.low, whole.low);
+
+  // No server meter and a late start: partial, and marked as such.
+  let alone = runStateFrom({ run, frame: frames[k - 1]!, feed: [] });
+  alone = applyFrames(alone, frames.slice(k));
+  assert.equal(alone.meter.low!.from, k + 1);
+  assert.equal(alone.meterFromStart, false);
 });

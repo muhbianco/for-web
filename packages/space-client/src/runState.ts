@@ -219,7 +219,11 @@ export function runStateFrom(d: {
     cataclysm: 0,
     mechanic: null,
     casts: run.members.map(() => ({})),
-    ...meterFrom(d.meter, run.members.length, frame),
+    ...meterFrom(
+      d.meter,
+      run.members.map((m) => m.hp_max),
+      frame,
+    ),
   };
   const carried = !!d.carry;
   for (const ev of feed) {
@@ -241,9 +245,10 @@ export function runStateFrom(d: {
 /** O medidor de quem chega: o total do servidor, ou zerado a partir do segundo que chegou. */
 function meterFrom(
   m: RunMeter | undefined,
-  heroes: number,
+  hpMax: number[],
   frame: RunFrame | null,
 ): Pick<RunState, "meter" | "meterFromStart"> {
+  const heroes = hpMax.length;
   const ok =
     !!m &&
     Array.isArray(m.dmg) &&
@@ -256,10 +261,13 @@ function meterFrom(
         ...m!,
         dmgBy: Array.isArray(m!.dmgBy) ? m!.dmgBy : m!.dmg.map(() => ({})),
         healBy: Array.isArray(m!.healBy) ? m!.healBy : m!.dmg.map(() => ({})),
+        // O servidor de antes do D113 não manda a vida máxima: o app põe a dele, e o pior momento
+        // passa a contar do segundo seguinte (o medidor guarda desde quando).
+        hpMax: Array.isArray(m!.hpMax) ? m!.hpMax : hpMax,
       }),
       meterFromStart: true,
     };
-  const meter = emptyMeter(heroes);
+  const meter = emptyMeter(heroes, hpMax);
   meter.s = frame?.s ?? 0;
   return { meter, meterFromStart: !frame || frame.s <= 1 };
 }

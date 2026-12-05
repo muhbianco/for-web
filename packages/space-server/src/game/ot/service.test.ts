@@ -447,6 +447,35 @@ test("Fase 5: o Alquimista também nasce fechado; aberto sozinho, nasce na build
   assert.equal(t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d.end!.outcome, "vitoria");
 });
 
+test("o medidor que o servidor manda leva a vida máxima e o pior momento do grupo (D113)", async () => {
+  const t = setup();
+  await t.send("rpg.open");
+  const born = await t.send("rpg.class", { cls: "guerreiro" });
+  assert.deepEqual(t.s.errors(born), []);
+  await t.send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });
+  const start = await t.send("rpg.lobby.start");
+  assert.deepEqual(t.s.errors(start), []);
+  t.clock.advance(LOBBY.countdownMs);
+  await t.tick();
+  const first = t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d;
+  // No começo o medidor já sabe a vida máxima de cada um; o pior momento nasce com o 1º segundo.
+  assert.deepEqual(
+    first.meter!.hpMax,
+    first.run.members.map((m) => m.hp_max),
+  );
+  assert.equal(first.meter!.low, undefined);
+  t.clock.advance(t.runStore.docs.get(first.run.id)!.seconds * 1000);
+  await t.svc.tickRuns();
+  await t.svc.idle("U1");
+  const last = t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d;
+  assert.equal(last.end!.outcome, "vitoria");
+  const low = last.meter!.low!;
+  assert.equal(low.from, 1, "conta a corrida inteira");
+  assert.ok(low.s >= 1 && low.s <= last.meter!.s);
+  assert.ok(low.hp > 0 && low.hp <= 1);
+  assert.deepEqual([low.up, low.weak], [1, 0]);
+});
+
 test("a chave das classes novas: só vale o nome de classe que nasceu fechada", () => {
   assert.deepEqual(classesFromEnv(undefined), []);
   assert.deepEqual(classesFromEnv(""), []);

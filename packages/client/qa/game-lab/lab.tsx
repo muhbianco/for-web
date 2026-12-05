@@ -1164,6 +1164,41 @@ const SCENARIOS: Scenario[] = [
     run: { dungeon: "masmorra-40", seek: "fim" },
   },
   {
+    id: "corrida-vitoria-fim",
+    label: "Corrida (fim: vitória de grupo)",
+    screen: "run",
+    // Fase 7 (D113): o resumo abre com o pior momento do grupo. Grupo acima da Masmorra: vence.
+    build: () =>
+      world(stateOf(grow("mago", 60, 45)), {
+        lobbies: {
+          x: lobbyOf("masmorra-40", [
+            { id: "u-ana", name: "Ana", cls: "mago", level: 60 },
+            { id: "u-bia", name: "Bia", cls: "guerreiro", level: 60 },
+            { id: "u-caio", name: "Caio", cls: "padre", level: 60 },
+            { id: "u-duda", name: "Duda", cls: "cacador", level: 60 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-40", seek: "fim" },
+  },
+  {
+    id: "corrida-aperto-fim",
+    label: "Corrida (fim: vitória por um fio)",
+    screen: "run",
+    // Trio sem quem cure, bem acima da Masmorra: vence, mas passa aperto no chefe.
+    build: () =>
+      world(stateOf(grow("mago", 72, 45)), {
+        lobbies: {
+          x: lobbyOf("masmorra-40", [
+            { id: "u-ana", name: "Ana", cls: "mago", level: 72 },
+            { id: "u-bia", name: "Bia", cls: "guerreiro", level: 72 },
+            { id: "u-duda", name: "Duda", cls: "cacador", level: 72 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-40", seek: "fim" },
+  },
+  {
     id: "corrida-solo-fim",
     label: "Corrida sozinho (fim)",
     screen: "run",
