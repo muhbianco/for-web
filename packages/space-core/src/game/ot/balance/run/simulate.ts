@@ -94,8 +94,13 @@ import { rewardsFor } from "./rewards.ts";
  * Explosão detona só os DoTs dele, e o Acelerar vale inteiro nos DoTs dele e uma fração nos dos
  * aliados (`accel.allies`). As outras oito classes lutam igual (a bateria só delas dá o hash de
  * antes), e nenhuma tabela do mundo foi regerada.
+ *
+ * 42 (08/12/2026, D116): a Luz Sagrada do padre custa metade da mana (2,5% da mana-base). Quem luta
+ * com ela gasta menos mana e bebe menos poção; dano, cura e tempo de luta são os mesmos onde a mana
+ * não faltava. Onde faltava, o padre aguenta mais: o aperto foi regerado e, das 97 DGs, mudam a
+ * Masmorra 40 (golpe 0,918 → 1,004) e a 70 (1,328 → 1,351).
  */
-export const ENGINE_VERSION = 41;
+export const ENGINE_VERSION = 42;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

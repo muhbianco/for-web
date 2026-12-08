@@ -47,10 +47,19 @@ import {
  * D114 (08/12/2026): o quadro ganhou `vd` (a vida que saiu do inimigo Vulnerável, por segundo).
  * O resultado das corridas é o mesmo (`runs` não mudou) e o motor segue no 41; só o hash dos
  * quadros foi regravado. Sem o campo novo, os quadros dão o hash de antes (`c6571e1ea1ea59b9`).
+ *
+ * D116 (08/12/2026, motor 42): a Luz Sagrada do padre custa metade da mana. Das 73 corridas da
+ * bateria, 11 têm a skill; no modo esperado, dano, cura, tempo e resultado são os mesmos em todas,
+ * e o que muda são as poções: 946 → 796 de mana no total e uma de vida a mais num trio de farm
+ * (hash `187787983649e0be`; com o custo de antes, o hash de antes, `0e8f03588389ad57`). Depois o
+ * aperto foi regerado, e das 97 DGs só duas mudam, porque o trio de tanque, padre e mago aguenta
+ * mais golpe com a mana que sobra: a Masmorra 40 (0,918 → 1,004) e a 70 (1,328 → 1,351). A bateria
+ * tem a 70, e o hash gravado é o da tabela nova. Os quadros não mudaram: nenhuma corrida gravada
+ * leva a skill nem passa por essas duas Masmorras.
  */
 const GOLDEN = {
-  engine: 41,
-  runs: "0e8f03588389ad57",
+  engine: 42,
+  runs: "21debabde92207f7",
   frames: "54d6d40543031be0",
 };
 

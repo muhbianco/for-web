@@ -130,7 +130,10 @@ const SKILLS: SkillContentV2[] = [
     target: "alvo único",
     text: "140% do MATQ em dano sagrado; ×1,5 contra morto-vivo e sombrio.",
     cooldownMs: s(3),
-    manaPct: 0.05,
+    // D116 (08/12/2026): era 0,05, a skill de uso contínuo mais cara do jogo (1,67% da mana-base por
+    // segundo; a Seta Arcana do mago, 1,33%), e levava 37% da mana do padre nas Masmorras 40 a 70,
+    // onde ele bebia de 35 a 39 poções de mana por corrida. A mana do padre é para a cura.
+    manaPct: 0.025,
     ai: [SEMPRE],
     effects: [
       {

@@ -19,13 +19,13 @@ export interface DungeonEdge {
  */
 export const DUNGEON_EDGE: Record<string, DungeonEdge> = {
   "cacada-40": {hit: 1.674, party: {2: 1.395, 3: 3.549, 4: 3.432, 5: 5.664}, cataclysmAt: 59, partyCataclysmAt: {2: 45, 3: 40, 4: 26, 5: 57}},
-  "masmorra-40": {hit: 0.918, cataclysmAt: 173},
+  "masmorra-40": {hit: 1.004, cataclysmAt: 171},
   "regiao-1": {hit: 0.988, cataclysmAt: 123},
   "cacada-51": {hit: 1.818, party: {2: 1.211, 3: 4.452, 4: 4.623, 5: 5.658}, cataclysmAt: 62, partyCataclysmAt: {2: 43, 3: 45, 4: 32, 5: 44}},
   "cacada-60": {hit: 1.816, party: {2: 1.242, 3: 4.528, 4: 4.825, 5: 5.886}, cataclysmAt: 64, partyCataclysmAt: {2: 44, 3: 42, 4: 53, 5: 59}},
   "masmorra-60": {hit: 1.399, cataclysmAt: 175},
   "cacada-70": {hit: 1.903, party: {2: 1.24, 3: 4.391, 4: 4.715, 5: 5.695}, cataclysmAt: 50, partyCataclysmAt: {2: 44, 3: 48, 4: 54, 5: 42}},
-  "masmorra-70": {hit: 1.328, cataclysmAt: 172},
+  "masmorra-70": {hit: 1.351, cataclysmAt: 173},
   "cacada-80": {hit: 1.95, party: {2: 1.148, 3: 3.952, 4: 4.414, 5: 5.278}, cataclysmAt: 53, partyCataclysmAt: {2: 47, 3: 55, 4: 39, 5: 57}},
   "masmorra-80": {hit: 1.326, cataclysmAt: 186},
   "cacada-90": {hit: 1.875, party: {2: 1.121, 3: 3.91, 4: 4.394, 5: 5.545}, cataclysmAt: 55, partyCataclysmAt: {2: 46, 3: 61, 4: 39, 5: 120}},

@@ -525,17 +525,18 @@ export function balanceReport(
   const outside = eco.filter((x) => x.share < 0.05 || x.share > 0.1);
   // D115 (08/12/2026): o preço da poção voltou ao §10 em todo tier e a meta deixou de ficar em
   // aberto (P83). Antes se aceitava qualquer gasto acima de 4,5% (D40, D41); agora, fora da faixa,
-  // só o que fica perto dela, de 4% a 13%. Hoje são as primeiras Masmorras (40, 60 e 70: o padre e o
-  // mago secam a mana e bebem a poção pequena sem parar) e a 140 (o fim da faixa 100–149: o ouro da
-  // corrida cresce e a poção custa o mesmo).
-  const near = outside.every((x) => x.share >= 0.04 && x.share <= 0.13);
+  // só o que fica perto dela. D116: com a Luz Sagrada do padre a metade do custo, as Masmorras 40 e
+  // 60 entraram na faixa e o aceite desceu de 13% para 11%. Ficam de fora a 70 (10,6%: o caçador
+  // bebe 31 poções de mana e o mago 14) e a 140 (4,3%, o fim da faixa 100–149: o ouro da corrida
+  // cresce e a poção custa o mesmo).
+  const near = outside.every((x) => x.share >= 0.04 && x.share <= 0.11);
   add(
     S13,
     "as poções de uma Masmorra custam 5–10% do ouro da corrida (grupo de 5 no limite, 37 Masmorras)",
     outside.length === 0 ? "ok" : near ? "aceita" : "falha",
     `${eco.length - outside.length}/${eco.length} na faixa` +
       (outside.length
-        ? `; fora: ${outside.map((x) => `L${x.L} ${(x.share * 100).toFixed(1)}%`).join(", ")}${near ? " (D115: perto da faixa, aceito de 4% a 13%)" : ""}`
+        ? `; fora: ${outside.map((x) => `L${x.L} ${(x.share * 100).toFixed(1)}%`).join(", ")}${near ? " (D115 e D116: perto da faixa, aceito de 4% a 11%)" : ""}`
         : "") +
       ` · de ${(Math.min(...eco.map((x) => x.share)) * 100).toFixed(1)}% a ${(Math.max(...eco.map((x) => x.share)) * 100).toFixed(1)}%`,
   );
