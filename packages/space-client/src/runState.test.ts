@@ -281,3 +281,31 @@ test("the worst moment of the group (D113): counted from the first second, kept 
   assert.equal(alone.meter.low!.from, k + 1);
   assert.equal(alone.meterFromStart, false);
 });
+
+test("the Vulnerable windows (D114): counted from the first second, kept from the server, and honest about a late start", () => {
+  const { run, frames } = recorded();
+  const whole = meterOf(frames, 2);
+  assert.equal(whole.win!.from, 1);
+
+  // The app that saw the run from the start counts the same windows as the server.
+  let st = runStateFrom({ run, frame: null, feed: [] });
+  for (const f of frames) st = applyFrames(st, [f]);
+  assert.deepEqual(st.meter.win, whole.win);
+
+  // Joining in the middle: the server meter brings what already happened.
+  const k = Math.floor(frames.length / 2);
+  let mid = runStateFrom({
+    run,
+    frame: frames[k - 1]!,
+    feed: [],
+    meter: meterOf(frames, 2, k),
+  });
+  mid = applyFrames(mid, frames.slice(k));
+  assert.deepEqual(mid.meter.win, whole.win);
+
+  // A server from before D114 sends no windows: the app counts from where it is, and says so.
+  const { win: _win, ...old } = meterOf(frames, 2, k);
+  let late = runStateFrom({ run, frame: frames[k - 1]!, feed: [], meter: old });
+  late = applyFrames(late, frames.slice(k));
+  assert.equal(late.meter.win!.from, k + 1);
+});

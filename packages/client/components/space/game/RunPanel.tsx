@@ -1007,17 +1007,37 @@ function EndCard(props: {
     const p = s.posture;
     if (p) {
       const breaks = p.breaks;
-      out.push(
-        breaks === 0
-          ? t`A Postura do chefe encheu, mas não quebrou.`
-          : breaks === 1
-            ? t`A Postura do chefe quebrou 1 vez.`
-            : t`A Postura do chefe quebrou ${breaks} vezes.`,
-      );
+      // A janela de Vulnerável (D114): quanto da vida do chefe saiu com a Postura quebrada.
+      const w = p.window;
+      const when = w ? clockText(w.s) : "";
+      const cut = w ? shareText(w.cut) : "";
+      if (w && breaks === 1) {
+        const who = heroName(0);
+        out.push(
+          solo
+            ? t`A Postura do chefe quebrou aos ${when} e ${who} tirou ${cut} da vida dele na janela.`
+            : t`A Postura do chefe quebrou aos ${when} e o grupo tirou ${cut} da vida dele na janela.`,
+        );
+      } else
+        out.push(
+          breaks === 0
+            ? t`A Postura do chefe encheu, mas não quebrou.`
+            : breaks === 1
+              ? t`A Postura do chefe quebrou 1 vez.`
+              : t`A Postura do chefe quebrou ${breaks} vezes.`,
+        );
       if (p.lead && !solo) {
         const who = heroName(p.lead.hero);
         const share = shareText(p.lead.share);
         out.push(t`${who} foi quem mais encheu a barra (${share}).`);
+      }
+      if (w && breaks > 1) {
+        const who = heroName(0);
+        out.push(
+          solo
+            ? t`Na melhor janela, aos ${when}, ${who} tirou ${cut} da vida dele.`
+            : t`Na melhor janela, aos ${when}, o grupo tirou ${cut} da vida dele.`,
+        );
       }
     }
     const pulses = props.state.cataclysm;

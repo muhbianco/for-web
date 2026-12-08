@@ -5,6 +5,7 @@ import {
   LOW_CALM,
   LOW_TIGHT_GROUP,
   LOW_TIGHT_HERO,
+  WINDOW_MIN_CUT,
   clockText,
   runStory,
   shareText,
@@ -158,5 +159,33 @@ test("o pior momento (D113): por um fio, folgado ou no meio; só de quem contou 
   assert.equal(
     runStory(meter({ low: low({ up: 0, weak: -1, hp: 0, weakHp: 0 }) })).low,
     null,
+  );
+});
+
+test("a janela da Postura (D114): a melhor da corrida, só de quem contou a corrida inteira", () => {
+  const best = { s: 48, st: 3, cut: 0.31 };
+  const win = (o: object = {}) => ({
+    from: 1,
+    cur: { s: 95, st: 3, cut: 0.04 },
+    best,
+    ...o,
+  });
+  const window = (o?: object) =>
+    runStory(meter({ win: win(o) })).posture?.window;
+
+  // O medidor de antes do D114, ou o de um servidor antigo, não traz o campo.
+  assert.equal(runStory(meter()).posture?.window, null);
+  assert.deepEqual(window(), best);
+  // Quem abriu a corrida no meio pode ter perdido a melhor janela, ou um pedaço dela.
+  assert.equal(window({ from: 38 }), null);
+  // Nenhuma quebra ainda, ou uma janela em que quase nada saiu: o resumo não fala dela.
+  assert.equal(window({ cur: null, best: null }), null);
+  assert.equal(
+    window({ best: { ...best, cut: WINDOW_MIN_CUT - 0.001 } }),
+    null,
+  );
+  assert.equal(
+    window({ best: { ...best, cut: WINDOW_MIN_CUT } })?.cut,
+    WINDOW_MIN_CUT,
   );
 });

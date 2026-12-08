@@ -2046,6 +2046,12 @@ export interface FightFrame {
    */
   ip?: number[];
   /**
+   * A vida que os heróis tiraram, neste segundo, de inimigos que estavam Vulneráveis na hora do
+   * golpe, em centésimos de % da vida máxima deles (312 = 3,12%). Só vem no segundo em que houve; é
+   * o que o medidor da corrida soma para achar a melhor janela da Postura (Fase 7, D114).
+   */
+  vd?: number;
+  /**
    * A dívida do Dano Adiado de cada herói no fim do segundo (−1: não tem Dano Adiado). Só vem
    * quando alguém do grupo tem; é a segunda barra sobre a vida.
    */

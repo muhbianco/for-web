@@ -5,7 +5,14 @@ import { Rng } from "../../../rng.ts";
 import { randomSource } from "../combat/fight.ts";
 import { type FighterInput, FOE_BASE } from "../combat/types.ts";
 import type { ClassId } from "../content.ts";
-import { DUNGEONS, bossVariantOf, dungeonById } from "../dungeons/catalog.ts";
+import {
+  DUNGEONS,
+  bossVariantOf,
+  dungeonById,
+  dungeonRooms,
+} from "../dungeons/catalog.ts";
+import { balance as gameBalance } from "../formulas.ts";
+import { createMonsters } from "../monsters/generate.ts";
 import { limitEncounters as E } from "../sim/encounters.ts";
 import { addFrame, cloneMeter, emptyMeter, meterOf } from "./meter.ts";
 import { belowLimitFighter } from "../sim/calibration.ts";
@@ -379,4 +386,115 @@ test("medidor: o pior momento do grupo é o segundo de menor vida somada (D113)"
   );
   assert.equal(cloneMeter({ ...m, hpMax: [1, 2] }).hpMax, undefined);
   assert.equal(emptyMeter(4, [1, 2, 3]).hpMax, undefined);
+});
+
+test("medidor: a melhor janela de Vulnerável é a quebra em que mais saiu vida do chefe (D114)", () => {
+  const d = dungeonById("masmorra-70")!;
+  const r = simulateRun(d, party(REF, 70), { mode: "esperado", record: true });
+  const f = r.frames!;
+  const m = meterOf(f, 4);
+  const rooms = dungeonRooms(d, 4, createMonsters(gameBalance));
+  const window = gameBalance.cfg.posture.vulnerableSeconds;
+
+  // As janelas à mão: cada quebra abre uma, e o que o quadro traz entra na que está aberta.
+  const wins: { s: number; st: number; b: number; cut: number }[] = [];
+  for (const fr of f) {
+    for (const ev of fr.e)
+      if (ev.k === "mecanica" && ev.s === "quebra")
+        wins.push({ s: fr.s, st: fr.st, b: ev.a, cut: 0 });
+    if (fr.vd === undefined) continue;
+    assert.ok(Number.isInteger(fr.vd) && fr.vd > 0, "vd inteiro e positivo");
+    const w = wins.at(-1);
+    assert.ok(w, `vida tirada na janela antes de qualquer quebra (s ${fr.s})`);
+    // Nada fora da janela: do segundo da quebra ao segundo em que ela fecha.
+    assert.ok(fr.s <= w.s + Math.ceil(window), `fora da janela (s ${fr.s})`);
+    assert.equal(fr.st, w.st);
+    w.cut = Math.round((w.cut + fr.vd / 1e4) * 1e4) / 1e4;
+  }
+  assert.ok(wins.length > 0, "a Postura do chefe não quebrou");
+  assert.equal(m.breaks, wins.length);
+
+  // Nos segundos inteiros dentro da janela, o que o quadro diz é o dano dos heróis no chefe sobre
+  // a vida máxima dele (em centésimos de %; a folga é o arredondamento dos eventos e do total).
+  for (const w of wins) {
+    const hp = rooms[w.st]![w.b - FOE_BASE]!.hp;
+    for (let k = w.s + 1; k <= w.s + Math.floor(window) - 1; k++) {
+      const fr = f.find((x) => x.s === k);
+      if (!fr || fr.st !== w.st) break;
+      let dmg = 0;
+      let n = 0;
+      for (const ev of fr.e)
+        if (
+          (ev.k === "golpe" || ev.k === "magia") &&
+          ev.b === w.b &&
+          ev.a < 4
+        ) {
+          if (ev.k === "magia" && ev.cura) continue;
+          dmg += ev.v;
+          n++;
+        }
+      const slack = 1 + (n * 0.5 * 1e4) / hp;
+      assert.ok(
+        Math.abs((fr.vd ?? 0) - (dmg / hp) * 1e4) <= slack,
+        `s ${k}: vd ${fr.vd} × dano ${dmg} de ${hp}`,
+      );
+    }
+  }
+
+  // O medidor guarda a melhor (no empate, a primeira) e a que a última quebra abriu.
+  let best = wins[0]!;
+  for (const w of wins) if (w.cut > best.cut) best = w;
+  assert.ok(best.cut > 0.01, `a janela não tirou nada (${best.cut})`);
+  assert.ok(best.cut < 1);
+  const last = wins.at(-1)!;
+  assert.deepEqual(m.win, {
+    from: 1,
+    cur: { s: last.s, st: last.st, cut: last.cut },
+    best: { s: best.s, st: best.st, cut: best.cut },
+  });
+
+  // Quem chega no meio da janela leva o que já passou, e somar o resto dá a corrida inteira.
+  const half = meterOf(f, 4, best.s + 2);
+  assert.equal(half.win!.cur!.s, best.s);
+  assert.ok(half.win!.cur!.cut > 0 && half.win!.cur!.cut < best.cut);
+  const rest = cloneMeter(half);
+  for (const fr of f) addFrame(rest, fr);
+  assert.deepEqual(rest, m);
+
+  // Quem começa a contar no meio guarda desde quando.
+  const late = emptyMeter(4);
+  late.s = 10;
+  for (const fr of f) addFrame(late, fr);
+  assert.equal(late.win!.from, 11);
+
+  // O medidor de um servidor de antes das janelas não traz o campo, e o que vem torto não entra.
+  const { win: _win, ...old } = m;
+  assert.equal(cloneMeter(old).win, undefined);
+  assert.equal(
+    cloneMeter({ ...m, win: { ...m.win!, from: Number.NaN } }).win,
+    undefined,
+  );
+  assert.equal(
+    cloneMeter({
+      ...m,
+      win: { from: 1, cur: null, best: { s: 1, st: 0, cut: Number.NaN } },
+    }).win,
+    undefined,
+  );
+
+  // Sem Postura para quebrar não há janela: a conta existe e fica vazia.
+  const hunt = simulateRun(
+    dungeonById("cacada-60")!,
+    party(["guerreiro"], 60),
+    {
+      mode: "esperado",
+      record: true,
+    },
+  );
+  assert.ok(hunt.frames!.every((fr) => fr.vd === undefined));
+  assert.deepEqual(meterOf(hunt.frames!, 1).win, {
+    from: 1,
+    cur: null,
+    best: null,
+  });
 });

@@ -1199,6 +1199,24 @@ const SCENARIOS: Scenario[] = [
     run: { dungeon: "masmorra-40", seek: "fim" },
   },
   {
+    id: "corrida-janela-fim",
+    label: "Corrida (fim: uma quebra e a janela)",
+    screen: "run",
+    // Fase 7 (D114): trio sem guerreiro. A Postura quebra uma vez só, e o resumo diz quando foi e
+    // quanto da vida do chefe saiu na janela.
+    build: () =>
+      world(stateOf(grow("mago", 100, 45)), {
+        lobbies: {
+          x: lobbyOf("masmorra-40", [
+            { id: "u-ana", name: "Ana", cls: "mago", level: 100 },
+            { id: "u-caio", name: "Caio", cls: "padre", level: 100 },
+            { id: "u-duda", name: "Duda", cls: "cacador", level: 100 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-40", seek: "fim" },
+  },
+  {
     id: "corrida-solo-fim",
     label: "Corrida sozinho (fim)",
     screen: "run",

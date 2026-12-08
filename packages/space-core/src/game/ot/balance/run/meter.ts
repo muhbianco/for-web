@@ -27,6 +27,26 @@ export interface MeterLow {
   weakHp: number;
 }
 
+/**
+ * Uma janela de Vulnerável (Fase 7 do rework, D114): a Postura do chefe quebrou e, enquanto ele
+ * ficou aberto, o grupo tirou `cut` da vida máxima dele.
+ */
+export interface MeterWindow {
+  /** O segundo da corrida e a sala em que a Postura quebrou. */
+  s: number;
+  st: number;
+  /** A fatia da vida máxima do chefe que saiu na janela, de 0 a 1. */
+  cut: number;
+}
+
+/** As janelas de Vulnerável da corrida: a que a última quebra abriu e a melhor até agora. */
+export interface MeterWindows {
+  /** O primeiro segundo que entrou na conta (1: a corrida inteira; mais que isso, só um pedaço). */
+  from: number;
+  cur: MeterWindow | null;
+  best: MeterWindow | null;
+}
+
 export interface RunMeter {
   /** O último segundo da corrida somado. */
   s: number;
@@ -45,6 +65,8 @@ export interface RunMeter {
   hpMax?: number[];
   /** O pior momento até agora (D113); nasce no primeiro segundo somado com `hpMax`. */
   low?: MeterLow;
+  /** As janelas de Vulnerável (D114); nasce no primeiro segundo somado. */
+  win?: MeterWindows;
 }
 
 const validMax = (max: unknown, heroes: number): max is number[] =>
@@ -113,6 +135,23 @@ function trackLow(m: RunMeter, f: RunFrame): void {
 }
 
 /**
+ * As janelas de Vulnerável: cada quebra abre uma, e o que o quadro traz em `vd` (a vida que saiu do
+ * chefe com ele Vulnerável, em centésimos de %) entra na que está aberta. Com duas quebras no mesmo
+ * segundo, o `vd` do segundo fica todo com a última. No empate, a melhor é a primeira.
+ */
+function trackWindows(m: RunMeter, f: RunFrame): void {
+  const w = (m.win ??= { from: f.s, cur: null, best: null });
+  for (const ev of f.e)
+    if (ev.k === "mecanica" && ev.s === "quebra")
+      w.cur = { s: f.s, st: f.st, cut: 0 };
+  const vd = f.vd ?? 0;
+  if (!w.cur || !(vd > 0)) return;
+  w.cur.cut = round4(w.cur.cut + vd / 1e4);
+  if (!w.best || w.cur.s === w.best.s || w.cur.cut > w.best.cut)
+    w.best = { ...w.cur };
+}
+
+/**
  * Soma um segundo ao medidor (muda `m`). Um quadro já somado (`f.s <= m.s`) fica de fora, então
  * repetir um envio não conta duas vezes.
  */
@@ -120,6 +159,7 @@ export function addFrame(m: RunMeter, f: RunFrame): void {
   if (f.s <= m.s) return;
   m.s = f.s;
   trackLow(m, f);
+  trackWindows(m, f);
   const n = m.dmg.length;
   if (f.ip) for (let i = 0; i < n; i++) m.impact[i]! += f.ip[i] ?? 0;
   for (const ev of f.e) {
@@ -159,18 +199,38 @@ export function meterOf(
   return m;
 }
 
+const finite = (...xs: unknown[]) =>
+  xs.every((x) => typeof x === "number" && Number.isFinite(x));
+
+const windowOk = (w: MeterWindow | null | undefined): w is MeterWindow =>
+  !!w && finite(w.s, w.st, w.cut);
+
 /** Uma cópia que dá para somar sem mexer na original (o estado do app é imutável). */
 export function cloneMeter(m: RunMeter): RunMeter {
   const low = m.low;
   // O que vem da rede pode ser de um servidor de antes do D113 (sem os campos) ou vir torto.
   const lowOk =
     !!low &&
-    [low.from, low.s, low.st, low.hp, low.up, low.weak, low.weakHp].every(
-      (x) => typeof x === "number" && Number.isFinite(x),
-    );
+    finite(low.from, low.s, low.st, low.hp, low.up, low.weak, low.weakHp);
+  // As janelas (D114): de um servidor de antes delas, o campo não vem, e a conta começa aqui.
+  const win = m.win;
+  const winOk =
+    !!win &&
+    finite(win.from) &&
+    (win.cur === null || windowOk(win.cur)) &&
+    (win.best === null || windowOk(win.best));
   return {
     ...(validMax(m.hpMax, m.dmg.length) ? { hpMax: [...m.hpMax] } : {}),
     ...(lowOk ? { low: { ...low } } : {}),
+    ...(winOk
+      ? {
+          win: {
+            from: win.from,
+            cur: win.cur ? { ...win.cur } : null,
+            best: win.best ? { ...win.best } : null,
+          },
+        }
+      : {}),
     s: m.s,
     dmg: [...m.dmg],
     taken: [...m.taken],

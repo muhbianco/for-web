@@ -43,11 +43,15 @@ import {
  * arremessada só nos outros, o teto do fogo que vira vida, a Grande Explosão só nos DoTs dele e o
  * Acelerar pela metade nos aliados). A bateria só das oito classes deu o hash de antes
  * (`8eb0d273f14fe616`) e os quadros não mudaram: só as corridas dele sozinho mexem no hash.
+ *
+ * D114 (08/12/2026): o quadro ganhou `vd` (a vida que saiu do inimigo Vulnerável, por segundo).
+ * O resultado das corridas é o mesmo (`runs` não mudou) e o motor segue no 41; só o hash dos
+ * quadros foi regravado. Sem o campo novo, os quadros dão o hash de antes (`c6571e1ea1ea59b9`).
  */
 const GOLDEN = {
   engine: 41,
   runs: "0e8f03588389ad57",
-  frames: "c6571e1ea1ea59b9",
+  frames: "54d6d40543031be0",
 };
 
 const num = (x: number): number => Number(x.toPrecision(10));

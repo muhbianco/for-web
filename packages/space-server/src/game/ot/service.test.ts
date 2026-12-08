@@ -474,6 +474,8 @@ test("o medidor que o servidor manda leva a vida máxima e o pior momento do gru
   assert.ok(low.s >= 1 && low.s <= last.meter!.s);
   assert.ok(low.hp > 0 && low.hp <= 1);
   assert.deepEqual([low.up, low.weak], [1, 0]);
+  // D114: as janelas da Postura também contam a corrida inteira.
+  assert.equal(last.meter!.win!.from, 1);
 });
 
 test("a chave das classes novas: só vale o nome de classe que nasceu fechada", () => {

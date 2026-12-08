@@ -1,8 +1,12 @@
-import type { MeterLow, RunMeter } from "@muchat/space-core/game/ot/balance";
+import type {
+  MeterLow,
+  MeterWindow,
+  RunMeter,
+} from "@muchat/space-core/game/ot/balance";
 
 /**
- * O resumo que conta a corrida (Fase 7 do rework): do medidor, quem fez o quê e o pior momento do
- * grupo (D113). Só o que o medidor prova.
+ * O resumo que conta a corrida (Fase 7 do rework): do medidor, quem fez o quê, o pior momento do
+ * grupo (D113) e a melhor janela da Postura quebrada (D114). Só o que o medidor prova.
  */
 
 /**
@@ -22,6 +26,12 @@ export const LOW_CALM = 0.9;
 export interface StoryLow extends Omit<MeterLow, "from"> {
   kind: LowKind;
 }
+
+/**
+ * A janela de Vulnerável só entra no resumo quando tirou pelo menos isto da vida do chefe: abaixo
+ * disso o número arredondado ("1%") diria mais do que aconteceu.
+ */
+export const WINDOW_MIN_CUT = 0.005;
 
 /** Quem liderou uma conta do medidor. */
 export interface StoryLead {
@@ -44,8 +54,15 @@ export interface RunStory {
   /** Quem mais recebeu dano. Só em grupo: sozinho é sempre o próprio herói. */
   taken: StoryLead | null;
   heal: StoryLead | null;
-  /** A Postura do chefe: quantas vezes quebrou e quem mais encheu a barra. */
-  posture: { breaks: number; lead: StoryLead | null } | null;
+  /**
+   * A Postura do chefe: quantas vezes quebrou, quem mais encheu a barra e a janela de Vulnerável em
+   * que mais saiu vida dele (D114; só de quem contou a corrida inteira).
+   */
+  posture: {
+    breaks: number;
+    lead: StoryLead | null;
+    window: MeterWindow | null;
+  } | null;
   /**
    * O pior momento do grupo. Só de quem contou a corrida inteira, e nunca o segundo em que todos
    * caíram: esse é a derrota, que o resumo conta de outro jeito.
@@ -74,6 +91,12 @@ function lowOf(m: RunMeter): StoryLow | null {
     weakHp: l.weakHp,
     kind,
   };
+}
+
+function windowOf(m: RunMeter): MeterWindow | null {
+  const w = m.win;
+  if (!w || w.from > 1 || !w.best || w.best.cut < WINDOW_MIN_CUT) return null;
+  return { s: w.best.s, st: w.best.st, cut: w.best.cut };
 }
 
 /** O herói com o maior valor (no empate, o primeiro) e a origem que mais pesou no total dele. */
@@ -116,7 +139,10 @@ export function runStory(m: RunMeter): RunStory {
     damage: lead(m.dmg, m.dmgBy),
     taken: m.dmg.length > 1 ? lead(m.taken) : null,
     heal: lead(m.heal, m.healBy),
-    posture: m.breaks > 0 || impact ? { breaks: m.breaks, lead: impact } : null,
+    posture:
+      m.breaks > 0 || impact
+        ? { breaks: m.breaks, lead: impact, window: windowOf(m) }
+        : null,
     low: lowOf(m),
   };
 }

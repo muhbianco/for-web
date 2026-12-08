@@ -918,6 +918,12 @@ export function fight(
   // ------------------------------------------------------------ gravador da tela (Fase 8)
   /** O impacto de cada herói já mandado nos quadros (com uma casa): o quadro leva só o que entrou. */
   const impactSent: number[] = [];
+  /**
+   * D114: a fatia da vida máxima dos inimigos que saiu com eles Vulneráveis (a soma da luta) e o
+   * que os quadros já mandaram dela, em centésimos de %.
+   */
+  let vulnerableCut = 0;
+  let vulnerableSent = 0;
   const rec = opts.record
     ? {
         frames: [] as FightFrame[],
@@ -1089,6 +1095,10 @@ export function fight(
           return v;
         })
       : undefined;
+    // D114: como o impacto, a conta anda pelo total já arredondado, e a soma dos quadros fecha.
+    const cutTotal = Math.round(vulnerableCut * 1e4);
+    const vd = cutTotal - vulnerableSent;
+    vulnerableSent = cutTotal;
     rec.frames.push({
       s: second,
       h: heroes.map((h) => Math.max(0, Math.round(h.hp))),
@@ -1115,6 +1125,7 @@ export function fight(
           }
         : {}),
       ...(ip && ip.some((v) => v > 0) ? { ip } : {}),
+      ...(vd > 0 ? { vd } : {}),
       ...(tracksDebt
         ? {
             dv: heroes.map((h) =>
@@ -2248,6 +2259,10 @@ export function fight(
     );
     const died = e.alive && e.hp - amount <= 0;
     const landedOn = Math.min(amount, Math.max(0, e.hp));
+    // D114 (só para a tela): o que saiu da vida do inimigo com ele Vulnerável. O golpe que quebra a
+    // Postura fica de fora: a janela abre depois dele.
+    if (rec && landedOn > 0 && e.vulnerableUntil > t)
+      vulnerableCut += landedOn / e.input.hp;
     // Flagelo: parte do dano das skills (o golpe básico fica de fora) vira cura no grupo.
     const scourge =
       tl?.scourge && source !== "auto"
