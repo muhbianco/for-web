@@ -47,15 +47,22 @@ test("Mercador: poção, munição e Comum pelo ouro do lacaio do tier", () => {
   assert.deepEqual(commonItemPrice(120), { ilvl: 100, gold: 20 * 163 });
 });
 
-test("Mercador: do tier 300 em diante a poção sobe pela tabela da D30", () => {
-  const at = (L: number, mult: number) => {
-    const g = B.lacaioGold(L) * mult;
+test("Mercador: a poção segue o ouro do lacaio do tier em todo nível, sem multiplicador (D115)", () => {
+  const at = (tier: number) => {
+    const g = B.lacaioGold(tier);
     return { hp: Math.ceil(0.25 * g), mp: Math.ceil(0.3 * g) };
   };
-  assert.deepEqual(potionPrice(299), at(250, 1));
-  assert.deepEqual(potionPrice(300), at(300, 1.35));
-  assert.deepEqual(potionPrice(420), at(400, 2.6));
-  assert.deepEqual(potionPrice(500), at(500, 3.7));
+  assert.deepEqual(potionPrice(299), at(250));
+  assert.deepEqual(potionPrice(300), at(300));
+  assert.deepEqual(potionPrice(420), at(400));
+  assert.deepEqual(potionPrice(500), at(500));
+  // De um tier para o seguinte o preço só sobe.
+  const tiers = B.cfg.potions.tiers;
+  tiers.slice(1).forEach((t, i) => {
+    const before = potionPrice(tiers[i]!);
+    const now = potionPrice(t);
+    assert.ok(now.hp > before.hp && now.mp > before.mp, `tier ${t}`);
+  });
 });
 
 test("Mercador: compra por 10% do preço base, que sobe com a raridade; +7 pede confirmação", () => {

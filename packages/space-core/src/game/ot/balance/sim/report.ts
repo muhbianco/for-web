@@ -523,22 +523,19 @@ export function balanceReport(
     return { L: d.level, share: spent / Math.max(1, gold) };
   });
   const outside = eco.filter((x) => x.share < 0.05 || x.share > 0.1);
-  // D30: a poção sobe por tier; dentro de um tier o gasto varia quase 2× (o 410 gasta o dobro do 420),
-  // então uma sobra a até 0,5 p.p. da faixa fica aceita (P74).
-  const near = outside.every((x) => x.share >= 0.045 && x.share <= 0.105);
-  // D40: sem descanso entre as salas a PT bebe mais (medido em 25/11/2026: até 21%). Aceito até 25%;
-  // o piso de 5% continua valendo.
-  const d40 = outside.every((x) => x.share >= 0.045 && x.share <= 0.25);
-  // D41: no limite o grupo bebe mais (vence apertado, gastando poção). A meta do §13 fica em aberto
-  // (P83: preço da poção ou ouro da Masmorra), medida aqui.
-  const d41 = outside.every((x) => x.share >= 0.045);
+  // D115 (08/12/2026): o preço da poção voltou ao §10 em todo tier e a meta deixou de ficar em
+  // aberto (P83). Antes se aceitava qualquer gasto acima de 4,5% (D40, D41); agora, fora da faixa,
+  // só o que fica perto dela, de 4% a 13%. Hoje são as primeiras Masmorras (40, 60 e 70: o padre e o
+  // mago secam a mana e bebem a poção pequena sem parar) e a 140 (o fim da faixa 100–149: o ouro da
+  // corrida cresce e a poção custa o mesmo).
+  const near = outside.every((x) => x.share >= 0.04 && x.share <= 0.13);
   add(
     S13,
     "as poções de uma Masmorra custam 5–10% do ouro da corrida (grupo de 5 no limite, 37 Masmorras)",
-    outside.length === 0 ? "ok" : near || d40 || d41 ? "aceita" : "falha",
+    outside.length === 0 ? "ok" : near ? "aceita" : "falha",
     `${eco.length - outside.length}/${eco.length} na faixa` +
       (outside.length
-        ? `; fora: ${outside.map((x) => `L${x.L} ${(x.share * 100).toFixed(1)}%`).join(", ")}${near ? " (P74: a até 0,5 p.p. da faixa)" : d40 ? " (D40: sem descanso, aceito até 25%)" : d41 ? " (P83: no limite o grupo bebe mais; preço em aberto)" : ""}`
+        ? `; fora: ${outside.map((x) => `L${x.L} ${(x.share * 100).toFixed(1)}%`).join(", ")}${near ? " (D115: perto da faixa, aceito de 4% a 13%)" : ""}`
         : "") +
       ` · de ${(Math.min(...eco.map((x) => x.share)) * 100).toFixed(1)}% a ${(Math.max(...eco.map((x) => x.share)) * 100).toFixed(1)}%`,
   );

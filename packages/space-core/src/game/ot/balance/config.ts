@@ -268,21 +268,15 @@ export const BALANCE = {
     hpPctOfReference: 0.06,
     /** Mana = 4% da mana-base do mago no nível do tier. */
     mpPctOfMageBase: 0.04,
-    /** §10: preço = ⌈fração × ouroLacaio(tier)⌉. */
+    /**
+     * §10: preço = ⌈fração × ouroLacaio(tier)⌉, em todo tier. Do D30 ao D115 os tiers do 300 para
+     * cima tinham um multiplicador (de 1,35 a 3,7), posto quando as poções de uma Masmorra do topo
+     * custavam 1,9–3,9% do ouro da corrida. Depois da corrida sem descanso (D40), do grupo no limite
+     * (D41) e das mecânicas de chefe da Fase 4, a mesma conta sem o multiplicador dá 7,0–8,4%, e com
+     * ele dava 9–30%. D115 (08/12/2026): o multiplicador saiu.
+     */
     hpPriceOfGold: 0.25,
     mpPriceOfGold: 0.3,
-    /**
-     * D30: nos tiers altos o preço da poção × isto, para as poções de uma Masmorra voltarem a custar 5–10%
-     * do ouro da corrida (sem isso: 3,9% no 340, 3,0% no 390, 1,9% no 420 e no 490). Medido nas 37
-     * Masmorras com a PT de referência (P74); a queda começa no tier 300, não no 350.
-     */
-    highTierPriceMult: [
-      [300, 1.35],
-      [350, 1.75],
-      [400, 2.6],
-      [450, 3.7],
-      [500, 3.7],
-    ] as [number, number][],
   },
 
   /** §7: habilidades. */

@@ -824,14 +824,9 @@ export function createBalance(cfg: BalanceConfig = BALANCE) {
     return t;
   }
 
-  /** D30: multiplicador do preço da poção nos tiers altos. */
-  function potionPriceMult(tier: number): number {
-    return cfg.potions.highTierPriceMult.find(([t]) => t === tier)?.[1] ?? 1;
-  }
-
+  /** §10: ⌈fração × ouroLacaio(tier)⌉, em todo tier (D115: sem o multiplicador dos tiers altos). */
   function potionPrices(level: number): { hp: number; mp: number } {
-    const tier = potionTierLevel(level);
-    const g = lacaioGold(tier) * potionPriceMult(tier);
+    const g = lacaioGold(potionTierLevel(level));
     return {
       hp: Math.ceil(cfg.potions.hpPriceOfGold * g),
       mp: Math.ceil(cfg.potions.mpPriceOfGold * g),
