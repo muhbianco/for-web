@@ -1634,6 +1634,14 @@ msgstr ""
 msgid "A Postura do chefe quebrou 1 vez."
 msgstr ""
 
+#: components/space/game/RunPanel.tsx
+msgid "A Postura do chefe quebrou aos {when} e {who} tirou {cut} da vida dele na janela."
+msgstr ""
+
+#: components/space/game/RunPanel.tsx
+msgid "A Postura do chefe quebrou aos {when} e o grupo tirou {cut} da vida dele na janela."
+msgstr ""
+
 #: components/space/game/gameText.ts
 msgid "A Potência chegou ao teto do seu tier. Evolua no Mestre."
 msgstr ""
@@ -7689,6 +7697,14 @@ msgstr ""
 
 #: components/space/game/SkillTip.tsx
 msgid "na hora"
+msgstr ""
+
+#: components/space/game/RunPanel.tsx
+msgid "Na melhor janela, aos {when}, {who} tirou {cut} da vida dele."
+msgstr ""
+
+#: components/space/game/RunPanel.tsx
+msgid "Na melhor janela, aos {when}, o grupo tirou {cut} da vida dele."
 msgstr ""
 
 #: components/space/game/partyUi.ts
