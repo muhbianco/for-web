@@ -11045,6 +11045,10 @@ msgstr "serve às skills dos seus slots"
 #~ msgid "Serve em mim"
 #~ msgstr "Serve em mim"
 
+#: components/space/game/BuildPanel.tsx
+msgid "serve também à sua arma"
+msgstr "serve também à sua arma"
+
 #: components/modal/modals/ServerIdentity.tsx
 msgid "Server Avatar"
 msgstr "Server Avatar"
