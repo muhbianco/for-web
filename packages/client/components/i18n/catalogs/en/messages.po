@@ -2918,8 +2918,13 @@ msgstr "Cada inimigo atingido dá {gain} de {r}."
 
 #. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
 #: components/space/game/GearPanel.tsx
-msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação."
-msgstr "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação."
+#~ msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação."
+#~ msgstr "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação."
+
+#. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
+#: components/space/game/GearPanel.tsx
+msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também."
+msgstr "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também."
 
 #: components/space/game/AttributesPanel.tsx
 msgid "Cada nível dá 5 pontos. Até o 50 cada ponto custa 1; do 51 ao 60 custa 2, do 61 ao 70 custa 3, e assim por diante."
@@ -12088,12 +12093,20 @@ msgid "Tira 1 efeito ruim de um aliado"
 msgstr "Tira 1 efeito ruim de um aliado"
 
 #: components/space/game/GearPanel.tsx
+msgid "tira a mão secundária"
+msgstr "tira a mão secundária"
+
+#: components/space/game/GearPanel.tsx
 msgid "Tirar"
 msgstr "Tirar"
 
 #: components/space/game/SkillsPanel.tsx
 msgid "Tirar a condição"
 msgstr "Tirar a condição"
+
+#: components/space/game/GearPanel.tsx
+msgid "Tirar a mão secundária? Toque de novo"
+msgstr "Tirar a mão secundária? Toque de novo"
 
 #: components/space/game/gameText.ts
 msgid "Tirar de um aliado o golpe mirado nele."
