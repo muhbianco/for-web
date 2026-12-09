@@ -427,7 +427,7 @@ export function GearPanel(props: {
               {goalText(goal().goal)} {goalFrom()}
             </Muted>
             <Muted>
-              {t`Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os ${balance.cfg.autoEquip.maxPerSlot} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação.`}
+              {t`Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os ${balance.cfg.autoEquip.maxPerSlot} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também.`}
             </Muted>
             <Show when={auto()}>
               {(a) => (
@@ -484,7 +484,9 @@ export function GearPanel(props: {
                             <strong>
                               {c.why === "perk"
                                 ? t`perk fora da conta`
-                                : `+${c.current.refine}`}
+                                : c.why === "empunhadura"
+                                  ? t`tira a mão secundária`
+                                  : `+${c.current.refine}`}
                             </strong>
                           </span>
                           <SwapIcon item={c.current} hero={h()} />
@@ -497,7 +499,9 @@ export function GearPanel(props: {
                             confirm={
                               c.why === "perk"
                                 ? t`Tirar o Lendário? Toque de novo`
-                                : t`Tirar o +${c.current.refine}? Toque de novo`
+                                : c.why === "empunhadura"
+                                  ? t`Tirar a mão secundária? Toque de novo`
+                                  : t`Tirar o +${c.current.refine}? Toque de novo`
                             }
                             onConfirm={() =>
                               act(

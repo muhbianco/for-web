@@ -346,15 +346,24 @@ export interface AutoEquipResult {
   /** O que trocou (o item que saiu volta para a mochila). */
   changes: { slot: GearSlot; from: ItemInstance | null; to: ItemInstance }[];
   /**
-   * Trocas melhores que só saem com o ok do jogador: o item de agora é +7 ou mais (`refino`), ou é
-   * um Lendário com perk que a luta de prova não mede (`perk`).
+   * Trocas melhores que só saem com o ok do jogador: o item de agora é +7 ou mais (`refino`), é
+   * um Lendário com perk que a luta de prova não mede (`perk`), ou a arma nova obriga a tirar a mão
+   * secundária vestida (`empunhadura`, D117). No máximo uma por espaço.
    */
   needsConfirmation: {
     slot: GearSlot;
     current: ItemInstance;
     candidate: ItemInstance;
-    why: "refino" | "perk";
+    why: "refino" | "perk" | "empunhadura";
   }[];
+}
+
+export interface AutoEquipOptions {
+  /**
+   * O jogador já aceitou mudar a empunhadura: a arma que tira a mão secundária entra sozinha quando
+   * é a melhor, sem pedir o ok. É como joga o herói da jornada que caça sozinho (`sim/journey.ts`).
+   */
+  rewield?: boolean;
 }
 
 /** Com esta arma, a mão secundária de agora ainda cabe? */
@@ -388,6 +397,7 @@ export function autoEquip(
   skills: AnyHeroSkills,
   candidates: ItemInstance[],
   B: Balance = gameBalance,
+  opts: AutoEquipOptions = {},
 ): AutoEquipResult {
   const proof = createProof(B);
   const { goal } = buildGoal(hero.cls, skills, B);
@@ -409,9 +419,13 @@ export function autoEquip(
     const base = goalMeasures({ ...hero, equipment: eq }, skills, goal, proof);
     let best: { item: ItemInstance; eq: Equipment; score: number } | null =
       null;
+    // D117: a arma que obrigaria a tirar a mão secundária vestida (a de duas mãos no lugar da
+    // espada com escudo) muda a empunhadura, que é escolha da build: nunca entra sozinha.
+    let rewield: { item: ItemInstance; score: number } | null = null;
     for (const item of list) {
       const trialEq: Equipment = { ...eq, [slot]: item };
-      if (slot === "arma" && !offhandFits(trialEq)) delete trialEq.secundaria;
+      const evicts = slot === "arma" && !offhandFits(trialEq);
+      if (evicts) delete trialEq.secundaria;
       if (
         cannotEquip(
           { ...hero, equipment: { ...trialEq, [slot]: undefined } },
@@ -426,9 +440,24 @@ export function autoEquip(
         base,
         B,
       );
-      if (score > 1 + 1e-9 && (!best || score > best.score))
+      if (score <= 1 + 1e-9) continue;
+      if (evicts && current && !opts.rewield) {
+        if (!rewield || score > rewield.score) rewield = { item, score };
+      } else if (!best || score > best.score)
         best = { item, eq: trialEq, score };
     }
+    // Entra sozinha a melhor que mantém a empunhadura (abaixo); a outra espera o ok do jogador.
+    const asked =
+      rewield && current && (!best || rewield.score > best.score)
+        ? rewield.item
+        : null;
+    if (asked && current)
+      needsConfirmation.push({
+        slot,
+        current,
+        candidate: asked,
+        why: "empunhadura",
+      });
     if (!best) continue;
     if (current) {
       // Sem os perks a nota não cai: a luta de prova não os enxerga, e o candidato ganhou de um
@@ -451,7 +480,8 @@ export function autoEquip(
             ? ("perk" as const)
             : null;
       if (why) {
-        needsConfirmation.push({ slot, current, candidate: best.item, why });
+        if (!asked)
+          needsConfirmation.push({ slot, current, candidate: best.item, why });
         continue;
       }
     }

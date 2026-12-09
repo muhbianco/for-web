@@ -402,14 +402,15 @@ export interface AutoPlan {
   /** O que troca: o que sai (ou nada) e o que entra. */
   changes: { slot: GearSlot; from?: OwnedItem; to: OwnedItem }[];
   /**
-   * Trocas que só saem com confirmação, uma a uma (§9.8): o item de agora é +7 ou mais (`refino`)
-   * ou é um Lendário com perk que a luta de prova não mede (`perk`).
+   * Trocas que só saem com confirmação, uma a uma (§9.8): o item de agora é +7 ou mais (`refino`),
+   * é um Lendário com perk que a luta de prova não mede (`perk`), ou a arma nova tira a mão
+   * secundária vestida (`empunhadura`, D117).
    */
   confirm: {
     slot: GearSlot;
     current: OwnedItem;
     candidate: OwnedItem;
-    why: "refino" | "perk";
+    why: "refino" | "perk" | "empunhadura";
   }[];
   after: HeroV5;
 }

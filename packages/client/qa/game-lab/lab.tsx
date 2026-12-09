@@ -208,6 +208,33 @@ const partyAssassin = () =>
     { id: "u-caio", name: "Caio", cls: "padre", level: 43 },
     { id: "u-duda", name: "Duda", cls: "druida", level: 44 },
   ]);
+/**
+ * D117: o tanque de espada e escudo de 10 níveis atrás, com um martelo de duas mãos do nível dele na
+ * mochila. O "escolher o melhor sozinho" não tira o escudo: mostra a troca para confirmar.
+ */
+const shieldAndHammer = () => {
+  const h = warrior(20, 12, "bastiao-de-masmorra");
+  const old = warrior(10, 8, "bastiao-de-masmorra").equipment;
+  const hammer = {
+    ...generateItem(
+      { slot: "arma", family: "martelo" },
+      20,
+      "raro",
+      seeded(11),
+    ),
+    uid: newUid(),
+    refine: 4,
+  };
+  return {
+    ...h,
+    equipment: {
+      ...h.equipment,
+      arma: { ...old.arma!, refine: 4 },
+      secundaria: old.secundaria!,
+    },
+    bag: [...h.bag, hammer],
+  };
+};
 /** O Duelista de espada e escudo: a referência do assassino não traz mão secundária. */
 const duelist = (level: number, job: number) => {
   const h = planHero("assassino", level, job, "duelista-solo");
@@ -312,6 +339,12 @@ const SCENARIOS: Scenario[] = [
     label: "Ficha (guerreiro 20: build nova sem nenhum ponto gasto)",
     screen: "hero",
     build: () => world(stateOf(warrior(20, 12, "bastiao-de-masmorra", 9999))),
+  },
+  {
+    id: "ficha-escudo-martelo",
+    label: "Ficha (guerreiro 20 de escudo, martelo de duas mãos na mochila)",
+    screen: "hero",
+    build: () => world(stateOf(shieldAndHammer())),
   },
   {
     id: "ficha-paladino",

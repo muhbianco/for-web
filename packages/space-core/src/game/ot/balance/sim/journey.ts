@@ -362,8 +362,10 @@ export function simulateJourney(
     if (usesAmmo(h) && ammoTotal(ammoSpent) >= ammoTotal(h.ammo)) ammoDry++;
     if (applied.ok) h = applied.hero;
     earned += rw.gold;
-    // Veste o melhor e vende o resto (o +7 fica).
-    const ae = autoEquipBag(h, B);
+    // Veste o melhor e vende o resto (o +7 fica). Sozinho ele aceita a arma que muda a empunhadura
+    // (logo abaixo volta para a da build de caça); em grupo guarda a do papel, como o jogo faz sem
+    // o ok do jogador (D117): era aqui que o guerreiro largava o escudo e virava o grupo sem tanque.
+    const ae = autoEquipBag(h, B, { rewield: mode === "solo" });
     if (ae.ok) h = ae.hero;
     if (mode === "solo") h = wearPlanWeapon(h, B);
     for (const it of [...h.bag])

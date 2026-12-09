@@ -211,6 +211,24 @@ test("auto-equip preview never swaps a +7 without asking", () => {
   assert.equal(plan!.confirm[0]?.candidate.uid, "leg");
 });
 
+test("auto-equip preview never takes the off-hand away without asking (D117)", () => {
+  // O guerreiro de espada e escudo acha um martelo de duas mãos muito melhor que a espada dele.
+  const h = at("guerreiro", 30, 10);
+  assert.equal(h.equipment.secundaria?.offhand, "escudo");
+  const hammer = {
+    ...generateItem({ slot: "arma", family: "martelo" }, 30, "raro", half),
+    uid: "two",
+  };
+  const plan = autoPlan({ ...h, bag: [hammer] });
+  assert.ok(plan);
+  assert.ok(!plan!.changes.some((c) => c.slot === "arma"));
+  assert.equal(plan!.after.equipment.secundaria?.offhand, "escudo");
+  assert.deepEqual(
+    plan!.confirm.map((c) => [c.slot, c.candidate.uid, c.why]),
+    [["arma", "two", "empunhadura"]],
+  );
+});
+
 test("belt: the three sizes heal the same per second (D35)", () => {
   const rows = beltOptions(at("cacador", 40, 20), "hp");
   assert.equal(rows.length, 3);

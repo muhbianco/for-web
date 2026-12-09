@@ -65,3 +65,37 @@ test("D102: o Alquimista chega ao 100 sozinho, com o Dojô em dia, sem empacar",
   assert.equal(r.stuckAt, null, `empacou no L${r.stuckAt}`);
   assert.ok(r.reached >= 100, `L${r.reached}`);
 });
+
+// D117: a jornada em grupo (caça sozinho até a primeira Masmorra e depois é o tanque de um grupo de
+// quatro, com padre, mago e caçador). O "escolher o melhor sozinho" trocava a espada com escudo dele
+// por uma arma de duas mãos mais nova, a build virava a de dano e o grupo ficava sem tanque: em 3 de
+// 11 sementes (1, 9 e 11, as que este teste roda) ele parava no 61 ou no 71, de lança.
+test("D117: em grupo o guerreiro chega ao 100 de escudo no braço, sem empacar", () => {
+  for (const seed of [1, 9, 11]) {
+    const r = simulateJourney("guerreiro", {
+      mode: "grupo",
+      proficiency: "dojo",
+      to: 100,
+      seed,
+    });
+    assert.equal(r.stuckAt, null, `semente ${seed}: empacou no L${r.stuckAt}`);
+    assert.ok(r.reached >= 100, `semente ${seed}: L${r.reached}`);
+    assert.equal(
+      r.hero.equipment.secundaria?.offhand,
+      "escudo",
+      `semente ${seed}: sem escudo`,
+    );
+  }
+});
+
+// D116: o padre de build de cura caça sozinho até a primeira Masmorra. Com a Luz Sagrada a 5% da
+// mana-base ele parava no 12, com 64% do ouro em poção.
+test("D116: em grupo o padre chega ao 100 sem empacar", () => {
+  const r = simulateJourney("padre", {
+    mode: "grupo",
+    proficiency: "dojo",
+    to: 100,
+  });
+  assert.equal(r.stuckAt, null, `empacou no L${r.stuckAt}`);
+  assert.ok(r.reached >= 100, `L${r.reached}`);
+});

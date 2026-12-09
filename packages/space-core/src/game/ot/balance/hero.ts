@@ -20,7 +20,7 @@ import {
 import { heroFighter } from "./fighter.ts";
 import type { BalanceConfig } from "./config.ts";
 import { type Balance, balance as gameBalance } from "./formulas.ts";
-import { autoEquip } from "./items/autoequip.ts";
+import { type AutoEquipOptions, autoEquip } from "./items/autoequip.ts";
 import {
   type ItemBase,
   type Material,
@@ -757,8 +757,12 @@ export function unequipItem(h: HeroV5, slot: GearSlot) {
  * "Escolher o melhor sozinho" (§9.8): troca o que melhora; o que esbarra num +7, ou num Lendário com
  * perk que a luta de prova não mede, volta para confirmar.
  */
-export function autoEquipBag(h: HeroV5, B: Balance = gameBalance) {
-  const r = autoEquip(balanceHero(h), h.skills, h.bag, B);
+export function autoEquipBag(
+  h: HeroV5,
+  B: Balance = gameBalance,
+  opts: AutoEquipOptions = {},
+) {
+  const r = autoEquip(balanceHero(h), h.skills, h.bag, B, opts);
   const byItem = new Map<ItemInstance, OwnedItem>(h.bag.map((x) => [x, x]));
   for (const x of Object.values(h.equipment)) if (x) byItem.set(x, x);
   const equipment: Record<string, OwnedItem> = {};

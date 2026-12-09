@@ -148,13 +148,25 @@ test("luta de prova: enxerga DEF mágica, esquiva, resistência a efeitos, bloqu
     hammer.impacto > 1.5 * now.impacto,
     "o martelo não pesou na Postura",
   );
-  // Por isso o tanque fica com a espada, e quem quer abrir a janela troca pelo martelo.
+  // Por isso o tanque fica com a espada, e quem quer abrir a janela troca pelo martelo: de duas
+  // mãos, ele tira o escudo, e por isso a troca espera o ok do jogador (D117).
   const same: ItemInstance = { ...sword, family: "martelo" };
-  assert.equal(autoEquip(tank.hero, tank.skills, [same]).changes.length, 0);
+  const stays = autoEquip(tank.hero, tank.skills, [same]);
+  assert.equal(stays.changes.length, 0);
+  assert.equal(stays.needsConfirmation.length, 0);
   const breaker = autoEquip(tank.hero, { ...tank.skills, goal: "quebrar" }, [
     same,
   ]);
-  assert.equal(breaker.equipment.arma, same);
+  assert.equal(breaker.equipment.arma, sword);
+  assert.deepEqual(
+    breaker.needsConfirmation.map((x) => [x.candidate, x.why]),
+    [[same, "empunhadura"]],
+  );
+  // Sem o escudo no braço a mesma troca sai sozinha.
+  const bare = { ...tank.hero, equipment: { ...tank.hero.equipment } };
+  delete (bare.equipment as { secundaria?: ItemInstance }).secundaria;
+  const free = autoEquip(bare, { ...tank.skills, goal: "quebrar" }, [same]);
+  assert.equal(free.equipment.arma, same);
 });
 
 test("auto-equipar: colar e anel entram na conta", () => {
@@ -262,6 +274,87 @@ test("auto-equipar: o Lendário com perk que a luta de prova não mede só sai c
   assert.deepEqual(
     kept.needsConfirmation.map((x) => x.why),
     ["refino"],
+  );
+});
+
+test("auto-equipar: a arma que tiraria a mão secundária vestida só entra com confirmação (D117)", () => {
+  // O tanque com espada e escudo de 10 níveis atrás acha um martelo de duas mãos do nível dele. A
+  // ameaça pesa 30% no objetivo de aguentar e o martelo passava na nota: o tanque ficava sem escudo.
+  const b = referenceBuild(
+    "guerreiro",
+    20,
+    { plan: "bastiao-de-masmorra" },
+    B,
+    R,
+    {},
+  );
+  assert.equal(buildGoal("guerreiro", b.skills).goal, "aguentar");
+  const gear = (
+    level: number,
+    weapon: "espada" | "martelo",
+    offhand: "escudo" | null,
+  ) =>
+    R.referenceBalanceHero("guerreiro", level, { weapon, offhand }).equipment;
+  const old = gear(10, "espada", "escudo");
+  const hero = wear(
+    wear(b.hero, "arma", old.arma!),
+    "secundaria",
+    old.secundaria!,
+  );
+  const hammer = gear(20, "martelo", null).arma!;
+  const sword = gear(20, "espada", "escudo").arma!;
+
+  // Só o martelo na mochila: nada troca sozinho, e ele espera o ok com o motivo da empunhadura.
+  const held = autoEquip(hero, b.skills, [hammer]);
+  assert.equal(held.changes.length, 0);
+  assert.equal(held.equipment.secundaria, old.secundaria);
+  assert.deepEqual(
+    held.needsConfirmation.map((x) => [x.slot, x.why, x.candidate]),
+    [["arma", "empunhadura", hammer]],
+  );
+
+  // Com uma espada nova junto: entra a espada, que mantém o escudo; no máximo um pedido na arma.
+  const both = autoEquip(hero, b.skills, [hammer, sword]);
+  assert.equal(both.equipment.arma, sword);
+  assert.equal(both.equipment.secundaria, old.secundaria);
+  assert.ok(
+    both.needsConfirmation.filter((x) => x.slot === "arma").length <= 1,
+  );
+  assert.ok(both.needsConfirmation.every((x) => x.candidate !== sword));
+
+  // Sem nada na mão secundária não há empunhadura a guardar: o martelo entra sozinho.
+  const free = { ...hero, equipment: { ...hero.equipment } } as BalanceHero;
+  delete (free.equipment as { secundaria?: ItemInstance }).secundaria;
+  const taken = autoEquip(free, b.skills, [hammer]);
+  assert.equal(taken.equipment.arma, hammer);
+  assert.equal(taken.needsConfirmation.length, 0);
+
+  // A regra vale em todo nível: com 30 níveis de item de diferença a lança também passava na nota.
+  const late = referenceBuild(
+    "guerreiro",
+    100,
+    { plan: "bastiao-de-masmorra" },
+    B,
+    R,
+    {},
+  );
+  const past = R.referenceBalanceHero("guerreiro", 70, {
+    weapon: "espada",
+    offhand: "escudo",
+  }).equipment;
+  const lance = R.referenceBalanceHero("guerreiro", 100, {
+    weapon: "lanca",
+    offhand: null,
+  }).equipment.arma!;
+  const kept = autoEquip(
+    wear(wear(late.hero, "arma", past.arma!), "secundaria", past.secundaria!),
+    late.skills,
+    [lance],
+  );
+  assert.equal(kept.equipment.secundaria, past.secundaria);
+  assert.deepEqual(
+    kept.needsConfirmation.map((x) => x.why),
+    ["empunhadura"],
   );
 });
 
