@@ -99,8 +99,13 @@ import { rewardsFor } from "./rewards.ts";
  * com ela gasta menos mana e bebe menos poção; dano, cura e tempo de luta são os mesmos onde a mana
  * não faltava. Onde faltava, o padre aguenta mais: o aperto foi regerado e, das 97 DGs, mudam a
  * Masmorra 40 (golpe 0,918 → 1,004) e a 70 (1,328 → 1,351).
+ *
+ * 43 (09/12/2026, D118): a build de caçar sozinho do assassino (Duelista solo) é medida no katar, sem
+ * escudo, e ela é um dos três heróis que calibram o golpe das Caçadas. Regra de luta nenhuma mudou;
+ * o golpe sozinho de 20 das 50 Caçadas foi regerado, entre −3,9% e +0,9% (as 51, 60 e 240 são as
+ * que mais descem). O golpe em grupo e o tempo do chefe ficam iguais em todas.
  */
-export const ENGINE_VERSION = 42;
+export const ENGINE_VERSION = 43;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

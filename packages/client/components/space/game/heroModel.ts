@@ -85,6 +85,7 @@ import {
   trackPoints,
   treeCapacity,
   usesAmmo,
+  wieldHolds,
 } from "@muchat/space-core/game/ot/balance";
 
 /**
@@ -915,17 +916,22 @@ export function stageBuildSpend(
 
 /**
  * As builds recomendadas da classe e a que serve ao herói agora: a da arma que ele empunha e, entre
- * as dela, a de quem usa as skills que ele tem nos slots (a mesma regra da migração).
+ * as dela, a de quem usa as skills que ele tem nos slots (a mesma regra da migração). `also`: ela
+ * serve a ele sem pedir a empunhadura dele (D118: o Duelista, de duas mãos, em quem veste escudo).
  */
 export function recommendedPlans(h: NewBuildHero): {
   plans: BuildPlan[];
   fit: BuildPlan | null;
+  also: boolean;
 } {
   const kit = KITS_V2[h.cls];
-  if (!kit) return { plans: [], fit: null };
+  if (!kit) return { plans: [], fit: null, also: false };
+  const now = heroWield(h.equipment);
+  const fit = planFor(kit, now, h.skills.slots);
   return {
     plans: kit.plans,
-    fit: planFor(kit, heroWield(h.equipment), h.skills.slots),
+    fit,
+    also: wieldHolds(now, fit.alsoWield) && !wieldHolds(now, fit.wield),
   };
 }
 

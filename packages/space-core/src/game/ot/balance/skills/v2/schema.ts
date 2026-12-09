@@ -391,6 +391,11 @@ export interface BuildPlan {
    * tela) se uma delas estiver nos slots dele. Sem o campo, vale para qualquer um.
    */
   forSlots?: string[];
+  /**
+   * Outra empunhadura que também recebe a build, com as skills que tiver nos slots (D118: o Duelista
+   * é medido de duas mãos, e quem veste escudo caça sozinho e segue recebendo ele).
+   */
+  alsoWield?: Wield;
   /** A arma em que a build foi medida (a referência da calibragem veste esta). */
   family?: FamilyId;
   /** As skills dos slots, em ordem de prioridade. */

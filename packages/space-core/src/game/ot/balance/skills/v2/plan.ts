@@ -31,26 +31,32 @@ export interface WieldNow {
   shield: boolean;
 }
 
+/** O herói empunha assim agora? Sem empunhadura pedida, não. */
+export function wieldHolds(now: WieldNow, w: BuildPlan["wield"]): boolean {
+  return w === "duasMaos" ? now.hands === 2 : w === "escudo" && now.shield;
+}
+
 /**
  * A build recomendada do herói: a primeira que pede a empunhadura dele e, quando ela é a de quem
  * usa certas skills (`forSlots`), só se ele tiver alguma nos slots; sem nenhuma, a de grupo. A
  * build de quem usa certas skills nunca vai para quem não as tem só pela empunhadura, e a que não
- * pede empunhadura (as do Padre) vale só pelas skills dos slots.
+ * pede empunhadura (as do Padre) vale só pelas skills dos slots. A que também serve a outra
+ * empunhadura (`alsoWield`) vai para quem empunha assim, com as skills que tiver.
  */
 export function planFor(
   kit: ClassKit,
   wield: WieldNow,
   slots: readonly string[] = [],
 ): BuildPlan {
+  const holds = (w: BuildPlan["wield"]) => wieldHolds(wield, w);
   const fits = (p: BuildPlan) =>
-    p.wield === "duasMaos"
-      ? wield.hands === 2
-      : p.wield === "escudo"
-        ? wield.shield
-        : p.forSlots !== undefined;
+    p.wield ? holds(p.wield) : p.forSlots !== undefined;
   const mine = (p: BuildPlan) =>
     !p.forSlots || p.forSlots.some((id) => slots.includes(id));
-  return kit.plans.find((p) => fits(p) && mine(p)) ?? kit.plans[0];
+  return (
+    kit.plans.find((p) => holds(p.alsoWield) || (fits(p) && mine(p))) ??
+    kit.plans[0]
+  );
 }
 
 /** As compras de uma trilha: até a última porta (`head`) e os fundamentais que sobram (`rest`). */

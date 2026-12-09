@@ -383,6 +383,48 @@ test("build nova: a build recomendada marca o que cabe nos pontos livres, sem pa
   assert.equal(stagePlan(h, r.skills, fit!).bought.length, 0);
 });
 
+test("D118: o assassino de katar com a Esquiva recebe o Duelista, e o de escudo também, sem a build pedir escudo", () => {
+  const h = newBuildHero(at("assassino", 60, 30))!;
+  // O herói de referência veste o katar e nasce com a Esquiva Sombria nos slots.
+  assert.equal(h.equipment.arma?.family, "katar");
+  assert.ok(h.skills.slots.includes("esquiva-sombria"));
+  const two = recommendedPlans(h);
+  assert.equal(two.fit?.id, "duelista-solo");
+  assert.equal(two.fit?.wield, "duasMaos");
+  assert.equal(two.also, false);
+  // Sem a Esquiva nos slots, de duas mãos é o Carrasco.
+  const noDodge = h.skills.slots.filter((id) => id !== "esquiva-sombria");
+  assert.equal(
+    recommendedPlans({ ...h, skills: { ...h.skills, slots: noDodge } }).fit?.id,
+    "carrasco",
+  );
+  // De espada e escudo a build segue sendo a dele, e a tela diz que ela serve também à arma dele.
+  const sword = {
+    ...generateItem({ slot: "arma", family: "espada" }, 60, "raro", half),
+    uid: "sword",
+  };
+  const shield = {
+    ...generateItem(
+      { slot: "secundaria", offhand: "escudo" },
+      60,
+      "raro",
+      half,
+    ),
+    uid: "shield",
+  };
+  const guarded = recommendedPlans({
+    ...h,
+    equipment: {
+      ...h.equipment,
+      arma: sword as typeof h.equipment.arma,
+      secundaria: shield as typeof h.equipment.secundaria,
+    },
+    skills: { ...h.skills, slots: noDodge },
+  });
+  assert.equal(guarded.fit?.id, "duelista-solo");
+  assert.equal(guarded.also, true);
+});
+
 test("build nova: a build recomendada do paladino de escudo sai das skills dos slots", () => {
   const h = newBuildHero(at("paladino", 60, 30))!;
   const withSlots = (slots: string[]) =>

@@ -83,6 +83,11 @@ export interface JourneyResult {
   reached: number;
   runs: number;
   losses: number;
+  /**
+   * O tempo de luta somado de todas as corridas, em segundos (D118: o número de corridas não vê que a
+   * corrida mais curta rende mais por hora).
+   */
+  seconds: number;
   stuckAt: number | null;
   /** Ouro em poções / ouro ganho, na jornada toda. */
   potionShare: number;
@@ -275,6 +280,7 @@ export function simulateJourney(
   if (beltSize) h = { ...h, belt: { ...h.belt, hp: beltSize } };
   let runs = 0;
   let losses = 0;
+  let seconds = 0;
   let streak = 0;
   let earned = 0;
   let spentOnPotions = 0;
@@ -318,6 +324,7 @@ export function simulateJourney(
       : [me];
     const r = simulateRun(d, party, { mode: "aleatorio", random: rand }, B, M);
     runs++;
+    seconds += r.seconds;
     const won = r.outcome === "vitoria";
     if (!won) {
       losses++;
@@ -427,6 +434,7 @@ export function simulateJourney(
     reached: h.level,
     runs,
     losses,
+    seconds,
     stuckAt,
     potionShare: earned > 0 ? spentOnPotions / earned : 0,
     ammoShare: earned > 0 ? spentOnAmmo / earned : 0,

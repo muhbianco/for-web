@@ -56,10 +56,15 @@ import {
  * mais golpe com a mana que sobra: a Masmorra 40 (0,918 → 1,004) e a 70 (1,328 → 1,351). A bateria
  * tem a 70, e o hash gravado é o da tabela nova. Os quadros não mudaram: nenhuma corrida gravada
  * leva a skill nem passa por essas duas Masmorras.
+ *
+ * 43 (D118): a build de caçar sozinho do assassino passou a ser medida no katar, sem escudo, e o
+ * golpe sozinho de 20 das 50 Caçadas foi regerado (entre −3,9% e +0,9%). Regra de luta nenhuma
+ * mudou: o hash das corridas muda só pela tabela (o de antes, `21debabde92207f7`), e os quadros
+ * gravados são os mesmos.
  */
 const GOLDEN = {
-  engine: 42,
-  runs: "21debabde92207f7",
+  engine: 43,
+  runs: "2c4256e9c3844884",
   frames: "54d6d40543031be0",
 };
 

@@ -311,9 +311,11 @@ export function BuildPanel(props: {
                   </Show>
                   <Show when={plans().fit?.id === p.id}>
                     <Muted>
-                      {p.wield
-                        ? t`serve à sua arma`
-                        : t`serve às skills dos seus slots`}
+                      {plans().also
+                        ? t`serve também à sua arma`
+                        : p.wield
+                          ? t`serve à sua arma`
+                          : t`serve às skills dos seus slots`}
                     </Muted>
                   </Show>
                 </Row>

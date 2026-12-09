@@ -99,3 +99,20 @@ test("D116: em grupo o padre chega ao 100 sem empacar", () => {
   assert.equal(r.stuckAt, null, `empacou no L${r.stuckAt}`);
   assert.ok(r.reached >= 100, `L${r.reached}`);
 });
+
+// D118: a build de caçar sozinho do assassino (Duelista solo) é medida no katar e não pede escudo. De
+// espada e escudo, como a referência vestia, a mesma build caçava de 15% a 28% mais devagar.
+test("D118: sozinho o assassino chega ao 100 de katar, e a jornada soma o tempo de luta", () => {
+  const r = simulateJourney("assassino", {
+    mode: "solo",
+    proficiency: "dojo",
+    to: 100,
+  });
+  assert.equal(r.stuckAt, null, `empacou no L${r.stuckAt}`);
+  assert.ok(r.reached >= 100, `L${r.reached}`);
+  assert.equal(r.hero.equipment.arma?.family, "katar");
+  assert.equal(r.hero.equipment.secundaria, undefined);
+  // Nas nove sementes medidas, de 24 a 28 horas de luta até o 100.
+  const hours = r.seconds / 3600;
+  assert.ok(hours > 18 && hours < 36, `${hours.toFixed(1)} h de luta`);
+});

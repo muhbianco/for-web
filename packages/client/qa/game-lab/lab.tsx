@@ -235,9 +235,22 @@ const shieldAndHammer = () => {
     bag: [...h.bag, hammer],
   };
 };
-/** O Duelista de espada e escudo: a referência do assassino não traz mão secundária. */
-const duelist = (level: number, job: number) => {
+/**
+ * O Duelista de espada e escudo (D118): a build é medida no katar e não pede escudo, mas quem veste
+ * um segue recebendo ela como a recomendada.
+ */
+const shieldDuelist = (level: number, job: number) => {
   const h = planHero("assassino", level, job, "duelista-solo");
+  const sword = {
+    ...generateItem(
+      { slot: "arma", family: "espada" },
+      level,
+      "raro",
+      seeded(7),
+    ),
+    uid: newUid(),
+    refine: 7,
+  };
   const shield = {
     ...generateItem(
       { slot: "secundaria", offhand: "escudo" },
@@ -248,7 +261,10 @@ const duelist = (level: number, job: number) => {
     uid: newUid(),
     refine: 4,
   };
-  return { ...h, equipment: { ...h.equipment, secundaria: shield } };
+  return {
+    ...h,
+    equipment: { ...h.equipment, arma: sword, secundaria: shield },
+  };
 };
 /** Fase 3: eu de mago na build nova (a Sintonia no HUD, o Gelado e o Queimando nos monstros). */
 const partyMage = () =>
@@ -425,9 +441,18 @@ const SCENARIOS: Scenario[] = [
   },
   {
     id: "ficha-duelista",
-    label: "Ficha (assassino 300 de espada e escudo: Duelista solo cheio)",
+    label: "Ficha (assassino 300 de katar: Duelista solo cheio)",
     screen: "hero",
-    build: () => world(stateOf(duelist(300, 150))),
+    build: () =>
+      world(stateOf(planHero("assassino", 300, 150, "duelista-solo"))),
+  },
+  {
+    id: "ficha-duelista-escudo",
+    label:
+      "Ficha (assassino 300 de espada e escudo: o Duelista segue sendo a build apontada)",
+    screen: "hero",
+    // D118: a build é medida no katar; de escudo ela caça mais devagar e segue sendo a recomendada.
+    build: () => world(stateOf(shieldDuelist(300, 150))),
   },
   {
     id: "ficha-cacador-120",

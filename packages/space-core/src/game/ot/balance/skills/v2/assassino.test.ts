@@ -15,6 +15,7 @@ import { heroFighter } from "../../fighter.ts";
 import { balance as B } from "../../formulas.ts";
 import { reference as R } from "../../reference.ts";
 import { referenceSkills } from "../../sim/encounters.ts";
+import { referenceGear } from "../../sim/referenceBuild.ts";
 import { type HeroSkills, MAX_SLOTS } from "../tree.ts";
 import {
   type HeroSkillsV2,
@@ -962,6 +963,31 @@ test("a build recomendada sai da empunhadura: duas mãos, o Carrasco; escudo, o 
   assert.equal(kit.solo, "duelista-solo");
 });
 
+test("D118: de duas mãos, quem leva a Esquiva Sombria recebe o Duelista, que é medido no katar e não pede escudo", () => {
+  const esquiva = ["lamina-envenenada", "esquiva-sombria", "estripar"];
+  assert.equal(planFor(kit, TWO, esquiva).id, "duelista-solo");
+  // O herói novo nasce de katar com a Esquiva nos slots: a primeira build que a tela aponta é a de caçar.
+  assert.equal(
+    planFor(kit, TWO, freshHeroSkillsV2(CLS).slots).id,
+    "duelista-solo",
+  );
+  // Os slots de cada build levam de volta a ela.
+  for (const p of kit.plans)
+    assert.equal(
+      planFor(kit, TWO, p.slots).id,
+      p.id === "envenenador" ? "carrasco" : p.id,
+      p.id,
+    );
+  // De escudo segue sendo ele, com ou sem a Esquiva; de uma mão sem escudo, o Envenenador mesmo com ela.
+  assert.equal(planFor(kit, SHIELD, esquiva).id, "duelista-solo");
+  assert.equal(planFor(kit, ONE, esquiva).id, "envenenador");
+  const duel = kit.plans.find((p) => p.id === "duelista-solo")!;
+  assert.deepEqual(referenceGear(CLS, duel), {
+    weapon: "katar",
+    offhand: null,
+  });
+});
+
 test("as três builds: os 149 pontos, o final da trilha principal e o que cada uma deixa de fora", () => {
   const of = (id: string) => {
     const p = kit.plans.find((x) => x.id === id);
@@ -1050,8 +1076,9 @@ test("as três builds: os 149 pontos, o final da trilha principal e o que cada u
     s: true,
     final: true,
   });
+  // D118: +ATQ no lugar da duração do veneno, que com o katar não mudava luta nenhuma.
   assert.deepEqual(trackBuild(duel, "envenenador"), {
-    f: [5, 5, 0, 0],
+    f: [5, 0, 0, 5],
     n: [true, true, true, false],
     s: false,
     final: false,

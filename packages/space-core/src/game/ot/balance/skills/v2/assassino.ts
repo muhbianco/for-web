@@ -762,9 +762,10 @@ const DUELISTA: TrackDef = {
 
 /**
  * As builds recomendadas, sem ponto morto para os slots de cada uma (`inert.test.ts`). Os índices
- * são os da ordem dos nós na trilha. A empunhadura escolhe: duas mãos (o katar) recebe o Carrasco,
- * escudo recebe o Duelista, e uma mão sem escudo (a adaga, com ou sem punhal) fica com o
- * Envenenador, a primeira (D86).
+ * são os da ordem dos nós na trilha. A empunhadura escolhe: de duas mãos (o katar), quem leva a
+ * Esquiva Sombria nos slots recebe o Duelista e quem não leva, o Carrasco; escudo recebe o Duelista;
+ * uma mão sem escudo (a adaga, com ou sem punhal) fica com o Envenenador, a primeira (D86, D118). A
+ * ordem da lista é a da escolha: o Duelista vem antes do Carrasco.
  */
 const PLANS: ClassKit["plans"] = [
   {
@@ -801,36 +802,15 @@ const PLANS: ClassKit["plans"] = [
     ],
   },
   {
-    id: "carrasco",
-    name: "Carrasco",
-    text: "O golpe na hora certa: junta até 7 de Combo e descarrega no Estripar e na Emboscada. Quando a Postura do chefe quebra, o Combo enche e os dois ficam prontos na hora. Não leva a Guarda do grupo nem a Esquiva.",
-    wield: "duasMaos",
-    family: "katar",
-    slots: ["lamina-envenenada", "sequencia-letal", "emboscada", "estripar"],
-    forks: {
-      "lamina-envenenada": ["a", "b"],
-      "esquiva-sombria": ["b", "b"],
-      estripar: ["a", "a"],
-      "sequencia-letal": ["a", "a"],
-      "cortina-de-fumaca": ["a", "a"],
-      fumaca: ["a", "a"],
-      emboscada: ["a", "b"],
-      "danca-das-laminas": ["a", "b"],
-    },
-    tracks: [
-      // Sem o Tudo num Golpe: medido, ele dá pouco e custa a vida e as geradoras (D86).
-      { track: "carrasco", f: [3, 0, 1, 2], n: [0, 1, 2, 3], final: true },
-      // O veneno da Lâmina e o do golpe básico, e a Dose Letal em cima dos dois.
-      { track: "envenenador", f: [0, 1], n: [0, 1] },
-      { track: "duelista", f: [3, 2, 0, 1], n: [] },
-    ],
-  },
-  {
     id: "duelista-solo",
     name: "Duelista solo",
-    text: "Caça sozinho: esquiva, devolve o golpe e se cura esquivando. Segura um chefe menor. Atrás de um tanque rende menos que os outros dois: o dano dele é maior no inimigo que o mira.",
-    wield: "escudo",
-    family: "espada",
+    text: "Caça sozinho: esquiva, devolve o golpe e se cura esquivando. Segura um chefe menor. Atrás de um tanque rende menos que os outros dois: o dano dele é maior no inimigo que o mira. De escudo caça mais devagar, com um pouco mais de folga.",
+    // D118: de duas mãos, no katar da referência (sem `family`). De espada e escudo a mesma build
+    // caçava de 15% a 28% mais devagar e quase não ficava mais segura. É de quem leva a Esquiva
+    // Sombria, que o Carrasco não leva; quem veste escudo segue recebendo esta.
+    wield: "duasMaos",
+    forSlots: ["esquiva-sombria"],
+    alsoWield: "escudo",
     slots: [
       "esquiva-sombria",
       "lamina-envenenada",
@@ -856,9 +836,34 @@ const PLANS: ClassKit["plans"] = [
         final: true,
       },
       // Os venenos do golpe básico e da Lâmina, que pulam para o próximo inimigo quando um cai.
-      { track: "envenenador", f: [0, 1], n: [0, 1, 2] },
+      { track: "envenenador", f: [0, 3], n: [0, 1, 2] },
       // O Golpe Limpo, pelo sangramento do Estripar.
       { track: "carrasco", f: [2], n: [] },
+    ],
+  },
+  {
+    id: "carrasco",
+    name: "Carrasco",
+    text: "O golpe na hora certa: junta até 7 de Combo e descarrega no Estripar e na Emboscada. Quando a Postura do chefe quebra, o Combo enche e os dois ficam prontos na hora. Não leva a Guarda do grupo nem a Esquiva.",
+    wield: "duasMaos",
+    family: "katar",
+    slots: ["lamina-envenenada", "sequencia-letal", "emboscada", "estripar"],
+    forks: {
+      "lamina-envenenada": ["a", "b"],
+      "esquiva-sombria": ["b", "b"],
+      estripar: ["a", "a"],
+      "sequencia-letal": ["a", "a"],
+      "cortina-de-fumaca": ["a", "a"],
+      fumaca: ["a", "a"],
+      emboscada: ["a", "b"],
+      "danca-das-laminas": ["a", "b"],
+    },
+    tracks: [
+      // Sem o Tudo num Golpe: medido, ele dá pouco e custa a vida e as geradoras (D86).
+      { track: "carrasco", f: [3, 0, 1, 2], n: [0, 1, 2, 3], final: true },
+      // O veneno da Lâmina e o do golpe básico, e a Dose Letal em cima dos dois.
+      { track: "envenenador", f: [0, 1], n: [0, 1] },
+      { track: "duelista", f: [3, 2, 0, 1], n: [] },
     ],
   },
 ];
