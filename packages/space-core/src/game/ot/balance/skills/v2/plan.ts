@@ -9,6 +9,7 @@ import {
   type BuildV2,
   type HeroSkillsV2,
   type SpendTargetV2,
+  evolvedSlots,
   learnableSkillsV2,
   spendV2,
   trackBuild,
@@ -42,6 +43,10 @@ export function wieldHolds(now: WieldNow, w: BuildPlan["wield"]): boolean {
  * build de quem usa certas skills nunca vai para quem não as tem só pela empunhadura, e a que não
  * pede empunhadura (as do Padre) vale só pelas skills dos slots. A que também serve a outra
  * empunhadura (`alsoWield`) vai para quem empunha assim, com as skills que tiver.
+ *
+ * A skill que o jogo pôs no slot livre quando o herói evoluiu não é escolha dele (D120): em quem tem
+ * nos slots exatamente as que o jogo deu, só contam as com que ele nasceu. O padre que só evoluiu
+ * ganha o Purificar no job 20, e por ele recebia a build de quem previne no lugar da de grupo.
  */
 export function planFor(
   kit: ClassKit,
@@ -51,8 +56,13 @@ export function planFor(
   const holds = (w: BuildPlan["wield"]) => wieldHolds(wield, w);
   const fits = (p: BuildPlan) =>
     p.wield ? holds(p.wield) : p.forSlots !== undefined;
+  const given = evolvedSlots(kit);
+  const born = evolvedSlots(kit, 1);
+  const untouched =
+    slots.length === given.length && slots.every((id) => given.includes(id));
+  const marks = untouched ? slots.filter((id) => born.includes(id)) : slots;
   const mine = (p: BuildPlan) =>
-    !p.forSlots || p.forSlots.some((id) => slots.includes(id));
+    !p.forSlots || p.forSlots.some((id) => marks.includes(id));
   return (
     kit.plans.find((p) => holds(p.alsoWield) || (fits(p) && mine(p))) ??
     kit.plans[0]

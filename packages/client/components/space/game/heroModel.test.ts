@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   type HeroV5,
   createHero,
+  evolveTier,
   freshHeroSkills,
   generateItem,
   raiseAttributes,
@@ -441,6 +442,28 @@ test("build nova: a build recomendada marca o que cabe nos pontos livres, sem pa
   assert.ok(29 - cost < 10, `${29 - cost} pontos parados`);
   // Marcar de novo por cima não acha mais nada que caiba.
   assert.equal(stagePlan(h, r.skills, fit!).bought.length, 0);
+});
+
+test("D120: o padre que só evoluiu vê a Luz de Masmorra como a build dele, não o Resguardo", () => {
+  let hero = at("padre", 60, 45);
+  for (let e = evolveTier(hero); e.ok; e = evolveTier(hero)) hero = e.hero;
+  const h = newBuildHero(hero)!;
+  // No job 20 o jogo pôs o Purificar no slot livre: não foi escolha dele.
+  assert.deepEqual(h.skills.slots, [
+    "curar",
+    "luz-sagrada",
+    "escudo-sagrado",
+    "purificar",
+  ]);
+  assert.equal(recommendedPlans(h).fit?.id, "luz-de-masmorra");
+  // Quem pôs a Bênção no lugar da Luz Sagrada e ficou com o Purificar escolheu prevenir.
+  const chosen = h.skills.slots.map((id) =>
+    id === "luz-sagrada" ? "bencao" : id,
+  );
+  assert.equal(
+    recommendedPlans({ ...h, skills: { ...h.skills, slots: chosen } }).fit?.id,
+    "resguardo",
+  );
 });
 
 test("D118: o assassino de katar com a Esquiva recebe o Duelista, e o de escudo também, sem a build pedir escudo", () => {

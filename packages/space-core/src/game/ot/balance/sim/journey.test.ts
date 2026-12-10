@@ -100,6 +100,32 @@ test("D116: em grupo o padre chega ao 100 sem empacar", () => {
   assert.ok(r.reached >= 100, `L${r.reached}`);
 });
 
+// D120: o padre empacava no 90 em 2 de 8 sementes (a 2 e a 8), por dois vícios do simulador. O
+// Purificar que o jogo põe no slot livre no job 20 dava a ele a build de quem previne no lugar da de
+// grupo, e o jogador simulado nunca dava o ok à troca do cetro Lendário do 40, que ia até o 90.
+test("D120: em grupo o padre chega ao 100 nas sementes em que empacava, de Luz de Masmorra e sem arma velha", () => {
+  for (const seed of [2, 8]) {
+    const r = simulateJourney("padre", {
+      mode: "grupo",
+      proficiency: "dojo",
+      to: 100,
+      seed,
+    });
+    assert.equal(r.stuckAt, null, `semente ${seed}: empacou no L${r.stuckAt}`);
+    assert.ok(r.reached >= 100, `semente ${seed}: L${r.reached}`);
+    const slots = r.hero.skills.slots;
+    assert.ok(
+      slots.includes("santuario") && !slots.includes("purificar"),
+      `semente ${seed}: [${slots.join(", ")}]`,
+    );
+    const arma = r.hero.equipment.arma!;
+    assert.ok(
+      arma.ilvl >= r.reached - 30,
+      `semente ${seed}: arma de nível de item ${arma.ilvl}`,
+    );
+  }
+});
+
 // D118: a build de caçar sozinho do assassino (Duelista solo) é medida no katar e não pede escudo. De
 // espada e escudo, como a referência vestia, a mesma build caçava de 15% a 28% mais devagar.
 test("D118: sozinho o assassino chega ao 100 de katar, e a jornada soma o tempo de luta", () => {

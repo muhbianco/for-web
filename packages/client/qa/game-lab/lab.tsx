@@ -460,6 +460,13 @@ const SCENARIOS: Scenario[] = [
       world(stateOf(planHero("padre", 120, 90, "luz-de-masmorra", 30))),
   },
   {
+    id: "ficha-padre-evoluiu",
+    label: "Ficha (padre 45 que só evoluiu: a recomendada é a Luz de Masmorra)",
+    screen: "hero",
+    // D120: o Purificar que o jogo pôs no slot livre no job 20 não leva ao Resguardo.
+    build: () => world(stateOf(grow("padre", 45, 28, { keepSkill: 30 }))),
+  },
+  {
     id: "ficha-resguardo",
     label: "Ficha (padre 300: Resguardo cheio)",
     screen: "hero",

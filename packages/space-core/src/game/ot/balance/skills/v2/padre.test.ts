@@ -19,6 +19,7 @@ import {
   type HeroSkillsV2,
   type TrackBuild,
   emptyTrack,
+  evolveV2,
   fitSkillsToJobV2,
   freshHeroSkillsV2,
   pointsSpentV2,
@@ -706,6 +707,48 @@ test("a build recomendada sai das skills dos slots, não da empunhadura", () => 
       "resguardo",
     );
   }
+});
+
+// D120: no job 20 o jogo põe o Purificar no slot livre de todo padre. Por ele a build recomendada
+// virava o Resguardo, que a ficha reserva a quem escolheu prevenir (os outros recebem a de grupo).
+test("D120: o padre que só evoluiu recebe a Luz de Masmorra; o Resguardo é de quem escolheu o Purificar", () => {
+  const wield = WIELDS[1];
+  let hs = freshHeroSkillsV2(CLS);
+  assert.equal(planFor(kit, wield, hs.slots).id, "luz-de-masmorra");
+  for (const job of [20, 40, 70]) {
+    const e = evolveV2(CLS, job, hs);
+    assert.ok(e.ok, `evolui no job ${job}`);
+    if (!e.ok) continue;
+    hs = e.skills;
+    assert.ok(
+      hs.slots.includes("purificar"),
+      `T${hs.tier}: o Purificar entrou no slot livre`,
+    );
+    assert.equal(
+      planFor(kit, wield, hs.slots).id,
+      "luz-de-masmorra",
+      `T${hs.tier}`,
+    );
+  }
+  // As mesmas skills em outra ordem: ainda são as que o jogo deu.
+  assert.equal(
+    planFor(kit, wield, [...hs.slots].reverse()).id,
+    "luz-de-masmorra",
+  );
+  // Quem trocou uma skill e ficou com o Purificar escolheu: Resguardo.
+  assert.equal(
+    planFor(kit, wield, ["curar", "bencao", "escudo-sagrado", "purificar"]).id,
+    "resguardo",
+  );
+  assert.equal(
+    planFor(kit, wield, ["escudo-sagrado", "curar", "purificar", "bencao"]).id,
+    "resguardo",
+  );
+  // E quem tirou uma skill e ficou só com três, entre elas o Purificar, também.
+  assert.equal(
+    planFor(kit, wield, ["curar", "escudo-sagrado", "purificar"]).id,
+    "resguardo",
+  );
 });
 
 test("as três builds: o final da trilha principal, sem o Voto de Cura e sem o Pacifista", () => {

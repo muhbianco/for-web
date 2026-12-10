@@ -46,6 +46,11 @@ import {
  * refina até +4 o que veste e repõe as poções. Mede se ele acompanha a curva do conteúdo (o perfil
  * Raro +4 do próprio nível) e onde empaca. O modo "grupo" faz Masmorra do 40 em diante com 3
  * companheiros no perfil de referência do nível dele.
+ *
+ * O jogador da jornada aperta "aplicar" depois de cada corrida e dá o ok à troca do Lendário cujo
+ * perk a luta de prova não mede (D120): sem esse ok, o padre que ganhava um cetro Lendário no 40
+ * chegava ao 90 com ele, 50 níveis de item atrás, e empacava. Em grupo não dá o ok à arma que tira a
+ * mão secundária (D117).
  */
 
 export interface JourneyOptions {
@@ -373,7 +378,17 @@ export function simulateJourney(
     // (logo abaixo volta para a da build de caça); em grupo guarda a do papel, como o jogo faz sem
     // o ok do jogador (D117): era aqui que o guerreiro largava o escudo e virava o grupo sem tanque.
     const ae = autoEquipBag(h, B, { rewield: mode === "solo" });
-    if (ae.ok) h = ae.hero;
+    if (ae.ok) {
+      h = ae.hero;
+      // D120: o ok do jogador ao Lendário de perk que a conta não mede (a peça que mediu melhor entra).
+      for (const c of ae.confirm) {
+        if (c.why !== "perk") continue;
+        for (const uid of [c.uid, c.partner]) {
+          const e = uid ? equipItem(h, uid, B) : null;
+          if (e?.ok) h = e.hero;
+        }
+      }
+    }
     if (mode === "solo") h = wearPlanWeapon(h, B);
     for (const it of [...h.bag])
       if (it.refine < 7) {

@@ -272,6 +272,19 @@ function learnNewSkills(kit: ClassKit, tier: Tier, b: BuildV2): void {
   }
 }
 
+/**
+ * Os slots de quem só evoluiu até o tier, na ordem em que o jogo os enche (`learnNewSkills`, tier a
+ * tier): no T1 são os do herói recém-criado; depois entram as skills que acharam slot livre (D120).
+ */
+export function evolvedSlots(kit: ClassKit, tier: Tier = 4): string[] {
+  const slots: string[] = [];
+  for (const t of [1, 2, 3, 4] as const)
+    if (t <= tier)
+      for (const s of learnableSkillsV2(kit, t))
+        if (slots.length < MAX_SLOTS && !slots.includes(s.id)) slots.push(s.id);
+  return slots;
+}
+
 /** Só a build (o que troca de vaga), numa cópia que não divide nada com o original. */
 function buildOf(b: BuildV2): BuildV2 {
   const tree: BuildV2["tree"] = {};

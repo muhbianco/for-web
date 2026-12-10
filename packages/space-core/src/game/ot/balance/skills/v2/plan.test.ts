@@ -7,7 +7,10 @@ import { SENDO_ALVO } from "../dsl.ts";
 import { type HeroSkills, skillPoints } from "../tree.ts";
 import {
   type HeroSkillsV2,
+  evolveV2,
+  evolvedSlots,
   fitSkillsToJobV2,
+  freshHeroSkillsV2,
   pointsSpentV2,
   spendV2,
   trackBuild,
@@ -179,6 +182,42 @@ test("a build recomendada sai da empunhadura; sem nenhuma que sirva, a de grupo"
   assert.equal(planFor(kit, { hands: 2, shield: false }).id, "berserker-solo");
   // Uma mão sem escudo: nenhuma pede isso, vale a de grupo.
   assert.equal(planFor(kit, { hands: 1, shield: false }).id, kit.plans[0].id);
+});
+
+// D120: ao evoluir, o jogo põe a skill nova no slot livre. Ela não é escolha do jogador: o padre
+// ganhava o Purificar no job 20 e, por ele, a build de quem previne no lugar da de grupo.
+test("D120: a skill que o jogo pôs no slot livre não muda a build recomendada de quem só evoluiu", () => {
+  const wields = [
+    { hands: 2, shield: false },
+    { hands: 1, shield: false },
+    { hands: 1, shield: true },
+  ] as const;
+  for (const kit of Object.values(KITS_V2)) {
+    const cls = kit.cls;
+    let hs = freshHeroSkillsV2(cls);
+    assert.deepEqual(
+      hs.slots,
+      evolvedSlots(kit, 1),
+      `${cls}: os slots de quem nasce`,
+    );
+    const born = wields.map((w) => planFor(kit, w, hs.slots).id);
+    for (const job of [20, 40, 70]) {
+      const e = evolveV2(cls, job, hs);
+      assert.ok(e.ok, `${cls}: evolui no job ${job}`);
+      if (!e.ok) continue;
+      hs = e.skills;
+      assert.deepEqual(
+        hs.slots,
+        evolvedSlots(kit, hs.tier),
+        `${cls} T${hs.tier}`,
+      );
+      assert.deepEqual(
+        wields.map((w) => planFor(kit, w, hs.slots).id),
+        born,
+        `${cls} T${hs.tier}: [${hs.slots.join(", ")}]`,
+      );
+    }
+  }
 });
 
 test("migração: os slots ficam, os pontos voltam gastos e a redistribuição grátis volta", () => {
