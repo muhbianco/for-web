@@ -2923,8 +2923,13 @@ msgstr "Cada inimigo atingido dá {gain} de {r}."
 
 #. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
 #: components/space/game/GearPanel.tsx
-msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também."
-msgstr "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também."
+#~ msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também."
+#~ msgstr "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também."
+
+#. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
+#: components/space/game/GearPanel.tsx
+msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também. A arma entra na conta junto com a mão secundária da mochila que combina com ela."
+msgstr "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também. A arma entra na conta junto com a mão secundária da mochila que combina com ela."
 
 #: components/space/game/AttributesPanel.tsx
 msgid "Cada nível dá 5 pontos. Até o 50 cada ponto custa 1; do 51 ao 60 custa 2, do 61 ao 70 custa 3, e assim por diante."
@@ -12285,6 +12290,10 @@ msgstr "Trending GIFs"
 msgid "Trilhas da classe"
 msgstr "Trilhas da classe"
 
+#: components/space/game/GearPanel.tsx
+msgid "troca as duas mãos"
+msgstr "troca as duas mãos"
+
 #. placeholder {0}: options()
 #: components/space/game/SmithPanel.tsx
 msgid "Troca um afixo só, por outro sorteado entre os {0} que esta peça aceita e ainda não tem. Os outros afixos ficam. O preço dobra a cada troca na mesma peça."
@@ -12314,6 +12323,10 @@ msgstr "Trocar a dungeon"
 #: components/space/game/TvMenu.tsx
 msgid "Trocar a dungeon do grupo"
 msgstr "Trocar a dungeon do grupo"
+
+#: components/space/game/GearPanel.tsx
+msgid "Trocar as duas mãos? Toque de novo"
+msgstr "Trocar as duas mãos? Toque de novo"
 
 #: components/space/game/MasterPanel.tsx
 msgid "Trocar de classe"

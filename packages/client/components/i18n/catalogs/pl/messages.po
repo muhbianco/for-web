@@ -2923,7 +2923,12 @@ msgstr ""
 
 #. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
 #: components/space/game/GearPanel.tsx
-msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também."
+#~ msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também."
+#~ msgstr ""
+
+#. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
+#: components/space/game/GearPanel.tsx
+msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também. A arma entra na conta junto com a mão secundária da mochila que combina com ela."
 msgstr ""
 
 #: components/space/game/AttributesPanel.tsx
@@ -12285,6 +12290,10 @@ msgstr "Popularne GIFy"
 msgid "Trilhas da classe"
 msgstr ""
 
+#: components/space/game/GearPanel.tsx
+msgid "troca as duas mãos"
+msgstr ""
+
 #. placeholder {0}: options()
 #: components/space/game/SmithPanel.tsx
 msgid "Troca um afixo só, por outro sorteado entre os {0} que esta peça aceita e ainda não tem. Os outros afixos ficam. O preço dobra a cada troca na mesma peça."
@@ -12313,6 +12322,10 @@ msgstr ""
 
 #: components/space/game/TvMenu.tsx
 msgid "Trocar a dungeon do grupo"
+msgstr ""
+
+#: components/space/game/GearPanel.tsx
+msgid "Trocar as duas mãos? Toque de novo"
 msgstr ""
 
 #: components/space/game/MasterPanel.tsx
