@@ -1616,6 +1616,12 @@ msgstr ""
 msgid "A partir do nível {0} (qualquer nível entra)"
 msgstr ""
 
+#. placeholder {0}: props.def.minLevel
+#. placeholder {1}: gap()
+#: components/space/game/DungeonDetail.tsx
+msgid "A partir do nível {0}: a Caçada pede {1} níveis acima dela (qualquer nível entra)"
+msgstr ""
+
 #: components/space/game/RunMeter.tsx
 msgid "A Postura ainda não quebrou nesta corrida."
 msgstr ""
