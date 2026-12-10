@@ -9,11 +9,15 @@ import type {
   SkillDef,
 } from "../../combat/types.ts";
 import type { FamilyId } from "../../content.ts";
+import { DUNGEONS } from "../../dungeons/catalog.ts";
 import type { BalanceHero } from "../../equipment.ts";
 import { heroFighter } from "../../fighter.ts";
 import { balance as B } from "../../formulas.ts";
+import { createMonsters } from "../../monsters/generate.ts";
 import { reference as R } from "../../reference.ts";
-import { referenceSkills } from "../../sim/encounters.ts";
+import { simulateRun } from "../../run/simulate.ts";
+import { createEncounters, referenceSkills } from "../../sim/encounters.ts";
+import { referenceBuild, referencePotions } from "../../sim/referenceBuild.ts";
 import { type HeroSkills, MAX_SLOTS } from "../tree.ts";
 import {
   type HeroSkillsV2,
@@ -300,7 +304,7 @@ test("Escudo Sagrado: só em chefe, Égide de Luz, Palavra de Proteção, Espinh
     0.4 * (1 + PER_RANK * 3) * 1.2,
     "Égide de Luz no rank 4",
   );
-  // Palavra de Proteção: também fora de chefe, e segue o alvo do chefe no aviso.
+  // Palavra de Proteção: também fora de chefe; com chefe na sala, a luta a deixa em quem ele mira.
   const word = compiled("escudo-sagrado", 4, ["b"]);
   assert.equal(effect(word, "escudo").follow, true);
   assert.deepEqual(word.condition, [
@@ -364,6 +368,17 @@ test("apoio: a Bênção sobe 3% por rank, não 6%, e as opções dela seguem a 
   const power = effect(compiled("bencao", 10, ["b"]), "buff");
   near(power.value, 0.14 * SUPPORT, "Palavra de Poder");
   assert.equal(power.durationMs, 8000);
+  // D121: a palavra dita antes do golpe, na cadência do Golpe Pesado; a base sai sempre, a cada 24 s.
+  const word = compiled("bencao", 10, ["b"]);
+  assert.equal(word.cooldownMs, 15_000);
+  assert.deepEqual(word.condition, [
+    { kind: "chefePreparando" },
+    { kind: "aliadosAbaixo", pct: 0.7, min: 2 },
+  ]);
+  const plain = compiled("bencao");
+  assert.equal(plain.cooldownMs, 24_000);
+  assert.deepEqual(plain.condition, [{ kind: "sempre" }]);
+  assert.equal(compiled("bencao", 10, ["a"]).cooldownMs, 24_000);
   // Graça Divina e Bênção do Mártir duram o que a bênção durar.
   for (const first of ["a", "b"] as ForkPick[]) {
     const main = effect(compiled("bencao", 10, [first]), "buff");
@@ -749,6 +764,39 @@ test("D120: o padre que só evoluiu recebe a Luz de Masmorra; o Resguardo é de 
     planFor(kit, wield, ["curar", "escudo-sagrado", "purificar"]).id,
     "resguardo",
   );
+});
+
+test("D121: o Resguardo, único curandeiro do grupo, vence as Masmorras 80 a 120", () => {
+  // Nesses níveis a build tem só a primeira bifurcação de cada skill. Com a Palavra de Proteção o
+  // escudo saía de cima do tanque no chefe, e a Palavra de Poder protegia um terço do tempo: a
+  // Masmorra 110 era derrota até sem sorteio, e com sorteio a build perdia de 16 a 38 em 100.
+  const plan = kit.plans.find((p) => p.id === "resguardo")!;
+  assert.deepEqual(plan.forks["escudo-sagrado"], ["a", "b"]);
+  assert.deepEqual(plan.forks["bencao"], ["b", "a"]);
+  const E = createEncounters(B);
+  const M = createMonsters(B);
+  for (const level of [80, 90, 110, 120]) {
+    const d = DUNGEONS.find((x) => x.id === `masmorra-${level}`);
+    assert.ok(d, `Masmorra ${level}`);
+    const b = referenceBuild(CLS, level, { plan: "resguardo" }, B, R);
+    assert.deepEqual(b.skills.forks["escudo-sagrado"], ["a", null]);
+    assert.deepEqual(b.skills.forks["bencao"], ["b", null]);
+    const me = heroFighter(
+      b.hero,
+      b.skills,
+      { potions: referencePotions(CLS, level, B, R) },
+      B,
+      R,
+    );
+    const party = [
+      me,
+      ...(["guerreiro", "mago", "cacador"] as const).map((c) =>
+        E.fighter(c, level, { source: "build" }),
+      ),
+    ];
+    const run = simulateRun(d, party, { mode: "esperado" }, B, M);
+    assert.equal(run.outcome, "vitoria", `Masmorra ${level}`);
+  }
 });
 
 test("as três builds: o final da trilha principal, sem o Voto de Cura e sem o Pacifista", () => {

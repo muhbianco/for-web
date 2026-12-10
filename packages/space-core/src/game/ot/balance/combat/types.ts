@@ -283,8 +283,8 @@ export type Effect =
        */
       heavyMult?: number;
       /**
-       * Só no `alvo-do-chefe`: fora do aviso do Golpe Pesado, o escudo vai no aliado que a
-       * condição da IA escolheu, quando ela escolhe um (Palavra de Proteção).
+       * Só no `alvo-do-chefe`: sem chefe na sala, o escudo vai no aliado que a condição da IA
+       * escolheu, quando ela escolhe um (Palavra de Proteção). Com chefe, fica em quem ele mira.
        */
       follow?: boolean;
     }

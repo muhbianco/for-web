@@ -104,8 +104,14 @@ import { rewardsFor } from "./rewards.ts";
  * escudo, e ela é um dos três heróis que calibram o golpe das Caçadas. Regra de luta nenhuma mudou;
  * o golpe sozinho de 20 das 50 Caçadas foi regerado, entre −3,9% e +0,9% (as 51, 60 e 240 são as
  * que mais descem). O golpe em grupo e o tempo do chefe ficam iguais em todas.
+ *
+ * 44 (10/12/2026, D121): duas bifurcações do padre. A Palavra de Proteção deixa o Escudo Sagrado em
+ * quem o chefe mira enquanto há chefe na sala (ia no aliado abaixo de metade da vida e saía de cima
+ * do tanque); fora de chefe segue indo no aliado. A Palavra de Poder passa a 15 s de recarga e sai no
+ * aviso do Golpe Pesado ou com dois aliados abaixo de 70% da vida (era na recarga de 24 s, sem hora).
+ * Nenhuma build que calibra o jogo usa as duas: nenhuma tabela gerada muda.
  */
-export const ENGINE_VERSION = 43;
+export const ENGINE_VERSION = 44;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

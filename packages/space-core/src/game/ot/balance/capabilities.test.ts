@@ -40,7 +40,9 @@ const REVIEWED: [ClassId, string, string, string | null][] = [
   ["paladino", "juiz-solo", "sustentar controlar", null],
   ["paladino", "hospitalario", "proteger sustentar resgatar controlar", "guarda"],
   ["padre", "luz-de-masmorra", "aguentar proteger sustentar resgatar purificar controlar", "guarda"],
-  ["padre", "resguardo", "aguentar proteger interceptar sustentar resgatar purificar", "guarda"],
+  // D121: sem interceptar. A build leva a Égide de Luz, e a Palavra de Proteção só segue o aliado
+  // fora de chefe.
+  ["padre", "resguardo", "aguentar proteger sustentar resgatar purificar", "guarda"],
   ["padre", "inquisidor-solo", "aguentar sustentar resgatar controlar", null],
   ["druida", "bosque", "sustentar recursos", "impeto"],
   ["druida", "espinheiro-solo", "sustentar controlar", null],
@@ -131,14 +133,15 @@ test("D98: o grupo diante do chefe — tem, tem no kit, falta, e a frase de risc
   assert.equal(partyReadiness([undefined, undefined], asks), null, "servidor antigo");
   assert.equal(partyReadiness([caps("mago", "arcanista")], []), null, "chefe sem pedido");
 
-  // O trio de farm: tudo coberto menos interceptar (o padre tem no kit) e quebrar (o guerreiro tem).
+  // O trio de farm: tudo coberto menos interceptar (ninguém do trio tem, nem no kit: D121) e
+  // quebrar (o guerreiro tem).
   const trio = partyReadiness(
     [caps("guerreiro", "bastiao-de-masmorra"), caps("padre", "luz-de-masmorra"), caps("mago", "arcanista")],
     asks,
   )!;
   const state = (r: typeof trio, c: string) => r.asked.find((x) => x.cap === c)?.state;
   assert.deepEqual(trio.signatures, { exposicao: false, impeto: true, guarda: true });
-  assert.equal(state(trio, "interceptar"), "kit");
+  assert.equal(state(trio, "interceptar"), "falta");
   assert.equal(state(trio, "quebrar"), "kit");
   assert.equal(state(trio, "purificar"), "tem");
   // A Marca sem quem intercepte passa a depender de outra saída: é o risco, antes da Investida.

@@ -4965,16 +4965,12 @@ export function fight(
           targets = [ally ?? lowest(Infinity) ?? h];
         else {
           const mark = e && e.target && e.target.alive ? e.target : h;
-          // Palavra de Proteção: sem Golpe Pesado anunciado, o escudo segue o aliado da IA.
-          const heavy =
-            eff.follow === true &&
-            enemies.some(
-              (x) =>
-                x.alive &&
-                x.input.buster !== undefined &&
-                x.busterTimer <= cfg.monsters.warningSeconds,
-            );
-          targets = [eff.follow && ally && !heavy ? ally : mark];
+          // Palavra de Proteção: fora de chefe, o escudo segue o aliado da IA. Com chefe na sala ele
+          // fica em quem o chefe mira (D121): indo no aliado ferido, saía de cima do tanque, e a
+          // build perdia mais Masmorras com a bifurcação do que sem bifurcação nenhuma.
+          const boss =
+            eff.follow === true && enemies.some((x) => x.alive && isBoss(x));
+          targets = [eff.follow && ally && !boss ? ally : mark];
         }
         const breakHook = (s.hooks ?? []).find((x) => x.on === "escudoQuebra");
         for (const tt of targets) {

@@ -4,7 +4,9 @@
 // cura e o que o grupo aguenta. Só leitura: nada é gravado no jogo.
 //
 //   node scripts/balance-matrix.ts [--sementes 40] [--niveis 40,110,290,490] [--so solo|grupo|trilhas]
-//                                  [--json caminho.json] [--md caminho.md]
+//                                  [--classe padre,druida] [--json caminho.json] [--md caminho.md]
+//
+// `--classe` vale no eixo das trilhas: só as builds dessas classes (as outras entram como parceiras).
 //
 // O eixo das trilhas (Fase 3, D93): cada build recomendada de cada classe, sozinha nas duas Caçadas,
 // no lugar do herói da classe no trio e no grupo de 5, e no grupo de 4 da Região com o papel dela
@@ -46,6 +48,9 @@ const arg = (name: string): string | undefined => {
 const SEEDS = Number(arg("sementes") ?? 40);
 const LEVELS = (arg("niveis") ?? "40,110,290,490").split(",").map(Number);
 const ONLY = arg("so");
+const TRAIL_CLASSES = CLASS_IDS.filter(
+  (c) => !arg("classe") || arg("classe")!.split(",").includes(c),
+);
 const M = createMonsters(B);
 
 /** Os três equipamentos: o Raro +4 do spec, o do farm (abaixo do limite) e o do limite. */
@@ -481,7 +486,7 @@ if (!ONLY || ONLY === "trilhas") {
     say(`### ${scene.title}`);
     say();
     const rows: string[][] = [];
-    for (const cls of CLASS_IDS)
+    for (const cls of TRAIL_CLASSES)
       for (const plan of plansOf(cls)) {
         const row = [cls, plan.name];
         for (const L of levels) {
@@ -508,7 +513,7 @@ if (!ONLY || ONLY === "trilhas") {
   say("### Resumo por classe: onde cada build é a melhor e quanto fica atrás");
   say();
   const rows: string[][] = [];
-  for (const cls of CLASS_IDS) {
+  for (const cls of TRAIL_CLASSES) {
     const plans = plansOf(cls);
     const scenes = [...(pace.get(`${cls}|${plans[0]?.id}`)?.keys() ?? [])];
     for (const plan of plans) {

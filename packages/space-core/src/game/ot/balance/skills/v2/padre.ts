@@ -216,7 +216,7 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "palavra-de-protecao",
           "Palavra de Proteção",
-          "Sai também fora de chefe, para o aliado abaixo de 50% da vida; no aviso do Golpe Pesado, segue em quem o chefe mira.",
+          "Sai também fora de chefe, para o aliado abaixo de 50% da vida. Com chefe na sala, segue em quem o chefe mira.",
           [ajusta(0, { follow: true }), ia(SO_EM_CHEFE, aliado(0.5))],
         ),
       ),
@@ -309,9 +309,18 @@ const SKILLS: SkillContentV2[] = [
           "6% no lugar de 8%, enquanto o padre viver.",
           [troca(0, guarda(0.06, 0, true))],
         ),
-        opt("palavra-de-poder", "Palavra de Poder", "14% por 8 s.", [
-          troca(0, guarda(0.14, s(8))),
-        ]),
+        // D121 (10/12/2026): era só "14% por 8 s", na recarga de 24 s e sem hora: protegia um terço
+        // do tempo, menos que a Bênção sem bifurcação. Agora é a palavra dita antes do golpe.
+        opt(
+          "palavra-de-poder",
+          "Palavra de Poder",
+          "14% por 8 s, com 15 s de recarga. Sai no aviso do Golpe Pesado ou com dois aliados abaixo de 70% da vida.",
+          [
+            troca(0, guarda(0.14, s(8))),
+            naSkill({ cooldownMs: s(15) }),
+            ia(CHEFE_PREPARANDO, aliados(2, 0.7)),
+          ],
+        ),
       ),
       fork(
         opt(
@@ -757,7 +766,7 @@ const PLANS: ClassKit["plans"] = [
   {
     id: "resguardo",
     name: "Resguardo",
-    text: "O curandeiro que previne: o Escudo antes do Golpe Pesado e em quem cai abaixo da metade da vida, a Barreira no Pulso, a purificação do grupo e a Bênção forte, com o Curar para o que passa. Cura menos que a Luz de Masmorra e não leva skill de dano: é build de grupo, rende mais ao lado de outro suporte e não caça sozinho.",
+    text: "O curandeiro que previne: o Escudo mais forte em quem o chefe mira, a Bênção forte dita no aviso do Golpe Pesado, a Barreira no Pulso e a purificação do grupo, com o Curar para o que passa. Cura menos que a Luz de Masmorra e não leva skill de dano: é build de grupo e não caça sozinho.",
     family: "cetro",
     // A build de quem já joga prevenindo; os outros padres recebem a Luz de Masmorra.
     forSlots: ["purificar"],
@@ -765,7 +774,9 @@ const PLANS: ClassKit["plans"] = [
     forks: {
       curar: ["a", "b"],
       "luz-sagrada": ["a", "a"],
-      "escudo-sagrado": ["b", "b"],
+      // D121: a Égide de Luz. A Palavra de Proteção é de quem caça; em chefe as duas põem o escudo
+      // em quem ele mira, e a Égide põe 20% a mais.
+      "escudo-sagrado": ["a", "b"],
       purificar: ["a", "a"],
       bencao: ["b", "a"],
       santuario: ["b", "b"],

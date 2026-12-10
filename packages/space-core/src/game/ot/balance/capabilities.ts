@@ -93,10 +93,11 @@ function skillCapabilities(
     switch (x.type) {
       case "escudo":
         if (x.target === "grupo") out.add("proteger");
-        // O escudo que vai em quem o chefe mira segura o Golpe Pesado; o que segue o aliado
-        // escolhido (ou vai num aliado) tira o golpe mirado de cima dele.
+        // O escudo que vai em quem o chefe mira segura o Golpe Pesado; o que vai num aliado tira o
+        // golpe mirado de cima dele. O que segue o aliado só fora de chefe (Palavra de Proteção,
+        // D121) não conta: com chefe na sala ele fica em quem o chefe mira.
         if (x.target === "alvo-do-chefe") out.add("aguentar");
-        if (x.target === "aliado" || x.follow) out.add("interceptar");
+        if (x.target === "aliado") out.add("interceptar");
         if (x.target === "proprio" && role === "tanque") out.add("aguentar");
         break;
       case "buff":

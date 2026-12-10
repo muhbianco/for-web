@@ -61,9 +61,13 @@ import {
  * golpe sozinho de 20 das 50 Caçadas foi regerado (entre −3,9% e +0,9%). Regra de luta nenhuma
  * mudou: o hash das corridas muda só pela tabela (o de antes, `21debabde92207f7`), e os quadros
  * gravados são os mesmos.
+ *
+ * 44 (D121): duas bifurcações do padre, a Palavra de Proteção (o escudo fica em quem o chefe mira) e
+ * a Palavra de Poder (15 s, no aviso do Golpe Pesado). Nenhum herói da bateria as leva e nenhuma
+ * tabela mudou: os dois hashes são os mesmos do 43.
  */
 const GOLDEN = {
-  engine: 43,
+  engine: 44,
   runs: "2c4256e9c3844884",
   frames: "54d6d40543031be0",
 };

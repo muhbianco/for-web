@@ -2725,16 +2725,13 @@ test("talento: Ira Divina — depois de três usos, o seguinte sai como a outra 
   );
 });
 
-test("efeito: a Palavra de Proteção leva o escudo ao aliado da IA, fora do aviso do Golpe Pesado", () => {
+test("efeito: a Palavra de Proteção leva o escudo ao aliado da IA fora de chefe; com chefe na sala, fica em quem ele mira (D121)", () => {
   const tank = calm(fighterOf("guerreiro"));
   const hurt = calm(fighterOf("druida"));
   const ward = (follow: boolean) =>
     skill("escudo-sagrado", {
       cooldownMs: 1000,
-      condition: [
-        { kind: "chefePreparando" },
-        { kind: "aliadoAbaixo", pct: 0.5 },
-      ],
+      condition: [{ kind: "soEmChefe" }, { kind: "aliadoAbaixo", pct: 0.5 }],
       effects: [
         {
           type: "escudo",
@@ -2745,25 +2742,31 @@ test("efeito: a Palavra de Proteção leva o escudo ao aliado da IA, fora do avi
         },
       ],
     });
-  const go = (follow: boolean) => {
-    const r = run(
-      [fighterOf("padre", [ward(follow)]), tank, hurt],
-      [foe({ autoRaw: 1, buster: { everySeconds: 5, mult: 50 } })],
-      { maxSeconds: 12, carry: [undefined, undefined, startAt(hurt, 0.3)] },
-    );
+  const go = (follow: boolean, enemy: EnemyInput) => {
+    const r = run([fighterOf("padre", [ward(follow)]), tank, hurt], [enemy], {
+      maxSeconds: 12,
+      carry: [undefined, undefined, startAt(hurt, 0.3)],
+    });
     return {
       tank: statusOn(r, "h", 1, "escudo-sagrado"),
       hurt: statusOn(r, "h", 2, "escudo-sagrado"),
     };
   };
-  // Sem o campo, o escudo é sempre de quem o chefe mira.
-  const plain = go(false);
-  assert.ok(plain.tank > 0);
-  assert.equal(plain.hurt, 0);
-  // Com ele: no aliado ferido, e no alvo do chefe quando o golpe está anunciado.
-  const word = go(true);
+  const boss = foe({ autoRaw: 1, buster: { everySeconds: 5, mult: 50 } });
+  // Sem o campo, o escudo é sempre de quem o inimigo mira.
+  for (const enemy of [boss, minion({ autoRaw: 1 })]) {
+    const plain = go(false, enemy);
+    assert.ok(plain.tank > 0);
+    assert.equal(plain.hurt, 0);
+  }
+  // Com ele, fora de chefe: no aliado ferido.
+  const word = go(true, minion({ autoRaw: 1 }));
   assert.ok(word.hurt > 0, "o aliado ferido");
-  assert.ok(word.tank > 0, "o alvo do golpe anunciado");
+  assert.equal(word.tank, 0, "fora de chefe o escudo é do ferido");
+  // Com chefe na sala: em quem ele mira, com aliado ferido e fora do aviso do Golpe Pesado também.
+  const held = go(true, boss);
+  assert.ok(held.tank > 8, "o escudo não sai de cima do alvo do chefe");
+  assert.equal(held.hurt, 0, "o ferido fica para a cura");
 });
 
 // ------------------------------------------------------------------ Fase 3, peça 8: o Druida
