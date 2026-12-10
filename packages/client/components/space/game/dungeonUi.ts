@@ -31,7 +31,7 @@ export type DungeonFilter = DungeonKind | "todas";
 
 export const KINDS: DungeonKind[] = ["cacada", "masmorra", "regional"];
 
-/** O que impede o herói de entrar: o nível, ou o resto da região (o chefe). */
+/** O que impede o herói de entrar: só o resto da região (o chefe). O nível não trava. */
 export type DungeonLock =
   | { why: "region"; missing: DungeonDef[] };
 
@@ -66,11 +66,20 @@ export function dungeonLock(
   return missing.length > 0 ? { why: "region", missing } : null;
 }
 
-/** As recomendadas pelo nível: a mais alta de cada tipo em que o herói já entra (o selo "Recomendada"). */
+/**
+ * As recomendadas pelo nível (o selo "Recomendada"): a mais alta de cada tipo que o jogo recomenda ao
+ * herói. O `minLevel` vem do núcleo e é o nível que a calibragem garante (D123): a Masmorra e o Chefe
+ * de Região no próprio nível, a Caçada depois da zona de entrada 10 abaixo do herói.
+ */
 export function recommendedDungeons(level: number): DungeonDef[] {
   const best = new Map<DungeonKind, DungeonDef>();
   for (const d of ALL_DUNGEONS) if (d.minLevel <= level) best.set(d.kind, d);
   return KINDS.flatMap((k) => (best.has(k) ? [best.get(k)!] : []));
+}
+
+/** Quantos níveis acima dela a DG é recomendada: 10 na Caçada de depois da zona de entrada, 0 no resto. */
+export function recommendedGap(d: DungeonDef): number {
+  return Math.max(0, d.minLevel - d.level);
 }
 
 export function dungeonRow(

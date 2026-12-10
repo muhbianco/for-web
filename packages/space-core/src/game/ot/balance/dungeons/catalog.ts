@@ -8,7 +8,8 @@ import { DUNGEON_EDGE } from "./edge.generated.ts";
  * O catálogo de DGs (spec §12): 10 regiões de 50 níveis; em cada uma, Caçadas em X+1, X+10, X+20,
  * X+30 e X+40, Masmorras em X+10 a X+40 (na região 1 só a do 40, D19) e o Chefe de Região em X+50.
  * Quatro salas: 4 lacaios; 5 lacaios; 3 lacaios + 1 elite; o chefe. Numa DG de nível R os lacaios vão
- * de R−4 a R, elite e chefe ficam em R (decisão do dono, D14), e a entrada é a partir de R−5.
+ * de R−4 a R, elite e chefe ficam em R (decisão do dono, D14). A entrada não tem nível (27/11/2026);
+ * o nível que o jogo recomenda é o da calibragem (`recommendedFrom`, D123).
  */
 
 export interface Region {
@@ -273,7 +274,10 @@ export interface DungeonDef {
   kind: DungeonKind;
   level: number;
   region: Region;
-  /** Entrada a partir deste nível (R − 5). */
+  /**
+   * O nível a partir do qual o jogo recomenda a DG (`recommendedFrom`, D123): o selo "Recomendada" e
+   * o aviso do saguão. Não trava a entrada (27/11/2026).
+   */
   minLevel: number;
   party: { min: number; max: number };
   /** Ids antigos que apontam para esta DG (corridas em andamento e a TV; P11). */
@@ -295,6 +299,21 @@ export function regionOf(level: number): Region {
   ]!;
 }
 
+/** D53: o herói solo que farma a Caçada está este tanto acima dela. */
+export const HUNT_FARM_ABOVE = 10;
+
+/**
+ * D123: o nível a partir do qual o jogo recomenda a DG. É o que a calibragem garante, não uma margem
+ * solta: a Masmorra e o Chefe de Região são apertados para o grupo do próprio nível (D41, D53); a
+ * Caçada, para quem chega `HUNT_FARM_ABOVE` acima dela (D53, D95), menos na zona de entrada, que se
+ * vence no próprio nível (D43). Até a D123 era R − 5 para tudo (D14), e ali o grupo de referência
+ * vencia de 0 a 34 em 100 nas Masmorras 40 a 90 e o herói sozinho quase nunca a Caçada.
+ */
+export function recommendedFrom(kind: DungeonKind, level: number): number {
+  const farm = kind === "cacada" && level > BALANCE.limit.entryHuntsUpTo;
+  return level + (farm ? HUNT_FARM_ABOVE : 0);
+}
+
 function dungeon(
   kind: DungeonKind,
   level: number,
@@ -311,7 +330,7 @@ function dungeon(
     kind,
     level,
     region,
-    minLevel: Math.max(1, level - 5),
+    minLevel: recommendedFrom(kind, level),
     // D41 (25/11/2026, pedido do dono): Masmorra e Região de 1 a 5 (a sala da Masmorra continua do
     // tamanho de um trio para menos de 3, `partyScale.masmorraMin`); a Caçada era de 1 a 3 e abriu
     // para 5 em 27/11/2026 (pedido do dono), crescendo com o 4º e o 5º (`loot.huntGroupFrom`). O teto

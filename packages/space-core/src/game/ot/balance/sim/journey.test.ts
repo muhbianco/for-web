@@ -142,3 +142,28 @@ test("D118: sozinho o assassino chega ao 100 de katar, e a jornada soma o tempo 
   const hours = r.seconds / 3600;
   assert.ok(hours > 18 && hours < 36, `${hours.toFixed(1)} h de luta`);
 });
+
+test('D123: quem segue o selo "Recomendada" do jogo sobe sem empacar, sozinho e em grupo', () => {
+  // O jogador que só entra na DG que a tela marca como recomendada, sem recuar depois da derrota.
+  // Com o selo em R − 5 (até a D123) o mago empacava no 6, na Caçada 10 a que o jogo o mandava no 5,
+  // e em grupo ninguém passava do 56 (as Masmorras do nível mínimo).
+  for (const [cls, mode] of [
+    ["mago", "solo"],
+    ["guerreiro", "solo"],
+    ["padre", "grupo"],
+    ["mago", "grupo"],
+  ] as const) {
+    const r = simulateJourney(cls, {
+      mode,
+      proficiency: "dojo",
+      to: 60,
+      follow: "selo",
+    });
+    assert.equal(r.stuckAt, null, `${cls} ${mode}: empacou no L${r.stuckAt}`);
+    assert.equal(r.reached, 60, `${cls} ${mode}: L${r.reached}`);
+    assert.ok(
+      r.losses <= 5,
+      `${cls} ${mode}: ${r.losses} derrotas seguindo o selo`,
+    );
+  }
+});

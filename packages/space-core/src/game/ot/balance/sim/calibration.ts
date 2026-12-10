@@ -1,5 +1,6 @@
 import type { FighterInput } from "../combat/types.ts";
 import { type ClassId, type RarityId, STATS } from "../content.ts";
+import { HUNT_FARM_ABOVE } from "../dungeons/catalog.ts";
 import { heroFighter } from "../fighter.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import { type ReferenceOptions, createReference } from "../reference.ts";
@@ -134,8 +135,9 @@ export function belowLimitFighter(
   return heroFighter(h, hs, { potions }, B, R0);
 }
 
-/** D53: o herói solo que farma a Caçada está este tanto acima dela. */
-export const HUNT_FARM_ABOVE = 10;
+// D53: o herói solo que farma a Caçada está este tanto acima dela. O número mora no catálogo, que
+// tira dele o nível recomendado da Caçada (D123); aqui segue exportado para o gerador.
+export { HUNT_FARM_ABOVE };
 
 /**
  * D95: quem acaba de chegar à Caçada `hunt` — o herói 10 níveis acima dela (D53: é quem a farma), com

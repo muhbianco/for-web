@@ -5,7 +5,13 @@ import { Rng } from "../../../rng.ts";
 import { fight, randomSource } from "../combat/fight.ts";
 import type { EnemyInput, FighterInput } from "../combat/types.ts";
 import { CLASS_IDS } from "../content.ts";
-import { DUNGEONS, dungeonById, dungeonRooms } from "../dungeons/catalog.ts";
+import {
+  ALL_DUNGEONS,
+  DUNGEONS,
+  HUNT_FARM_ABOVE,
+  dungeonById,
+  dungeonRooms,
+} from "../dungeons/catalog.ts";
 import { DUNGEON_EDGE } from "../dungeons/edge.generated.ts";
 import { balance as B } from "../formulas.ts";
 import { createHero, heroRunFighter } from "../hero.ts";
@@ -94,9 +100,26 @@ test("§12.2 e D19: catálogo com 50 Caçadas, 37 Masmorras (só do 40) e 10 Che
   assert.equal(dungeonById("toca")?.id, "cacada-1");
   assert.ok(!DUNGEONS.some((d) => d.kind === "masmorra" && d.level < 40));
   const m = dungeonById("masmorra-130")!;
-  assert.equal(m.minLevel, 125);
   assert.deepEqual(m.party, { min: 1, max: 5 });
   assert.deepEqual(dungeonById("cacada-130")!.party, { min: 1, max: 5 });
+});
+
+test("D123: o jogo recomenda a DG a partir do nível que a calibragem garante", () => {
+  // Até a D123 era R − 5 para tudo: o selo "Recomendada" ia para a Masmorra em que o grupo de
+  // referência vencia de 0 a 34 em 100 (as do 40 ao 90) e para a Caçada que o herói sozinho não vence.
+  const entry = B.cfg.limit.entryHuntsUpTo;
+  for (const d of ALL_DUNGEONS) {
+    const farm = d.kind === "cacada" && d.level > entry;
+    assert.equal(d.minLevel, d.level + (farm ? HUNT_FARM_ABOVE : 0), d.id);
+  }
+  assert.equal(dungeonById("cacada-10")!.minLevel, 10);
+  assert.equal(dungeonById("cacada-30")!.minLevel, 30);
+  assert.equal(dungeonById("cacada-40")!.minLevel, 50);
+  assert.equal(dungeonById("masmorra-130")!.minLevel, 130);
+  assert.equal(dungeonById("regiao-1")!.minLevel, 50);
+  // O nível recomendado é o do herói que calibra a DG: o trio abaixo do limite no nível da Masmorra
+  // (D53) e quem chega à Caçada, `HUNT_FARM_ABOVE` acima dela, que o gerador usa de piso (D95). A
+  // calibragem e o catálogo leem o mesmo número: mexer nele move os dois.
 });
 
 test("§12.1 e D14: salas 4 / 5 / 3 + elite / chefe; lacaios de R−4 a R; elite e chefe em R", () => {

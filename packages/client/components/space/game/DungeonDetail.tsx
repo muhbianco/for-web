@@ -11,7 +11,13 @@ import {
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
-import { type DungeonLock, oddsFor, partySizes, rarityRows } from "./dungeonUi";
+import {
+  type DungeonLock,
+  oddsFor,
+  partySizes,
+  rarityRows,
+  recommendedGap,
+} from "./dungeonUi";
 import {
   archetypeName,
   dungeonTitle,
@@ -79,6 +85,7 @@ export default function DungeonDetail(props: {
     }),
   );
   const levels = () => odds().itemLevels;
+  const gap = () => recommendedGap(props.def);
   const levelText = () =>
     levels().min === levels().max
       ? String(levels().max)
@@ -124,7 +131,12 @@ export default function DungeonDetail(props: {
           </Muted>
         </dd>
         <dt>{t`Recomendado`}</dt>
-        <dd>{t`A partir do nível ${props.def.minLevel} (qualquer nível entra)`}</dd>
+        <dd>
+          {/* D123: a Caçada de depois da zona de entrada é recomendada 10 acima dela, e a tela diz. */}
+          {gap() > 0
+            ? t`A partir do nível ${props.def.minLevel}: a Caçada pede ${gap()} níveis acima dela (qualquer nível entra)`
+            : t`A partir do nível ${props.def.minLevel} (qualquer nível entra)`}
+        </dd>
         <dt>{t`Grupo`}</dt>
         <dd>{t`De ${props.def.party.min} a ${props.def.party.max} heróis`}</dd>
         <dt>{t`Salas`}</dt>

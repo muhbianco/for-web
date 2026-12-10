@@ -20,20 +20,45 @@ import {
   rarityRows,
   readinessOf,
   recommendedDungeons,
+  recommendedGap,
   topRarities,
 } from "./dungeonUi.ts";
 
 const dg = (id: string) => dungeonById(id)!;
 const ids = (list: { id: string }[]) => list.map((d) => d.id);
 
-test("recomendadas: a mais alta de cada tipo que o nível já entra", () => {
+test("recomendadas: a mais alta de cada tipo que a calibragem garante ao nível (D123)", () => {
   assert.deepEqual(ids(recommendedDungeons(1)), ["cacada-1"]);
-  assert.deepEqual(ids(recommendedDungeons(45)), [
+  // Até a D123 o selo ia para a DG 5 níveis acima: o herói do 5 era mandado à Caçada 10, que não vence.
+  assert.deepEqual(ids(recommendedDungeons(5)), ["cacada-1"]);
+  assert.deepEqual(ids(recommendedDungeons(10)), ["cacada-10"]);
+  // A Masmorra e o Chefe de Região no próprio nível; a Caçada depois da zona de entrada, 10 abaixo.
+  assert.deepEqual(ids(recommendedDungeons(39)), ["cacada-30"]);
+  assert.deepEqual(ids(recommendedDungeons(45)), ["cacada-30", "masmorra-40"]);
+  assert.deepEqual(ids(recommendedDungeons(50)), [
     "cacada-40",
     "masmorra-40",
     "regiao-1",
   ]);
-  assert.deepEqual(ids(recommendedDungeons(44)), ["cacada-40", "masmorra-40"]);
+  assert.deepEqual(ids(recommendedDungeons(61)), [
+    "cacada-51",
+    "masmorra-60",
+    "regiao-1",
+  ]);
+  // No teto do herói o selo fica nas últimas DGs calibradas (o fim de jogo é acima dele).
+  assert.deepEqual(ids(recommendedDungeons(500)), [
+    "cacada-490",
+    "masmorra-490",
+    "regiao-10",
+  ]);
+});
+
+test("D123: o detalhe diz quantos níveis acima dela a Caçada é recomendada", () => {
+  assert.equal(recommendedGap(dg("cacada-30")), 0);
+  assert.equal(recommendedGap(dg("cacada-40")), 10);
+  assert.equal(recommendedGap(dg("cacada-990")), 10);
+  assert.equal(recommendedGap(dg("masmorra-40")), 0);
+  assert.equal(recommendedGap(dg("regiao-1")), 0);
 });
 
 test("trava: o nível não trava (27/11/2026); o chefe pede o resto da região", () => {
@@ -68,13 +93,14 @@ test("catálogo: concluídas por região, filtro por tipo, a região do nível m
   );
   assert.deepEqual(
     r1.rows.filter((r) => r.recommended).map((r) => r.def.id),
-    ["cacada-40", "masmorra-40", "regiao-1"],
+    ["cacada-30", "masmorra-40"],
   );
   // O filtro tira linhas, não muda a conta da região.
   const only = dungeonCatalog(45, ["masmorra-40"], "masmorra");
   assert.ok(only[0]!.rows.every((r) => r.def.kind === "masmorra"));
   assert.deepEqual([only[0]!.done, only[0]!.total], [1, 7]);
-  assert.equal(dungeonRow(dg("cacada-40"), 45, []).recommended, true);
+  assert.equal(dungeonRow(dg("cacada-40"), 45, []).recommended, false);
+  assert.equal(dungeonRow(dg("cacada-40"), 50, []).recommended, true);
 });
 
 test("grupo: os tamanhos da DG e o de saída (o meu grupo dentro do que ela aceita)", () => {

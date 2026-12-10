@@ -69,6 +69,13 @@ export interface JourneyOptions {
    * nível, como faria um jogador que bateu na parede. Sem isso, insiste na do próprio nível.
    */
   retreatAfter?: number;
+  /**
+   * "selo": o jogador que segue a tela (D123). Entra sempre na DG mais alta do tipo que o jogo marca
+   * como recomendada para o nível dele (`DungeonDef.minLevel`), sem a prudência do jogador da jornada
+   * (não farma 10 abaixo, não recua depois da derrota). É a prova de que a recomendação do jogo leva
+   * alguém do 1 ao 100.
+   */
+  follow?: "selo";
   seed?: number;
 }
 
@@ -110,7 +117,13 @@ const MARKS = [10, 20, 30, 40, 50, 70, 100, 150, 200];
 /** Quanta munição o jogador da jornada mantém (D75): cobre a corrida mais longa medida, com folga. */
 const AMMO_KEEP = 500;
 
-/** A Caçada (ou Masmorra) mais alta em que o herói pode entrar (a partir de R − 5, D14). */
+/**
+ * Até quantos níveis acima dele o jogador da jornada tenta uma DG (a entrada "R − 5" da D14). É a
+ * regra dele, não a do jogo: a recomendação da tela (`minLevel`) mudou na D123 e ele seguiu igual.
+ */
+const TRIES_ABOVE = 5;
+
+/** A Caçada (ou Masmorra) mais alta que o jogador da jornada tenta (até `TRIES_ABOVE` acima dele). */
 function pickDungeon(
   level: number,
   kind: DungeonDef["kind"],
@@ -120,8 +133,21 @@ function pickDungeon(
   for (const d of DUNGEONS)
     if (
       d.kind === kind &&
-      d.minLevel <= level &&
+      d.level - TRIES_ABOVE <= level &&
       (!cautious || d.level <= level) &&
+      (!best || d.level > best.level)
+    )
+      best = d;
+  return best ?? DUNGEONS.find((d) => d.kind === "cacada")!;
+}
+
+/** A DG do tipo que a tela marca como recomendada para o nível: a mais alta com `minLevel` até ele. */
+function sealedDungeon(level: number, kind: DungeonDef["kind"]): DungeonDef {
+  let best: DungeonDef | null = null;
+  for (const d of DUNGEONS)
+    if (
+      d.kind === kind &&
+      d.minLevel <= level &&
       (!best || d.level > best.level)
     )
       best = d;
@@ -311,11 +337,15 @@ export function simulateJourney(
     const retreating = !group && retreatAt === h.level;
     // D53: sozinho se farma a Caçada 10 abaixo, fora da zona de entrada (lá, a do próprio nível).
     const farm = !group && h.level > B.cfg.limit.entryHuntsUpTo ? 10 : 0;
-    const d = pickDungeon(
-      (retreating ? h.level - 10 : h.level) - farm,
-      group ? "masmorra" : "cacada",
-      cautiousUntil > h.level || streak > 0 || retreating,
-    );
+    const kind = group ? "masmorra" : "cacada";
+    const d =
+      opts.follow === "selo"
+        ? sealedDungeon(h.level, kind)
+        : pickDungeon(
+            (retreating ? h.level - 10 : h.level) - farm,
+            kind,
+            cautiousUntil > h.level || streak > 0 || retreating,
+          );
     const me = heroRunFighter(h, B);
     const party: FighterInput[] = group
       ? [
