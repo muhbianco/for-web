@@ -358,6 +358,127 @@ test("auto-equipar: a arma que tiraria a mão secundária vestida só entra com 
   );
 });
 
+test("auto-equipar: a arma é medida junto com a mão secundária da mochila que combina com ela (D119)", () => {
+  // O tanque de lança de duas mãos tem espada e escudo do nível dele na mochila. A espada sozinha
+  // perde da lança e o escudo não vai com a lança: olhando um espaço de cada vez, nada trocava.
+  const b = referenceBuild(
+    "guerreiro",
+    60,
+    { plan: "bastiao-de-masmorra" },
+    B,
+    R,
+    {},
+  );
+  const gear = (
+    cls: "guerreiro" | "cacador",
+    level: number,
+    weapon: "espada" | "lanca" | "arco" | "adaga",
+    offhand: "escudo" | "aljava" | null,
+  ) => R.referenceBalanceHero(cls, level, { weapon, offhand }).equipment;
+  const lance = gear("guerreiro", 60, "lanca", null).arma!;
+  const set = gear("guerreiro", 60, "espada", "escudo");
+  const sword = set.arma!;
+  const shield = set.secundaria!;
+  const hero = wear(b.hero, "arma", lance);
+  delete (hero.equipment as { secundaria?: ItemInstance }).secundaria;
+
+  const base = goalMeasures(hero, b.skills, "aguentar", proof);
+  const score = (h: BalanceHero) =>
+    goalScore("aguentar", goalMeasures(h, b.skills, "aguentar", proof), base);
+  const armed = wear(hero, "arma", sword);
+  assert.ok(score(armed) <= 1, `a espada sozinha: ${score(armed)}`);
+  assert.ok(
+    score(wear(armed, "secundaria", shield)) > 1.05,
+    `a espada com o escudo: ${score(wear(armed, "secundaria", shield))}`,
+  );
+
+  // Só a espada: nada. Com o escudo junto: entram os dois, sem pedir o ok (nada sai do corpo além
+  // da arma, e o objetivo da build é aguentar).
+  assert.equal(autoEquip(hero, b.skills, [sword]).changes.length, 0);
+  const r = autoEquip(hero, b.skills, [sword, shield]);
+  assert.equal(r.equipment.arma, sword);
+  assert.equal(r.equipment.secundaria, shield);
+  assert.deepEqual(
+    r.changes.map((c) => [c.slot, c.from, c.to]),
+    [
+      ["arma", lance, sword],
+      ["secundaria", null, shield],
+    ],
+  );
+  assert.equal(r.needsConfirmation.length, 0);
+
+  // O par é da build: quem busca dano fica com a lança.
+  const striker = autoEquip(hero, { ...b.skills, goal: "dano" }, [
+    sword,
+    shield,
+  ]);
+  assert.equal(striker.equipment.arma, lance);
+  assert.equal(striker.changes.length, 0);
+
+  // O par entra com um dos escudos de maior nível de item; o espaço da mão secundária escolhe
+  // depois entre todos, e a troca aparece uma vez só.
+  const plain: ItemInstance[] = Array.from(
+    { length: B.cfg.autoEquip.pair.offhands },
+    () => ({ ...shield, affixes: [] }),
+  );
+  const strong: ItemInstance = {
+    ...shield,
+    ilvl: shield.ilvl - 1,
+    affixes: [{ id: "VIT", value: 80 }],
+  };
+  const many = autoEquip(hero, b.skills, [sword, ...plain, strong]);
+  assert.equal(many.equipment.arma, sword);
+  assert.equal(many.equipment.secundaria, strong);
+  assert.deepEqual(
+    many.changes.map((c) => [c.slot, c.from, c.to]),
+    [
+      ["arma", lance, sword],
+      ["secundaria", null, strong],
+    ],
+  );
+
+  // A arma que tira a mão secundária vestida segue esperando o ok (D117), agora medida com o par:
+  // o caçador de arco e aljava 20 níveis de item atrás, com adaga e escudo do nível dele na mochila.
+  const hb = referenceBuild(
+    "cacador",
+    40,
+    { plan: "armadilheiro-solo" },
+    B,
+    R,
+    {},
+  );
+  const old = gear("cacador", 20, "arco", "aljava");
+  const fresh = gear("cacador", 40, "adaga", "escudo");
+  const hunter = wear(
+    wear(hb.hero, "arma", old.arma!),
+    "secundaria",
+    old.secundaria!,
+  );
+  const asked = autoEquip(hunter, hb.skills, [fresh.arma!, fresh.secundaria!]);
+  assert.equal(asked.equipment.arma, old.arma);
+  assert.equal(asked.equipment.secundaria, old.secundaria);
+  assert.equal(asked.changes.length, 0);
+  assert.deepEqual(
+    asked.needsConfirmation.map((x) => [x.slot, x.why, x.candidate, x.partner]),
+    [["arma", "empunhadura", fresh.arma, fresh.secundaria]],
+  );
+  // Quem já aceitou mudar a empunhadura (a jornada sozinho) recebe os dois de uma vez.
+  const went = autoEquip(
+    hunter,
+    hb.skills,
+    [fresh.arma!, fresh.secundaria!],
+    B,
+    { rewield: true },
+  );
+  assert.deepEqual(
+    went.changes.map((c) => [c.slot, c.from, c.to]),
+    [
+      ["arma", old.arma, fresh.arma],
+      ["secundaria", old.secundaria, fresh.secundaria],
+    ],
+  );
+});
+
 test("auto-equipar: por espaço só entram os de maior nível de item (o teto do custo)", () => {
   const max = B.cfg.autoEquip.maxPerSlot;
   const hunter = build("cacador", "batedor");

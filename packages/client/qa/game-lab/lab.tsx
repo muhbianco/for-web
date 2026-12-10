@@ -236,6 +236,60 @@ const shieldAndHammer = () => {
   };
 };
 /**
+ * D119: o tanque de lança de duas mãos com a espada e o escudo dele na mochila. A espada sozinha
+ * perde da lança; com o escudo ganha, e os dois entram juntos.
+ */
+const spearTank = () => {
+  const h = warrior(60, 30, "bastiao-de-masmorra");
+  const { arma, secundaria, ...rest } = h.equipment;
+  const lance = {
+    ...generateItem({ slot: "arma", family: "lanca" }, 60, "raro", seeded(12)),
+    uid: newUid(),
+    refine: 4,
+  };
+  return {
+    ...h,
+    equipment: { ...rest, arma: lance },
+    bag: [
+      ...h.bag,
+      ...(arma ? [arma] : []),
+      ...(secundaria ? [secundaria] : []),
+    ],
+  };
+};
+/**
+ * D119: o caçador de arco e aljava bem atrás do nível dele, com adaga e escudo novos na mochila. A
+ * troca tira a aljava, então espera o ok, e mostra as duas peças que entram.
+ */
+const oldBowHunter = () => {
+  const h = planHunter(40, 20, "armadilheiro-solo");
+  const old = planHunter(10, 5, "armadilheiro-solo").equipment;
+  const dagger = {
+    ...generateItem({ slot: "arma", family: "adaga" }, 40, "raro", seeded(13)),
+    uid: newUid(),
+    refine: 4,
+  };
+  const shield = {
+    ...generateItem(
+      { slot: "secundaria", offhand: "escudo" },
+      40,
+      "raro",
+      seeded(14),
+    ),
+    uid: newUid(),
+    refine: 4,
+  };
+  return {
+    ...h,
+    equipment: {
+      ...h.equipment,
+      arma: { ...old.arma!, refine: 0 },
+      ...(old.secundaria ? { secundaria: old.secundaria } : {}),
+    },
+    bag: [...h.bag, dagger, shield],
+  };
+};
+/**
  * O Duelista de espada e escudo (D118): a build é medida no katar e não pede escudo, mas quem veste
  * um segue recebendo ela como a recomendada.
  */
@@ -361,6 +415,20 @@ const SCENARIOS: Scenario[] = [
     label: "Ficha (guerreiro 20 de escudo, martelo de duas mãos na mochila)",
     screen: "hero",
     build: () => world(stateOf(shieldAndHammer())),
+  },
+  {
+    id: "ficha-lanca-escudo",
+    label:
+      "Ficha (guerreiro 60 tanque de lança, espada e escudo na mochila: o par entra junto)",
+    screen: "hero",
+    build: () => world(stateOf(spearTank())),
+  },
+  {
+    id: "ficha-arco-velho",
+    label:
+      "Ficha (caçador 40 de arco velho, adaga e escudo na mochila: troca as duas mãos)",
+    screen: "hero",
+    build: () => world(stateOf(oldBowHunter())),
   },
   {
     id: "ficha-paladino",

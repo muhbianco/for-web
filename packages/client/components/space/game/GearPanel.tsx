@@ -427,7 +427,7 @@ export function GearPanel(props: {
               {goalText(goal().goal)} {goalFrom()}
             </Muted>
             <Muted>
-              {t`Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os ${balance.cfg.autoEquip.maxPerSlot} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também.`}
+              {t`Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os ${balance.cfg.autoEquip.maxPerSlot} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também. A arma entra na conta junto com a mão secundária da mochila que combina com ela.`}
             </Muted>
             <Show when={auto()}>
               {(a) => (
@@ -485,13 +485,23 @@ export function GearPanel(props: {
                               {c.why === "perk"
                                 ? t`perk fora da conta`
                                 : c.why === "empunhadura"
-                                  ? t`tira a mão secundária`
+                                  ? c.partner
+                                    ? t`troca as duas mãos`
+                                    : t`tira a mão secundária`
                                   : `+${c.current.refine}`}
                             </strong>
                           </span>
                           <SwapIcon item={c.current} hero={h()} />
                           <span aria-hidden="true">→</span>
                           <SwapIcon item={c.candidate} hero={h()} mark="up" />
+                          <Show when={c.partner}>
+                            {(p) => (
+                              <>
+                                <span aria-hidden="true">+</span>
+                                <SwapIcon item={p()} hero={h()} mark="up" />
+                              </>
+                            )}
+                          </Show>
                           <Confirm
                             size="sm"
                             disabled={props.locked || cmd.busy()}
@@ -500,16 +510,25 @@ export function GearPanel(props: {
                               c.why === "perk"
                                 ? t`Tirar o Lendário? Toque de novo`
                                 : c.why === "empunhadura"
-                                  ? t`Tirar a mão secundária? Toque de novo`
+                                  ? c.partner
+                                    ? t`Trocar as duas mãos? Toque de novo`
+                                    : t`Tirar a mão secundária? Toque de novo`
                                   : t`Tirar o +${c.current.refine}? Toque de novo`
                             }
-                            onConfirm={() =>
-                              act(
+                            onConfirm={async () => {
+                              const armed = await act(
                                 "rpg.equip",
                                 { uid: c.candidate.uid },
                                 t`Trocado.`,
-                              )
-                            }
+                              );
+                              // D119: a mão secundária medida junto entra logo depois da arma.
+                              if (armed && c.partner)
+                                await act(
+                                  "rpg.equip",
+                                  { uid: c.partner.uid },
+                                  t`Trocado.`,
+                                );
+                            }}
                           />
                         </Swap>
                       )}

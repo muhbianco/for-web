@@ -5,6 +5,7 @@ import {
   type BalanceHero,
   type Equipment,
   type ItemInstance,
+  type OffhandItem,
   cannotEquip,
   heroDerived,
   offhandMismatch,
@@ -42,6 +43,11 @@ import { itemPerks } from "./legendary.ts";
  * não mede também não (o XP de job, o perk repetido que não soma, o da skill fora da build, o que só
  * vale no aliado): tirar esse sozinho seria decidir no escuro. Por espaço entram na conta os
  * `maxPerSlot` candidatos de maior nível de item: a mochila não tem limite e cada um custa uma luta.
+ *
+ * A empunhadura (D117, D119): a arma que obrigaria a tirar a mão secundária vestida nunca entra
+ * sozinha, espera o ok do jogador. E a arma que deixaria a mão secundária vazia é medida também com
+ * a mão secundária da mochila que combina com ela: a espada sozinha perde da arma de duas mãos do
+ * tanque, e a espada com o escudo ganha. Quando o par é o melhor, entram os dois.
  */
 
 /** Os slots que o automático mexe, na ordem (a arma primeiro: ela decide a mão secundária). */
@@ -348,13 +354,15 @@ export interface AutoEquipResult {
   /**
    * Trocas melhores que só saem com o ok do jogador: o item de agora é +7 ou mais (`refino`), é
    * um Lendário com perk que a luta de prova não mede (`perk`), ou a arma nova obriga a tirar a mão
-   * secundária vestida (`empunhadura`, D117). No máximo uma por espaço.
+   * secundária vestida (`empunhadura`, D117). No máximo uma por espaço. `partner`: a mão
+   * secundária da mochila com que a arma foi medida e que entra junto com ela (D119).
    */
   needsConfirmation: {
     slot: GearSlot;
     current: ItemInstance;
     candidate: ItemInstance;
     why: "refino" | "perk" | "empunhadura";
+    partner?: OffhandItem;
   }[];
 }
 
@@ -392,6 +400,53 @@ function shortlist(
     .map((x) => x.item);
 }
 
+/**
+ * As mãos secundárias da mochila que o herói pode vestir com a arma de `eq` (D119), no máximo
+ * `max`: a de maior nível de item de cada tipo primeiro (escudo, focus, aljava, punhal), depois as
+ * outras, na mesma ordem. O espaço da mão secundária decide depois, entre todas, qual fica.
+ */
+function partnersFor(
+  hero: BalanceHero,
+  eq: Equipment,
+  candidates: ItemInstance[],
+  skip: (item: ItemInstance) => boolean,
+  max: number,
+  B: Balance,
+): OffhandItem[] {
+  const bare = { ...hero, equipment: { ...eq, secundaria: undefined } };
+  const fit: { item: OffhandItem; i: number }[] = [];
+  candidates.forEach((item, i) => {
+    if (item.slot !== "secundaria" || skip(item)) return;
+    if (!cannotEquip(bare, item, B)) fit.push({ item, i });
+  });
+  fit.sort(
+    (a, b) =>
+      b.item.ilvl - a.item.ilvl || b.item.refine - a.item.refine || a.i - b.i,
+  );
+  const kinds = new Set<string>();
+  const first: OffhandItem[] = [];
+  const rest: OffhandItem[] = [];
+  for (const { item } of fit) {
+    if (kinds.has(item.offhand)) rest.push(item);
+    else {
+      kinds.add(item.offhand);
+      first.push(item);
+    }
+  }
+  return [...first, ...rest].slice(0, max);
+}
+
+/** Um candidato do espaço, com o equipamento que resultaria e a nota dele. */
+interface Trial {
+  item: ItemInstance;
+  eq: Equipment;
+  score: number;
+  /** A arma obrigaria a tirar a mão secundária vestida. */
+  evicts: boolean;
+  /** A mão secundária da mochila que entra junto (D119). */
+  partner: OffhandItem | null;
+}
+
 export function autoEquip(
   hero: BalanceHero,
   skills: AnyHeroSkills,
@@ -405,6 +460,16 @@ export function autoEquip(
   const changes: AutoEquipResult["changes"] = [];
   const needsConfirmation: AutoEquipResult["needsConfirmation"] = [];
   const used = new Set<ItemInstance>();
+  // Um registro por espaço: o par põe a mão secundária, e o espaço dela pode trocá-la logo depois.
+  const record = (
+    slot: GearSlot,
+    from: ItemInstance | null,
+    to: ItemInstance,
+  ) => {
+    const prev = changes.find((c) => c.slot === slot);
+    if (prev) prev.to = to;
+    else changes.push({ slot, from, to });
+  };
 
   for (const slot of AUTO_SLOTS) {
     const current =
@@ -417,11 +482,14 @@ export function autoEquip(
     );
     if (list.length === 0) continue;
     const base = goalMeasures({ ...hero, equipment: eq }, skills, goal, proof);
-    let best: { item: ItemInstance; eq: Equipment; score: number } | null =
-      null;
-    // D117: a arma que obrigaria a tirar a mão secundária vestida (a de duas mãos no lugar da
-    // espada com escudo) muda a empunhadura, que é escolha da build: nunca entra sozinha.
-    let rewield: { item: ItemInstance; score: number } | null = null;
+    const scoreOf = (trialEq: Equipment) =>
+      goalScore(
+        goal,
+        goalMeasures({ ...hero, equipment: trialEq }, skills, goal, proof),
+        base,
+        B,
+      );
+    const trials: Trial[] = [];
     for (const item of list) {
       const trialEq: Equipment = { ...eq, [slot]: item };
       const evicts = slot === "arma" && !offhandFits(trialEq);
@@ -434,29 +502,67 @@ export function autoEquip(
         )
       )
         continue;
-      const score = goalScore(
-        goal,
-        goalMeasures({ ...hero, equipment: trialEq }, skills, goal, proof),
-        base,
-        B,
-      );
-      if (score <= 1 + 1e-9) continue;
-      if (evicts && current && !opts.rewield) {
-        if (!rewield || score > rewield.score) rewield = { item, score };
-      } else if (!best || score > best.score)
-        best = { item, eq: trialEq, score };
+      trials.push({
+        item,
+        eq: trialEq,
+        score: scoreOf(trialEq),
+        evicts,
+        partner: null,
+      });
+    }
+    // D119: a arma que deixaria a mão secundária vazia é medida também com a mão secundária da
+    // mochila que combina com ela, e fica com a melhor das duas notas.
+    if (slot === "arma") {
+      const pair = B.cfg.autoEquip.pair;
+      const open = trials
+        .filter((t) => !t.eq.secundaria)
+        .map((t) => ({
+          t,
+          offs: partnersFor(
+            hero,
+            t.eq,
+            candidates,
+            (x) => used.has(x),
+            pair.offhands,
+            B,
+          ),
+        }))
+        .filter((x) => x.offs.length > 0)
+        .sort((a, b) => b.t.score - a.t.score)
+        .slice(0, pair.weapons);
+      for (const { t, offs } of open)
+        for (const off of offs) {
+          const pairEq: Equipment = { ...t.eq, secundaria: off };
+          const score = scoreOf(pairEq);
+          if (score > t.score) {
+            t.score = score;
+            t.eq = pairEq;
+            t.partner = off;
+          }
+        }
+    }
+    let best: Trial | null = null;
+    // D117: a arma que obrigaria a tirar a mão secundária vestida (a de duas mãos no lugar da
+    // espada com escudo) muda a empunhadura, que é escolha da build: nunca entra sozinha.
+    let rewield: Trial | null = null;
+    for (const t of trials) {
+      if (t.score <= 1 + 1e-9) continue;
+      if (t.evicts && current && !opts.rewield) {
+        if (!rewield || t.score > rewield.score) rewield = t;
+      } else if (!best || t.score > best.score) best = t;
     }
     // Entra sozinha a melhor que mantém a empunhadura (abaixo); a outra espera o ok do jogador.
     const asked =
       rewield && current && (!best || rewield.score > best.score)
-        ? rewield.item
+        ? rewield
         : null;
     if (asked && current)
       needsConfirmation.push({
         slot,
         current,
-        candidate: asked,
+        candidate: asked.item,
         why: "empunhadura",
+        ...(asked.partner ? { partner: asked.partner } : {}),
       });
     if (!best) continue;
     if (current) {
@@ -481,13 +587,24 @@ export function autoEquip(
             : null;
       if (why) {
         if (!asked)
-          needsConfirmation.push({ slot, current, candidate: best.item, why });
+          needsConfirmation.push({
+            slot,
+            current,
+            candidate: best.item,
+            why,
+            ...(best.partner ? { partner: best.partner } : {}),
+          });
         continue;
       }
     }
+    const offBefore = eq.secundaria ?? null;
     used.add(best.item);
     eq = best.eq;
-    changes.push({ slot, from: current, to: best.item });
+    record(slot, current, best.item);
+    if (best.partner) {
+      used.add(best.partner);
+      record("secundaria", offBefore, best.partner);
+    }
   }
   return { equipment: eq, goal, changes, needsConfirmation };
 }

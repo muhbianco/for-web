@@ -229,6 +229,66 @@ test("auto-equip preview never takes the off-hand away without asking (D117)", (
   );
 });
 
+test("auto-equip preview pairs the weapon with the off-hand from the bag (D119)", () => {
+  // O guerreiro que busca aguentar, de lança de duas mãos, com a espada e o escudo dele na mochila:
+  // a espada sozinha não ganha da lança, o escudo não vai com a lança, e os dois juntos ganham.
+  const h = at("guerreiro", 30, 10);
+  const { arma: sword, secundaria: shield, ...rest } = h.equipment;
+  assert.ok(sword && shield);
+  const lance = {
+    ...generateItem(
+      { slot: "arma", family: "lanca" },
+      sword.ilvl,
+      sword.rarity,
+      half,
+    ),
+    uid: "lance",
+    // O mesmo refino da espada: o que separa as duas é a empunhadura.
+    refine: sword.refine,
+  };
+  const spear = {
+    ...h,
+    equipment: { ...rest, arma: lance as typeof h.equipment.arma },
+    bag: [sword, shield],
+  };
+  assert.equal(autoPlan({ ...spear, bag: [sword] })!.changes.length, 0);
+  const plan = autoPlan(spear);
+  assert.ok(plan);
+  assert.deepEqual(
+    plan!.changes.map((c) => [c.slot, c.from?.uid, c.to.uid]),
+    [
+      ["arma", "lance", sword.uid],
+      ["secundaria", undefined, shield.uid],
+    ],
+  );
+  assert.equal(plan!.confirm.length, 0);
+
+  // O caçador de arco e aljava do começo acha adaga e escudo do nível dele: a troca tira a aljava,
+  // então espera o ok, e a prévia leva o escudo que entra junto.
+  const hunter = at("cacador", 30, 10);
+  assert.equal(hunter.equipment.secundaria?.offhand, "aljava");
+  const dagger = {
+    ...generateItem({ slot: "arma", family: "adaga" }, 30, "raro", half),
+    uid: "dagger",
+  };
+  const guard = {
+    ...generateItem(
+      { slot: "secundaria", offhand: "escudo" },
+      30,
+      "raro",
+      half,
+    ),
+    uid: "guard",
+  };
+  const asked = autoPlan({ ...hunter, bag: [dagger, guard] });
+  assert.ok(asked);
+  assert.equal(asked!.changes.length, 0);
+  assert.deepEqual(
+    asked!.confirm.map((c) => [c.slot, c.candidate.uid, c.why, c.partner?.uid]),
+    [["arma", "dagger", "empunhadura", "guard"]],
+  );
+});
+
 test("belt: the three sizes heal the same per second (D35)", () => {
   const rows = beltOptions(at("cacador", 40, 20), "hp");
   assert.equal(rows.length, 3);

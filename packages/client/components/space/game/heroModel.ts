@@ -405,13 +405,15 @@ export interface AutoPlan {
   /**
    * Trocas que só saem com confirmação, uma a uma (§9.8): o item de agora é +7 ou mais (`refino`),
    * é um Lendário com perk que a luta de prova não mede (`perk`), ou a arma nova tira a mão
-   * secundária vestida (`empunhadura`, D117).
+   * secundária vestida (`empunhadura`, D117). `partner`: a mão secundária da mochila que foi
+   * medida junto com a arma e entra com ela (D119).
    */
   confirm: {
     slot: GearSlot;
     current: OwnedItem;
     candidate: OwnedItem;
     why: "refino" | "perk" | "empunhadura";
+    partner?: OwnedItem;
   }[];
   after: HeroV5;
 }
@@ -431,8 +433,17 @@ export function autoPlan(h: HeroV5): AutoPlan | null {
   for (const c of r.confirm) {
     const current = equippedIn(h, c.slot);
     const candidate = h.bag.find((x) => x.uid === c.uid);
+    const partner = c.partner
+      ? h.bag.find((x) => x.uid === c.partner)
+      : undefined;
     if (current && candidate)
-      confirm.push({ slot: c.slot, current, candidate, why: c.why });
+      confirm.push({
+        slot: c.slot,
+        current,
+        candidate,
+        why: c.why,
+        ...(partner ? { partner } : {}),
+      });
   }
   return { changes, confirm, after: r.hero };
 }

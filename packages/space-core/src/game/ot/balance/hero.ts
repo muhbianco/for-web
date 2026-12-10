@@ -780,6 +780,8 @@ export function autoEquipBag(
         slot: x.slot,
         uid: byItem.get(x.candidate)!.uid,
         why: x.why,
+        // D119: a mão secundária da mochila que entra junto com a arma.
+        ...(x.partner ? { partner: byItem.get(x.partner)!.uid } : {}),
       })),
     },
   );

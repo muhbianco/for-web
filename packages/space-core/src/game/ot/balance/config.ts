@@ -538,6 +538,12 @@ export const BALANCE = {
    *   aliado não entra: sem golpe não há o que ele segure.
    * - `maxPerSlot`: quantos candidatos por espaço entram na conta, os de maior nível de item. É o
    *   teto do custo: a mochila não tem limite e cada candidato custa uma luta (3 a 7 ms).
+   * - `pair` (D119): a arma que deixaria a mão secundária vazia é medida também com a mão
+   *   secundária da mochila que combina com ela. Sem isso o tanque de arma de duas mãos nunca era
+   *   avisado da espada com escudo da mochila: a espada sozinha perde da arma dele (nota 0,95 a
+   *   1,00) e o par ganha (1,10 a 1,39). Entram as `weapons` armas de melhor nota sozinhas, entre
+   *   as que têm par na mochila, cada uma com até `offhands` mãos secundárias (a de maior nível de
+   *   item de cada tipo primeiro): no máximo `weapons × offhands` lutas a mais.
    * - `goals`: os pesos de cada objetivo; somam 1.
    */
   autoEquip: {
@@ -546,6 +552,7 @@ export const BALANCE = {
     sideTarget: 0.5,
     ward: { patients: 4, startHp: 0.05, seconds: 10 },
     maxPerSlot: 12,
+    pair: { weapons: 3, offhands: 3 },
     goals: {
       dano: { dano: 0.85, aguentar: 0.15, ameaca: 0, cura: 0, impacto: 0 },
       aguentar: { dano: 0, aguentar: 0.7, ameaca: 0.3, cura: 0, impacto: 0 },
