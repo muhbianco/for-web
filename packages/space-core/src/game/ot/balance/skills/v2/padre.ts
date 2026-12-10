@@ -306,7 +306,9 @@ const SKILLS: SkillContentV2[] = [
         opt(
           "bencao-perene",
           "Bênção Perene",
-          "6% no lugar de 8%, enquanto o padre viver.",
+          // D122 (10/12/2026): o texto diz o que a Guarda Longa não faz por ela. O número ficou: é a
+          // bifurcação da build que calibra as Masmorras, e 7% não muda o que se vê (99-lacunas).
+          "6% no lugar de 8%, enquanto o padre viver. Não tem duração para estender.",
           [troca(0, guarda(0.06, 0, true))],
         ),
         // D121 (10/12/2026): era só "14% por 8 s", na recarga de 24 s e sem hora: protegia um terço
@@ -606,7 +608,7 @@ const RESGUARDO: TrackDef = {
     node(
       "resguardo-duracao",
       "Guarda Longa",
-      "+3% na duração dos escudos e da Bênção.",
+      "+3% na duração dos escudos e da Bênção. A Bênção Perene, que não acaba, não ganha.",
       [
         stat("shieldTime", 0.03),
         nasSkills(["bencao"], [escala([0], "durationMs", 0.03)]),

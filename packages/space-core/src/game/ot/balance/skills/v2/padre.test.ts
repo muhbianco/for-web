@@ -799,6 +799,45 @@ test("D121: o Resguardo, único curandeiro do grupo, vence as Masmorras 80 a 120
   }
 });
 
+test("D122: a Guarda Longa estica a Bênção e a Palavra de Poder; a Bênção Perene não tem o que esticar, e o jogo diz", () => {
+  const blessing = (forks: (ForkPick | null)[]) =>
+    effect(
+      skillOf(
+        patch(
+          // No rank 4, o da primeira bifurcação.
+          build(LAST, {
+            rank: 4,
+            forks: { bencao: forks },
+            tree: { resguardo: FUNDAMENTALS },
+          }),
+        ),
+        "bencao",
+      ),
+      "buff",
+    );
+  near(blessing([]).durationMs, 20_000 * 1.15, "a Bênção");
+  near(blessing(["b"]).durationMs, 8_000 * 1.15, "a Palavra de Poder");
+  // A Perene é a mesma com a Guarda Longa e sem ela: os 6% da ficha (mais o rank), sem prazo.
+  const perene = blessing(["a"]);
+  assert.equal(perene.aura, true);
+  assert.equal(perene.durationMs, 0);
+  near(
+    perene.value,
+    0.06 * (1 + B.cfg.build.supportPerPoint * 3),
+    "a Bênção Perene",
+  );
+  assert.deepEqual(perene, effect(compiled("bencao", 4, ["a"]), "buff"));
+  // O que a luta faz é o que o nó e a bifurcação dizem a quem escolhe.
+  const node = kit.tracks
+    .find((t) => t.id === "resguardo")!
+    .fundamentals.find((n) => n.id === "resguardo-duracao")!;
+  assert.match(node.text, /Bênção Perene, que não acaba, não ganha/);
+  assert.match(
+    content("bencao").forks[0]!.a.text,
+    /Não tem duração para estender/,
+  );
+});
+
 test("as três builds: o final da trilha principal, sem o Voto de Cura e sem o Pacifista", () => {
   const of = (id: string) => {
     const p = kit.plans.find((x) => x.id === id);
