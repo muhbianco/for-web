@@ -1707,6 +1707,12 @@ msgstr ""
 #. placeholder {0}: d()?.minLevel
 #. placeholder {1}: low() .map((m) => m.name) .join(", ")
 #: components/space/game/TvMenu.tsx
+msgid "Abaixo do nível do Chefe ({0}): {1}. Entra, mas a DG vai pesar."
+msgstr ""
+
+#. placeholder {0}: d()?.minLevel
+#. placeholder {1}: low() .map((m) => m.name) .join(", ")
+#: components/space/game/TvMenu.tsx
 msgid "Abaixo do nível recomendado ({0}): {1}. Entra, mas a DG vai pesar."
 msgstr ""
 
@@ -4324,8 +4330,12 @@ msgid "de {by}"
 msgstr ""
 
 #: components/space/game/gameText.ts
-msgid "De {min} a {max} heróis. O chefe da região, em 3 fases. Abre quando as Caçadas e Masmorras da região estão concluídas. O chefe dá {item}."
+msgid "De {min} a {max} heróis. O chefe da região, em 3 fases: é o desafio dela e pede o grupo cheio. Abre quando as Caçadas e Masmorras da região estão concluídas. O chefe dá {item}."
 msgstr ""
+
+#: components/space/game/gameText.ts
+#~ msgid "De {min} a {max} heróis. O chefe da região, em 3 fases. Abre quando as Caçadas e Masmorras da região estão concluídas. O chefe dá {item}."
+#~ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "De {min} a {max} heróis. O chefe tem mecânicas: tanque, suporte e dano fazem falta. O chefe dá {item}."
@@ -4538,6 +4548,11 @@ msgstr ""
 
 #: components/space/game/partyUi.ts
 msgid "derrota"
+msgstr ""
+
+#: components/space/game/DungeonDetail.tsx
+#: components/space/game/DungeonPicker.tsx
+msgid "Desafio"
 msgstr ""
 
 #: components/space/game/RunPanel.tsx
@@ -4887,6 +4902,10 @@ msgstr ""
 #. placeholder {0}: more()
 #: components/space/game/ChestDialog.tsx
 msgid "e mais {0}"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "É o desafio da região, não o farm. No nível dele, pede o grupo cheio: {max} heróis, com tanque e cura. Com menos gente, só com o melhor equipamento do nível ou vários níveis acima dele (qualquer nível entra)."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -7508,6 +7527,13 @@ msgid "Monstros"
 msgstr ""
 
 #. placeholder {0}: lv()
+#. placeholder {1}: r().def.party.min
+#. placeholder {2}: r().def.party.max
+#: components/space/game/DungeonPicker.tsx
+msgid "Monstros {0} · desafio da região: pede o grupo cheio · {1}–{2} heróis"
+msgstr ""
+
+#. placeholder {0}: lv()
 #. placeholder {1}: r().def.minLevel
 #. placeholder {2}: r().def.party.min
 #. placeholder {3}: r().def.party.max
@@ -8353,6 +8379,10 @@ msgid "O Chefe de Região pede as Caçadas e Masmorras da região concluídas. A
 msgstr ""
 
 #: components/space/game/gameText.ts
+msgid "O Chefe de Região pede o grupo cheio: {max} heróis, e o grupo tem {members}. Com menos gente, só com o melhor equipamento do nível ou vários níveis acima dele."
+msgstr ""
+
+#: components/space/game/gameText.ts
 msgid "O Chefe de Região só abre para quem concluiu as Caçadas e Masmorras da região. Alguém do grupo ainda não concluiu."
 msgstr ""
 
@@ -9017,6 +9047,15 @@ msgstr ""
 #~ msgid "Para mandar algo do cofre, retire para a mochila antes. Fica tudo no registro de transferências."
 #~ msgstr ""
 
+#: components/space/game/DungeonPicker.tsx
+msgid "Para o seu nível"
+msgstr ""
+
+#. placeholder {0}: props.level
+#: components/space/game/DungeonPicker.tsx
+msgid "Para o seu nível ({0})"
+msgstr ""
+
 #: components/space/SpacePage.tsx
 msgid "Para o som da TV só para você; a sala continua assistindo"
 msgstr ""
@@ -9098,6 +9137,10 @@ msgstr ""
 
 #: components/space/game/ArsenalView.tsx
 msgid "Peçonhento"
+msgstr ""
+
+#: components/space/game/DungeonPicker.tsx
+msgid "Pede o grupo cheio"
 msgstr ""
 
 #. placeholder {0}: pct(odds().protectionStone)
@@ -10133,13 +10176,13 @@ msgid "Recomendada: 10 × nível = {0}. Guardada: {1}."
 msgstr ""
 
 #: components/space/game/DungeonPicker.tsx
-msgid "Recomendadas para o seu nível"
-msgstr ""
+#~ msgid "Recomendadas para o seu nível"
+#~ msgstr ""
 
 #. placeholder {0}: props.level
 #: components/space/game/DungeonPicker.tsx
-msgid "Recomendadas para o seu nível ({0})"
-msgstr ""
+#~ msgid "Recomendadas para o seu nível ({0})"
+#~ msgstr ""
 
 #: components/space/game/DungeonDetail.tsx
 msgid "Recomendado"
