@@ -38,13 +38,24 @@ export interface RewardKill {
 }
 
 /**
- * D125: a janela do selo que vale para o XP. Só a Caçada tem: é o conteúdo de quem vai sozinho, e a
- * única DG que o jogo recomenda acima do nível dos monstros (10 acima, depois da zona de entrada).
- * Enquanto a Caçada é a recomendada para o nível do herói, a diferença de nível do XP é a do nível
- * recomendado dela e não cresce a cada nível que ele sobe. Sem isso o jogo mandava o herói para a
- * Caçada e cortava o XP dela nível a nível: do 40 ao 49 a recomendada era a Caçada 30, que pagava de
- * 70% a 16%, e dali em diante toda recomendada pagava de 70% (nos monstros do nível dela) a 10%.
- * Passada a janela (a próxima Caçada já é a recomendada) vale a regra de sempre, e abaixo dela também.
+ * D125 e D126: a janela do selo que vale para o XP. Enquanto a DG é a recomendada do tipo dela para
+ * o nível do herói, a diferença de nível do XP é a do primeiro nível da janela e não cresce a cada
+ * nível que ele sobe. Passada a janela (a próxima do tipo já é a recomendada) vale a regra de
+ * sempre, e abaixo dela também.
+ *
+ * A Caçada (D125) é a única DG que o jogo recomenda acima do nível dos monstros (10 acima, depois da
+ * zona de entrada): sem a janela o jogo mandava o herói para ela e cortava o XP nível a nível. Do 40
+ * ao 49 a recomendada era a Caçada 30, que pagava de 70% a 16%, e dali em diante toda recomendada
+ * pagava de 70% (nos monstros do nível dela) a 10%.
+ *
+ * A Masmorra (D126) é recomendada no próprio nível, mas não existe Masmorra no X50 (ali fica o Chefe
+ * de Região): a X40 tem o selo por vinte níveis e do X50 ao X59 pagava de 70% a 10%. O grupo que
+ * farma Masmorra (o trio da D53) fazia 156 corridas e 3,3 h de luta para dez níveis, contra 35 a 60
+ * corridas nos trechos vizinhos, e o Chefe só cobre o buraco para o grupo de cinco ou o de quatro no
+ * limite. Nas janelas de dez níveis a mudança é pequena (a Masmorra 60 caía a 52% no 69).
+ *
+ * O Chefe de Região fica de fora: o selo dele dura cinquenta níveis (do X50 ao X99), ele é o desafio
+ * e não o farm (D53), e vencido de 5 a 12 níveis acima já paga mais por hora que a Masmorra do nível.
  */
 export interface XpSeal {
   from: number;
@@ -52,7 +63,7 @@ export interface XpSeal {
 }
 
 export function xpSealOf(d: DungeonDef): XpSeal | undefined {
-  return d.kind === "cacada" ? sealWindow(d) : undefined;
+  return d.kind === "regional" ? undefined : sealWindow(d);
 }
 
 /**

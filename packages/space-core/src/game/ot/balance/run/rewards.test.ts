@@ -136,38 +136,88 @@ test("D125: enquanto a Caçada tem o selo, o XP dela não cai a cada nível do h
   const seal = xpSealOf(dungeonById("cacada-40")!);
   assert.deepEqual(xpDeltas([52, 58], 40, B, seal), [10, 10]);
   assert.deepEqual(xpDeltas([62, 64], 40, B, seal), [23, 23]);
-  // Só a Caçada: a Masmorra e o Chefe de Região pagam como antes.
-  assert.equal(xpSealOf(dungeonById("masmorra-60")!), undefined);
-  assert.equal(xpSealOf(dungeonById("regiao-1")!), undefined);
-  assert.ok(xp("masmorra-60", 69) < xp("masmorra-60", 60) * 0.8);
 });
 
-test("D125: a Caçada do selo é a que mais paga entre ela e as de baixo, e ninguém perde XP", () => {
+// D126: não existe Masmorra no X50 (ali fica o Chefe de Região), então a X40 tem o selo por vinte
+// níveis. Do 50 ao 59 a Masmorra 40 pagava de 70% a 10% e o grupo que farma Masmorra fazia 156
+// corridas e 3,3 h de luta para dez níveis (os trechos vizinhos, de 35 a 60 corridas).
+test("D126: enquanto a Masmorra tem o selo, o XP dela não cai a cada nível do herói", () => {
   const victoryXp = createVictoryXp();
-  const hunts = DUNGEONS.filter((d) => d.kind === "cacada");
+  const xp = (id: string, level: number, size = 4) =>
+    victoryXp(
+      id,
+      Array.from({ length: size }, () => level),
+    )![0]!;
+  // A janela: do nível dela até um antes da próxima Masmorra (vinte níveis onde falta a do X50).
+  assert.deepEqual(sealWindow(dungeonById("masmorra-40")!), {
+    from: 40,
+    to: 59,
+  });
+  assert.deepEqual(sealWindow(dungeonById("masmorra-60")!), {
+    from: 60,
+    to: 69,
+  });
+  assert.deepEqual(sealWindow(dungeonById("masmorra-90")!), {
+    from: 90,
+    to: 109,
+  });
+  for (const size of [1, 3, 4, 5]) {
+    // A Masmorra 40 paga o mesmo do 40 ao 59 e despenca quando a 60 ganha o selo.
+    assert.equal(xp("masmorra-40", 50, size), xp("masmorra-40", 40, size));
+    assert.equal(xp("masmorra-40", 59, size), xp("masmorra-40", 40, size));
+    assert.ok(xp("masmorra-40", 60, size) < xp("masmorra-40", 59, size) * 0.2);
+    // Nas janelas de dez níveis também, e quem entra antes do nível dela segue ganhando mais.
+    assert.equal(xp("masmorra-60", 69, size), xp("masmorra-60", 60, size));
+    assert.ok(xp("masmorra-60", 56, size) > xp("masmorra-60", 60, size));
+    assert.equal(xp("masmorra-90", 109, size), xp("masmorra-90", 90, size));
+  }
+  // Em grupo vale a média do grupo (P66), dentro da mesma janela.
+  const seal = xpSealOf(dungeonById("masmorra-40")!);
+  assert.deepEqual(xpDeltas([45, 59], 40, B, seal), [0, 0]);
+  assert.deepEqual(xpDeltas([62, 64], 40, B, seal), [23, 23]);
+  // Com mais de vinte níveis de diferença cada um conta o seu: quem passou da janela não é puxado.
+  assert.deepEqual(xpDeltas([45, 70], 40, B, seal), [0, 30]);
+  // O Chefe de Região fica de fora: o selo dele dura cinquenta níveis e ele paga como antes.
+  assert.equal(xpSealOf(dungeonById("regiao-1")!), undefined);
+  assert.deepEqual(sealWindow(dungeonById("regiao-1")!), { from: 50, to: 99 });
+  assert.ok(xp("regiao-1", 60) < xp("regiao-1", 50) * 0.8);
+  assert.ok(xp("regiao-1", 75) < xp("regiao-1", 50) * 0.2);
+});
+
+test("D125 e D126: a DG do selo é a que mais paga entre ela e as de baixo, e ninguém perde XP", () => {
+  const victoryXp = createVictoryXp();
   const M = createMonsters(B);
-  const killsOf = new Map(
-    hunts.map((d) => [
-      d.id,
-      dungeonRooms(d, 1, M)
-        .flat()
-        .map((e) => kill([true], { archetype: e.archetype, level: e.level })),
-    ]),
-  );
-  for (let level = 1; level <= 500; level++) {
-    const sealed = hunts.filter((d) => d.minLevel <= level).at(-1)!;
-    const mine = victoryXp(sealed.id, [level])![0]!;
-    for (const d of hunts) {
-      const now = victoryXp(d.id, [level])![0]!;
-      if (d.level < sealed.level)
-        assert.ok(
-          now < mine,
-          `nível ${level}: ${d.id} paga mais que ${sealed.id}`,
-        );
-      // A regra de sempre, sem a janela: os mesmos abates, vivo, com o bônus de fim.
-      const before = rewardsFor(killsOf.get(d.id)!, [level], "cacada", true)
-        .heroes[0]!.xp;
-      assert.ok(now >= before, `nível ${level}, ${d.id}: ${now} < ${before}`);
+  for (const [kind, size] of [
+    ["cacada", 1],
+    ["masmorra", 4],
+  ] as const) {
+    const dgs = DUNGEONS.filter((d) => d.kind === kind);
+    const levels = (level: number) => Array.from({ length: size }, () => level);
+    const alive = levels(0).map(() => true);
+    const killsOf = new Map(
+      dgs.map((d) => [
+        d.id,
+        dungeonRooms(d, size, M)
+          .flat()
+          .map((e) => kill(alive, { archetype: e.archetype, level: e.level })),
+      ]),
+    );
+    for (let level = 1; level <= 500; level++) {
+      // Antes do 40 nenhuma Masmorra tem o selo (D19): ali só se confere que ninguém perde.
+      const sealed = dgs.filter((d) => d.minLevel <= level).at(-1);
+      const mine = sealed ? victoryXp(sealed.id, levels(level))![0]! : 0;
+      for (const d of dgs) {
+        const now = victoryXp(d.id, levels(level))![0]!;
+        if (sealed && d.level < sealed.level)
+          assert.ok(
+            now < mine,
+            `nível ${level}: ${d.id} paga mais que ${sealed.id}`,
+          );
+        // A regra de sempre, sem a janela: os mesmos abates, todos vivos, com o bônus de fim.
+        const before = rewardsFor(killsOf.get(d.id)!, levels(level), kind, true)
+          .heroes[0]!.xp;
+        assert.ok(now >= before, `nível ${level}, ${d.id}: ${now} < ${before}`);
+      }
     }
   }
 });

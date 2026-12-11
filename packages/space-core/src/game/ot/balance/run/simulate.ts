@@ -127,8 +127,14 @@ import { rewardsFor, xpSealOf } from "./rewards.ts";
  * sempre. Regra de luta nenhuma mudou e nenhuma tabela foi regerada: muda o XP de cada abate, que
  * vai nos quadros da corrida (a barra de XP na tela) e no fechamento, e por isso a versão sobe. As
  * Masmorras e os Chefes de Região pagam como antes.
+ *
+ * 47 (11/12/2026, D126): a mesma regra na Masmorra. Não existe Masmorra no X50, a X40 tem o selo por
+ * vinte níveis e do X50 ao X59 pagava de 70% a 10%; agora paga do X40 ao X59 o que paga no X40, e
+ * as de dez níveis de janela deixam de cair no fim dela. Regra de luta nenhuma mudou e nenhuma
+ * tabela foi regerada: muda o XP de cada abate da Masmorra, que vai nos quadros da corrida. O Chefe
+ * de Região paga como antes.
  */
-export const ENGINE_VERSION = 46;
+export const ENGINE_VERSION = 47;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

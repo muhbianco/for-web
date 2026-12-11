@@ -191,3 +191,34 @@ test("D125: quem segue o selo sozinho não bate num muro de XP ao sair da zona d
   }
   assert.ok(r.runs < 900, `${r.runs} corridas até o 70`);
 });
+
+test("D126: o grupo que segue o selo não bate num muro de XP entre a Masmorra 40 e a 60", () => {
+  // Não existe Masmorra no 50 (ali fica o Chefe de Região), então a 40 tem o selo até o 59. Até a
+  // D126 o XP dela caía a cada nível do herói: do 40 ao 50 eram 35 corridas e 1,1 h de luta, e do 50
+  // ao 60, na mesma Masmorra, 156 corridas e 3,3 h (os dez níveis seguintes, 45 corridas e 1,6 h).
+  for (const cls of ["guerreiro", "mago"] as const) {
+    const r = simulateJourney(cls, {
+      mode: "grupo",
+      proficiency: "dojo",
+      to: 70,
+      follow: "selo",
+    });
+    assert.equal(r.stuckAt, null, `${cls}: empacou no L${r.stuckAt}`);
+    assert.equal(r.reached, 70, `${cls}: L${r.reached}`);
+    const runs = (from: number) =>
+      r.reachedAt[from + 10]!.runs - r.reachedAt[from]!.runs;
+    const hours = (from: number) =>
+      (r.reachedAt[from + 10]!.seconds - r.reachedAt[from]!.seconds) / 3600;
+    // Medido: 31, 47 e 42 corridas; 1,0 h, 1,1 h e 1,5 h de luta. O trecho do 50 ao 60 fica entre
+    // os vizinhos, e não três vezes acima deles.
+    assert.ok(
+      runs(50) <= runs(40) * 2 && runs(50) <= runs(60) * 1.5,
+      `${cls}: ${runs(40)}, ${runs(50)} e ${runs(60)} corridas do 40 ao 70`,
+    );
+    assert.ok(
+      hours(50) <= hours(40) * 1.5 && hours(50) <= hours(60),
+      `${cls}: ${hours(40).toFixed(1)} h, ${hours(50).toFixed(1)} h e ${hours(60).toFixed(1)} h do 40 ao 70`,
+    );
+    assert.ok(r.losses <= 5, `${cls}: ${r.losses} derrotas seguindo o selo`);
+  }
+});

@@ -373,7 +373,8 @@ export const ALL_DUNGEONS: DungeonDef[] = [...DUNGEONS, ...ENDGAME_DUNGEONS];
  * D125: a janela do selo de cada DG — os níveis de herói em que ela é a recomendada do tipo dela (a
  * mais alta com `minLevel` até o nível dele, a que a tela marca com "Recomendada"): do `minLevel`
  * dela até um antes do da próxima do tipo. A Caçada 30 tem o selo do 30 ao 49 (a 40 só é recomendada
- * no 50) e a 40 do 50 ao 60 (a seguinte é a 51, recomendada no 61).
+ * no 50) e a 40 do 50 ao 60 (a seguinte é a 51, recomendada no 61). A Masmorra 40 tem do 40 ao 59,
+ * vinte níveis, porque não existe Masmorra no 50 (D126); o Chefe de Região, do X50 ao X99.
  */
 const SEAL_WINDOWS = new Map<string, { from: number; to: number }>();
 for (const d of ALL_DUNGEONS) {

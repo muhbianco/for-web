@@ -73,9 +73,12 @@ import {
  * 46 (D125): o XP da Caçada com o selo não cai a cada nível do herói. Regra de luta nenhuma mudou, a
  * bateria não mede recompensa e os quadros gravados não passam por Caçada com herói dentro da janela
  * do selo: os dois hashes são os mesmos do 43 ao 45.
+ *
+ * 47 (D126): a mesma regra na Masmorra. As Masmorras dos quadros gravados (110 e 150) têm os heróis
+ * no nível delas, onde o XP é o mesmo com a janela e sem ela: os dois hashes são os mesmos do 43 ao 46.
  */
 const GOLDEN = {
-  engine: 46,
+  engine: 47,
   runs: "2c4256e9c3844884",
   frames: "54d6d40543031be0",
 };
