@@ -27,7 +27,16 @@ for (const cls of CLASS_IDS) {
         `L${m.level} ${m.runs} (${Math.round(B.runsTo(m.level))}) lag ${m.gearLag} rf ${m.refine}`,
     )
     .join(" · ");
+  // D125: o ritmo trecho a trecho (os marcos não mostram onde o jogador passa mais tempo).
+  const pace: string[] = [];
+  for (let l = 10; l <= r.reached; l += 10) {
+    const a = r.reachedAt[Math.max(1, l - 10)]!;
+    const b = r.reachedAt[l]!;
+    pace.push(
+      `${l}: ${b.runs - a.runs}/${((b.seconds - a.seconds) / 3600).toFixed(1)}h`,
+    );
+  }
   console.log(
-    `${cls}: chegou ao L${r.reached} em ${r.runs} corridas, ${r.losses} derrotas${r.stuckAt ? `, EMPACOU no L${r.stuckAt}` : ""}; poção ${(r.potionShare * 100).toFixed(0)}% do ouro (${((Date.now() - t0) / 1000).toFixed(0)} s)\n  ${marks}`,
+    `${cls}: chegou ao L${r.reached} em ${r.runs} corridas, ${r.losses} derrotas${r.stuckAt ? `, EMPACOU no L${r.stuckAt}` : ""}; poção ${(r.potionShare * 100).toFixed(0)}% do ouro; ${(r.seconds / 3600).toFixed(1)} h de luta (${((Date.now() - t0) / 1000).toFixed(0)} s)\n  ${marks}\n  ritmo até cada nível (corridas/horas de luta dos dez níveis): ${pace.join(" · ")}`,
   );
 }

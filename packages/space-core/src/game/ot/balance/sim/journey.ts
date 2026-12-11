@@ -108,6 +108,11 @@ export interface JourneyResult {
   /** Corridas em que a munição acabou no meio (o resto foi tiro improvisado). */
   ammoDry: number;
   marks: JourneyLevelMark[];
+  /**
+   * Quando o herói chegou a cada nível (índice = nível): corridas e segundos de luta acumulados até
+   * ali. É o ritmo trecho a trecho, que os marcos não mostram (D125).
+   */
+  reachedAt: { runs: number; seconds: number }[];
   /** O herói no fim (onde chegou ou empacou), para medir a corrida que travou. */
   hero: HeroV5;
 }
@@ -323,6 +328,10 @@ export function simulateJourney(
   let retreatAt: number | null = null;
   const marks: JourneyLevelMark[] = [];
   let nextMark = 0;
+  const reachedAt: JourneyResult["reachedAt"] = [
+    { runs: 0, seconds: 0 },
+    { runs: 0, seconds: 0 },
+  ];
 
   while (h.level < to && runs < maxRuns) {
     h = allocate(h, B);
@@ -403,6 +412,7 @@ export function simulateJourney(
     );
     if (usesAmmo(h) && ammoTotal(ammoSpent) >= ammoTotal(h.ammo)) ammoDry++;
     if (applied.ok) h = applied.hero;
+    while (reachedAt.length <= h.level) reachedAt.push({ runs, seconds });
     earned += rw.gold;
     // Veste o melhor e vende o resto (o +7 fica). Sozinho ele aceita a arma que muda a empunhadura
     // (logo abaixo volta para a da build de caça); em grupo guarda a do papel, como o jogo faz sem
@@ -485,6 +495,7 @@ export function simulateJourney(
     ammoShare: earned > 0 ? spentOnAmmo / earned : 0,
     ammoDry,
     marks,
+    reachedAt,
     hero: h,
   };
 }

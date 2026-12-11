@@ -15,7 +15,7 @@ import {
 } from "../dungeons/catalog.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import { type Monsters, createMonsters } from "../monsters/generate.ts";
-import { rewardsFor } from "./rewards.ts";
+import { rewardsFor, xpSealOf } from "./rewards.ts";
 
 /**
  * A corrida inteira (spec §12.1): as 4 salas em sequência, com HP, mana, poções e recargas passando de
@@ -120,8 +120,15 @@ import { rewardsFor } from "./rewards.ts";
  * Caçada 480). O Cataclismo do grupo vem mais tarde (em média de ~60 s para ~83 s, nunca depois dos
  * 120 s do config) e mais cedo em 11 entradas. O golpe e o Cataclismo de quem caça sozinho, as
  * Masmorras, as Regiões e a tabela de monstros não mudam.
+ *
+ * 46 (11/12/2026, D125): o XP da Caçada que tem o selo. Enquanto a Caçada é a recomendada para o
+ * nível do herói (a mais alta com nível recomendado até o dele), a diferença de nível do XP é a do
+ * nível recomendado dela e não cresce a cada nível que ele sobe; fora dessa janela vale a regra de
+ * sempre. Regra de luta nenhuma mudou e nenhuma tabela foi regerada: muda o XP de cada abate, que
+ * vai nos quadros da corrida (a barra de XP na tela) e no fechamento, e por isso a versão sobe. As
+ * Masmorras e os Chefes de Região pagam como antes.
  */
-export const ENGINE_VERSION = 45;
+export const ENGINE_VERSION = 46;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";
@@ -203,7 +210,9 @@ export function simulateRun(
         if (!k.summoned)
           xpOf.set(
             k.enemy,
-            rewardsFor([k], levels, type, false, B).heroes.map((h) => h.xp),
+            rewardsFor([k], levels, type, false, B, xpSealOf(d)).heroes.map(
+              (h) => h.xp,
+            ),
           );
       r.frames.forEach((f, idx) => {
         const e: RunEvent[] = f.e.map((ev) =>

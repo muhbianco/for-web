@@ -1,7 +1,7 @@
 import { dungeonById, dungeonRooms, dungeonType } from "../dungeons/catalog.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import { type Monsters, createMonsters } from "../monsters/generate.ts";
-import { type RewardKill, rewardsFor } from "./rewards.ts";
+import { type RewardKill, rewardsFor, xpSealOf } from "./rewards.ts";
 
 /**
  * Ganho por hora (a aba "Ganho" do medidor, 27/11/2026): o XP e o ouro que o herói levou em cada DG,
@@ -100,6 +100,7 @@ export function createVictoryXp(
       dungeonType(d),
       true,
       B,
+      xpSealOf(d),
     ).heroes.map((h) => h.xp);
   };
 }

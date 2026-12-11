@@ -69,9 +69,13 @@ import {
  * 45 (D124): o golpe e o Cataclismo do grupo das Caçadas foram regerados com o piso do grupo de quem
  * chega. A bateria só tem Caçada sozinho (o golpe e o tempo de quem caça sozinho não mudaram) e os
  * quadros gravados não passam por Caçada em grupo: os dois hashes são os mesmos do 43 e do 44.
+ *
+ * 46 (D125): o XP da Caçada com o selo não cai a cada nível do herói. Regra de luta nenhuma mudou, a
+ * bateria não mede recompensa e os quadros gravados não passam por Caçada com herói dentro da janela
+ * do selo: os dois hashes são os mesmos do 43 ao 45.
  */
 const GOLDEN = {
-  engine: 45,
+  engine: 46,
   runs: "2c4256e9c3844884",
   frames: "54d6d40543031be0",
 };

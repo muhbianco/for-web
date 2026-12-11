@@ -138,9 +138,10 @@ test("D118: sozinho o assassino chega ao 100 de katar, e a jornada soma o tempo 
   assert.ok(r.reached >= 100, `L${r.reached}`);
   assert.equal(r.hero.equipment.arma?.family, "katar");
   assert.equal(r.hero.equipment.secundaria, undefined);
-  // Nas nove sementes medidas, de 24 a 28 horas de luta até o 100.
+  // Nas nove sementes medidas, de 20,5 a 21,2 horas de luta até o 100 (de 24 a 28 até a D125, com o
+  // XP da Caçada recomendada caindo a cada nível).
   const hours = r.seconds / 3600;
-  assert.ok(hours > 18 && hours < 36, `${hours.toFixed(1)} h de luta`);
+  assert.ok(hours > 15 && hours < 28, `${hours.toFixed(1)} h de luta`);
 });
 
 test('D123: quem segue o selo "Recomendada" do jogo sobe sem empacar, sozinho e em grupo', () => {
@@ -166,4 +167,27 @@ test('D123: quem segue o selo "Recomendada" do jogo sobe sem empacar, sozinho e 
       `${cls} ${mode}: ${r.losses} derrotas seguindo o selo`,
     );
   }
+});
+
+test("D125: quem segue o selo sozinho não bate num muro de XP ao sair da zona de entrada", () => {
+  // Até a D125 o XP da Caçada recomendada caía a cada nível do herói: do 30 ao 40 eram 71 corridas e
+  // do 40 ao 50, na mesma Caçada 30, 369 (5,5 h de luta contra 1,5 h); até o 70, 1.454 corridas.
+  const r = simulateJourney("guerreiro", {
+    mode: "solo",
+    proficiency: "dojo",
+    to: 70,
+    follow: "selo",
+  });
+  assert.equal(r.reached, 70);
+  const runs = (from: number, to: number) =>
+    r.reachedAt[to]!.runs - r.reachedAt[from]!.runs;
+  // Cada trecho de dez níveis custa no máximo o dobro do anterior (medido: 63, 105, 171 e 185).
+  for (const from of [30, 40, 50]) {
+    const [before, now] = [runs(from, from + 10), runs(from + 10, from + 20)];
+    assert.ok(
+      now <= before * 2,
+      `do ${from + 10} ao ${from + 20}: ${now} corridas, depois de ${before}`,
+    );
+  }
+  assert.ok(r.runs < 900, `${r.runs} corridas até o 70`);
 });

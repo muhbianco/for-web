@@ -369,6 +369,24 @@ export const ENDGAME_DUNGEONS: DungeonDef[] = dungeonsOf(ENDGAME_REGIONS);
 /** Todas as DGs que o jogo oferece. */
 export const ALL_DUNGEONS: DungeonDef[] = [...DUNGEONS, ...ENDGAME_DUNGEONS];
 
+/**
+ * D125: a janela do selo de cada DG — os níveis de herói em que ela é a recomendada do tipo dela (a
+ * mais alta com `minLevel` até o nível dele, a que a tela marca com "Recomendada"): do `minLevel`
+ * dela até um antes do da próxima do tipo. A Caçada 30 tem o selo do 30 ao 49 (a 40 só é recomendada
+ * no 50) e a 40 do 50 ao 60 (a seguinte é a 51, recomendada no 61).
+ */
+const SEAL_WINDOWS = new Map<string, { from: number; to: number }>();
+for (const d of ALL_DUNGEONS) {
+  let next = Infinity;
+  for (const x of ALL_DUNGEONS)
+    if (x.kind === d.kind && x.level > d.level && x.minLevel < next)
+      next = x.minLevel;
+  SEAL_WINDOWS.set(d.id, { from: d.minLevel, to: next - 1 });
+}
+export function sealWindow(d: DungeonDef): { from: number; to: number } {
+  return SEAL_WINDOWS.get(d.id) ?? { from: d.minLevel, to: d.minLevel };
+}
+
 export function dungeonById(id: string): DungeonDef | undefined {
   return ALL_DUNGEONS.find((d) => d.id === id || d.aliases.includes(id));
 }

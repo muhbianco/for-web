@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DUNGEONS, dungeonById } from "../dungeons/catalog.ts";
+import {
+  ALL_DUNGEONS,
+  DUNGEONS,
+  dungeonById,
+  dungeonRooms,
+  sealWindow,
+} from "../dungeons/catalog.ts";
 import { balance as B } from "../formulas.ts";
+import { createMonsters } from "../monsters/generate.ts";
 import { limitEncounters as E } from "../sim/encounters.ts";
+import { createVictoryXp } from "./gain.ts";
 import {
   type RewardKill,
   creatureGoldTotal,
@@ -11,6 +19,7 @@ import {
   rewardsFor,
   runRewards,
   xpDeltas,
+  xpSealOf,
 } from "./rewards.ts";
 import { simulateRun } from "./simulate.ts";
 
@@ -85,6 +94,82 @@ test("diferença de nível: PT de até 20 níveis usa a média; acima disso, cad
     up.heroes[0]!.xp,
     Math.floor(creatureXpTotal(120, "lacaio", 1, "cacada") * 1.2),
   );
+});
+
+// D125: o jogo mandava o herói para a Caçada e cortava o XP dela a cada nível que ele subia. Do 40 ao
+// 49 a recomendada era a Caçada 30, que pagava de 70% a 16% (369 corridas e 5,5 h de luta para dez
+// níveis; os dez de antes, 71 corridas e 1,5 h), e do 50 em diante toda recomendada caía até 10%.
+test("D125: enquanto a Caçada tem o selo, o XP dela não cai a cada nível do herói", () => {
+  const victoryXp = createVictoryXp();
+  const xp = (id: string, level: number) => victoryXp(id, [level])![0]!;
+  // A janela do selo: do nível recomendado dela até um antes do da próxima Caçada.
+  assert.deepEqual(sealWindow(dungeonById("cacada-30")!), { from: 30, to: 49 });
+  assert.deepEqual(sealWindow(dungeonById("cacada-40")!), { from: 50, to: 60 });
+  assert.deepEqual(sealWindow(dungeonById("cacada-51")!), { from: 61, to: 69 });
+  // É a mesma DG que a tela marca: em todo nível, a do selo é a mais alta do tipo com nível
+  // recomendado até o do herói, e só ela.
+  for (let level = 1; level <= 500; level++)
+    for (const kind of ["cacada", "masmorra", "regional"] as const) {
+      const sealed = ALL_DUNGEONS.filter((d) => {
+        const w = sealWindow(d);
+        return d.kind === kind && w.from <= level && level <= w.to;
+      });
+      const top = ALL_DUNGEONS.filter(
+        (d) => d.kind === kind && d.minLevel <= level,
+      ).at(-1);
+      assert.deepEqual(
+        sealed.map((d) => d.id),
+        top ? [top.id] : [],
+        `${kind} no nível ${level}`,
+      );
+    }
+  // Zona de entrada: a Caçada 30 paga o mesmo do 30 ao 49 e despenca quando a 40 ganha o selo.
+  assert.equal(xp("cacada-30", 39), xp("cacada-30", 30));
+  assert.equal(xp("cacada-30", 49), xp("cacada-30", 30));
+  assert.ok(xp("cacada-30", 50) < xp("cacada-30", 49) * 0.2);
+  // Depois dela: a Caçada 40 paga do 50 ao 60 o que paga no 50, menos que abaixo do recomendado
+  // (quem se arrisca antes ganha mais) e mais que depois de perder o selo.
+  assert.equal(xp("cacada-40", 60), xp("cacada-40", 50));
+  assert.ok(xp("cacada-40", 45) > xp("cacada-40", 50));
+  assert.ok(xp("cacada-40", 61) < xp("cacada-40", 60) * 0.5);
+  // Em grupo vale a média do grupo (P66), dentro da mesma janela.
+  const seal = xpSealOf(dungeonById("cacada-40")!);
+  assert.deepEqual(xpDeltas([52, 58], 40, B, seal), [10, 10]);
+  assert.deepEqual(xpDeltas([62, 64], 40, B, seal), [23, 23]);
+  // Só a Caçada: a Masmorra e o Chefe de Região pagam como antes.
+  assert.equal(xpSealOf(dungeonById("masmorra-60")!), undefined);
+  assert.equal(xpSealOf(dungeonById("regiao-1")!), undefined);
+  assert.ok(xp("masmorra-60", 69) < xp("masmorra-60", 60) * 0.8);
+});
+
+test("D125: a Caçada do selo é a que mais paga entre ela e as de baixo, e ninguém perde XP", () => {
+  const victoryXp = createVictoryXp();
+  const hunts = DUNGEONS.filter((d) => d.kind === "cacada");
+  const M = createMonsters(B);
+  const killsOf = new Map(
+    hunts.map((d) => [
+      d.id,
+      dungeonRooms(d, 1, M)
+        .flat()
+        .map((e) => kill([true], { archetype: e.archetype, level: e.level })),
+    ]),
+  );
+  for (let level = 1; level <= 500; level++) {
+    const sealed = hunts.filter((d) => d.minLevel <= level).at(-1)!;
+    const mine = victoryXp(sealed.id, [level])![0]!;
+    for (const d of hunts) {
+      const now = victoryXp(d.id, [level])![0]!;
+      if (d.level < sealed.level)
+        assert.ok(
+          now < mine,
+          `nível ${level}: ${d.id} paga mais que ${sealed.id}`,
+        );
+      // A regra de sempre, sem a janela: os mesmos abates, vivo, com o bônus de fim.
+      const before = rewardsFor(killsOf.get(d.id)!, [level], "cacada", true)
+        .heroes[0]!.xp;
+      assert.ok(now >= before, `nível ${level}, ${d.id}: ${now} < ${before}`);
+    }
+  }
 });
 
 // A curva do §2 conta 28 lacaios do nível L por corrida; com os lacaios de R−4 a R (D14) a Caçada rende
