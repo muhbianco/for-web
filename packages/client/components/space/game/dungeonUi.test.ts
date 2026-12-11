@@ -21,36 +21,67 @@ import {
   readinessOf,
   recommendedDungeons,
   recommendedGap,
+  regionChallenge,
+  shortOfFullParty,
   topRarities,
 } from "./dungeonUi.ts";
 
 const dg = (id: string) => dungeonById(id)!;
 const ids = (list: { id: string }[]) => list.map((d) => d.id);
 
-test("recomendadas: a mais alta de cada tipo que a calibragem garante ao nível (D123)", () => {
+test("recomendadas: a mais alta de cada tipo que a calibragem garante ao nível (D123), sem o Chefe de Região (D127)", () => {
   assert.deepEqual(ids(recommendedDungeons(1)), ["cacada-1"]);
   // Até a D123 o selo ia para a DG 5 níveis acima: o herói do 5 era mandado à Caçada 10, que não vence.
   assert.deepEqual(ids(recommendedDungeons(5)), ["cacada-1"]);
   assert.deepEqual(ids(recommendedDungeons(10)), ["cacada-10"]);
-  // A Masmorra e o Chefe de Região no próprio nível; a Caçada depois da zona de entrada, 10 abaixo.
+  // A Masmorra no próprio nível; a Caçada depois da zona de entrada, 10 abaixo. O Chefe de Região
+  // não leva o selo (D127): nenhum nível garante a vitória nele.
   assert.deepEqual(ids(recommendedDungeons(39)), ["cacada-30"]);
   assert.deepEqual(ids(recommendedDungeons(45)), ["cacada-30", "masmorra-40"]);
-  assert.deepEqual(ids(recommendedDungeons(50)), [
-    "cacada-40",
-    "masmorra-40",
-    "regiao-1",
-  ]);
-  assert.deepEqual(ids(recommendedDungeons(61)), [
-    "cacada-51",
-    "masmorra-60",
-    "regiao-1",
-  ]);
+  assert.deepEqual(ids(recommendedDungeons(50)), ["cacada-40", "masmorra-40"]);
+  assert.deepEqual(ids(recommendedDungeons(61)), ["cacada-51", "masmorra-60"]);
   // No teto do herói o selo fica nas últimas DGs calibradas (o fim de jogo é acima dele).
   assert.deepEqual(ids(recommendedDungeons(500)), [
     "cacada-490",
     "masmorra-490",
-    "regiao-10",
   ]);
+  for (let level = 1; level <= 1000; level++)
+    assert.ok(
+      recommendedDungeons(level).every((d) => d.kind !== "regional"),
+      `nível ${level}`,
+    );
+});
+
+test("D127: o Chefe de Região é o desafio da vez, sem o selo, e pede o grupo cheio", () => {
+  // O desafio é o Chefe mais alto ao alcance do nível: o do 50 do 50 ao 99, o do 100 dali em diante.
+  assert.equal(regionChallenge(49), null);
+  assert.equal(regionChallenge(50)!.id, "regiao-1");
+  assert.equal(regionChallenge(99)!.id, "regiao-1");
+  assert.equal(regionChallenge(100)!.id, "regiao-2");
+  assert.equal(regionChallenge(500)!.id, "regiao-10");
+  // A linha do Chefe: desafio, nunca recomendada; os outros tipos, o contrário.
+  const boss = dungeonRow(dg("regiao-1"), 60, []);
+  assert.deepEqual([boss.recommended, boss.challenge], [false, true]);
+  assert.equal(dungeonRow(dg("regiao-1"), 45, []).challenge, false);
+  assert.equal(dungeonRow(dg("regiao-1"), 120, []).challenge, false);
+  assert.equal(dungeonRow(dg("regiao-2"), 120, []).challenge, true);
+  const farm = dungeonRow(dg("masmorra-60"), 60, []);
+  assert.deepEqual([farm.recommended, farm.challenge], [true, false]);
+  for (const level of [45, 60, 120, 500]) {
+    const rows = dungeonCatalog(level, [], "todas").flatMap((g) => g.rows);
+    assert.deepEqual(
+      rows.filter((r) => r.challenge).map((r) => r.def.id),
+      regionChallenge(level) ? [regionChallenge(level)!.id] : [],
+    );
+    assert.ok(rows.every((r) => !(r.recommended && r.challenge)));
+  }
+  // O aviso do saguão: o Chefe pede o grupo cheio; a Caçada e a Masmorra não cobram tamanho.
+  assert.deepEqual(
+    [1, 3, 4, 5].map((n) => shortOfFullParty(dg("regiao-1"), n)),
+    [true, true, true, false],
+  );
+  assert.equal(shortOfFullParty(dg("masmorra-60"), 3), false);
+  assert.equal(shortOfFullParty(dg("cacada-40"), 1), false);
 });
 
 test("D123: o detalhe diz quantos níveis acima dela a Caçada é recomendada", () => {

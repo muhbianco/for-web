@@ -16,6 +16,7 @@ import {
   levelsText,
   oddsFor,
   recommendedDungeons,
+  regionChallenge,
   topRarities,
 } from "./dungeonUi";
 import { dungeonTitle, kindBlurb, kindName, rarityName } from "./gameText";
@@ -28,7 +29,10 @@ import { Btn, Muted, Section } from "./gameUi";
  * trava do Chefe de Região e o detalhe de cada uma num toque.
  */
 
-/** Os cartões das recomendadas: tipo, nome, nível, grupo e as duas raridades mais altas. */
+/**
+ * Os cartões do nível: a Caçada e a Masmorra recomendadas e, desde a D127, o Chefe de Região ao
+ * alcance como "Desafio" (ele não leva o selo). Tipo, nome, nível, grupo e as duas raridades mais altas.
+ */
 export function Recommended(props: {
   level: number;
   cls: ClassId;
@@ -37,14 +41,15 @@ export function Recommended(props: {
   onOpen: (d: DungeonDef) => void;
 }) {
   const { t } = useLingui();
-  const rows = createMemo(() =>
-    recommendedDungeons(props.level).map((d) =>
-      dungeonRow(d, props.level, props.cleared),
-    ),
-  );
+  const rows = createMemo(() => {
+    const boss = regionChallenge(props.level);
+    return [...recommendedDungeons(props.level), ...(boss ? [boss] : [])].map(
+      (d) => dungeonRow(d, props.level, props.cleared),
+    );
+  });
   return (
-    <Section aria-label={t`Recomendadas para o seu nível`}>
-      <h3>{t`Recomendadas para o seu nível (${props.level})`}</h3>
+    <Section aria-label={t`Para o seu nível`}>
+      <h3>{t`Para o seu nível (${props.level})`}</h3>
       <Cards>
         <For each={rows()}>
           {(row) => (
@@ -59,12 +64,21 @@ export function Recommended(props: {
                 <Show when={row.done}>
                   <Tag data-tone="done">✓ {t`Concluída`}</Tag>
                 </Show>
+                <Show when={row.recommended}>
+                  <Tag data-tone="rec">★ {t`Recomendada`}</Tag>
+                </Show>
+                <Show when={row.challenge}>
+                  <Tag data-tone="challenge">⚔ {t`Desafio`}</Tag>
+                </Show>
               </CardHead>
               <strong>{dungeonTitle(row.def)}</strong>
               <Muted>
                 {row.def.region.name} ·{" "}
                 {t`${row.def.party.min}–${row.def.party.max} heróis`}
               </Muted>
+              <Show when={row.challenge}>
+                <Muted data-ask="">{t`Pede o grupo cheio`}</Muted>
+              </Show>
               <Show
                 when={row.lock}
                 fallback={
@@ -229,6 +243,9 @@ function DungeonLine(props: {
         <Show when={r().recommended}>
           <Tag data-tone="rec">★ {t`Recomendada`}</Tag>
         </Show>{" "}
+        <Show when={r().challenge}>
+          <Tag data-tone="challenge">⚔ {t`Desafio`}</Tag>
+        </Show>{" "}
         <Show when={props.mine}>
           <Tag>{t`Seu grupo`}</Tag>
         </Show>
@@ -237,7 +254,10 @@ function DungeonLine(props: {
           when={r().lock}
           fallback={
             <Muted>
-              {t`Monstros ${lv()} · recomendado a partir do ${r().def.minLevel} · ${r().def.party.min}–${r().def.party.max} heróis`}
+              {/* D127: o Chefe de Região não tem nível recomendado; a linha diz o que ele pede. */}
+              {r().def.kind === "regional"
+                ? t`Monstros ${lv()} · desafio da região: pede o grupo cheio · ${r().def.party.min}–${r().def.party.max} heróis`
+                : t`Monstros ${lv()} · recomendado a partir do ${r().def.minLevel} · ${r().def.party.min}–${r().def.party.max} heróis`}
             </Muted>
           }
         >

@@ -14,6 +14,7 @@ import {
   dungeonAsks,
   dungeonLootOdds,
   ALL_DUNGEONS,
+  hasSeal,
   normalizeCleared,
   partyReadiness,
   RARITY_IDS,
@@ -40,6 +41,8 @@ export interface DungeonRow {
   done: boolean;
   lock: DungeonLock | null;
   recommended: boolean;
+  /** O Chefe de Região ao alcance do nível do herói: o desafio da vez, sem o selo (D127). */
+  challenge: boolean;
 }
 
 export interface RegionGroup {
@@ -68,13 +71,35 @@ export function dungeonLock(
 
 /**
  * As recomendadas pelo nível (o selo "Recomendada"): a mais alta de cada tipo que o jogo recomenda ao
- * herói. O `minLevel` vem do núcleo e é o nível que a calibragem garante (D123): a Masmorra e o Chefe
- * de Região no próprio nível, a Caçada depois da zona de entrada 10 abaixo do herói.
+ * herói. O `minLevel` vem do núcleo e é o nível que a calibragem garante (D123): a Masmorra no próprio
+ * nível, a Caçada depois da zona de entrada 10 abaixo do herói. O Chefe de Região não entra (D127):
+ * nenhum nível garante a vitória nele, e ele aparece como o desafio (`regionChallenge`).
  */
 export function recommendedDungeons(level: number): DungeonDef[] {
   const best = new Map<DungeonKind, DungeonDef>();
-  for (const d of ALL_DUNGEONS) if (d.minLevel <= level) best.set(d.kind, d);
+  for (const d of ALL_DUNGEONS)
+    if (hasSeal(d.kind) && d.minLevel <= level) best.set(d.kind, d);
   return KINDS.flatMap((k) => (best.has(k) ? [best.get(k)!] : []));
+}
+
+/**
+ * D127: o desafio da vez — o Chefe de Região mais alto ao alcance do nível do herói (o do 50 do 50 ao
+ * 99). Fica junto das recomendadas com a etiqueta "Desafio" e o que ele pede, no lugar do selo.
+ */
+export function regionChallenge(level: number): DungeonDef | null {
+  let best: DungeonDef | null = null;
+  for (const d of ALL_DUNGEONS)
+    if (!hasSeal(d.kind) && d.level <= level && (!best || d.level > best.level))
+      best = d;
+  return best;
+}
+
+/**
+ * D127: o Chefe de Região pede o grupo cheio. Verdadeiro quando o grupo diante dele tem menos gente
+ * que o máximo: aí só vence no nível dele com o melhor equipamento, ou vários níveis acima.
+ */
+export function shortOfFullParty(d: DungeonDef, members: number): boolean {
+  return !hasSeal(d.kind) && members < d.party.max;
 }
 
 /** Quantos níveis acima dela a DG é recomendada: 10 na Caçada de depois da zona de entrada, 0 no resto. */
@@ -93,6 +118,7 @@ export function dungeonRow(
     done: done.has(d.id),
     lock: dungeonLock(d, level, cleared),
     recommended: recommendedDungeons(level).some((x) => x.id === d.id),
+    challenge: regionChallenge(level)?.id === d.id,
   };
 }
 
@@ -104,6 +130,7 @@ export function dungeonCatalog(
 ): RegionGroup[] {
   const done = new Set(normalizeCleared(cleared));
   const rec = new Set(recommendedDungeons(level).map((d) => d.id));
+  const challenge = regionChallenge(level)?.id;
   return ALL_REGIONS.map((region) => {
     const all = ALL_DUNGEONS.filter((d) => d.region.index === region.index);
     return {
@@ -116,6 +143,7 @@ export function dungeonCatalog(
           done: done.has(def.id),
           lock: dungeonLock(def, level, cleared),
           recommended: rec.has(def.id),
+          challenge: def.id === challenge,
         })),
       done: all.filter((d) => done.has(d.id)).length,
       total: all.length,

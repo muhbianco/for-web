@@ -8,6 +8,7 @@ import {
   type RarityId,
   LEGENDARIES,
   RARITY_IDS,
+  hasSeal,
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
@@ -20,6 +21,7 @@ import {
 } from "./dungeonUi";
 import {
   archetypeName,
+  challengeAsk,
   dungeonTitle,
   familyName,
   kindName,
@@ -57,6 +59,8 @@ export default function DungeonDetail(props: {
   done: boolean;
   lock: DungeonLock | null;
   recommended: boolean;
+  /** O Chefe de Região ao alcance do nível: a etiqueta "Desafio" no lugar do selo (D127). */
+  challenge: boolean;
   /** O tamanho de grupo com que as chances abrem. */
   party: number;
   action: { label: string; disabled: boolean; note?: string } | null;
@@ -86,6 +90,7 @@ export default function DungeonDetail(props: {
   );
   const levels = () => odds().itemLevels;
   const gap = () => recommendedGap(props.def);
+  const boss = () => !hasSeal(props.def.kind);
   const levelText = () =>
     levels().min === levels().max
       ? String(levels().max)
@@ -118,6 +123,9 @@ export default function DungeonDetail(props: {
           <Show when={props.recommended}>
             <Tag data-tone="rec">★ {t`Recomendada`}</Tag>
           </Show>
+          <Show when={props.challenge}>
+            <Tag data-tone="challenge">⚔ {t`Desafio`}</Tag>
+          </Show>
         </Tags>
       </Head>
 
@@ -130,12 +138,15 @@ export default function DungeonDetail(props: {
             · {props.def.region.families.map((f) => familyName(f)).join(", ")}
           </Muted>
         </dd>
-        <dt>{t`Recomendado`}</dt>
+        {/* D127: o Chefe de Região não tem nível recomendado; a tela diz o que ele pede. */}
+        <dt>{boss() ? t`Desafio` : t`Recomendado`}</dt>
         <dd>
           {/* D123: a Caçada de depois da zona de entrada é recomendada 10 acima dela, e a tela diz. */}
-          {gap() > 0
-            ? t`A partir do nível ${props.def.minLevel}: a Caçada pede ${gap()} níveis acima dela (qualquer nível entra)`
-            : t`A partir do nível ${props.def.minLevel} (qualquer nível entra)`}
+          {boss()
+            ? challengeAsk(props.def.party.max)
+            : gap() > 0
+              ? t`A partir do nível ${props.def.minLevel}: a Caçada pede ${gap()} níveis acima dela (qualquer nível entra)`
+              : t`A partir do nível ${props.def.minLevel} (qualquer nível entra)`}
         </dd>
         <dt>{t`Grupo`}</dt>
         <dd>{t`De ${props.def.party.min} a ${props.def.party.max} heróis`}</dd>
@@ -361,6 +372,8 @@ export const Tag = styled("span", {
       background: "var(--md-sys-color-primary)",
       borderColor: "transparent",
     },
+    // D127: o desafio da região, na cor do Chefe (não é o selo: só contorno).
+    "&[data-tone=challenge]": { color: "#ffb36b", borderColor: "#ffb36b" },
   },
 });
 const Facts = styled("dl", {

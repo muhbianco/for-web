@@ -11,6 +11,7 @@ import {
   HUNT_FARM_ABOVE,
   dungeonById,
   dungeonRooms,
+  hasSeal,
 } from "../dungeons/catalog.ts";
 import { DUNGEON_EDGE } from "../dungeons/edge.generated.ts";
 import { balance as B } from "../formulas.ts";
@@ -289,6 +290,39 @@ test("D50/D91: os seis grupos de 5 no limite vencem todo chefe de Região", () =
         "vitoria",
         `${c.join("+")} ${d.id}`,
       );
+});
+
+// D127: o Chefe de Região não leva o selo "Recomendada", porque nenhum nível garante a vitória nele a
+// quem não está no limite. É a medida que sustenta o que a tela diz dele ("pede o grupo cheio"): se
+// o aperto do Chefe mudar e isto deixar de valer, o texto e o selo têm de ser revistos juntos.
+test("D127: abaixo do limite, só o grupo cheio vence o Chefe de Região perto do nível dele", () => {
+  const wins = (
+    d: (typeof DUNGEONS)[number],
+    c: readonly string[],
+    above: number,
+  ) =>
+    simulateRun(
+      d,
+      c.map((x) =>
+        belowLimitFighter(x as FighterInput["cls"], d.level + above),
+      ),
+      { mode: "esperado" },
+    ).outcome === "vitoria";
+  assert.ok(hasSeal("cacada") && hasSeal("masmorra") && !hasSeal("regional"));
+  const full = ["guerreiro", "padre", "druida", "mago", "cacador"];
+  let four = 0;
+  for (const d of DUNGEONS.filter((x) => x.kind === "regional")) {
+    // O grupo cheio, com duas curas, vence no nível do Chefe ou um acima.
+    assert.ok(wins(d, full, 0) || wins(d, full, 1), `${d.id}: o grupo cheio`);
+    // O trio que farma a Masmorra do nível não vence o Chefe nem 3 níveis acima dele.
+    for (const c of FARM_TRIOS.filter((x) => x.length === 3))
+      for (const above of [0, 3])
+        assert.ok(!wins(d, c, above), `${c.join("+")} ${d.id} +${above}`);
+    for (const c of REGION_PARTIES) if (wins(d, c, 0)) four++;
+  }
+  // Os três grupos de 4 que calibram o Chefe no limite: abaixo dele, 3 vitórias em 30 no nível do
+  // Chefe (o de duas curas, nas Regiões 1, 2 e 7).
+  assert.ok(four <= 5, `${four} de 30 grupos de 4 vencem no nível do Chefe`);
 });
 
 // D91: o Cataclismo da Caçada sai do herói sozinho (D53) e vinha cedo demais para o grupo, que luta

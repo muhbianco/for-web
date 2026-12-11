@@ -6,6 +6,7 @@ import {
   DUNGEONS,
   dungeonById,
   dungeonRooms,
+  hasSeal,
   sealWindow,
 } from "../dungeons/catalog.ts";
 import { balance as B } from "../formulas.ts";
@@ -107,16 +108,18 @@ test("D125: enquanto a Caçada tem o selo, o XP dela não cai a cada nível do h
   assert.deepEqual(sealWindow(dungeonById("cacada-40")!), { from: 50, to: 60 });
   assert.deepEqual(sealWindow(dungeonById("cacada-51")!), { from: 61, to: 69 });
   // É a mesma DG que a tela marca: em todo nível, a do selo é a mais alta do tipo com nível
-  // recomendado até o do herói, e só ela.
+  // recomendado até o do herói, e só ela. O Chefe de Região não leva selo (D127): nenhum tem janela.
   for (let level = 1; level <= 500; level++)
     for (const kind of ["cacada", "masmorra", "regional"] as const) {
       const sealed = ALL_DUNGEONS.filter((d) => {
         const w = sealWindow(d);
-        return d.kind === kind && w.from <= level && level <= w.to;
+        return d.kind === kind && !!w && w.from <= level && level <= w.to;
       });
-      const top = ALL_DUNGEONS.filter(
-        (d) => d.kind === kind && d.minLevel <= level,
-      ).at(-1);
+      const top = hasSeal(kind)
+        ? ALL_DUNGEONS.filter((d) => d.kind === kind && d.minLevel <= level).at(
+            -1,
+          )
+        : undefined;
       assert.deepEqual(
         sealed.map((d) => d.id),
         top ? [top.id] : [],
@@ -177,9 +180,9 @@ test("D126: enquanto a Masmorra tem o selo, o XP dela não cai a cada nível do 
   assert.deepEqual(xpDeltas([62, 64], 40, B, seal), [23, 23]);
   // Com mais de vinte níveis de diferença cada um conta o seu: quem passou da janela não é puxado.
   assert.deepEqual(xpDeltas([45, 70], 40, B, seal), [0, 30]);
-  // O Chefe de Região fica de fora: o selo dele dura cinquenta níveis e ele paga como antes.
+  // O Chefe de Região fica de fora: não leva selo (D127) e paga como antes.
   assert.equal(xpSealOf(dungeonById("regiao-1")!), undefined);
-  assert.deepEqual(sealWindow(dungeonById("regiao-1")!), { from: 50, to: 99 });
+  assert.equal(sealWindow(dungeonById("regiao-1")!), undefined);
   assert.ok(xp("regiao-1", 60) < xp("regiao-1", 50) * 0.8);
   assert.ok(xp("regiao-1", 75) < xp("regiao-1", 50) * 0.2);
 });

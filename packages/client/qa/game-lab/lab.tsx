@@ -972,6 +972,48 @@ const SCENARIOS: Scenario[] = [
       }),
   },
   {
+    id: "tv-desafio",
+    label: "TV (o Chefe como desafio, grupo de 4)",
+    screen: "tv",
+    // D127: o Chefe de Região não leva o selo "Recomendada". No nível 52 ele aparece junto das
+    // recomendadas com a etiqueta "Desafio" e o que pede; o saguão de 4 avisa que ele pede 5.
+    build: () =>
+      world(stateOf(hunter52(), { cleared: CLEARED_REGION1 }), {
+        lobbies: {
+          x: lobbyOf("regiao-1", [
+            {
+              id: "u-ana",
+              name: "Ana",
+              cls: "cacador",
+              level: 52,
+              regions: [1],
+            },
+            {
+              id: "u-bia",
+              name: "Bia",
+              cls: "guerreiro",
+              level: 53,
+              regions: [1],
+            },
+            {
+              id: "u-caio",
+              name: "Caio",
+              cls: "padre",
+              level: 51,
+              regions: [1],
+            },
+            {
+              id: "u-duda",
+              name: "Duda",
+              cls: "mago",
+              level: 52,
+              regions: [1],
+            },
+          ]),
+        },
+      }),
+  },
+  {
     id: "corrida",
     label: "Corrida (sala 1)",
     screen: "run",

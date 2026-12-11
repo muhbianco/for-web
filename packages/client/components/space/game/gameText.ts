@@ -380,8 +380,25 @@ export function kindBlurb(
     case "masmorra":
       return t`De ${min} a ${max} heróis. O chefe tem mecânicas: tanque, suporte e dano fazem falta. O chefe dá ${item}.`;
     case "regional":
-      return t`De ${min} a ${max} heróis. O chefe da região, em 3 fases. Abre quando as Caçadas e Masmorras da região estão concluídas. O chefe dá ${item}.`;
+      return t`De ${min} a ${max} heróis. O chefe da região, em 3 fases: é o desafio dela e pede o grupo cheio. Abre quando as Caçadas e Masmorras da região estão concluídas. O chefe dá ${item}.`;
   }
+}
+
+/**
+ * D127: o Chefe de Região não leva o selo "Recomendada" (nenhum nível garante a vitória nele); a tela
+ * diz o que ele pede. As frases dele (estas duas, a da legenda acima e as do cartão e da linha do
+ * catálogo, em DungeonPicker.tsx) contam a mesma medida (monsters.test.ts, "D127"): no nível dele vence
+ * o grupo de cinco com tanque e cura; com menos gente, só no limite do equipamento ou vários níveis
+ * acima. Se o aperto do Chefe mudar, mudam juntas.
+ */
+/** No detalhe, no lugar do "Recomendado: a partir do nível N". */
+export function challengeAsk(max: number): string {
+  return t`É o desafio da região, não o farm. No nível dele, pede o grupo cheio: ${max} heróis, com tanque e cura. Com menos gente, só com o melhor equipamento do nível ou vários níveis acima dele (qualquer nível entra).`;
+}
+
+/** No saguão, quando o grupo diante do Chefe tem menos gente que o máximo. */
+export function challengeShortNote(members: number, max: number): string {
+  return t`O Chefe de Região pede o grupo cheio: ${max} heróis, e o grupo tem ${members}. Com menos gente, só com o melhor equipamento do nível ou vários níveis acima dele.`;
 }
 
 export function archetypeName(a: ArchetypeKey): string {

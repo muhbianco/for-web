@@ -27,10 +27,12 @@ import {
   membersWithoutRegion,
   partySizeFor,
   readinessOf,
+  shortOfFullParty,
 } from "./dungeonUi";
 import {
   capabilityHint,
   capabilityName,
+  challengeShortNote,
   riskText,
   roleName,
   signatureHint,
@@ -238,6 +240,7 @@ export default function TvMenu(props: {
                     done={row().done}
                     lock={row().lock}
                     recommended={row().recommended}
+                    challenge={row().challenge}
                     party={partyOf(d())}
                     action={actionFor(d())}
                     busy={cmd.busy()}
@@ -442,6 +445,11 @@ function MyGroup(props: {
     return def ? membersWithoutRegion(props.lobby.members, def) : [];
   };
   const few = () => props.lobby.members.length < (d()?.party.min ?? 1);
+  // D127: o Chefe de Região pede o grupo cheio; com menos gente, o saguão avisa antes da largada.
+  const short = () => {
+    const def = d();
+    return !!def && shortOfFullParty(def, props.lobby.members.length);
+  };
   const needsRoles = () => d()?.kind !== "cacada";
   // Fase 4 (D98): o grupo diante do que o chefe pede. Na Caçada não aparece (joga-se sozinho).
   const ready = createMemo(() => {
@@ -535,9 +543,22 @@ function MyGroup(props: {
         <Show when={low().length > 0}>
           <Muted role="note">
             ⚠{" "}
-            {t`Abaixo do nível recomendado (${d()?.minLevel}): ${low()
-              .map((m) => m.name)
-              .join(", ")}. Entra, mas a DG vai pesar.`}
+            {d()?.kind === "regional"
+              ? t`Abaixo do nível do Chefe (${d()?.minLevel}): ${low()
+                  .map((m) => m.name)
+                  .join(", ")}. Entra, mas a DG vai pesar.`
+              : t`Abaixo do nível recomendado (${d()?.minLevel}): ${low()
+                  .map((m) => m.name)
+                  .join(", ")}. Entra, mas a DG vai pesar.`}
+          </Muted>
+        </Show>
+        <Show when={short()}>
+          <Muted role="note">
+            ⚠{" "}
+            {challengeShortNote(
+              props.lobby.members.length,
+              d()?.party.max ?? props.lobby.max,
+            )}
           </Muted>
         </Show>
         <Show when={noRegion().length > 0}>

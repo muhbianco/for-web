@@ -276,7 +276,8 @@ export interface DungeonDef {
   region: Region;
   /**
    * O nível a partir do qual o jogo recomenda a DG (`recommendedFrom`, D123): o selo "Recomendada" e
-   * o aviso do saguão. Não trava a entrada (27/11/2026).
+   * o aviso do saguão. Não trava a entrada (27/11/2026). No Chefe de Região é o nível dele e não
+   * vira selo (`hasSeal`, D127): dali em diante ele é o desafio da região.
    */
   minLevel: number;
   party: { min: number; max: number };
@@ -370,22 +371,38 @@ export const ENDGAME_DUNGEONS: DungeonDef[] = dungeonsOf(ENDGAME_REGIONS);
 export const ALL_DUNGEONS: DungeonDef[] = [...DUNGEONS, ...ENDGAME_DUNGEONS];
 
 /**
+ * D127: os tipos que levam o selo "Recomendada". A Caçada e a Masmorra são o farm, e o selo é uma
+ * garantia: quem chega ao nível recomendado vence (D53, D95, D124). O Chefe de Região é o desafio
+ * da região e não leva selo, porque nenhum nível garante a vitória nele: abaixo do limite, o grupo
+ * de cinco com duas curas o vence no nível dele ou um acima, o de quatro precisa de 0 a 27 níveis a
+ * mais conforme a composição e a Região, o trio de 4 a 26, e a dupla só o da Região 1, vinte níveis
+ * acima. No limite, quatro ou cinco vencem no nível dele (D53). Com o selo no nível dele (D123), a
+ * tela recomendava o Chefe por cinquenta níveis a grupos que o perdiam sempre.
+ */
+export function hasSeal(kind: DungeonKind): boolean {
+  return kind !== "regional";
+}
+
+/**
  * D125: a janela do selo de cada DG — os níveis de herói em que ela é a recomendada do tipo dela (a
  * mais alta com `minLevel` até o nível dele, a que a tela marca com "Recomendada"): do `minLevel`
  * dela até um antes do da próxima do tipo. A Caçada 30 tem o selo do 30 ao 49 (a 40 só é recomendada
  * no 50) e a 40 do 50 ao 60 (a seguinte é a 51, recomendada no 61). A Masmorra 40 tem do 40 ao 59,
- * vinte níveis, porque não existe Masmorra no 50 (D126); o Chefe de Região, do X50 ao X99.
+ * vinte níveis, porque não existe Masmorra no 50 (D126). O Chefe de Região não tem janela (D127).
  */
 const SEAL_WINDOWS = new Map<string, { from: number; to: number }>();
 for (const d of ALL_DUNGEONS) {
+  if (!hasSeal(d.kind)) continue;
   let next = Infinity;
   for (const x of ALL_DUNGEONS)
     if (x.kind === d.kind && x.level > d.level && x.minLevel < next)
       next = x.minLevel;
   SEAL_WINDOWS.set(d.id, { from: d.minLevel, to: next - 1 });
 }
-export function sealWindow(d: DungeonDef): { from: number; to: number } {
-  return SEAL_WINDOWS.get(d.id) ?? { from: d.minLevel, to: d.minLevel };
+export function sealWindow(
+  d: DungeonDef,
+): { from: number; to: number } | undefined {
+  return SEAL_WINDOWS.get(d.id);
 }
 
 export function dungeonById(id: string): DungeonDef | undefined {

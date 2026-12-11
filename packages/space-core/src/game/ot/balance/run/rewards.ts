@@ -54,8 +54,8 @@ export interface RewardKill {
  * corridas nos trechos vizinhos, e o Chefe só cobre o buraco para o grupo de cinco ou o de quatro no
  * limite. Nas janelas de dez níveis a mudança é pequena (a Masmorra 60 caía a 52% no 69).
  *
- * O Chefe de Região fica de fora: o selo dele dura cinquenta níveis (do X50 ao X99), ele é o desafio
- * e não o farm (D53), e vencido de 5 a 12 níveis acima já paga mais por hora que a Masmorra do nível.
+ * O Chefe de Região fica de fora: ele é o desafio e não o farm (D53), não leva selo (D127) e, vencido
+ * de 5 a 12 níveis acima, já paga mais por hora que a Masmorra do nível.
  */
 export interface XpSeal {
   from: number;
@@ -63,7 +63,7 @@ export interface XpSeal {
 }
 
 export function xpSealOf(d: DungeonDef): XpSeal | undefined {
-  return d.kind === "regional" ? undefined : sealWindow(d);
+  return sealWindow(d);
 }
 
 /**
