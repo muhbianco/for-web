@@ -65,9 +65,13 @@ import {
  * 44 (D121): duas bifurcações do padre, a Palavra de Proteção (o escudo fica em quem o chefe mira) e
  * a Palavra de Poder (15 s, no aviso do Golpe Pesado). Nenhum herói da bateria as leva e nenhuma
  * tabela mudou: os dois hashes são os mesmos do 43.
+ *
+ * 45 (D124): o golpe e o Cataclismo do grupo das Caçadas foram regerados com o piso do grupo de quem
+ * chega. A bateria só tem Caçada sozinho (o golpe e o tempo de quem caça sozinho não mudaram) e os
+ * quadros gravados não passam por Caçada em grupo: os dois hashes são os mesmos do 43 e do 44.
  */
 const GOLDEN = {
-  engine: 44,
+  engine: 45,
   runs: "2c4256e9c3844884",
   frames: "54d6d40543031be0",
 };

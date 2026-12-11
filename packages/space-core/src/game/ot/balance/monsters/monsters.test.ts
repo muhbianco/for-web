@@ -422,6 +422,49 @@ test("D95: quem chega à Caçada com os itens da Caçada de baixo vence, nas set
   }
 });
 
+// D124: o piso de quem chega vale também em grupo. O gerador media a Caçada em grupo só no herói do
+// limite (D53, D91), e o grupo de quem chega — cada herói 10 acima dela, com os itens da Caçada de
+// baixo, cada um vencendo sozinho — perdia junto: de 28 a 74 em 100 na Caçada que o jogo recomenda (build
+// de grupo, sete dos oito grupos de calibração), e todas as corridas da dupla com tanque nas 440 e 490,
+// só pelo Cataclismo. Juntar-se não pode deixar a Caçada mais difícil.
+test("D124: o grupo de quem chega à Caçada vence nos quatro tamanhos, com a build de caça e com a de grupo", () => {
+  const hunts = DUNGEONS.filter(
+    (d) => d.kind === "cacada" && DUNGEON_EDGE[d.id],
+  );
+  const builds = ["solo", "grupo"] as const;
+  const groups = Object.values(LIMIT_HUNT_GROUPS).flat();
+  const lost: string[] = [];
+  for (const d of hunts)
+    for (const comp of groups)
+      for (const build of builds) {
+        const party = comp.map((c) => arrivingFighter(c, d.level, B, build));
+        if (simulateRun(d, party, { mode: "esperado" }).outcome !== "vitoria")
+          lost.push(`${comp.join("+")} (${build}) ${d.level}`);
+      }
+  assert.deepEqual(lost, []);
+  // Com rolagem, onde o grupo mais perdia: 9 em 10.
+  for (const level of [160, 490]) {
+    const d = hunts.find((x) => x.level === level)!;
+    for (const comp of groups)
+      for (const build of builds) {
+        const party = comp.map((c) => arrivingFighter(c, d.level, B, build));
+        let wins = 0;
+        for (let i = 0; i < 20; i++)
+          if (
+            simulateRun(d, party, {
+              mode: "aleatorio",
+              random: randomSource(new Rng(311 + i * 7919 + level)),
+            }).outcome === "vitoria"
+          )
+            wins++;
+        assert.ok(
+          wins >= 17,
+          `${comp.join("+")} (${build}) na Caçada ${level}: ${wins} de 20`,
+        );
+      }
+  }
+});
+
 // D21: sem teto de tempo — a Caçada lenta do druida termina, só leva mais.
 test("Caçada solo sem teto de tempo: o druida termina a do 451", () => {
   const d = DUNGEONS.find((x) => x.kind === "cacada" && x.level === 451)!;

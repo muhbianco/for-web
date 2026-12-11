@@ -110,8 +110,18 @@ import { rewardsFor } from "./rewards.ts";
  * do tanque); fora de chefe segue indo no aliado. A Palavra de Poder passa a 15 s de recarga e sai no
  * aviso do Golpe Pesado ou com dois aliados abaixo de 70% da vida (era na recarga de 24 s, sem hora).
  * Nenhuma build que calibra o jogo usa as duas: nenhuma tabela gerada muda.
+ *
+ * 45 (11/12/2026, D124): o piso de quem chega vale também em grupo. O golpe e o Cataclismo do grupo
+ * das Caçadas (2 a 5 heróis) foram regerados com o grupo de quem chega — cada herói 10 níveis acima
+ * da Caçada, com os itens da Caçada de baixo, na build de caça e na de grupo — vencendo ~9 em 10,
+ * além do grupo no limite no próprio nível. Regra de luta nenhuma mudou. O golpe do grupo desce em
+ * 129 das 184 entradas (46 Caçadas, quatro tamanhos) e não sobe em nenhuma: em média −4,4% na dupla,
+ * −15,0% no trio, −12,2% no quarteto e −5,5% no quinteto (a maior queda, −41,3%, no quarteto da
+ * Caçada 480). O Cataclismo do grupo vem mais tarde (em média de ~60 s para ~83 s, nunca depois dos
+ * 120 s do config) e mais cedo em 11 entradas. O golpe e o Cataclismo de quem caça sozinho, as
+ * Masmorras, as Regiões e a tabela de monstros não mudam.
  */
-export const ENGINE_VERSION = 44;
+export const ENGINE_VERSION = 45;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

@@ -14,7 +14,9 @@
 //   cura, dano; tanque, cura, cura, dano; tanque, cura, dano, dano — vencem, apertado; e os seis
 //   grupos de 5 no limite (D50, `LIMIT_GROUP_PARTIES`) não podem perder: são o piso dela (D91);
 // - Caçada: cada classe de dano sozinha (D53: o herói 10 níveis acima, e ~50% no próprio nível) e a
-//   dupla e o trio no próprio nível.
+//   dupla e o trio no próprio nível. D124: e o grupo de quem chega (cada herói 10 acima, com os itens
+//   da Caçada de baixo, na build de caça e na de grupo) vence ~9 em 10 em cada tamanho — é o piso do
+//   golpe e do Cataclismo do grupo, como o de quem chega sozinho (D95) é o do golpe solo.
 //
 // Rodar (no space-core), depois de mexer em fórmula, skill ou config:
 //   node scripts/gen-monsters.ts && node scripts/gen-edge.ts --write
@@ -224,6 +226,68 @@ function winsEnough(
 }
 
 /**
+ * D124: o grupo de quem chega à Caçada — cada herói 10 níveis acima dela, com os itens da Caçada de
+ * baixo (o herói da D95), todos na build de caça ou todos na de grupo. Juntar-se não pode deixar a
+ * Caçada mais difícil: quem a vence sozinho tem de vencê-la junto. É o piso do golpe e do Cataclismo
+ * de cada tamanho de grupo; medindo só o grupo no limite (D53, D91), o de quem chega vencia de 28 a 74
+ * em 100 na Caçada que o jogo recomenda a ele (build de grupo, sete dos oito grupos de calibração), e
+ * a dupla com tanque perdia todas nas 440 e 490.
+ */
+const ARRIVING_BUILDS = ["solo", "grupo"] as const;
+const arrivingCache = new Map<string, ReturnType<typeof arrivingFighter>[]>();
+function arrivingParty(
+  d: DungeonDef,
+  comp: ClassId[],
+  build: (typeof ARRIVING_BUILDS)[number],
+) {
+  const key = `${d.id}:${build}:${comp.join("+")}`;
+  let party = arrivingCache.get(key);
+  if (!party) {
+    party = comp.map((c) => arrivingFighter(c, d.level, B, build));
+    arrivingCache.set(key, party);
+  }
+  return party;
+}
+/** As corridas no modo esperado dos grupos de quem chega (as duas builds de cada composição). */
+function arrivingGroupRuns(
+  d: DungeonDef,
+  group: ClassId[][],
+  edge: DungeonEdge,
+) {
+  DUNGEON_EDGE[d.id] = edge;
+  return ARRIVING_BUILDS.flatMap((b) =>
+    group.map((p) =>
+      simulateRun(d, arrivingParty(d, p, b), { mode: "esperado" }, B, M),
+    ),
+  );
+}
+/** Cada grupo de quem chega vence no modo esperado e `winTarget` das corridas com rolagem. */
+function arrivingGroupsWin(
+  d: DungeonDef,
+  group: ClassId[][],
+  edge: DungeonEdge,
+): boolean {
+  if (arrivingGroupRuns(d, group, edge).some((r) => r.outcome !== "vitoria"))
+    return false;
+  const maxLosses = Math.floor(mcRuns * (1 - winTarget) + 1e-9);
+  for (const b of ARRIVING_BUILDS)
+    for (const p of group) {
+      const party = arrivingParty(d, p, b);
+      let losses = 0;
+      for (let i = 0; i < mcRuns; i++) {
+        const random = randomSource(new Rng(17 + 7919 * i + 31 * d.level));
+        if (
+          simulateRun(d, party, { mode: "aleatorio", random }, B, M).outcome !==
+            "vitoria" &&
+          ++losses > maxLosses
+        )
+          return false;
+      }
+    }
+  return true;
+}
+
+/**
  * O golpe em que o grupo deixa de vencer, subindo em passos de `STEP` (modo esperado, sem Cataclismo).
  * Varredura e não busca binária: perto do limite a vitória vai e volta (a IA de cura e de poção muda
  * de decisão), e a busca binária caía numa ilha de vitória acima de uma derrota (medido em 25/11/2026).
@@ -278,26 +342,67 @@ function huntPartyTimer(
     ...edge,
     partyCataclysmAt: { ...edge.partyCataclysmAt, [n]: at },
   });
-  const times = group
-    .map((p) => {
-      const r = runWith(d, p, sized(NO_TIMER));
-      return r.outcome === "vitoria" ? (r.rooms.at(-1)?.seconds ?? 0) : NaN;
-    })
+  // D124: o tempo espera também o grupo de quem chega, que mata mais devagar que o do limite.
+  const times = [
+    ...group.map((p) => runWith(d, p, sized(NO_TIMER))),
+    ...arrivingGroupRuns(d, group, sized(NO_TIMER)),
+  ]
+    .map((r) =>
+      r.outcome === "vitoria" ? (r.rooms.at(-1)?.seconds ?? 0) : NaN,
+    )
     .filter(Number.isFinite);
   if (times.length === 0) return undefined;
-  let at = Math.ceil(Math.max(...times) * (1 + timeMargin));
+  // O golpe do grupo foi achado com o Cataclismo do config (o `settle` da Caçada e, desde a D124, o
+  // piso de quem chega): se nem empurrando o tempo o grupo fecha as corridas, fica o do config, que é
+  // onde o golpe foi conferido. D124: e o tempo não passa dele (o grupo de quem chega mata mais
+  // devagar que o do limite, e com a margem e os empurrões o Cataclismo passava do número do spec).
+  const fallback = B.cfg.monsters.menorCataclysmAtSeconds;
+  let at = Math.min(fallback, Math.ceil(Math.max(...times) * (1 + timeMargin)));
   const ok = (t: number) => {
     const e = sized(t);
     return (
       group.every((p) => runWith(d, p, e).outcome === "vitoria") &&
-      group.every((p) => winsEnough(d, p, e))
+      group.every((p) => winsEnough(d, p, e)) &&
+      arrivingGroupsWin(d, group, e)
     );
   };
-  for (let i = 0; i < 12 && !ok(at); i++) at = Math.ceil(at * 1.05);
-  // O golpe do grupo foi achado com o Cataclismo do config (o `settle` da Caçada): se nem empurrando
-  // o tempo o grupo fecha as corridas, fica o do config, que é onde o golpe foi conferido.
-  const fallback = B.cfg.monsters.menorCataclysmAtSeconds;
+  for (let i = 0; i < 12 && at < fallback && !ok(at); i++)
+    at = Math.min(fallback, Math.ceil(at * 1.05));
   return at < fallback && !ok(at) ? fallback : at;
+}
+
+/**
+ * D124: o piso do golpe do grupo de tamanho `n`. Parte do golpe do grupo no limite (`from`) e desce
+ * até os grupos de quem chega vencerem com o Cataclismo do config, que é onde o golpe do grupo no
+ * limite também é conferido (o `settle` da Caçada); o `huntPartyTimer` acerta o tempo depois. Sem
+ * tempo nenhum o piso saía alto demais: na Caçada 490 o grupo de 5 com duas curas "vencia" em quase
+ * cinco minutos, com os três de dano mortos, e o Cataclismo dele ia de 67 s a 292 s.
+ */
+function arrivingGroupFloor(
+  d: DungeonDef,
+  n: number,
+  group: ClassId[][],
+  edge: DungeonEdge,
+  from: number,
+): number {
+  const sized = (h: number): DungeonEdge => ({
+    ...edge,
+    party: { ...edge.party, [n]: h },
+    partyCataclysmAt: {
+      ...edge.partyCataclysmAt,
+      [n]: B.cfg.monsters.menorCataclysmAtSeconds,
+    },
+  });
+  // O grupo no limite tem de seguir vencendo no golpe do piso: a vitória dele vai e volta com o golpe
+  // (na Caçada 370 o trio com o padre vence em 3,966, perde em 3,916 e 3,866 e volta a vencer em
+  // 3,816), e descendo só pelo grupo de quem chega o piso parava numa dessas ilhas de derrota.
+  const ok = (e: DungeonEdge) =>
+    arrivingGroupsWin(d, group, e) &&
+    group.every((p) => runWith(d, p, e).outcome === "vitoria") &&
+    group.every((p) => winsEnough(d, p, e));
+  let h = from;
+  while (h > STEP && !ok(sized(h))) h = r3(h - STEP);
+  return h;
 }
 
 const out: Record<string, DungeonEdge> = {};
@@ -376,18 +481,25 @@ for (const [index, d] of DUNGEONS.entries()) {
     for (const n of HUNT_SIZES) {
       const group = HUNT_GROUPS[n]!;
       const each = group.map((p) => hitEdge(d, p));
-      party[n] = settle(group, Math.min(...each), {});
+      const limit = settle(group, Math.min(...each), {});
+      // D124: o piso do grupo de quem chega (o golpe desce onde preciso; o tempo espera por ele).
+      party[n] = arrivingGroupFloor(d, n, group, { ...stored, party }, limit);
       const at = huntPartyTimer(d, n, group, { ...stored, party });
       if (at !== undefined) partyCataclysmAt[n] = at;
-      notes.push(`${n}: ${group.map((p, i) => `${short(p)} ${each[i]!.toFixed(2)}`).join("  ")} → ${party[n]}, Cataclismo ${partyCataclysmAt[n]}s`);
+      notes.push(`${n}: ${group.map((p, i) => `${short(p)} ${each[i]!.toFixed(2)}`).join("  ")} → ${limit}${party[n] < limit ? ` (piso de quem chega: ${party[n]})` : ""}, Cataclismo ${partyCataclysmAt[n]}s`);
     }
     out[d.id] = { ...stored, party, partyCataclysmAt };
     computed[d.id] = out[d.id]!;
     DUNGEON_EDGE[d.id] = out[d.id]!;
-    const fail = Object.values(HUNT_GROUPS)
-      .flat()
-      .filter((p) => runWith(d, p, out[d.id]!).outcome !== "vitoria")
-      .map(short);
+    const fail = [
+      ...Object.values(HUNT_GROUPS)
+        .flat()
+        .filter((p) => runWith(d, p, out[d.id]!).outcome !== "vitoria")
+        .map(short),
+      ...HUNT_SIZES.filter(
+        (n) => !arrivingGroupsWin(d, HUNT_GROUPS[n]!, out[d.id]!),
+      ).map((n) => `chega(${n})`),
+    ];
     console.log(
       `${d.id.padEnd(14)} ${notes.join("  |  ")}  (2 ${party[2]}, 3 ${party[3]})${fail.length ? `  ✗ ${fail.join(" ")}` : ""}`,
     );
@@ -430,7 +542,14 @@ for (const [index, d] of DUNGEONS.entries()) {
     for (const [n, group] of Object.entries(HUNT_GROUPS)) {
       // O golpe do solo fica no hit; o do grupo sobe sozinho (party[n]) até o mais frágil dele cair.
       const kn = Math.min(...group.map((p) => hitEdge(d, p)));
-      party[Number(n)] = settle(group, kn, {});
+      // D124: e desce até o grupo de quem chega (10 acima, com os itens da Caçada de baixo) vencer.
+      party[Number(n)] = arrivingGroupFloor(
+        d,
+        Number(n),
+        group,
+        { hit, party },
+        settle(group, kn, {}),
+      );
     }
     edge.party = party;
     // D53: o tempo do chefe da Caçada sozinho — o da classe mais lenta das 7, sozinha no limite 10
@@ -544,7 +663,8 @@ export interface DungeonEdge {
 /**
  * O golpe é o maior que o grupo de calibração mais frágil no perfil do limite ainda vence no modo
  * esperado, menos \`limit.edgeMargin\`; o Cataclismo vem \`limit.timeMargin\` depois do grupo mais
- * lento na sala do chefe. DG sem entrada fica com os números do config.
+ * lento na sala do chefe. DG sem entrada fica com os números do config. Na Caçada, o golpe e o
+ * Cataclismo têm ainda o piso de quem chega: sozinho (D95) e em grupo, por tamanho (D124).
  */
 export const DUNGEON_EDGE: Record<string, DungeonEdge> = {
 ${body}

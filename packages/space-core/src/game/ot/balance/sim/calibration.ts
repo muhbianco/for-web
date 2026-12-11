@@ -62,7 +62,11 @@ export const LIMIT_HUNT_SOLO: readonly (readonly ClassId[])[] = [
   ["assassino"],
 ];
 
-/** Caçada em grupo: cada tamanho com o seu golpe (DungeonEdge.party). */
+/**
+ * Caçada em grupo: cada tamanho com o seu golpe (DungeonEdge.party). No limite, cada grupo vence a
+ * Caçada do próprio nível; e, desde a D124, os mesmos grupos com o herói de quem chega
+ * (`arrivingFighter`, 10 acima dela) vencem a Caçada que o jogo recomenda a eles.
+ */
 export const LIMIT_HUNT_GROUPS: Readonly<
   Record<number, readonly (readonly ClassId[])[]>
 > = {
@@ -143,17 +147,21 @@ export { HUNT_FARM_ABOVE };
  * D95: quem acaba de chegar à Caçada `hunt` — o herói 10 níveis acima dela (D53: é quem a farma), com
  * a build de caça da classe e os itens da Caçada de baixo (`limit.arriving`), com as poções do jogo.
  * É o piso do golpe e do Cataclismo da Caçada no gerador, e o que a jornada solo confere.
+ *
+ * D124: quem chega em grupo é o mesmo herói. Ele vem com a build de caça (é a que traz de casa) ou,
+ * com `build: "grupo"`, com a de grupo da classe; o gerador cobra as duas.
  */
 export function arrivingFighter(
   cls: ClassId,
   hunt: number,
   B: Balance = gameBalance,
+  build: "solo" | "grupo" = "solo",
 ): FighterInput {
   const R0 = createReference(B);
   const { itemsBelow, refine } = B.cfg.limit.arriving;
   const L = Math.max(1, hunt + HUNT_FARM_ABOVE);
   const potions = referencePotions(cls, L, B, R0);
-  const b = referenceBuild(cls, L, "solo", B, R0, {
+  const b = referenceBuild(cls, L, build, B, R0, {
     refine,
     ilvl: Math.max(1, hunt - itemsBelow),
   });
