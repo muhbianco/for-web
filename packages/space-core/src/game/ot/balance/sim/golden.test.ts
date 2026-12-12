@@ -76,9 +76,13 @@ import {
  *
  * 47 (D126): a mesma regra na Masmorra. As Masmorras dos quadros gravados (110 e 150) têm os heróis
  * no nível delas, onde o XP é o mesmo com a janela e sem ela: os dois hashes são os mesmos do 43 ao 46.
+ *
+ * 48 (D128): a Caçada 40 cobra a distância do aperto aos poucos na janela do selo. A bateria não mede
+ * recompensa e os quadros gravados não passam pela Caçada 40 com herói do 50 ao 59: os dois hashes
+ * são os mesmos do 43 ao 47.
  */
 const GOLDEN = {
-  engine: 47,
+  engine: 48,
   runs: "2c4256e9c3844884",
   frames: "54d6d40543031be0",
 };

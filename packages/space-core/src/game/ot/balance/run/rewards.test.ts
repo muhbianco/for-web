@@ -105,7 +105,12 @@ test("D125: enquanto a Caçada tem o selo, o XP dela não cai a cada nível do h
   const xp = (id: string, level: number) => victoryXp(id, [level])![0]!;
   // A janela do selo: do nível recomendado dela até um antes do da próxima Caçada.
   assert.deepEqual(sealWindow(dungeonById("cacada-30")!), { from: 30, to: 49 });
-  assert.deepEqual(sealWindow(dungeonById("cacada-40")!), { from: 50, to: 60 });
+  // A Caçada 40 é a ponte (D128): a mesma janela, com a distância cobrada aos poucos.
+  assert.deepEqual(sealWindow(dungeonById("cacada-40")!), {
+    from: 50,
+    to: 60,
+    ramp: 10,
+  });
   assert.deepEqual(sealWindow(dungeonById("cacada-51")!), { from: 61, to: 69 });
   // É a mesma DG que a tela marca: em todo nível, a do selo é a mais alta do tipo com nível
   // recomendado até o do herói, e só ela. O Chefe de Região não leva selo (D127): nenhum tem janela.
@@ -130,15 +135,72 @@ test("D125: enquanto a Caçada tem o selo, o XP dela não cai a cada nível do h
   assert.equal(xp("cacada-30", 39), xp("cacada-30", 30));
   assert.equal(xp("cacada-30", 49), xp("cacada-30", 30));
   assert.ok(xp("cacada-30", 50) < xp("cacada-30", 49) * 0.2);
-  // Depois dela: a Caçada 40 paga do 50 ao 60 o que paga no 50, menos que abaixo do recomendado
-  // (quem se arrisca antes ganha mais) e mais que depois de perder o selo.
-  assert.equal(xp("cacada-40", 60), xp("cacada-40", 50));
-  assert.ok(xp("cacada-40", 45) > xp("cacada-40", 50));
+  // Depois dela (a 40 é a ponte, D128): a Caçada 51 paga do 61 ao 69 o que paga no 61, menos que
+  // abaixo do recomendado (quem se arrisca antes ganha mais) e mais que depois de perder o selo.
+  assert.equal(xp("cacada-51", 69), xp("cacada-51", 61));
+  assert.ok(xp("cacada-51", 56) > xp("cacada-51", 61));
+  assert.ok(xp("cacada-51", 70) < xp("cacada-51", 69) * 0.6);
   assert.ok(xp("cacada-40", 61) < xp("cacada-40", 60) * 0.5);
   // Em grupo vale a média do grupo (P66), dentro da mesma janela.
-  const seal = xpSealOf(dungeonById("cacada-40")!);
-  assert.deepEqual(xpDeltas([52, 58], 40, B, seal), [10, 10]);
-  assert.deepEqual(xpDeltas([62, 64], 40, B, seal), [23, 23]);
+  const seal = xpSealOf(dungeonById("cacada-51")!);
+  assert.deepEqual(xpDeltas([62, 68], 51, B, seal), [10, 10]);
+  assert.deepEqual(xpDeltas([72, 74], 51, B, seal), [22, 22]);
+});
+
+// D128: a troca de selo do 50 era a única do jogo em que a Caçada nova pagava menos por corrida que a
+// anterior (6.905 de XP na 30 no nível 49, 6.493 na 40 no 50), no mesmo dia em que a luta deixa de ser
+// passeio. A distância de dez níveis da regra do aperto entrava inteira de uma vez.
+test("D128: a primeira Caçada do aperto cobra a distância aos poucos, e toda troca de selo paga mais", () => {
+  const victoryXp = createVictoryXp();
+  const xp = (id: string, level: number) => victoryXp(id, [level])![0]!;
+  const bridge = dungeonById("cacada-40")!;
+  // A ponte é uma só: a primeira Caçada recomendada acima do próprio nível.
+  assert.deepEqual(
+    ALL_DUNGEONS.filter((d) => sealWindow(d)?.ramp !== undefined).map(
+      (d) => d.id,
+    ),
+    ["cacada-40"],
+  );
+  // No primeiro nível da janela o herói conta como o nível da Caçada, e sobe um por nível até o que
+  // as outras contam o tempo todo (o primeiro nível da janela).
+  const seal = xpSealOf(bridge)!;
+  assert.deepEqual(xpDeltas([50], 40, B, seal), [0]);
+  assert.deepEqual(xpDeltas([55], 40, B, seal), [5]);
+  assert.deepEqual(xpDeltas([60], 40, B, seal), [10]);
+  assert.deepEqual(xpDeltas([61], 40, B, seal), [21]);
+  assert.deepEqual(xpDeltas([49], 40, B, seal), [9]);
+  // Em grupo vale a média do grupo (P66).
+  assert.deepEqual(xpDeltas([52, 58], 40, B, seal), [5, 5]);
+  // XP cheio ao ganhar o selo (o de quem está no nível dela), sem subir nunca dentro da janela, e no
+  // fim o que ela pagava antes da D128 a janela inteira: o do herói de nível 50 pela regra de sempre.
+  const M = createMonsters(B);
+  const kills = dungeonRooms(bridge, 1, M)
+    .flat()
+    .map((e) => kill([true], { archetype: e.archetype, level: e.level }));
+  const plain = (level: number) =>
+    rewardsFor(kills, [level], "cacada", true).heroes[0]!.xp;
+  assert.equal(xp("cacada-40", 50), plain(40));
+  assert.equal(xp("cacada-40", 60), plain(50));
+  for (let level = 51; level <= 60; level++)
+    assert.ok(
+      xp("cacada-40", level) <= xp("cacada-40", level - 1),
+      `a ponte sobe no nível ${level}`,
+    );
+  // Medido: 10.048 no 50 (a 30 pagava 6.905 no 49) e 6.493 no 60 (a 51 paga 8.904 no 61).
+  assert.ok(xp("cacada-40", 50) > xp("cacada-30", 49) * 1.3);
+  assert.ok(xp("cacada-51", 61) > xp("cacada-40", 60) * 1.3);
+  // A regra que a ponte restaura: em toda troca de selo, do 1 ao 1000, a Caçada nova paga por
+  // corrida mais do que a anterior pagava no último nível dela. Antes, no 50, pagava 6% menos.
+  const hunts = ALL_DUNGEONS.filter((d) => d.kind === "cacada");
+  for (const d of hunts) {
+    const w = sealWindow(d)!;
+    const prev = hunts.find((x) => sealWindow(x)!.to === w.from - 1);
+    if (!prev) continue;
+    assert.ok(
+      xp(d.id, w.from) > xp(prev.id, w.from - 1),
+      `no nível ${w.from}, ${d.id} paga menos que ${prev.id} pagava`,
+    );
+  }
 });
 
 // D126: não existe Masmorra no X50 (ali fica o Chefe de Região), então a X40 tem o selo por vinte

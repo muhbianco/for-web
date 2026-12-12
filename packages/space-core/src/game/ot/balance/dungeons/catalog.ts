@@ -389,19 +389,35 @@ export function hasSeal(kind: DungeonKind): boolean {
  * dela até um antes do da próxima do tipo. A Caçada 30 tem o selo do 30 ao 49 (a 40 só é recomendada
  * no 50) e a 40 do 50 ao 60 (a seguinte é a 51, recomendada no 61). A Masmorra 40 tem do 40 ao 59,
  * vinte níveis, porque não existe Masmorra no 50 (D126). O Chefe de Região não tem janela (D127).
+ *
+ * D128: `ramp` só existe na ponte entre a zona de entrada e o aperto, a primeira Caçada recomendada
+ * acima do próprio nível (a 40, no 50). São os níveis de distância que o XP dela cobra aos poucos,
+ * um por nível do herói ao longo da janela, em vez de todos no dia em que ela ganha o selo
+ * (`xpDeltas`): quem chega no 50 conta como 40, e no 60 conta os 10 que toda Caçada do aperto conta.
  */
-const SEAL_WINDOWS = new Map<string, { from: number; to: number }>();
+export interface SealWindow {
+  from: number;
+  to: number;
+  ramp?: number;
+}
+
+/** D128: a primeira Caçada do aperto (a lista vem por nível: é a 40). */
+const BRIDGE_HUNT = ALL_DUNGEONS.find(
+  (d) => d.kind === "cacada" && d.level > BALANCE.limit.entryHuntsUpTo,
+);
+
+const SEAL_WINDOWS = new Map<string, SealWindow>();
 for (const d of ALL_DUNGEONS) {
   if (!hasSeal(d.kind)) continue;
   let next = Infinity;
   for (const x of ALL_DUNGEONS)
     if (x.kind === d.kind && x.level > d.level && x.minLevel < next)
       next = x.minLevel;
-  SEAL_WINDOWS.set(d.id, { from: d.minLevel, to: next - 1 });
+  const w: SealWindow = { from: d.minLevel, to: next - 1 };
+  if (d === BRIDGE_HUNT) w.ramp = HUNT_FARM_ABOVE;
+  SEAL_WINDOWS.set(d.id, w);
 }
-export function sealWindow(
-  d: DungeonDef,
-): { from: number; to: number } | undefined {
+export function sealWindow(d: DungeonDef): SealWindow | undefined {
   return SEAL_WINDOWS.get(d.id);
 }
 

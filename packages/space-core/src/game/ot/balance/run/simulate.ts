@@ -133,8 +133,14 @@ import { rewardsFor, xpSealOf } from "./rewards.ts";
  * as de dez níveis de janela deixam de cair no fim dela. Regra de luta nenhuma mudou e nenhuma
  * tabela foi regerada: muda o XP de cada abate da Masmorra, que vai nos quadros da corrida. O Chefe
  * de Região paga como antes.
+ *
+ * 48 (12/12/2026, D128): a ponte entre a zona de entrada e o aperto. A Caçada 40, a primeira que o
+ * jogo recomenda dez níveis acima dos monstros, cobra essa distância aos poucos ao longo da janela
+ * do selo (do 50 ao 60): XP cheio no 50, e no 60 o que pagava a janela inteira. Regra de luta
+ * nenhuma mudou e nenhuma tabela foi regerada: muda o XP de cada abate da Caçada 40 com o herói do
+ * 50 ao 59, que vai nos quadros da corrida.
  */
-export const ENGINE_VERSION = 47;
+export const ENGINE_VERSION = 48;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

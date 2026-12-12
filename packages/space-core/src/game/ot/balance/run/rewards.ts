@@ -56,10 +56,20 @@ export interface RewardKill {
  *
  * O Chefe de Região fica de fora: ele é o desafio e não o farm (D53), não leva selo (D127) e, vencido
  * de 5 a 12 níveis acima, já paga mais por hora que a Masmorra do nível.
+ *
+ * D128: `ramp`, a ponte entre a zona de entrada e o aperto. A troca de selo do 50 (da Caçada 30 para
+ * a 40) era a única do jogo em que a Caçada nova pagava menos por corrida que a anterior (6.905 de XP
+ * no 49, 6.493 no 50; nas outras trocas sobe de 1% a 489%), no mesmo dia em que a luta deixa de ser
+ * passeio (de 54 s para 93 s por corrida, guerreiro): o nível 49 custava 12 minutos de luta e o 50,
+ * 22. É ali que a regra muda de "no próprio nível" para "dez acima", e a distância inteira entrava
+ * de uma vez. Com `ramp`, a janela cobra a distância aos poucos: no primeiro nível dela o herói
+ * conta como `ramp` níveis abaixo (o nível da Caçada), e sobe um por nível até o primeiro nível da
+ * janela, que é o que as outras contam o tempo todo. Só a Caçada 40 tem `ramp` (`sealWindow`).
  */
 export interface XpSeal {
   from: number;
   to: number;
+  ramp?: number;
 }
 
 export function xpSealOf(d: DungeonDef): XpSeal | undefined {
@@ -69,7 +79,8 @@ export function xpSealOf(d: DungeonDef): XpSeal | undefined {
 /**
  * Δ de XP de cada herói contra um monstro de nível `m`: numa PT com até `sharedDeltaSpread` níveis de
  * diferença, todos usam a média da PT; acima disso, cada um usa o próprio nível (§13, P66). Com
- * `seal` (D125), o nível dentro da janela do selo conta como o primeiro dela.
+ * `seal` (D125), o nível dentro da janela do selo conta como o primeiro dela; na ponte (`ramp`, D128)
+ * conta como `ramp` níveis abaixo do herói, até chegar ao primeiro da janela.
  */
 export function xpDeltas(
   levels: number[],
@@ -77,8 +88,10 @@ export function xpDeltas(
   B: Balance = gameBalance,
   seal?: XpSeal,
 ): number[] {
-  const at = (l: number) =>
-    seal && l >= seal.from && l <= seal.to ? seal.from : l;
+  const at = (l: number) => {
+    if (!seal || l < seal.from || l > seal.to) return l;
+    return seal.ramp ? Math.min(seal.from, l - seal.ramp) : seal.from;
+  };
   const spread = Math.max(...levels) - Math.min(...levels);
   if (spread > B.cfg.rewards.sharedDeltaSpread)
     return levels.map((l) => at(l) - m);

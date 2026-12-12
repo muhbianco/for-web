@@ -169,19 +169,25 @@ test('D123: quem segue o selo "Recomendada" do jogo sobe sem empacar, sozinho e 
   }
 });
 
-test("D125: quem segue o selo sozinho não bate num muro de XP ao sair da zona de entrada", () => {
-  // Até a D125 o XP da Caçada recomendada caía a cada nível do herói: do 30 ao 40 eram 71 corridas e
-  // do 40 ao 50, na mesma Caçada 30, 369 (5,5 h de luta contra 1,5 h); até o 70, 1.454 corridas.
-  const r = simulateJourney("guerreiro", {
+// O guerreiro que segue o selo sozinho até o 70: a mesma jornada serve à D125 e à D128.
+let soloSealed70: ReturnType<typeof simulateJourney> | undefined;
+const soloSealedTo70 = () =>
+  (soloSealed70 ??= simulateJourney("guerreiro", {
     mode: "solo",
     proficiency: "dojo",
     to: 70,
     follow: "selo",
-  });
+  }));
+
+test("D125: quem segue o selo sozinho não bate num muro de XP ao sair da zona de entrada", () => {
+  // Até a D125 o XP da Caçada recomendada caía a cada nível do herói: do 30 ao 40 eram 71 corridas e
+  // do 40 ao 50, na mesma Caçada 30, 369 (5,5 h de luta contra 1,5 h); até o 70, 1.454 corridas.
+  const r = soloSealedTo70();
   assert.equal(r.reached, 70);
   const runs = (from: number, to: number) =>
     r.reachedAt[to]!.runs - r.reachedAt[from]!.runs;
-  // Cada trecho de dez níveis custa no máximo o dobro do anterior (medido: 63, 105, 171 e 185).
+  // Cada trecho de dez níveis custa no máximo o dobro do anterior (medido: 63, 105, 125 e 185; até
+  // a D128 o do 50 ao 60 eram 171).
   for (const from of [30, 40, 50]) {
     const [before, now] = [runs(from, from + 10), runs(from + 10, from + 20)];
     assert.ok(
@@ -190,6 +196,35 @@ test("D125: quem segue o selo sozinho não bate num muro de XP ao sair da zona d
     );
   }
   assert.ok(r.runs < 900, `${r.runs} corridas até o 70`);
+});
+
+test("D128: o nível 50 de quem segue o selo sozinho não custa quase o dobro do 49", () => {
+  // No 50 o selo passa da Caçada 30 (passeio, 54 s por corrida) para a 40 (a primeira do aperto,
+  // 93 s). Até a D128 a 40 ainda pagava 6% menos por corrida: o nível 49 custava 12 minutos de luta
+  // e o 50, 22 (com cinco sementes, de 1,8 a 2,5 vezes o 49 conforme a classe), e dali ao 60 ficava
+  // nisso. Com a distância cobrada aos poucos o 50 custa 15 (de 1,3 a 1,8 vezes) e sobe até os
+  // mesmos 21 no 60.
+  const r = soloSealedTo70();
+  const minutes = (level: number) =>
+    (r.reachedAt[level + 1]!.seconds - r.reachedAt[level]!.seconds) / 60;
+  const hours = (from: number) =>
+    (r.reachedAt[from + 10]!.seconds - r.reachedAt[from]!.seconds) / 3600;
+  assert.ok(
+    minutes(50) <= minutes(49) * 1.5,
+    `o nível 49 custa ${minutes(49).toFixed(1)} min e o 50, ${minutes(50).toFixed(1)}`,
+  );
+  // Nenhum nível da ponte custa mais que o primeiro da Caçada seguinte: a subida é dentro da janela.
+  for (let level = 50; level <= 60; level++)
+    assert.ok(
+      minutes(level) <= minutes(61) * 1.1,
+      `o nível ${level} custa ${minutes(level).toFixed(1)} min e o 61, ${minutes(61).toFixed(1)}`,
+    );
+  // Os dez níveis: 1,8 h, 2,5 h e 3,8 h (até a D128, 1,8 h, 3,5 h e 3,6 h).
+  assert.ok(
+    hours(50) <= hours(40) * 1.7 && hours(60) <= hours(50) * 1.8,
+    `${hours(40).toFixed(1)} h, ${hours(50).toFixed(1)} h e ${hours(60).toFixed(1)} h do 40 ao 70`,
+  );
+  assert.equal(r.losses, 0, `${r.losses} derrotas seguindo o selo`);
 });
 
 test("D126: o grupo que segue o selo não bate num muro de XP entre a Masmorra 40 e a 60", () => {
