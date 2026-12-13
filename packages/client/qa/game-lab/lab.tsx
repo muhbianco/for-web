@@ -1014,6 +1014,16 @@ const SCENARIOS: Scenario[] = [
       }),
   },
   {
+    id: "tv-xp",
+    label: "TV (o XP de cada DG no nível 65, sozinho)",
+    screen: "tv",
+    // D129: cada DG diz quanto XP uma vitória paga ao herói no nível dele. No 65, sozinho: a Caçada
+    // 51 (a recomendada) paga 65% do cheio e o selo segura; a Masmorra 60 paga cheio; as da região 1
+    // ficaram para trás (10%, em âmbar no detalhe); as de cima pagam o bônus.
+    build: () =>
+      world(stateOf(grow("guerreiro", 65, 40), { cleared: CLEARED_REGION1 })),
+  },
+  {
     id: "corrida",
     label: "Corrida (sala 1)",
     screen: "run",

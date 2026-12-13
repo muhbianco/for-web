@@ -11,6 +11,9 @@ import {
   type RpgLobbyMember,
   balance as B,
   bossMissing,
+  createMonsters,
+  createVictoryXp,
+  createVictoryXpFull,
   dungeonAsks,
   dungeonLootOdds,
   ALL_DUNGEONS,
@@ -19,6 +22,7 @@ import {
   partyReadiness,
   RARITY_IDS,
   ALL_REGIONS,
+  sealWindow,
 } from "@muchat/space-core/game/ot/balance";
 
 /**
@@ -260,4 +264,123 @@ export function readinessOf(
 export function levelsText(d: DungeonDef): string {
   const { min, max } = dungeonLootOdds(d, 1).itemLevels;
   return min === max ? String(max) : `${min}–${max}`;
+}
+
+// ------------------------------------------------------------ XP por vitória (D129)
+
+/** Quem entra na conta do XP: os níveis do grupo e qual deles sou eu. */
+export interface XpParty {
+  levels: number[];
+  me: number;
+  /** É o meu grupo de verdade, com mais gente (e não `n` heróis do meu nível). */
+  real: boolean;
+}
+
+/**
+ * O grupo da conta do XP: o meu grupo de verdade quando é ele que tem o tamanho pedido; senão,
+ * `size` heróis do meu nível (sozinho, ou o tamanho escolhido no detalhe), dentro do que a DG aceita.
+ */
+export function xpParty(
+  d: DungeonDef,
+  level: number,
+  size: number,
+  group?: { levels: readonly number[]; me: number } | null,
+): XpParty {
+  const n = partySizeFor(d, size);
+  if (
+    group &&
+    group.levels.length === n &&
+    group.levels[group.me] !== undefined
+  )
+    return { levels: [...group.levels], me: group.me, real: n > 1 };
+  return { levels: Array<number>(n).fill(level), me: 0, real: false };
+}
+
+/** `bonus`: os monstros estão acima do herói; `full`: XP cheio; `cut`: o herói está acima deles. */
+export type XpTone = "bonus" | "full" | "cut";
+
+export interface XpView {
+  /** O XP do herói numa vitória com todos vivos, já com a taxa do servidor (a conta do servidor). */
+  xp: number;
+  /** Vitórias assim para um nível inteiro do herói; `null` no nível máximo. */
+  runs: number | null;
+  /** Quanto do XP cheio da DG o herói leva, em % inteiro (100 = cheio). */
+  paid: number;
+  tone: XpTone;
+  /** A DG é a recomendada e o XP fica como está até este nível (D125 e D126). */
+  holdsTo: number | null;
+  /** D128: na primeira Caçada do aperto o XP desce um pouco a cada nível, até este. */
+  rampTo: number | null;
+  /** O nível que vale para o herói quando não é o dele: a média do grupo (P66). */
+  counts: number | null;
+  level: number;
+  party: number;
+  real: boolean;
+}
+
+/** A regra da diferença de nível em números, para o texto (do `cfg.xp` do núcleo). */
+export function xpRule(): {
+  free: number;
+  step: number;
+  floor: number;
+  bonusStep: number;
+  bonusMax: number;
+} {
+  const x = B.cfg.xp;
+  return {
+    free: x.diffFree,
+    step: Math.round(x.diffPenaltyPerLevel * 100),
+    floor: Math.round(x.diffFloor * 100),
+    bonusStep: Math.round(x.diffBonusPerLevel * 100),
+    bonusMax: Math.round(x.diffBonusMax * 100),
+  };
+}
+
+let victory: {
+  xp: ReturnType<typeof createVictoryXp>;
+  full: ReturnType<typeof createVictoryXpFull>;
+} | null = null;
+
+/**
+ * D129: quanto XP a DG paga ao herói no nível dele, por vitória. A conta é a do servidor
+ * (`createVictoryXp`, as salas de verdade) vezes a taxa em vigor; `paid` compara com o XP cheio da
+ * mesma vitória, e o resto diz por que ele é o que é: o selo que segura, a ponte da Caçada 40, a
+ * média do grupo. `null`: DG fora do catálogo.
+ */
+export function xpView(d: DungeonDef, party: XpParty, rate = 1): XpView | null {
+  if (!victory) {
+    const monsters = createMonsters(B);
+    victory = {
+      xp: createVictoryXp(B, monsters),
+      full: createVictoryXpFull(B, monsters),
+    };
+  }
+  const { levels, me } = party;
+  const raw = victory.xp(d.id, levels)?.[me];
+  const full = victory.full(d.id, levels.length);
+  if (raw === undefined || !full) return null;
+  const level = levels[me]!;
+  const xp = Math.floor(raw * rate);
+  const need = B.xpToNext(level);
+  const paid = Math.round((raw / full) * 100);
+  // O nível que a regra usa (`xpDeltas`): a média do grupo até 20 níveis de diferença, senão o próprio.
+  const spread = Math.max(...levels) - Math.min(...levels);
+  const used =
+    spread > B.cfg.rewards.sharedDeltaSpread
+      ? level
+      : Math.round(levels.reduce((a, b) => a + b, 0) / levels.length);
+  const seal = sealWindow(d);
+  const sealed = !!seal && used >= seal.from && used <= seal.to;
+  return {
+    xp,
+    runs: need > 0 ? Math.max(1, Math.ceil(need / Math.max(1, xp))) : null,
+    paid,
+    tone: paid > 100 ? "bonus" : paid < 100 ? "cut" : "full",
+    holdsTo: sealed && !seal.ramp ? seal.to : null,
+    rampTo: sealed && seal.ramp ? seal.to : null,
+    counts: used !== level ? used : null,
+    level,
+    party: levels.length,
+    real: party.real,
+  };
 }

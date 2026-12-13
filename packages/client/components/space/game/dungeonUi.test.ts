@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  balance as B,
   bossPrereqs,
+  createVictoryXp,
   dungeonById,
   dungeonLootOdds,
 } from "@muchat/space-core/game/ot/balance";
@@ -24,6 +26,9 @@ import {
   regionChallenge,
   shortOfFullParty,
   topRarities,
+  xpParty,
+  xpRule,
+  xpView,
 } from "./dungeonUi.ts";
 
 const dg = (id: string) => dungeonById(id)!;
@@ -219,4 +224,97 @@ test("o cartão do grupo: o que o chefe pede contra a build ativa de cada um (D9
     readinessOf([m("a", ["aguentar", "proteger"], ["interceptar"])], d)!.risk,
     { mechanic: "peste", missing: "purificar" },
   );
+});
+
+/** O XP sozinho no nível dado. */
+const solo = (id: string, level: number, rate = 1) =>
+  xpView(dg(id), xpParty(dg(id), level, 1), rate)!;
+
+test("D129: o XP por vitória é a conta do servidor, com a taxa, e diz quantas vitórias enchem o nível", () => {
+  const exact = createVictoryXp();
+  for (const [id, level] of [
+    ["cacada-1", 1],
+    ["cacada-30", 45],
+    ["cacada-40", 55],
+    ["masmorra-60", 65],
+    ["regiao-1", 55],
+  ] as const) {
+    const raw = exact(id, [level])![0]!;
+    const v = solo(id, level);
+    assert.equal(v.xp, raw, id);
+    assert.equal(v.runs, Math.ceil(B.xpToNext(level) / raw), id);
+    assert.equal(v.level, level);
+    assert.equal(v.party, 1);
+    // A taxa do servidor entra como entra na corrida (o piso do XP vezes a taxa).
+    assert.equal(solo(id, level, 1.5).xp, Math.floor(raw * 1.5), id);
+  }
+  // No nível máximo não há próximo nível para encher.
+  assert.equal(solo("cacada-30", B.cfg.levels.maxLevel).runs, null);
+});
+
+test("D129: o XP cheio, o bônus e o corte; o selo que segura e a ponte da Caçada 40", () => {
+  // Na recomendada da zona de entrada e na Masmorra do nível: cheio, e segue cheio a janela toda.
+  const entry = solo("cacada-30", 45);
+  assert.deepEqual(
+    [entry.tone, entry.paid, entry.holdsTo, entry.rampTo],
+    ["full", 100, 49, null],
+  );
+  const m60 = solo("masmorra-60", 65);
+  assert.deepEqual([m60.tone, m60.paid, m60.holdsTo], ["full", 100, 69]);
+  // A Caçada do aperto é recomendada 10 acima dela: paga menos que o cheio, mas preso pelo selo.
+  const sealed = solo("cacada-51", 65);
+  assert.deepEqual(
+    [sealed.tone, sealed.paid, sealed.holdsTo, sealed.rampTo],
+    ["cut", 65, 69, null],
+  );
+  assert.equal(solo("cacada-51", 61).xp, solo("cacada-51", 69).xp);
+  // Passada a janela, cai a cada nível, até o piso.
+  const past = solo("cacada-51", 75);
+  assert.deepEqual([past.tone, past.holdsTo, past.rampTo], ["cut", null, null]);
+  assert.ok(past.paid < sealed.paid);
+  assert.equal(solo("cacada-30", 65).paid, xpRule().floor);
+  // D128: na ponte o XP desce um pouco a cada nível do herói, do cheio (50) ao da regra (60).
+  const first = solo("cacada-40", 50);
+  assert.deepEqual(
+    [first.tone, first.paid, first.holdsTo, first.rampTo],
+    ["full", 100, null, 60],
+  );
+  const mid = solo("cacada-40", 55);
+  assert.deepEqual([mid.tone, mid.holdsTo, mid.rampTo], ["cut", null, 60]);
+  assert.ok(solo("cacada-40", 60).paid < mid.paid && mid.paid < 100);
+  // Monstros acima do herói: bônus, até o teto da regra.
+  const up = solo("cacada-70", 55);
+  assert.deepEqual([up.tone, up.paid], ["bonus", 100 + xpRule().bonusMax]);
+  assert.deepEqual(xpRule(), {
+    free: 5,
+    step: 6,
+    floor: 10,
+    bonusStep: 2,
+    bonusMax: 20,
+  });
+});
+
+test("D129: a conta usa o meu grupo de verdade quando ele tem o tamanho pedido; senão, heróis do meu nível", () => {
+  const d = dg("masmorra-60");
+  const group = { levels: [69, 66, 61, 68], me: 2 };
+  // O grupo de verdade (a Masmorra 60 de produção do teste do núcleo): vale a média dos níveis (66).
+  const real = xpParty(d, 61, 4, group);
+  assert.deepEqual(real, { levels: [69, 66, 61, 68], me: 2, real: true });
+  const v = xpView(d, real)!;
+  assert.equal(v.xp, createVictoryXp()(d.id, group.levels)![2]);
+  assert.deepEqual([v.level, v.counts, v.party, v.real], [61, 66, 4, true]);
+  assert.equal(v.holdsTo, 69);
+  // Outro tamanho escolhido no detalhe: heróis do meu nível, e nada de média.
+  const alike = xpParty(d, 61, 3, group);
+  assert.deepEqual(alike, { levels: [61, 61, 61], me: 0, real: false });
+  assert.equal(xpView(d, alike)!.counts, null);
+  // Sem grupo: sozinho; o tamanho fica dentro do que a DG aceita.
+  assert.deepEqual(xpParty(d, 61, 1), { levels: [61], me: 0, real: false });
+  assert.equal(xpParty(d, 61, 99).levels.length, d.party.max);
+  // Grupo de um só (eu no saguão): é a conta de sozinho.
+  assert.equal(xpParty(d, 61, 1, { levels: [61], me: 0 }).real, false);
+  // Mais de 20 níveis de diferença no grupo: cada um conta pelo próprio nível.
+  const far = xpView(d, xpParty(d, 95, 2, { levels: [95, 60], me: 0 }))!;
+  assert.equal(far.counts, null);
+  assert.equal(far.holdsTo, null);
 });

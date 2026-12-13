@@ -13,7 +13,7 @@ import {
 import { styled } from "styled-system/jsx";
 
 import { ClassPicker } from "./ClassPicker";
-import DungeonDetail from "./DungeonDetail";
+import DungeonDetail, { Tag, xpPace, xpTone } from "./DungeonDetail";
 import {
   KindFilter,
   KindLegend,
@@ -22,12 +22,15 @@ import {
 } from "./DungeonPicker";
 import {
   type DungeonFilter,
+  type XpView,
   dungeonCatalog,
   dungeonRow,
   membersWithoutRegion,
   partySizeFor,
   readinessOf,
   shortOfFullParty,
+  xpParty,
+  xpView,
 } from "./dungeonUi";
 import {
   capabilityHint,
@@ -37,6 +40,8 @@ import {
   roleName,
   signatureHint,
   signatureName,
+  xpPerWin,
+  xpTag,
 } from "./gameText";
 import {
   type GameLink,
@@ -72,7 +77,8 @@ export interface TvLink extends GameLink {
  * o que falta para começar; os grupos desta TV para entrar; as corridas do Espaço para assistir; e
  * a escolha de DG (26/11/2026): as recomendadas para o nível, a legenda dos tipos, o catálogo por
  * região com "Concluída" e a trava do Chefe de Região, e o detalhe de cada DG com o que cai e a
- * chance de cada raridade. Sem relógio em lugar nenhum (D21).
+ * chance de cada raridade. Em cada DG, o XP de uma vitória no nível do herói (D129). Sem relógio em
+ * lugar nenhum (D21).
  */
 export default function TvMenu(props: {
   link: TvLink;
@@ -110,6 +116,16 @@ export default function TvMenu(props: {
   /** As chances abrem no tamanho do meu grupo (sozinho, sem grupo). */
   const partyOf = (d: DungeonDef) =>
     partySizeFor(d, props.mine?.members.length);
+  /** D129: o meu grupo para a conta do XP (os níveis e qual deles sou eu); sem grupo, sozinho. */
+  const xpGroup = createMemo(() => {
+    const members = props.mine?.members;
+    if (!members) return null;
+    const me = members.findIndex((m) => m.user_id === props.myId);
+    return me < 0 ? null : { levels: members.map((m) => m.level), me };
+  });
+  /** O XP de uma vitória na DG, para mim, com a taxa do servidor em vigor. */
+  const xpOf = (d: DungeonDef, size = partyOf(d)) =>
+    xpView(d, xpParty(d, level(), size, xpGroup()), props.hero?.rates.exp ?? 1);
   const picking = () => !props.mine || (leader() && changing());
   const shown = () => {
     const id = detail();
@@ -242,6 +258,7 @@ export default function TvMenu(props: {
                     recommended={row().recommended}
                     challenge={row().challenge}
                     party={partyOf(d())}
+                    xp={(size) => xpOf(d(), size)}
                     action={actionFor(d())}
                     busy={cmd.busy()}
                     onAction={() => choose(d())}
@@ -286,6 +303,10 @@ export default function TvMenu(props: {
                   }
                   onChange={() => setChanging(!changing())}
                   changing={changing()}
+                  xp={(() => {
+                    const def = dungeonById(l().dungeon);
+                    return def ? xpOf(def, l().members.length) : null;
+                  })()}
                   onShow={() => setDetail(l().dungeon)}
                 />
               )}
@@ -387,6 +408,7 @@ export default function TvMenu(props: {
                 cls={cls()}
                 cleared={cleared()}
                 party={partyOf}
+                xp={xpOf}
                 onOpen={(d) => setDetail(d.id)}
               />
               <Section aria-label={t`Todas as dungeons`}>
@@ -404,6 +426,7 @@ export default function TvMenu(props: {
                       group={g}
                       open={isOpen(g.region.index, g.current)}
                       mineDungeon={props.mine?.dungeon ?? null}
+                      xp={xpOf}
                       onToggle={() =>
                         setOpen(
                           isOpen(g.region.index, g.current)
@@ -430,6 +453,8 @@ function MyGroup(props: {
   leader: boolean;
   busy: boolean;
   changing: boolean;
+  /** D129: o XP de uma vitória para mim, com este grupo. */
+  xp: XpView | null;
   onStart: () => void;
   onLoop: (on: boolean) => void;
   onLeave: (disband: boolean) => void;
@@ -487,6 +512,20 @@ function MyGroup(props: {
             )}
           </For>
         </Members>
+        <Show when={props.xp}>
+          {(v) => (
+            <XpRow aria-label={t`Experiência por vitória`}>
+              <Muted>{t`Para você:`}</Muted>
+              <strong>{xpPerWin(v())}</strong>
+              <Show when={v().tone !== "full"}>
+                <Tag data-tone={xpTone(v())}>{xpTag(v())}</Tag>
+              </Show>
+              <Show when={xpPace(v())}>
+                {(pace) => <Muted>{pace()}</Muted>}
+              </Show>
+            </XpRow>
+          )}
+        </Show>
         <Show when={needsRoles()}>
           <RolesRow aria-label={t`Papéis no grupo`}>
             <span data-ok={r().tanque ? "" : undefined}>
@@ -688,6 +727,16 @@ const Members = styled("ul", {
     flexDirection: "column",
     gap: "2px",
     "& > li[data-low]": { color: "#ff8a7a" },
+  },
+});
+/** D129: o XP de uma vitória para mim, no saguão. */
+const XpRow = styled("div", {
+  base: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    gap: "4px 8px",
+    fontVariantNumeric: "tabular-nums",
   },
 });
 /** As assinaturas e as capacidades pedidas: verde tem, amarelo está no kit, vermelho falta. */

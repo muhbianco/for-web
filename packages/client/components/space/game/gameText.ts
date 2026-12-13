@@ -27,6 +27,7 @@ import {
 } from "@muchat/space-core/game/ot/balance";
 
 import type { AiPresetId } from "./aiPresets";
+import type { XpView } from "./dungeonUi";
 import type { AmmoState, DerivedKey } from "./heroModel";
 
 /**
@@ -399,6 +400,82 @@ export function challengeAsk(max: number): string {
 /** No saguão, quando o grupo diante do Chefe tem menos gente que o máximo. */
 export function challengeShortNote(members: number, max: number): string {
   return t`O Chefe de Região pede o grupo cheio: ${max} heróis, e o grupo tem ${members}. Com menos gente, só com o melhor equipamento do nível ou vários níveis acima dele.`;
+}
+
+/**
+ * D129: quanto XP cada DG paga ao herói no nível dele, por vitória (`xpView`, a conta do servidor).
+ * As frases contam a regra do núcleo: a diferença de nível (`xpLevelDiffMult`, com os números de
+ * `xpRule`), o selo que segura o XP da recomendada (D125 e D126) e a ponte da Caçada 40 (D128). Se
+ * a regra mudar, mudam juntas.
+ */
+const xpFmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+
+/** "9.508 XP por vitória". */
+export function xpPerWin(v: XpView): string {
+  const xp = xpFmt.format(v.xp);
+  return t`${xp} XP por vitória`;
+}
+
+/** Quantas vitórias enchem o nível de agora; `null` no nível máximo. */
+export function xpPerLevel(v: XpView): string | null {
+  if (v.runs === null) return null;
+  const runs = xpFmt.format(v.runs);
+  return v.runs === 1
+    ? t`sobe de nível a cada vitória`
+    : t`1 nível a cada ${runs} vitórias`;
+}
+
+/** Com quem a conta foi feita, quando não é sozinho. */
+export function xpPartyText(v: XpView): string | null {
+  if (v.party <= 1) return null;
+  return v.real ? t`com o seu grupo` : t`num grupo de ${v.party} do seu nível`;
+}
+
+/** A etiqueta: quanto do XP cheio da DG o herói leva. */
+export function xpTag(v: XpView): string {
+  const extra = v.paid - 100;
+  return v.tone === "bonus"
+    ? t`+${extra}% de XP`
+    : v.tone === "cut"
+      ? t`${v.paid}% do XP cheio`
+      : t`XP cheio`;
+}
+
+/** Por que a DG paga o que paga (no detalhe). `lv`: o nível que vale, o do herói ou a média do grupo. */
+export function xpWhy(
+  v: XpView,
+  rule: {
+    free: number;
+    step: number;
+    floor: number;
+    bonusStep: number;
+    bonusMax: number;
+  },
+): string {
+  const lv = v.counts ?? v.level;
+  const { paid } = v;
+  const { free, step, floor, bonusStep, bonusMax } = rule;
+  const to = v.holdsTo ?? v.rampTo ?? 0;
+  if (v.tone === "bonus")
+    return t`Os monstros estão acima do nível ${lv}: cada nível de diferença soma ${bonusStep}% de XP, até ${bonusMax}%.`;
+  if (v.tone === "full") {
+    if (v.holdsTo !== null)
+      return t`Paga o XP cheio, e segue assim enquanto ela for a recomendada (até o nível ${to}).`;
+    if (v.rampTo !== null)
+      return t`Paga o XP cheio no nível ${lv}. Nesta Caçada ele desce um pouco a cada nível, até o ${to}.`;
+    return t`Paga o XP cheio: os monstros estão perto do nível ${lv}.`;
+  }
+  if (v.holdsTo !== null)
+    return t`Os monstros estão abaixo do nível ${lv}, então ela paga ${paid}% do XP cheio. Não cai mais enquanto ela for a recomendada (até o nível ${to}).`;
+  if (v.rampTo !== null)
+    return t`Os monstros estão abaixo do nível ${lv}, então ela paga ${paid}% do XP cheio. Nesta Caçada ele desce um pouco a cada nível, até o ${to}.`;
+  return t`Os monstros estão abaixo do nível ${lv}, então ela paga ${paid}% do XP cheio: cada nível além de ${free} acima do monstro tira ${step}%, até o mínimo de ${floor}%.`;
+}
+
+/** No grupo, quando o nível que vale para o XP não é o do herói (P66). */
+export function xpGroupNote(v: XpView): string | null {
+  if (v.counts === null) return null;
+  return t`No seu grupo vale a média dos níveis (${v.counts}), não o seu (${v.level}).`;
 }
 
 export function archetypeName(a: ArchetypeKey): string {

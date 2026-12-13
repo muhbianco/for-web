@@ -1,7 +1,17 @@
-import { dungeonById, dungeonRooms, dungeonType } from "../dungeons/catalog.ts";
+import {
+  type DungeonDef,
+  dungeonById,
+  dungeonRooms,
+  dungeonType,
+} from "../dungeons/catalog.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import { type Monsters, createMonsters } from "../monsters/generate.ts";
-import { type RewardKill, rewardsFor, xpSealOf } from "./rewards.ts";
+import {
+  type RewardKill,
+  creatureXpTotal,
+  rewardsFor,
+  xpSealOf,
+} from "./rewards.ts";
 
 /**
  * Ganho por hora (a aba "Ganho" do medidor, 27/11/2026): o XP e o ouro que o herói levou em cada DG,
@@ -77,14 +87,51 @@ export function createVictoryXp(
   B: Balance = gameBalance,
   M: Monsters = createMonsters(B),
 ) {
-  const kills = new Map<string, Omit<RewardKill, "alive">[]>();
+  const killsOf = victoryKills(M);
   return (dungeonId: string, levels: number[]): number[] | null => {
     const d = dungeonById(dungeonId);
     if (!d || levels.length === 0) return null;
-    const key = `${d.id}:${levels.length}`;
+    const alive = levels.map(() => true);
+    return rewardsFor(
+      killsOf(d, levels.length).map((k) => ({ ...k, alive })),
+      levels,
+      dungeonType(d),
+      true,
+      B,
+      xpSealOf(d),
+    ).heroes.map((h) => h.xp);
+  };
+}
+
+/**
+ * D129: o XP "cheio" da mesma vitória para cada herói, o que ela paga quando a diferença de nível não
+ * tira nem soma nada (o herói no nível dos monstros). É a régua da tela de escolha de DG:
+ * `xp / cheio` diz quanto do XP da DG o herói leva no nível dele. Antes da taxa, como o de cima.
+ */
+export function createVictoryXpFull(
+  B: Balance = gameBalance,
+  M: Monsters = createMonsters(B),
+) {
+  const killsOf = victoryKills(M);
+  return (dungeonId: string, members: number): number | null => {
+    const d = dungeonById(dungeonId);
+    if (!d || members < 1) return null;
+    const type = dungeonType(d);
+    let xp = 0;
+    for (const k of killsOf(d, members))
+      xp += creatureXpTotal(k.level, k.archetype, members, type, B) / members;
+    return Math.floor(xp * (1 + B.cfg.xp.endBonus));
+  };
+}
+
+/** As criaturas de uma vitória, por DG e tamanho de grupo (as salas são determinísticas). */
+function victoryKills(M: Monsters) {
+  const kills = new Map<string, Omit<RewardKill, "alive">[]>();
+  return (d: DungeonDef, members: number) => {
+    const key = `${d.id}:${members}`;
     let list = kills.get(key);
     if (!list) {
-      list = dungeonRooms(d, levels.length, M)
+      list = dungeonRooms(d, members, M)
         .flat()
         .map((e) => ({
           archetype: e.archetype,
@@ -93,15 +140,7 @@ export function createVictoryXp(
         }));
       kills.set(key, list);
     }
-    const alive = levels.map(() => true);
-    return rewardsFor(
-      list.map((k) => ({ ...k, alive })),
-      levels,
-      dungeonType(d),
-      true,
-      B,
-      xpSealOf(d),
-    ).heroes.map((h) => h.xp);
+    return list;
   };
 }
 

@@ -14,10 +14,12 @@ import { styled } from "styled-system/jsx";
 
 import {
   type DungeonLock,
+  type XpView,
   oddsFor,
   partySizes,
   rarityRows,
   recommendedGap,
+  xpRule,
 } from "./dungeonUi";
 import {
   archetypeName,
@@ -27,6 +29,12 @@ import {
   kindName,
   rarityName,
   slotName,
+  xpGroupNote,
+  xpPartyText,
+  xpPerLevel,
+  xpPerWin,
+  xpTag,
+  xpWhy,
 } from "./gameText";
 import { RARITY } from "./gameTheme";
 import { Btn, Muted, Panel, Row, Section } from "./gameUi";
@@ -49,9 +57,9 @@ export function LockText(props: { lock: DungeonLock }) {
 }
 
 /**
- * O detalhe de uma DG: o que é, o que cai e a chance de cada raridade para o herói, num grupo do
- * tamanho escolhido (o do grupo dele de saída). Os números saem de `dungeonLootOdds`, o mesmo
- * código do sorteio do servidor.
+ * O detalhe de uma DG: o que é, o que cai e, por corrida, o XP da vitória (D129) e a chance de cada
+ * raridade para o herói, num grupo do tamanho escolhido (o do grupo dele de saída). Os números saem
+ * do núcleo: `dungeonLootOdds`, o mesmo código do sorteio do servidor, e `xpView`, a conta do XP dele.
  */
 export default function DungeonDetail(props: {
   def: DungeonDef;
@@ -63,6 +71,8 @@ export default function DungeonDetail(props: {
   challenge: boolean;
   /** O tamanho de grupo com que as chances abrem. */
   party: number;
+  /** D129: o XP de uma vitória para o herói, num grupo deste tamanho. */
+  xp: (size: number) => XpView | null;
   action: { label: string; disabled: boolean; note?: string } | null;
   busy: boolean;
   onAction: () => void;
@@ -76,6 +86,7 @@ export default function DungeonDetail(props: {
     Math.min(props.def.party.max, Math.max(props.def.party.min, picked()));
   const odds = createMemo(() => oddsFor(props.def, size(), props.cls));
   const rows = () => rarityRows(odds());
+  const xp = createMemo(() => props.xp(size()));
   const legend = () =>
     odds()
       .legendaries.map((id) => LEGENDARIES.find((l) => l.id === id)?.name)
@@ -205,8 +216,8 @@ export default function DungeonDetail(props: {
         </Drops>
       </Section>
 
-      <Section aria-label={t`Chances por corrida`}>
-        <h3>{t`Chances por corrida, para você`}</h3>
+      <Section aria-label={t`Por corrida, para você`}>
+        <h3>{t`Por corrida, para você`}</h3>
         <Muted>{t`Heróis no grupo:`}</Muted>
         <Row role="radiogroup" aria-label={t`Heróis no grupo`}>
           <For each={partySizes(props.def)}>
@@ -224,6 +235,26 @@ export default function DungeonDetail(props: {
             )}
           </For>
         </Row>
+        {/* D129: quanto XP a vitória paga ao herói no nível dele, e por quê. */}
+        <Show when={xp()}>
+          {(v) => (
+            <Xp aria-label={t`Experiência por vitória`}>
+              <XpHead>
+                <strong>{xpPerWin(v())}</strong>
+                <Tag data-tone={xpTone(v())}>{xpTag(v())}</Tag>
+              </XpHead>
+              <Show when={xpPace(v())}>{(pace) => <span>{pace()}</span>}</Show>
+              <Muted>{xpWhy(v(), xpRule())}</Muted>
+              <Show when={xpGroupNote(v())}>
+                {(note) => <Muted>{note()}</Muted>}
+              </Show>
+              <Show when={v().party > 1}>
+                <Muted>{t`Conta de uma vitória com o grupo todo vivo.`}</Muted>
+              </Show>
+            </Xp>
+          )}
+        </Show>
+        <Muted>{t`Chance de item:`}</Muted>
         <Bars>
           <For each={rows()}>
             {(r) => <RarityBar rarity={r.rarity} chance={r.chance} />}
@@ -269,6 +300,21 @@ const oneFmt = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 1,
 });
 const num1 = (n: number) => oneFmt.format(n);
+
+/**
+ * D129: a cor da etiqueta do XP. Verde no bônus; neutra no cheio e no corte que o selo segura; âmbar
+ * no corte que cresce a cada nível (a DG ficou para trás).
+ */
+export const xpTone = (v: XpView) =>
+  v.tone === "bonus"
+    ? "xp-bonus"
+    : v.tone === "cut" && v.holdsTo === null && v.rampTo === null
+      ? "xp-falling"
+      : undefined;
+
+/** "1 nível a cada 12 vitórias · num grupo de 3 do seu nível" (o que houver). */
+export const xpPace = (v: XpView) =>
+  [xpPerLevel(v), xpPartyText(v)].filter((x): x is string => !!x).join(" · ");
 
 /** A chance em texto: "—" quando não sai. */
 export const chanceText = (p: number) => (p > 0 ? pct(p) : "—");
@@ -374,6 +420,29 @@ export const Tag = styled("span", {
     },
     // D127: o desafio da região, na cor do Chefe (não é o selo: só contorno).
     "&[data-tone=challenge]": { color: "#ffb36b", borderColor: "#ffb36b" },
+    // D129: o XP da vitória acima do cheio (verde) ou caindo a cada nível (âmbar).
+    "&[data-tone=xp-bonus]": { color: "#7ee08a", borderColor: "#7ee08a" },
+    "&[data-tone=xp-falling]": { color: "#ffb36b", borderColor: "#ffb36b" },
+  },
+});
+const Xp = styled("div", {
+  base: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "4px",
+    padding: "8px 10px",
+    borderRadius: "10px",
+    background: "var(--md-sys-color-surface-container)",
+  },
+});
+const XpHead = styled("div", {
+  base: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "6px 10px",
+    fontVariantNumeric: "tabular-nums",
+    "& > strong": { fontSize: "1.05rem" },
   },
 });
 const Facts = styled("dl", {

@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dungeonById, dungeonRooms } from "../dungeons/catalog.ts";
+import {
+  ALL_DUNGEONS,
+  dungeonById,
+  dungeonRooms,
+} from "../dungeons/catalog.ts";
 import { balance as B } from "../formulas.ts";
 import { createMonsters } from "../monsters/generate.ts";
 import {
   type GainRunRow,
   GAIN_MAX_LEAD_S,
   createVictoryXp,
+  createVictoryXpFull,
   gainByDungeon,
   gainPerHour,
   snapXpMult,
@@ -221,4 +226,24 @@ test("sem corridas: nada, sem divisão por zero", () => {
     leadSeconds: 0,
   });
   assert.equal(gainPerHour(100, 0), 0);
+});
+
+test("D129: o XP cheio da vitória é o do herói no nível dos monstros, em toda DG e tamanho de grupo", () => {
+  const full = createVictoryXpFull();
+  for (const d of ALL_DUNGEONS)
+    for (let n = d.party.min; n <= d.party.max; n++) {
+      const at = victoryXp(d.id, Array<number>(n).fill(d.level))!;
+      assert.equal(full(d.id, n), at[0], `${d.id} com ${n}`);
+    }
+  // A régua da tela: 10 níveis acima da Caçada 51 (o selo, do 61 ao 69) o herói leva 65% do cheio; na
+  // Masmorra do próprio nível, tudo; nos monstros acima dele, o bônus (até 20%).
+  const paid = (id: string, level: number) =>
+    victoryXp(id, [level])![0]! / full(id, 1)!;
+  assert.equal(Math.round(paid("cacada-51", 65) * 100), 65);
+  assert.equal(paid("cacada-51", 61), paid("cacada-51", 69));
+  assert.equal(paid("masmorra-60", 65), 1);
+  assert.equal(Math.round(paid("cacada-70", 55) * 100), 120);
+  assert.equal(Math.round(paid("cacada-30", 55) * 100), 10);
+  assert.equal(full("nao-existe", 1), null);
+  assert.equal(full("cacada-40", 0), null);
 });

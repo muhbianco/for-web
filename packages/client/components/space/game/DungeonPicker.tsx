@@ -4,11 +4,19 @@ import { useLingui } from "@lingui/solid/macro";
 import type { ClassId, DungeonDef } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
-import { KindChip, LockText, Tag, chanceText } from "./DungeonDetail";
+import {
+  KindChip,
+  LockText,
+  Tag,
+  chanceText,
+  xpPace,
+  xpTone,
+} from "./DungeonDetail";
 import {
   type DungeonFilter,
   type DungeonRow,
   type RegionGroup,
+  type XpView,
   KINDS,
   bossLoot,
   dungeonRow,
@@ -19,7 +27,14 @@ import {
   regionChallenge,
   topRarities,
 } from "./dungeonUi";
-import { dungeonTitle, kindBlurb, kindName, rarityName } from "./gameText";
+import {
+  dungeonTitle,
+  kindBlurb,
+  kindName,
+  rarityName,
+  xpPerWin,
+  xpTag,
+} from "./gameText";
 import { RARITY } from "./gameTheme";
 import { Btn, Muted, Section } from "./gameUi";
 
@@ -31,13 +46,16 @@ import { Btn, Muted, Section } from "./gameUi";
 
 /**
  * Os cartões do nível: a Caçada e a Masmorra recomendadas e, desde a D127, o Chefe de Região ao
- * alcance como "Desafio" (ele não leva o selo). Tipo, nome, nível, grupo e as duas raridades mais altas.
+ * alcance como "Desafio" (ele não leva o selo). Tipo, nome, nível, grupo, o XP de uma vitória no nível
+ * do herói (D129) e as duas raridades mais altas.
  */
 export function Recommended(props: {
   level: number;
   cls: ClassId;
   cleared: readonly string[];
   party: (d: DungeonDef) => number;
+  /** D129: o XP de uma vitória para o herói (no grupo dele, ou sozinho). */
+  xp: (d: DungeonDef) => XpView | null;
   onOpen: (d: DungeonDef) => void;
 }) {
   const { t } = useLingui();
@@ -78,6 +96,21 @@ export function Recommended(props: {
               </Muted>
               <Show when={row.challenge}>
                 <Muted data-ask="">{t`Pede o grupo cheio`}</Muted>
+              </Show>
+              <Show when={props.xp(row.def)}>
+                {(v) => (
+                  <XpLine data-xp="">
+                    <span>
+                      <strong>{xpPerWin(v())}</strong>{" "}
+                      <Show when={v().tone !== "full"}>
+                        <Tag data-tone={xpTone(v())}>{xpTag(v())}</Tag>
+                      </Show>
+                    </span>
+                    <Show when={xpPace(v())}>
+                      {(pace) => <Muted>{pace()}</Muted>}
+                    </Show>
+                  </XpLine>
+                )}
               </Show>
               <Show
                 when={row.lock}
@@ -175,6 +208,7 @@ export function RegionBlock(props: {
   group: RegionGroup;
   open: boolean;
   mineDungeon: string | null;
+  xp: (d: DungeonDef) => XpView | null;
   onToggle: () => void;
   onOpen: (d: DungeonDef) => void;
 }) {
@@ -206,6 +240,7 @@ export function RegionBlock(props: {
             <DungeonLine
               row={row}
               mine={props.mineDungeon === row.def.id}
+              xp={props.xp(row.def)}
               onOpen={() => props.onOpen(row.def)}
             />
           )}
@@ -218,6 +253,8 @@ export function RegionBlock(props: {
 function DungeonLine(props: {
   row: DungeonRow;
   mine: boolean;
+  /** D129: o XP de uma vitória no nível do herói. */
+  xp: XpView | null;
   onOpen: () => void;
 }) {
   const { t } = useLingui();
@@ -258,6 +295,9 @@ function DungeonLine(props: {
               {r().def.kind === "regional"
                 ? t`Monstros ${lv()} · desafio da região: pede o grupo cheio · ${r().def.party.min}–${r().def.party.max} heróis`
                 : t`Monstros ${lv()} · recomendado a partir do ${r().def.minLevel} · ${r().def.party.min}–${r().def.party.max} heróis`}
+              <Show when={props.xp}>
+                {(v) => <span data-xp=""> · {xpPerWin(v())}</span>}
+              </Show>
             </Muted>
           }
         >
@@ -273,6 +313,20 @@ function DungeonLine(props: {
   );
 }
 
+const XpLine = styled("span", {
+  base: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "2px",
+    fontVariantNumeric: "tabular-nums",
+    "& > span:first-child": {
+      display: "inline-flex",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: "4px 6px",
+    },
+  },
+});
 const Cards = styled("div", {
   base: {
     display: "grid",
