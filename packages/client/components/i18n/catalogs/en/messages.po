@@ -689,6 +689,11 @@ msgstr "{0}/s"
 msgid "{0}% até quebrar"
 msgstr "{0}% até quebrar"
 
+#. placeholder {0}: v.paid
+#: components/space/game/gameText.ts
+msgid "{0}% do XP cheio"
+msgstr "{0}% do XP cheio"
+
 #. placeholder {0}: c.min
 #. placeholder {1}: Math.round(c.pct * 100)
 #: components/space/game/gameText.ts
@@ -1107,6 +1112,10 @@ msgstr "{who} foi quem mais encheu a barra ({share})."
 msgid "{who} recebeu {share} do dano que o grupo tomou."
 msgstr "{who} recebeu {share} do dano que o grupo tomou."
 
+#: components/space/game/gameText.ts
+msgid "{xp} XP por vitória"
+msgstr "{xp} XP por vitória"
+
 #: components/space/game/SkillsPanel.tsx
 msgid "+ condição"
 msgstr "+ condição"
@@ -1146,6 +1155,10 @@ msgstr "+{0} nível!"
 #: components/space/game/RunHud.tsx
 msgid "+{0} no fim"
 msgstr "+{0} no fim"
+
+#: components/space/game/gameText.ts
+msgid "+{extra}% de XP"
+msgstr "+{extra}% de XP"
 
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "+{gain} dB (medindo a sua fala)"
@@ -1459,6 +1472,10 @@ msgstr "1 item sumiu (5 dias no baú):"
 #: components/space/game/ArsenalView.tsx
 msgid "1 mão · {kind} · {aps} ataques/s · escala {0}"
 msgstr "1 mão · {kind} · {aps} ataques/s · escala {0}"
+
+#: components/space/game/gameText.ts
+msgid "1 nível a cada {runs} vitórias"
+msgstr "1 nível a cada {runs} vitórias"
 
 #: components/ui/components/features/messaging/elements/Reactions.tsx
 msgid "1 person reacted"
@@ -3127,12 +3144,16 @@ msgid "chance de crítico no teto"
 msgstr "chance de crítico no teto"
 
 #: components/space/game/DungeonDetail.tsx
-msgid "Chances por corrida"
-msgstr "Chances por corrida"
+msgid "Chance de item:"
+msgstr "Chance de item:"
 
 #: components/space/game/DungeonDetail.tsx
-msgid "Chances por corrida, para você"
-msgstr "Chances por corrida, para você"
+#~ msgid "Chances por corrida"
+#~ msgstr "Chances por corrida"
+
+#: components/space/game/DungeonDetail.tsx
+#~ msgid "Chances por corrida, para você"
+#~ msgstr "Chances por corrida, para você"
 
 #: components/modal/modals/EditBotUsername.tsx
 #: components/modal/modals/EditPassword.tsx
@@ -3526,6 +3547,10 @@ msgstr "Com o chefe preparando um golpe anunciado, {v} de impacto na Postura."
 msgid "Com o mouse em cima ou digitando, ele volta a ficar sólido."
 msgstr "Com o mouse em cima ou digitando, ele volta a ficar sólido."
 
+#: components/space/game/gameText.ts
+msgid "com o seu grupo"
+msgstr "com o seu grupo"
+
 #: components/space/game/BuildPanel.tsx
 msgid "Com os pontos marcados"
 msgstr "Com os pontos marcados"
@@ -3741,6 +3766,10 @@ msgstr "Consumíveis"
 #: components/space/game/DungeonDetail.tsx
 msgid "Conta de uma corrida vencida com o grupo todo vivo: quem cai antes de um abate não leva o item dele."
 msgstr "Conta de uma corrida vencida com o grupo todo vivo: quem cai antes de um abate não leva o item dele."
+
+#: components/space/game/DungeonDetail.tsx
+msgid "Conta de uma vitória com o grupo todo vivo."
+msgstr "Conta de uma vitória com o grupo todo vivo."
 
 #. placeholder {0}: props.discoverable instanceof Bot ? "bot" : "server"
 #: components/app/interface/settings/shared/Discoverable.tsx
@@ -5705,6 +5734,11 @@ msgstr "Evoluir agora? Toque de novo"
 #: components/space/game/MasterPanel.tsx
 msgid "Evoluir para {0}"
 msgstr "Evoluir para {0}"
+
+#: components/space/game/DungeonDetail.tsx
+#: components/space/game/TvMenu.tsx
+msgid "Experiência por vitória"
+msgstr "Experiência por vitória"
 
 #: components/space/game/SkillsPanel.tsx
 msgid "Explosão solta: sai mesmo com a ameaça perto da do tanque, e o monstro pode virar para você. Vale para todas as explosões desta build."
@@ -8185,6 +8219,12 @@ msgstr "no primeiro inimigo da fila"
 msgid "No role overrides have been configured."
 msgstr "No role overrides have been configured."
 
+#. placeholder {0}: v.counts
+#. placeholder {1}: v.level
+#: components/space/game/gameText.ts
+msgid "No seu grupo vale a média dos níveis ({0}), não o seu ({1})."
+msgstr "No seu grupo vale a média dos níveis ({0}), não o seu ({1})."
+
 #. placeholder {0}: (i().slot ?? 0) + 1
 #: components/space/game/SkillTip.tsx
 msgid "No slot {0}º da corrida."
@@ -8265,6 +8305,11 @@ msgstr "Novo perk: {0}"
 #: components/space/game/BankPanel.tsx
 #~ msgid "Novos"
 #~ msgstr "Novos"
+
+#. placeholder {0}: v.party
+#: components/space/game/gameText.ts
+msgid "num grupo de {0} do seu nível"
+msgstr "num grupo de {0} do seu nível"
 
 #: components/space/game/SkillTip.tsx
 msgid "Números de base: os pontos de quem joga não chegam para quem assiste."
@@ -8869,6 +8914,22 @@ msgstr "os efeitos negativos duram {p} menos"
 msgid "Os itens somem para sempre. Toque de novo"
 msgstr "Os itens somem para sempre. Toque de novo"
 
+#: components/space/game/gameText.ts
+msgid "Os monstros estão abaixo do nível {lv}, então ela paga {paid}% do XP cheio: cada nível além de {free} acima do monstro tira {step}%, até o mínimo de {floor}%."
+msgstr "Os monstros estão abaixo do nível {lv}, então ela paga {paid}% do XP cheio: cada nível além de {free} acima do monstro tira {step}%, até o mínimo de {floor}%."
+
+#: components/space/game/gameText.ts
+msgid "Os monstros estão abaixo do nível {lv}, então ela paga {paid}% do XP cheio. Não cai mais enquanto ela for a recomendada (até o nível {to})."
+msgstr "Os monstros estão abaixo do nível {lv}, então ela paga {paid}% do XP cheio. Não cai mais enquanto ela for a recomendada (até o nível {to})."
+
+#: components/space/game/gameText.ts
+msgid "Os monstros estão abaixo do nível {lv}, então ela paga {paid}% do XP cheio. Nesta Caçada ele desce um pouco a cada nível, até o {to}."
+msgstr "Os monstros estão abaixo do nível {lv}, então ela paga {paid}% do XP cheio. Nesta Caçada ele desce um pouco a cada nível, até o {to}."
+
+#: components/space/game/gameText.ts
+msgid "Os monstros estão acima do nível {lv}: cada nível de diferença soma {bonusStep}% de XP, até {bonusMax}%."
+msgstr "Os monstros estão acima do nível {lv}: cada nível de diferença soma {bonusStep}% de XP, até {bonusMax}%."
+
 #: components/space/game/SkillTip.tsx
 #~ msgid "Os perks somam entre os itens."
 #~ msgstr "Os perks somam entre os itens."
@@ -8980,6 +9041,18 @@ msgstr "Padrão da build"
 msgid "Padrão desta skill"
 msgstr "Padrão desta skill"
 
+#: components/space/game/gameText.ts
+msgid "Paga o XP cheio no nível {lv}. Nesta Caçada ele desce um pouco a cada nível, até o {to}."
+msgstr "Paga o XP cheio no nível {lv}. Nesta Caçada ele desce um pouco a cada nível, até o {to}."
+
+#: components/space/game/gameText.ts
+msgid "Paga o XP cheio, e segue assim enquanto ela for a recomendada (até o nível {to})."
+msgstr "Paga o XP cheio, e segue assim enquanto ela for a recomendada (até o nível {to})."
+
+#: components/space/game/gameText.ts
+msgid "Paga o XP cheio: os monstros estão perto do nível {lv}."
+msgstr "Paga o XP cheio: os monstros estão perto do nível {lv}."
+
 #. placeholder {0}: gold(costs().attrs)
 #. placeholder {0}: gold(costs().skills)
 #: components/space/game/MasterPanel.tsx
@@ -9043,6 +9116,10 @@ msgstr "Para o seu nível ({0})"
 #: components/space/SpacePage.tsx
 msgid "Para o som da TV só para você; a sala continua assistindo"
 msgstr "Para o som da TV só para você; a sala continua assistindo"
+
+#: components/space/game/TvMenu.tsx
+msgid "Para você:"
+msgstr "Para você:"
 
 #: components/space/game/TrainingChip.tsx
 msgid "Parar"
@@ -9494,6 +9571,10 @@ msgstr "Por {dur}, quem bater em um herói leva {amount} em dano mágico, no má
 #: components/space/game/skillText.ts
 msgid "Por {dur}, quem bater no herói mais visado leva {amount} em dano mágico, no máximo uma vez por segundo."
 msgstr "Por {dur}, quem bater no herói mais visado leva {amount} em dano mágico, no máximo uma vez por segundo."
+
+#: components/space/game/DungeonDetail.tsx
+msgid "Por corrida, para você"
+msgstr "Por corrida, para você"
 
 #. placeholder {0}: Math.round(d().lead_s)
 #: components/space/game/GainTab.tsx
@@ -11510,6 +11591,10 @@ msgstr "Só vale contra alvo com a marca {name}."
 msgid "Só voz e texto, como um servidor comum. Os canais de voz são chamadas."
 msgstr "Só voz e texto, como um servidor comum. Os canais de voz são chamadas."
 
+#: components/space/game/gameText.ts
+msgid "sobe de nível a cada vitória"
+msgstr "sobe de nível a cada vitória"
+
 #. placeholder {0}: gold(h().gold - total())
 #: components/space/game/MerchantPanel.tsx
 msgid "sobra {0}"
@@ -13219,6 +13304,10 @@ msgstr "Would you like to create a new group or server?"
 #: components/modal/modals/CreateOrJoinServer.tsx
 msgid "Would you like to create a new server or join an existing one?"
 msgstr "Would you like to create a new server or join an existing one?"
+
+#: components/space/game/gameText.ts
+msgid "XP cheio"
+msgstr "XP cheio"
 
 #: components/space/game/GainTab.tsx
 msgid "XP de job por hora"
