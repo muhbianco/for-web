@@ -1597,6 +1597,10 @@ msgstr ""
 msgid "A largada não saiu: {0}"
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "A Masmorra pede {asked} ou mais, com tanque, cura e dano, e o grupo tem {members}. Com menos gente, só bem acima do nível dela."
+msgstr ""
+
 #: components/space/game/ItemCard.tsx
 #~ msgid "A mesma nota do \"escolher o melhor sozinho\": dano por segundo, vida efetiva ou cura, pelo papel da classe."
 #~ msgstr ""
@@ -3539,6 +3543,10 @@ msgstr ""
 msgid "Com lacaios do chefe de pé"
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Com menos de {asked} heróis, só se vence a Masmorra bem acima do nível dela."
+msgstr ""
+
 #: components/space/game/skillText.ts
 msgid "Com o chefe preparando um golpe anunciado, {v} de impacto na Postura."
 msgstr ""
@@ -4344,6 +4352,14 @@ msgid "de {by}"
 msgstr ""
 
 #: components/space/game/gameText.ts
+msgid "De {min} a {max} heróis, feita para {asked} ou mais: o chefe tem mecânicas e pede tanque, cura e dano. Sozinho ou em dupla, só bem acima do nível dela. O chefe dá {item}."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "De {min} a {max} heróis. Feita para {asked} ou mais, com tanque, cura e dano: sozinho ou em dupla, só bem acima do nível dela."
+msgstr ""
+
+#: components/space/game/gameText.ts
 msgid "De {min} a {max} heróis. O chefe da região, em 3 fases: é o desafio dela e pede o grupo cheio. Abre quando as Caçadas e Masmorras da região estão concluídas. O chefe dá {item}."
 msgstr ""
 
@@ -4352,8 +4368,8 @@ msgstr ""
 #~ msgstr ""
 
 #: components/space/game/gameText.ts
-msgid "De {min} a {max} heróis. O chefe tem mecânicas: tanque, suporte e dano fazem falta. O chefe dá {item}."
-msgstr ""
+#~ msgid "De {min} a {max} heróis. O chefe tem mecânicas: tanque, suporte e dano fazem falta. O chefe dá {item}."
+#~ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "De {min} a {max} heróis. Três salas de monstros e um chefe menor: dá para ir sozinho. O chefe dá {item}."
@@ -7559,6 +7575,14 @@ msgstr ""
 msgid "Monstros {0} · recomendado a partir do {1} · {2}–{3} heróis"
 msgstr ""
 
+#. placeholder {0}: lv()
+#. placeholder {1}: r().def.minLevel
+#. placeholder {2}: askedParty(r().def)
+#. placeholder {3}: r().def.party.max
+#: components/space/game/DungeonPicker.tsx
+msgid "Monstros {0} · recomendado a partir do {1} · pede {2}–{3} heróis"
+msgstr ""
+
 #: components/space/game/DungeonDetail.tsx
 msgid "Monstros e itens"
 msgstr ""
@@ -7750,6 +7774,14 @@ msgstr "Moji botovi"
 #: components/space/game/MerchantPanel.tsx
 #~ msgid "Na corrida vai a melhor que você tiver; gasta 1 por ataque básico."
 #~ msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Na derrota fica metade do XP e do ouro dos abates."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Na derrota ficam {pct}% do XP e do ouro dos abates."
+msgstr ""
 
 #: components/space/game/partyUi.ts
 msgid "na ficha do herói"
@@ -8033,7 +8065,15 @@ msgstr ""
 msgid "Ninguém no Espaço agora para receber. A pessoa precisa estar aqui."
 msgstr ""
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/gameText.ts
+msgid "Ninguém perde o XP que já tinha. Desta corrida fica metade do XP e do ouro dos abates, e os itens que caíram."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Ninguém perde o XP que já tinha. Desta corrida ficam {pct}% do XP e do ouro dos abates, e os itens que caíram."
+msgstr ""
+
+#: components/space/game/gameText.ts
 msgid "Ninguém perde XP ao cair: leva o que rendeu até cair, sem o bônus de fim."
 msgstr ""
 
@@ -9198,6 +9238,10 @@ msgstr ""
 
 #: components/space/game/ArsenalView.tsx
 msgid "Peçonhento"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Pede {asked} ou mais: tanque, cura e dano"
 msgstr ""
 
 #: components/space/game/DungeonPicker.tsx
