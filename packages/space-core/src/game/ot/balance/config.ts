@@ -413,6 +413,16 @@ export const BALANCE = {
      * "arquétipo e tipo"; sem a escala, cada um de uma PT de 4 levaria 1/4 do ouro de quem caça sozinho.
      */
     goldPartyScale: true,
+    /**
+     * D130: na derrota fica esta parte do XP e do ouro dos abates (os itens e o minério ficam
+     * inteiros). Até a D130 ficava tudo, menos o bônus de fim (D4), e a derrota só custava as
+     * poções: o herói sozinho, que não vence a Masmorra recomendada em nenhum nível da janela dela,
+     * tirava morrendo nela de 1,3 a 2,2 vezes o XP por hora da Caçada recomendada (173 de 189 casos de
+     * classe e nível, do 40 ao 115) e mais ouro em 165. Com a metade, morrer rende menos que a Caçada
+     * em 179 dos 189 e no máximo 11% a mais nos outros, clicando a cada corrida (a derrota desliga o
+     * laço). Com 1 volta a regra de antes.
+     */
+    defeatShare: 0.5,
   },
 
   /** §13: drops. Chance de item por criatura e a raridade que sai (as chances somam 1). */

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { Rng } from "../../../rng.ts";
+import { randomSource } from "../combat/fight.ts";
+import { CLASS_IDS } from "../content.ts";
 import {
   ALL_DUNGEONS,
   DUNGEONS,
@@ -11,12 +14,13 @@ import {
 } from "../dungeons/catalog.ts";
 import { balance as B } from "../formulas.ts";
 import { createMonsters } from "../monsters/generate.ts";
-import { limitEncounters as E } from "../sim/encounters.ts";
+import { limitEncounters as E, encounters } from "../sim/encounters.ts";
 import { createVictoryXp } from "./gain.ts";
 import {
   type RewardKill,
   creatureGoldTotal,
   creatureXpTotal,
+  killXp,
   rewardsFor,
   runRewards,
   xpDeltas,
@@ -44,9 +48,9 @@ const levels4 = [100, 100, 100, 100];
 test("XP e ouro divididos entre os vivos; bônus de fim só na vitória; job = 30%", () => {
   const each = creatureXpTotal(100, "lacaio", 4, "masmorra") / 4;
   const win = rewardsFor([kill(all4)], levels4, "masmorra", true);
-  const lose = rewardsFor([kill(all4)], levels4, "masmorra", false);
   assert.equal(win.heroes[0]!.xp, Math.floor(each * 1.2));
-  assert.equal(lose.heroes[0]!.xp, Math.floor(each));
+  // O abate na hora (a barra da corrida): sem o fechamento.
+  assert.equal(killXp(kill(all4), levels4, "masmorra")[0], Math.floor(each));
   assert.equal(win.heroes[0]!.jobXp, Math.floor(win.heroes[0]!.xp * 0.3));
   assert.equal(
     win.heroes[0]!.gold,
@@ -59,10 +63,10 @@ test("XP e ouro divididos entre os vivos; bônus de fim só na vitória; job = 3
 test("D4: quem morreu não recebe dos abates seguintes; a parte dele vai para os vivos", () => {
   const first = kill(all4);
   const second = kill([true, true, true, false]);
-  const r = rewardsFor([first, second], levels4, "masmorra", false);
+  const r = rewardsFor([first, second], levels4, "masmorra", true);
   const total = creatureXpTotal(100, "lacaio", 4, "masmorra");
-  assert.equal(r.heroes[3]!.xp, Math.floor(total / 4));
-  assert.equal(r.heroes[0]!.xp, Math.floor(total / 4 + total / 3));
+  assert.equal(r.heroes[3]!.xp, Math.floor((total / 4) * 1.2));
+  assert.equal(r.heroes[0]!.xp, Math.floor((total / 4 + total / 3) * 1.2));
   // Ninguém vivo: o abate não rende para ninguém (ex.: o último golpe veio de um DoT).
   const none = rewardsFor([kill([false, false])], [100, 100], "cacada", false);
   assert.deepEqual(
@@ -84,17 +88,130 @@ test("P65: o lacaio da Invocação não dá XP nem ouro", () => {
 test("diferença de nível: PT de até 20 níveis usa a média; acima disso, cada um o seu (P66)", () => {
   assert.deepEqual(xpDeltas([100, 110], 100), [5, 5]);
   assert.deepEqual(xpDeltas([100, 130], 100), [0, 30]);
-  const r = rewardsFor([kill([true, true])], [100, 130], "cacada", false);
+  const r = killXp(kill([true, true]), [100, 130], "cacada");
   const each = creatureXpTotal(100, "lacaio", 2, "cacada") / 2;
-  assert.equal(r.heroes[0]!.xp, Math.floor(each));
+  assert.equal(r[0], Math.floor(each));
   // Δ = 30: −6% por nível acima de 5, no mínimo 10%.
-  assert.equal(r.heroes[1]!.xp, Math.floor(each * 0.1));
+  assert.equal(r[1], Math.floor(each * 0.1));
   // Monstro acima: +2% por nível, até +20%.
-  const up = rewardsFor([kill([true], { level: 120 })], [100], "cacada", false);
+  const up = killXp(kill([true], { level: 120 }), [100], "cacada");
   assert.equal(
-    up.heroes[0]!.xp,
+    up[0],
     Math.floor(creatureXpTotal(120, "lacaio", 1, "cacada") * 1.2),
   );
+});
+
+// D130: até aqui a derrota ficava com todo o XP e o ouro dos abates (D4) e só custava as poções.
+test("D130: na derrota fica metade do XP e do ouro dos abates", () => {
+  const share = B.cfg.rewards.defeatShare;
+  assert.equal(share, 0.5);
+  const kills = [kill(all4), kill(all4, { archetype: "elite" })];
+  const xp =
+    (creatureXpTotal(100, "lacaio", 4, "masmorra") +
+      creatureXpTotal(100, "elite", 4, "masmorra")) /
+    4;
+  const gold =
+    (creatureGoldTotal(100, "lacaio", 4, "masmorra") +
+      creatureGoldTotal(100, "elite", 4, "masmorra")) /
+    4;
+  const lose = rewardsFor(kills, levels4, "masmorra", false).heroes[0]!;
+  assert.equal(lose.xp, Math.floor(xp * share));
+  assert.equal(lose.gold, Math.floor(gold * share));
+  assert.equal(lose.jobXp, Math.floor(lose.xp * B.cfg.xp.jobShare));
+  // A vitória segue igual: o XP dos abates com o bônus de fim e o ouro inteiro.
+  const win = rewardsFor(kills, levels4, "masmorra", true).heroes[0]!;
+  assert.equal(win.xp, Math.floor(xp * (1 + B.cfg.xp.endBonus)));
+  assert.equal(win.gold, Math.floor(gold));
+  // Quem caiu antes do fim perde a metade do que tinha ganho, como os outros.
+  const fell = rewardsFor(
+    [kill(all4), kill([true, true, true, false])],
+    levels4,
+    "masmorra",
+    false,
+  );
+  const total = creatureXpTotal(100, "lacaio", 4, "masmorra");
+  assert.equal(fell.heroes[3]!.xp, Math.floor((total / 4) * share));
+  assert.equal(fell.heroes[0]!.xp, Math.floor((total / 4 + total / 3) * share));
+});
+
+test("D130: a barra da corrida soma o abate inteiro; a metade só entra no fechamento", () => {
+  // O mago sozinho na Masmorra do nível dele: vence a primeira sala e cai na segunda.
+  const d = dungeonById("masmorra-60")!;
+  const me = encounters.fighter("mago", 65, { ...BUILD, solo: true });
+  const run = simulateRun(d, [me], {
+    mode: "aleatorio",
+    random: randomSource(new Rng(1001)),
+    record: true,
+  });
+  assert.equal(run.outcome, "derrota");
+  let bar = 0;
+  let kills = 0;
+  for (const f of run.frames!)
+    for (const e of f.e)
+      if (e.k === "abate" && e.xp) {
+        bar += e.xp[0]!;
+        kills++;
+      }
+  assert.ok(kills >= 4, `abates: ${kills}`);
+  const paid = runRewards(d, [65], run).heroes[0]!.xp;
+  // A barra mostrou o dobro do que fica (a menos do arredondamento de cada abate).
+  assert.ok(
+    Math.abs(bar * B.cfg.rewards.defeatShare - paid) <= kills,
+    `${bar} / ${paid}`,
+  );
+});
+
+// A medida que pediu a regra (D130): o herói sozinho não vence a Masmorra recomendada e, com a
+// derrota paga inteira, morrer nela rendia de 1,3 a 2,2 vezes o XP por hora da Caçada recomendada.
+// Com a metade, morrer nunca passa de 15% acima dela, e a derrota desliga o laço (12 s entre uma
+// corrida e outra entram na conta dos dois lados). Quem vence alguma fica de fora da conta: é o
+// guerreiro, quinze níveis ou mais acima da Masmorra 40 (a janela de vinte níveis da D126).
+test("D130: sozinho, morrer na Masmorra recomendada não rende mais que vencer a Caçada recomendada", () => {
+  const GAP = 12;
+  const sealed = (level: number, kind: "cacada" | "masmorra") =>
+    ALL_DUNGEONS.filter((d) => d.kind === kind && d.minLevel <= level).at(-1)!;
+  const M = createMonsters(B);
+  const rate = (id: string, cls: (typeof CLASS_IDS)[number], level: number) => {
+    const d = dungeonById(id)!;
+    const me = encounters.fighter(cls, level, { ...BUILD, solo: true });
+    let xp = 0;
+    let secs = 0;
+    let wins = 0;
+    for (let seed = 1001; seed <= 1004; seed++) {
+      const run = simulateRun(
+        d,
+        [me],
+        { mode: "aleatorio", random: randomSource(new Rng(seed)) },
+        B,
+        M,
+      );
+      if (run.outcome === "vitoria") wins++;
+      xp += runRewards(d, [level], run).heroes[0]!.xp;
+      secs += run.seconds + GAP;
+    }
+    return { perSecond: xp / secs, wins };
+  };
+  let worst = 0;
+  let above = 0;
+  let cases = 0;
+  const winners: string[] = [];
+  for (const cls of CLASS_IDS)
+    for (const level of [45, 55, 65, 75, 85, 95, 105]) {
+      const hunt = rate(sealed(level, "cacada").id, cls, level);
+      const dungeon = rate(sealed(level, "masmorra").id, cls, level);
+      assert.equal(hunt.wins, 4, `${cls} ${level} perdeu a Caçada recomendada`);
+      if (dungeon.wins > 0) {
+        winners.push(`${cls} ${level}`);
+        continue;
+      }
+      const ratio = dungeon.perSecond / hunt.perSecond;
+      worst = Math.max(worst, ratio);
+      if (ratio > 1) above++;
+      cases++;
+    }
+  assert.deepEqual(winners, ["guerreiro 55"]);
+  assert.ok(worst <= 1.15, `pior caso: ${worst.toFixed(2)}×`);
+  assert.ok(above <= cases / 10, `acima da Caçada em ${above} de ${cases}`);
 });
 
 // D125: o jogo mandava o herói para a Caçada e cortava o XP dela a cada nível que ele subia. Do 40 ao

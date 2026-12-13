@@ -32,7 +32,7 @@ export interface RunState {
   potionAt: number[];
   /** O último segundo de cada gole por tipo (a recarga do cinto depende do tamanho de cada um). */
   drank: { hp: number; mp: number }[];
-  /** XP que cada herói levou dos abates que o app viu (sem o bônus de fim). */
+  /** XP dos abates que o app viu, por herói (sem o bônus de fim nem o corte da derrota, D130). */
   xp: number[];
   /** O app viu a corrida desde o 1º segundo (senão o XP de antes de chegar não está em `xp`). */
   xpFromStart: boolean;

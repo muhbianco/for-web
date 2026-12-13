@@ -14,8 +14,8 @@ import type { RunResult } from "./simulate.ts";
 
 /**
  * O que a corrida rende para cada herói (spec §13 e D4): XP, job e ouro de cada criatura divididos
- * entre quem estava vivo no abate; o bônus de fim só com vitória. Loot e minérios entram à parte
- * (`loot.ts`), porque saem do RNG.
+ * entre quem estava vivo no abate; o bônus de fim só com vitória e, na derrota, só uma parte do XP e
+ * do ouro (D130). Loot e minérios entram à parte (`loot.ts`), porque saem do RNG.
  */
 
 export interface HeroReward {
@@ -125,15 +125,14 @@ export function creatureGoldTotal(
   );
 }
 
-/** Recompensa de uma lista de abates (as salas de uma corrida, em ordem). */
-export function rewardsFor(
+/** O XP e o ouro que os abates somam para cada herói, antes do fechamento da corrida. */
+function killShares(
   kills: RewardKill[],
   levels: number[],
   type: DungeonType,
-  success: boolean,
-  B: Balance = gameBalance,
+  B: Balance,
   seal?: XpSeal,
-): RunRewards {
+): { xp: number[]; gold: number[] } {
   const n = levels.length;
   const xp = levels.map(() => 0);
   const gold = levels.map(() => 0);
@@ -151,7 +150,40 @@ export function rewardsFor(
       gold[i]! += goldShare;
     }
   }
-  const end = success ? 1 + B.cfg.xp.endBonus : 1;
+  return { xp, gold };
+}
+
+/**
+ * O XP de um abate para cada herói, como a barra da corrida mostra na hora (os quadros da tela): sem
+ * o fechamento. O bônus de fim da vitória e a parte da derrota (D130) só entram quando a corrida
+ * fecha (`rewardsFor`).
+ */
+export function killXp(
+  k: RewardKill,
+  levels: number[],
+  type: DungeonType,
+  B: Balance = gameBalance,
+  seal?: XpSeal,
+): number[] {
+  return killShares([k], levels, type, B, seal).xp.map((x) => Math.floor(x));
+}
+
+/**
+ * Recompensa de uma lista de abates (as salas de uma corrida, em ordem), com o fechamento: na
+ * vitória o XP leva o bônus de fim; na derrota fica a parte `rewards.defeatShare` do XP e do ouro
+ * (D130).
+ */
+export function rewardsFor(
+  kills: RewardKill[],
+  levels: number[],
+  type: DungeonType,
+  success: boolean,
+  B: Balance = gameBalance,
+  seal?: XpSeal,
+): RunRewards {
+  const { xp, gold } = killShares(kills, levels, type, B, seal);
+  const kept = success ? 1 : B.cfg.rewards.defeatShare;
+  const end = success ? 1 + B.cfg.xp.endBonus : kept;
   return {
     success,
     heroes: levels.map((_, i) => {
@@ -159,7 +191,7 @@ export function rewardsFor(
       return {
         xp: total,
         jobXp: Math.floor(total * B.cfg.xp.jobShare),
-        gold: Math.floor(gold[i]!),
+        gold: Math.floor(gold[i]! * kept),
       };
     }),
   };

@@ -23,12 +23,14 @@ import {
 import {
   type DungeonFilter,
   type XpView,
+  askedParty,
   dungeonCatalog,
   dungeonRow,
   membersWithoutRegion,
   partySizeFor,
   readinessOf,
   shortOfFullParty,
+  shortOfGroup,
   xpParty,
   xpView,
 } from "./dungeonUi";
@@ -36,6 +38,7 @@ import {
   capabilityHint,
   capabilityName,
   challengeShortNote,
+  groupShortNote,
   riskText,
   roleName,
   signatureHint,
@@ -113,7 +116,7 @@ export default function TvMenu(props: {
   const groups = createMemo(() => dungeonCatalog(level(), cleared(), filter()));
   const isOpen = (index: number, current: boolean) =>
     open() === index || (open() === null && current);
-  /** As chances abrem no tamanho do meu grupo (sozinho, sem grupo). */
+  /** As chances abrem no tamanho do meu grupo; sem grupo, no que a DG pede (D130). */
   const partyOf = (d: DungeonDef) =>
     partySizeFor(d, props.mine?.members.length);
   /** D129: o meu grupo para a conta do XP (os níveis e qual deles sou eu); sem grupo, sozinho. */
@@ -475,6 +478,11 @@ function MyGroup(props: {
     const def = d();
     return !!def && shortOfFullParty(def, props.lobby.members.length);
   };
+  // D130: a Masmorra é feita para três ou mais; sozinho ou em dupla, o saguão avisa.
+  const shortGroup = () => {
+    const def = d();
+    return !!def && shortOfGroup(def, props.lobby.members.length);
+  };
   const needsRoles = () => d()?.kind !== "cacada";
   // Fase 4 (D98): o grupo diante do que o chefe pede. Na Caçada não aparece (joga-se sozinho).
   const ready = createMemo(() => {
@@ -598,6 +606,11 @@ function MyGroup(props: {
               props.lobby.members.length,
               d()?.party.max ?? props.lobby.max,
             )}
+          </Muted>
+        </Show>
+        <Show when={shortGroup()}>
+          <Muted role="note">
+            ⚠ {groupShortNote(props.lobby.members.length, askedParty(d()!))}
           </Muted>
         </Show>
         <Show when={noRegion().length > 0}>

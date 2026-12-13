@@ -16,14 +16,27 @@ test("P86: o mago solo (com Dojô) passa das Caçadas 30 e 40 sem empacar", () =
 });
 
 test("jornada: o guerreiro e o padre novos chegam ao L20 sem empacar, com o equipamento refinado", () => {
+  // D130: a média de seis sementes, não a semente 1. O refino no L20 depende do que o herói acabou
+  // de vestir e vai de 2,3 a 2,9 por semente; com a derrota pagando metade o caminho da jornada
+  // mudou e a semente 1 do guerreiro caiu em 2,4, com a média igual (2,75 antes, 2,73 agora, em 12).
+  const SEEDS = [1, 2, 3, 4, 5, 6];
   for (const cls of ["guerreiro", "padre"] as const) {
-    const r = simulateJourney(cls, { to: 20, maxRuns: 400 });
-    assert.equal(r.stuckAt, null, cls);
-    assert.ok(r.reached >= 20, `${cls}: L${r.reached}`);
-    const l20 = r.marks.find((m) => m.level === 20)!;
+    let refine = 0;
+    for (const seed of SEEDS) {
+      const r = simulateJourney(cls, { to: 20, maxRuns: 400, seed });
+      assert.equal(r.stuckAt, null, `${cls}, semente ${seed}`);
+      assert.ok(r.reached >= 20, `${cls}, semente ${seed}: L${r.reached}`);
+      const l20 = r.marks.find((m) => m.level === 20)!;
+      assert.ok(
+        l20.refine >= 2,
+        `${cls}, semente ${seed}: refino ${l20.refine}`,
+      );
+      refine += l20.refine;
+    }
     // 2,5 e não 3: na build nova o guerreiro chega ao L20 em 57 corridas, não em 70 (três skills no
     // T1 e a Fúria), e com menos corridas juntou menos minério: refino 2,9 no L20 e 4 no L30.
-    assert.ok(l20.refine >= 2.5, `${cls}: refino ${l20.refine}`);
+    const mean = refine / SEEDS.length;
+    assert.ok(mean >= 2.5, `${cls}: refino médio ${mean.toFixed(2)}`);
   }
 });
 

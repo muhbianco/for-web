@@ -10,6 +10,7 @@ import {
 } from "@muchat/space-core/game/ot/balance";
 
 import {
+  askedParty,
   bossLoot,
   dungeonAsksOf,
   dungeonCatalog,
@@ -25,6 +26,7 @@ import {
   recommendedGap,
   regionChallenge,
   shortOfFullParty,
+  shortOfGroup,
   topRarities,
   xpParty,
   xpRule,
@@ -146,8 +148,38 @@ test("grupo: os tamanhos da DG e o de saída (o meu grupo dentro do que ela acei
   assert.equal(partySizeFor(dg("cacada-40"), 5), 5);
   assert.equal(partySizeFor(dg("cacada-40"), 7), 5);
   assert.equal(partySizeFor(dg("masmorra-40"), 4), 4);
-  assert.deepEqual(kindParty("cacada"), { min: 1, max: 5 });
-  assert.deepEqual(kindParty("regional"), { min: 1, max: 5 });
+  assert.deepEqual(kindParty("cacada"), { min: 1, max: 5, asked: 1 });
+  assert.deepEqual(kindParty("regional"), { min: 1, max: 5, asked: 5 });
+});
+
+// D130: a tela mostrava a quem está sem grupo o XP da Masmorra vencida sozinho (94.291 no nível 65,
+// "1 nível a cada 2 vitórias"), e sozinho ninguém a vence dentro da janela do selo.
+test("D130: sem grupo, a conta é a do grupo que a DG pede; a Masmorra avisa quem vem com menos de três", () => {
+  assert.equal(askedParty(dg("cacada-51")), 1);
+  assert.equal(askedParty(dg("masmorra-60")), B.cfg.partyScale.masmorraMin);
+  assert.equal(askedParty(dg("masmorra-60")), 3);
+  assert.equal(askedParty(dg("regiao-1")), 5);
+  assert.deepEqual(kindParty("masmorra"), { min: 1, max: 5, asked: 3 });
+  // Sem grupo: sozinho na Caçada, três na Masmorra, cinco no Chefe. Com grupo, o tamanho dele.
+  assert.equal(partySizeFor(dg("masmorra-60")), 3);
+  assert.equal(partySizeFor(dg("regiao-1")), 5);
+  assert.equal(partySizeFor(dg("masmorra-60"), 1), 1);
+  assert.equal(partySizeFor(dg("masmorra-60"), 2), 2);
+  // O aviso: só a Masmorra, e só com menos gente do que ela pede.
+  assert.equal(shortOfGroup(dg("masmorra-60"), 1), true);
+  assert.equal(shortOfGroup(dg("masmorra-60"), 2), true);
+  assert.equal(shortOfGroup(dg("masmorra-60"), 3), false);
+  assert.equal(shortOfGroup(dg("cacada-51"), 1), false);
+  assert.equal(shortOfGroup(dg("regiao-1"), 1), false);
+  // O XP que a tela mostra a quem está sem grupo é o de um trio do nível dele, não o de sozinho.
+  const d = dg("masmorra-60");
+  const trio = xpView(d, xpParty(d, 65, partySizeFor(d)))!;
+  const solo = xpView(d, xpParty(d, 65, 1))!;
+  assert.equal(trio.party, 3);
+  assert.equal(trio.real, false);
+  assert.equal(solo.xp, 94_291);
+  assert.equal(trio.xp, createVictoryXp()(d.id, [65, 65, 65])![0]);
+  assert.ok(trio.xp < solo.xp / 2, `${trio.xp} / ${solo.xp}`);
 });
 
 test("raridades: as 5 em ordem; o destaque são as duas mais altas que saem", () => {

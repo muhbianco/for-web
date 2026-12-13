@@ -748,7 +748,10 @@ export interface RpgRunView {
   auto: boolean;
 }
 
-/** O que cada um levou no fim (D4: quem caiu leva o que rendeu até cair; sem o bônus de fim). */
+/**
+ * O que cada um levou no fim (D4: quem caiu leva o que rendeu até cair, sem o bônus de fim; D130: na
+ * derrota do grupo, só uma parte do XP e do ouro dos abates).
+ */
 export interface RpgRunMemberEnd {
   user_id: string;
   dead: boolean;

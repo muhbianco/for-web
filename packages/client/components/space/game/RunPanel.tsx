@@ -34,6 +34,7 @@ import type { VoiceLoad } from "./sceneYield";
 import { StatusIcons } from "./StatusIcons";
 import {
   ammoWarnText,
+  defeatKeepText,
   kindName,
   mechanicHint,
   mechanicName,
@@ -1077,7 +1078,7 @@ function EndCard(props: {
             : outcomeText(props.outcome)}
       </h3>
       <Show when={!win()}>
-        <small>{t`Ninguém perde XP ao cair: leva o que rendeu até cair, sem o bônus de fim.`}</small>
+        <small>{defeatKeepText()}</small>
       </Show>
       <Show when={!win()}>{storyBox()}</Show>
       <ul>

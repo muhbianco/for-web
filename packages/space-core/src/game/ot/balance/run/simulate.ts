@@ -15,7 +15,7 @@ import {
 } from "../dungeons/catalog.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import { type Monsters, createMonsters } from "../monsters/generate.ts";
-import { rewardsFor, xpSealOf } from "./rewards.ts";
+import { killXp, xpSealOf } from "./rewards.ts";
 
 /**
  * A corrida inteira (spec §12.1): as 4 salas em sequência, com HP, mana, poções e recargas passando de
@@ -216,16 +216,12 @@ export function simulateRun(
     elapsed += r.seconds;
     carry = r.heroes.map((h) => h.carry);
     if (opts.record && r.frames) {
-      // O XP de cada abate, para a barra encher na tela (o bônus de fim entra só no fechamento).
+      // O XP de cada abate, para a barra encher na tela (o bônus de fim da vitória e a parte da
+      // derrota, D130, entram só no fechamento).
       const xpOf = new Map<number, number[]>();
       for (const k of r.kills)
         if (!k.summoned)
-          xpOf.set(
-            k.enemy,
-            rewardsFor([k], levels, type, false, B, xpSealOf(d)).heroes.map(
-              (h) => h.xp,
-            ),
-          );
+          xpOf.set(k.enemy, killXp(k, levels, type, B, xpSealOf(d)));
       r.frames.forEach((f, idx) => {
         const e: RunEvent[] = f.e.map((ev) =>
           ev.k === "abate" && xpOf.has(ev.b - FOE_BASE)

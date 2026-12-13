@@ -367,10 +367,10 @@ export function kindName(k: DungeonKind): string {
  */
 export function kindBlurb(
   k: DungeonKind,
-  party: { min: number; max: number },
+  party: { min: number; max: number; asked: number },
   boss: { perPlayer: boolean; floor: RarityId },
 ): string {
-  const { min, max } = party;
+  const { min, max, asked } = party;
   const rarity = rarityName(boss.floor);
   const item = boss.perPlayer
     ? t`1 item ${rarity} ou melhor para cada um`
@@ -379,7 +379,7 @@ export function kindBlurb(
     case "cacada":
       return t`De ${min} a ${max} heróis. Três salas de monstros e um chefe menor: dá para ir sozinho. O chefe dá ${item}.`;
     case "masmorra":
-      return t`De ${min} a ${max} heróis. O chefe tem mecânicas: tanque, suporte e dano fazem falta. O chefe dá ${item}.`;
+      return t`De ${min} a ${max} heróis, feita para ${asked} ou mais: o chefe tem mecânicas e pede tanque, cura e dano. Sozinho ou em dupla, só bem acima do nível dela. O chefe dá ${item}.`;
     case "regional":
       return t`De ${min} a ${max} heróis. O chefe da região, em 3 fases: é o desafio dela e pede o grupo cheio. Abre quando as Caçadas e Masmorras da região estão concluídas. O chefe dá ${item}.`;
   }
@@ -400,6 +400,56 @@ export function challengeAsk(max: number): string {
 /** No saguão, quando o grupo diante do Chefe tem menos gente que o máximo. */
 export function challengeShortNote(members: number, max: number): string {
   return t`O Chefe de Região pede o grupo cheio: ${max} heróis, e o grupo tem ${members}. Com menos gente, só com o melhor equipamento do nível ou vários níveis acima dele.`;
+}
+
+/**
+ * D130: a Masmorra é feita para o grupo (`askedParty` e `shortOfGroup`, dungeonUi.ts). As frases
+ * dela (estas quatro e a da legenda acima) contam a mesma medida: no nível dela vence o trio com
+ * tanque, cura e dano; sozinho ninguém vence dentro da janela do selo, e a dupla de tanque com cura
+ * só de 10 a 28 níveis acima. Se o aperto da Masmorra mudar, mudam juntas.
+ */
+/** No cartão e na linha do catálogo. */
+export function groupAsk(asked: number): string {
+  return t`Pede ${asked} ou mais: tanque, cura e dano`;
+}
+
+/** No detalhe, na linha "Grupo". */
+export function groupAskFull(min: number, max: number, asked: number): string {
+  return t`De ${min} a ${max} heróis. Feita para ${asked} ou mais, com tanque, cura e dano: sozinho ou em dupla, só bem acima do nível dela.`;
+}
+
+/** No detalhe, quando o tamanho escolhido é menor que o que ela pede. */
+export function groupShortXp(asked: number): string {
+  return t`Com menos de ${asked} heróis, só se vence a Masmorra bem acima do nível dela.`;
+}
+
+/** No saguão, quando o grupo diante da Masmorra tem menos gente do que ela pede. */
+export function groupShortNote(members: number, asked: number): string {
+  return t`A Masmorra pede ${asked} ou mais, com tanque, cura e dano, e o grupo tem ${members}. Com menos gente, só bem acima do nível dela.`;
+}
+
+/**
+ * D130: o que fica da corrida perdida (`rewards.defeatShare` do núcleo). Com a parte em 1, a frase de
+ * antes da D130.
+ */
+export function defeatKeepText(): string {
+  const share = B.cfg.rewards.defeatShare;
+  if (share >= 1)
+    return t`Ninguém perde XP ao cair: leva o que rendeu até cair, sem o bônus de fim.`;
+  if (share === 0.5)
+    return t`Ninguém perde o XP que já tinha. Desta corrida fica metade do XP e do ouro dos abates, e os itens que caíram.`;
+  const pct = Math.round(share * 100);
+  return t`Ninguém perde o XP que já tinha. Desta corrida ficam ${pct}% do XP e do ouro dos abates, e os itens que caíram.`;
+}
+
+/** No detalhe da DG, junto do XP da vitória; `null` quando a derrota paga tudo. */
+export function defeatKeepShort(): string | null {
+  const share = B.cfg.rewards.defeatShare;
+  if (share >= 1) return null;
+  if (share === 0.5)
+    return t`Na derrota fica metade do XP e do ouro dos abates.`;
+  const pct = Math.round(share * 100);
+  return t`Na derrota ficam ${pct}% do XP e do ouro dos abates.`;
 }
 
 /**

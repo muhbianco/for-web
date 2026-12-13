@@ -106,6 +106,31 @@ export function shortOfFullParty(d: DungeonDef, members: number): boolean {
   return !hasSeal(d.kind) && members < d.party.max;
 }
 
+/**
+ * D130: o grupo que a DG pede, e a conta de quem está sem grupo é feita com ele. A Caçada joga-se
+ * sozinho. A Masmorra é feita para três: a sala dela não fica menor que a de um trio
+ * (`partyScale.masmorraMin`) e o selo dela vale para o trio com tanque, cura e dano (D53). O Chefe
+ * de Região pede o grupo cheio (D127).
+ */
+export function askedParty(d: DungeonDef): number {
+  if (d.kind === "regional") return d.party.max;
+  if (d.kind !== "masmorra") return d.party.min;
+  return Math.min(
+    d.party.max,
+    Math.max(d.party.min, B.cfg.partyScale.masmorraMin),
+  );
+}
+
+/**
+ * D130: a Masmorra diante de menos gente do que ela pede. Medido com os heróis de referência:
+ * sozinho, nenhuma das nove classes vence a Masmorra recomendada em nenhum nível da janela dela (só
+ * o guerreiro, de 15 a 19 níveis acima da X40); em dupla, nenhuma das 21 no nível dela, e a de
+ * tanque com cura só de 10 a 28 níveis acima. O trio com tanque, cura e dano vence 19 ou 20 em 20.
+ */
+export function shortOfGroup(d: DungeonDef, members: number): boolean {
+  return d.kind === "masmorra" && members < askedParty(d);
+}
+
 /** Quantos níveis acima dela a DG é recomendada: 10 na Caçada de depois da zona de entrada, 0 no resto. */
 export function recommendedGap(d: DungeonDef): number {
   return Math.max(0, d.minLevel - d.level);
@@ -163,9 +188,13 @@ export function partySizes(d: DungeonDef): number[] {
   );
 }
 
-/** O tamanho que as chances usam de saída: o do meu grupo (dentro do que a DG aceita), senão sozinho. */
+/**
+ * O tamanho que as chances e o XP usam de saída: o do meu grupo (dentro do que a DG aceita); sem
+ * grupo, o que a DG pede (D130: sozinho na Caçada, três na Masmorra, o grupo cheio no Chefe). Até a
+ * D130 era sempre sozinho, e a Masmorra mostrava o XP de uma vitória que o herói sozinho não tem.
+ */
 export function partySizeFor(d: DungeonDef, members?: number): number {
-  const n = members ?? 1;
+  const n = members ?? askedParty(d);
   return Math.min(d.party.max, Math.max(d.party.min, n));
 }
 
@@ -219,9 +248,17 @@ export function bossLoot(kind: DungeonKind): {
   return { perPlayer: src.perPlayer, floor };
 }
 
-/** O tamanho de grupo do tipo (todas as DGs do tipo pedem o mesmo; a primeira serve). */
-export function kindParty(kind: DungeonKind): { min: number; max: number } {
-  return ALL_DUNGEONS.find((d) => d.kind === kind)!.party;
+/**
+ * O tamanho de grupo do tipo (todas as DGs do tipo pedem o mesmo; a primeira serve): quantos entram
+ * e, em `asked`, quantos ela pede (D130).
+ */
+export function kindParty(kind: DungeonKind): {
+  min: number;
+  max: number;
+  asked: number;
+} {
+  const d = ALL_DUNGEONS.find((x) => x.kind === kind)!;
+  return { ...d.party, asked: askedParty(d) };
 }
 
 /** Quem do grupo ainda não pode enfrentar o chefe (o servidor manda as regiões de cada um). */

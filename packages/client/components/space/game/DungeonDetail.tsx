@@ -15,17 +15,22 @@ import { styled } from "styled-system/jsx";
 import {
   type DungeonLock,
   type XpView,
+  askedParty,
   oddsFor,
   partySizes,
   rarityRows,
   recommendedGap,
+  shortOfGroup,
   xpRule,
 } from "./dungeonUi";
 import {
   archetypeName,
   challengeAsk,
+  defeatKeepShort,
   dungeonTitle,
   familyName,
+  groupAskFull,
+  groupShortXp,
   kindName,
   rarityName,
   slotName,
@@ -160,7 +165,16 @@ export default function DungeonDetail(props: {
               : t`A partir do nível ${props.def.minLevel} (qualquer nível entra)`}
         </dd>
         <dt>{t`Grupo`}</dt>
-        <dd>{t`De ${props.def.party.min} a ${props.def.party.max} heróis`}</dd>
+        <dd>
+          {/* D130: a Masmorra é feita para o grupo, e a tela diz. */}
+          {props.def.kind === "masmorra"
+            ? groupAskFull(
+                props.def.party.min,
+                props.def.party.max,
+                askedParty(props.def),
+              )
+            : t`De ${props.def.party.min} a ${props.def.party.max} heróis`}
+        </dd>
         <dt>{t`Salas`}</dt>
         <dd>
           <Rooms>
@@ -250,6 +264,14 @@ export default function DungeonDetail(props: {
               </Show>
               <Show when={v().party > 1}>
                 <Muted>{t`Conta de uma vitória com o grupo todo vivo.`}</Muted>
+              </Show>
+              <Show when={defeatKeepShort()}>
+                {(note) => <Muted>{note()}</Muted>}
+              </Show>
+              <Show when={shortOfGroup(props.def, size())}>
+                <Muted role="note">
+                  ⚠ {groupShortXp(askedParty(props.def))}
+                </Muted>
               </Show>
             </Xp>
           )}

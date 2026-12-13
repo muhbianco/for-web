@@ -18,6 +18,7 @@ import {
   type RegionGroup,
   type XpView,
   KINDS,
+  askedParty,
   bossLoot,
   dungeonRow,
   kindParty,
@@ -29,6 +30,7 @@ import {
 } from "./dungeonUi";
 import {
   dungeonTitle,
+  groupAsk,
   kindBlurb,
   kindName,
   rarityName,
@@ -96,6 +98,9 @@ export function Recommended(props: {
               </Muted>
               <Show when={row.challenge}>
                 <Muted data-ask="">{t`Pede o grupo cheio`}</Muted>
+              </Show>
+              <Show when={row.def.kind === "masmorra"}>
+                <Muted data-ask="">{groupAsk(askedParty(row.def))}</Muted>
               </Show>
               <Show when={props.xp(row.def)}>
                 {(v) => (
@@ -294,7 +299,9 @@ function DungeonLine(props: {
               {/* D127: o Chefe de Região não tem nível recomendado; a linha diz o que ele pede. */}
               {r().def.kind === "regional"
                 ? t`Monstros ${lv()} · desafio da região: pede o grupo cheio · ${r().def.party.min}–${r().def.party.max} heróis`
-                : t`Monstros ${lv()} · recomendado a partir do ${r().def.minLevel} · ${r().def.party.min}–${r().def.party.max} heróis`}
+                : r().def.kind === "masmorra"
+                  ? t`Monstros ${lv()} · recomendado a partir do ${r().def.minLevel} · pede ${askedParty(r().def)}–${r().def.party.max} heróis`
+                  : t`Monstros ${lv()} · recomendado a partir do ${r().def.minLevel} · ${r().def.party.min}–${r().def.party.max} heróis`}
               <Show when={props.xp}>
                 {(v) => <span data-xp=""> · {xpPerWin(v())}</span>}
               </Show>

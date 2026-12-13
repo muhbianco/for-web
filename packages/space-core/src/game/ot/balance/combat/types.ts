@@ -1922,7 +1922,10 @@ export type FightEvent =
     }
   /** O herói soltou a skill (aparece mesmo quando ela não dá dano nem cura). */
   | { k: "lanca"; a: number; s: string }
-  /** `xp`: o XP que cada herói levou deste abate (a corrida preenche; sem o bônus de fim). */
+  /**
+   * `xp`: o XP que este abate vale a cada herói (a corrida preenche; sem o bônus de fim da vitória e
+   * sem o corte da derrota, D130, que só entram no fechamento).
+   */
   | { k: "abate"; b: number; xp?: number[] }
   | { k: "queda"; b: number }
   | { k: "pocao"; a: number; v: number; mana?: true }

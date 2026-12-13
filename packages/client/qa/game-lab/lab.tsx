@@ -1024,6 +1024,22 @@ const SCENARIOS: Scenario[] = [
       world(stateOf(grow("guerreiro", 65, 40), { cleared: CLEARED_REGION1 })),
   },
   {
+    id: "tv-dupla",
+    label: "TV (dupla diante da Masmorra)",
+    screen: "tv",
+    // D130: a Masmorra pede três ou mais. Com dois no saguão o cartão do grupo avisa, e o XP "para
+    // você" é o da dupla de verdade.
+    build: () =>
+      world(stateOf(grow("guerreiro", 65, 40), { cleared: CLEARED_REGION1 }), {
+        lobbies: {
+          x: lobbyOf("masmorra-60", [
+            { id: "u-ana", name: "Ana", cls: "guerreiro", level: 65 },
+            { id: "u-caio", name: "Caio", cls: "padre", level: 64 },
+          ]),
+        },
+      }),
+  },
+  {
     id: "corrida",
     label: "Corrida (sala 1)",
     screen: "run",
@@ -1415,6 +1431,23 @@ const SCENARIOS: Scenario[] = [
         },
       }),
     run: { dungeon: "cacada-40", seek: "fim" },
+  },
+  {
+    id: "corrida-derrota-fim",
+    label: "Corrida em dupla (fim: derrota na Masmorra)",
+    screen: "run",
+    // D130: a dupla de tanque e cura passa das salas da Masmorra do nível e cai no chefe; o cartão
+    // do fim diz o que fica (metade do XP e do ouro dos abates, e os itens).
+    build: () =>
+      world(stateOf(grow("guerreiro", 65, 40)), {
+        lobbies: {
+          x: lobbyOf("masmorra-60", [
+            { id: "u-ana", name: "Ana", cls: "guerreiro", level: 65 },
+            { id: "u-caio", name: "Caio", cls: "padre", level: 64 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-60", seek: "fim" },
   },
   {
     id: "avisos",
