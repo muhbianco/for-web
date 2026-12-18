@@ -3567,6 +3567,14 @@ msgstr "Com o mouse em cima ou digitando, ele volta a ficar sólido."
 msgid "com o seu grupo"
 msgstr "com o seu grupo"
 
+#: components/space/game/gameText.ts
+msgid "Com os {asked} que ela pede:"
+msgstr "Com os {asked} que ela pede:"
+
+#: components/space/game/gameText.ts
+msgid "Com os {asked} que ele pede:"
+msgstr "Com os {asked} que ele pede:"
+
 #: components/space/game/BuildPanel.tsx
 msgid "Com os pontos marcados"
 msgstr "Com os pontos marcados"
@@ -3574,6 +3582,22 @@ msgstr "Com os pontos marcados"
 #: components/space/game/gameText.ts
 msgid "Com um efeito para colher"
 msgstr "Com um efeito para colher"
+
+#: components/space/game/gameText.ts
+msgid "Com você o grupo chega aos {asked} que a Masmorra pede."
+msgstr "Com você o grupo chega aos {asked} que a Masmorra pede."
+
+#: components/space/game/gameText.ts
+msgid "Com você o grupo fecha os {asked} que o Chefe de Região pede."
+msgstr "Com você o grupo fecha os {asked} que o Chefe de Região pede."
+
+#: components/space/game/gameText.ts
+msgid "Com você o grupo fica com {size}, e a Masmorra pede {asked} ou mais."
+msgstr "Com você o grupo fica com {size}, e a Masmorra pede {asked} ou mais."
+
+#: components/space/game/gameText.ts
+msgid "Com você o grupo fica com {size}, e o Chefe de Região pede os {asked}."
+msgstr "Com você o grupo fica com {size}, e o Chefe de Região pede os {asked}."
 
 #. placeholder {0}: c().titles[0]
 #. placeholder {1}: c().titles[1]
@@ -5323,6 +5347,10 @@ msgstr "Enter your invite code."
 msgid "Enter your preferred username."
 msgstr "Enter your preferred username."
 
+#: components/space/game/TvMenu.tsx
+msgid "Entrando, para você:"
+msgstr "Entrando, para você:"
+
 #: components/space/Onboarding.tsx
 msgid "Entrar no espaço"
 msgstr "Entrar no espaço"
@@ -5763,6 +5791,14 @@ msgstr "Evoluir para {0}"
 #: components/space/game/TvMenu.tsx
 msgid "Experiência por vitória"
 msgstr "Experiência por vitória"
+
+#: components/space/game/TvMenu.tsx
+msgid "Experiência por vitória com o grupo pedido"
+msgstr "Experiência por vitória com o grupo pedido"
+
+#: components/space/game/TvMenu.tsx
+msgid "Experiência por vitória, entrando"
+msgstr "Experiência por vitória, entrando"
 
 #: components/space/game/SkillsPanel.tsx
 msgid "Explosão solta: sai mesmo com a ameaça perto da do tanque, e o monstro pode virar para você. Vale para todas as explosões desta build."
@@ -7402,6 +7438,14 @@ msgstr "Mentions Only"
 #: components/space/game/NpcDialog.tsx
 msgid "Mercador"
 msgstr "Mercador"
+
+#: components/space/game/gameText.ts
+msgid "Mesmo com você, o grupo fica sem {first} e sem {second}."
+msgstr "Mesmo com você, o grupo fica sem {first} e sem {second}."
+
+#: components/space/game/gameText.ts
+msgid "Mesmo com você, o grupo fica sem {first}."
+msgstr "Mesmo com você, o grupo fica sem {first}."
 
 #: components/ui/components/features/texteditor/codeMirrorAutoCompleteSource.ts
 msgid "message"
@@ -10987,6 +11031,10 @@ msgstr "Search for groups..."
 msgid "Search for users..."
 msgstr "Search for users..."
 
+#: components/space/game/gameText.ts
+msgid "segue assim até o nível {to}"
+msgstr "segue assim até o nível {to}"
+
 #. placeholder {0}: num(st.v)
 #: components/space/game/StatusIcons.tsx
 msgid "segura {0}"
@@ -13103,6 +13151,10 @@ msgstr "Você é apoiador até {0}."
 #: components/app/interface/settings/user/Support.tsx
 msgid "Você é apoiador."
 msgstr "Você é apoiador."
+
+#: components/space/game/gameText.ts
+msgid "Você entra como {name}, papel que faltava no grupo."
+msgstr "Você entra como {name}, papel que faltava no grupo."
 
 #: components/space/game/GearPanel.tsx
 msgid "Você escolheu este objetivo para a build em uso."

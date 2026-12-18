@@ -3568,12 +3568,36 @@ msgstr ""
 msgid "com o seu grupo"
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Com os {asked} que ela pede:"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Com os {asked} que ele pede:"
+msgstr ""
+
 #: components/space/game/BuildPanel.tsx
 msgid "Com os pontos marcados"
 msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "Com um efeito para colher"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Com você o grupo chega aos {asked} que a Masmorra pede."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Com você o grupo fecha os {asked} que o Chefe de Região pede."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Com você o grupo fica com {size}, e a Masmorra pede {asked} ou mais."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Com você o grupo fica com {size}, e o Chefe de Região pede os {asked}."
 msgstr ""
 
 #. placeholder {0}: c().titles[0]
@@ -5326,6 +5350,10 @@ msgstr "Davet kodunuzu girin"
 msgid "Enter your preferred username."
 msgstr "Kullanmayı istediğiniz kullanıcı adınızı girin."
 
+#: components/space/game/TvMenu.tsx
+msgid "Entrando, para você:"
+msgstr ""
+
 #: components/space/Onboarding.tsx
 msgid "Entrar no espaço"
 msgstr ""
@@ -5765,6 +5793,14 @@ msgstr ""
 #: components/space/game/DungeonDetail.tsx
 #: components/space/game/TvMenu.tsx
 msgid "Experiência por vitória"
+msgstr ""
+
+#: components/space/game/TvMenu.tsx
+msgid "Experiência por vitória com o grupo pedido"
+msgstr ""
+
+#: components/space/game/TvMenu.tsx
+msgid "Experiência por vitória, entrando"
 msgstr ""
 
 #: components/space/game/SkillsPanel.tsx
@@ -7404,6 +7440,14 @@ msgstr "Sadece Bahsetmeler"
 #: components/space/game/MerchantPanel.tsx
 #: components/space/game/NpcDialog.tsx
 msgid "Mercador"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Mesmo com você, o grupo fica sem {first} e sem {second}."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Mesmo com você, o grupo fica sem {first}."
 msgstr ""
 
 #: components/ui/components/features/texteditor/codeMirrorAutoCompleteSource.ts
@@ -10990,6 +11034,10 @@ msgstr "Grup ara..."
 msgid "Search for users..."
 msgstr "Kullanıcı ara..."
 
+#: components/space/game/gameText.ts
+msgid "segue assim até o nível {to}"
+msgstr ""
+
 #. placeholder {0}: num(st.v)
 #: components/space/game/StatusIcons.tsx
 msgid "segura {0}"
@@ -13106,6 +13154,10 @@ msgstr ""
 
 #: components/app/interface/settings/user/Support.tsx
 msgid "Você é apoiador."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Você entra como {name}, papel que faltava no grupo."
 msgstr ""
 
 #: components/space/game/GearPanel.tsx
