@@ -72,7 +72,18 @@ export interface XpSeal {
   ramp?: number;
 }
 
-export function xpSealOf(d: DungeonDef): XpSeal | undefined {
+/**
+ * O selo que vale para a corrida. D131: o da Masmorra só segura o XP para o grupo que ela pede
+ * (`rewards.sealMinParty`); com menos gente vale a regra da diferença de nível. `members`: quantos
+ * entraram na corrida, não quantos seguem vivos.
+ */
+export function xpSealOf(
+  d: DungeonDef,
+  members: number,
+  B: Balance = gameBalance,
+): XpSeal | undefined {
+  if (d.kind === "masmorra" && members < B.cfg.rewards.sealMinParty)
+    return undefined;
   return sealWindow(d);
 }
 
@@ -213,6 +224,6 @@ export function runRewards(
     dungeonType(d),
     run.outcome === "vitoria",
     B,
-    xpSealOf(d),
+    xpSealOf(d, levels.length, B),
   );
 }

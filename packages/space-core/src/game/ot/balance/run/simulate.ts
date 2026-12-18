@@ -139,8 +139,13 @@ import { killXp, xpSealOf } from "./rewards.ts";
  * do selo (do 50 ao 60): XP cheio no 50, e no 60 o que pagava a janela inteira. Regra de luta
  * nenhuma mudou e nenhuma tabela foi regerada: muda o XP de cada abate da Caçada 40 com o herói do
  * 50 ao 59, que vai nos quadros da corrida.
+ *
+ * 49 (18/12/2026, D131): o selo da Masmorra só segura o XP para o grupo que ela pede, três ou mais.
+ * Sozinho ou em dupla vale a regra da diferença de nível. Regra de luta nenhuma mudou e nenhuma
+ * tabela foi regerada: muda o XP de cada abate da Masmorra para quem entra com menos de três e está
+ * mais de cinco níveis acima dos monstros, que vai nos quadros da corrida.
  */
-export const ENGINE_VERSION = 48;
+export const ENGINE_VERSION = 49;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";
@@ -221,7 +226,10 @@ export function simulateRun(
       const xpOf = new Map<number, number[]>();
       for (const k of r.kills)
         if (!k.summoned)
-          xpOf.set(k.enemy, killXp(k, levels, type, B, xpSealOf(d)));
+          xpOf.set(
+            k.enemy,
+            killXp(k, levels, type, B, xpSealOf(d, levels.length, B)),
+          );
       r.frames.forEach((f, idx) => {
         const e: RunEvent[] = f.e.map((ev) =>
           ev.k === "abate" && xpOf.has(ev.b - FOE_BASE)

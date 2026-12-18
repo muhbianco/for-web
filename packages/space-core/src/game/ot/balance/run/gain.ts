@@ -98,7 +98,7 @@ export function createVictoryXp(
       dungeonType(d),
       true,
       B,
-      xpSealOf(d),
+      xpSealOf(d, levels.length, B),
     ).heroes.map((h) => h.xp);
   };
 }

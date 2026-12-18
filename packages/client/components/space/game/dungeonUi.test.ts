@@ -27,6 +27,7 @@ import {
   regionChallenge,
   shortOfFullParty,
   shortOfGroup,
+  shortOfSeal,
   topRarities,
   xpParty,
   xpRule,
@@ -177,7 +178,8 @@ test("D130: sem grupo, a conta é a do grupo que a DG pede; a Masmorra avisa que
   const solo = xpView(d, xpParty(d, 65, 1))!;
   assert.equal(trio.party, 3);
   assert.equal(trio.real, false);
-  assert.equal(solo.xp, 94_291);
+  // (D131: sozinho a Masmorra não segura o XP; com o selo eram 94.291.)
+  assert.equal(solo.xp, 90_765);
   assert.equal(trio.xp, createVictoryXp()(d.id, [65, 65, 65])![0]);
   assert.ok(trio.xp < solo.xp / 2, `${trio.xp} / ${solo.xp}`);
 });
@@ -291,7 +293,8 @@ test("D129: o XP cheio, o bônus e o corte; o selo que segura e a ponte da Caça
     [entry.tone, entry.paid, entry.holdsTo, entry.rampTo],
     ["full", 100, 49, null],
   );
-  const m60 = solo("masmorra-60", 65);
+  // (D131: a Masmorra segura o XP do grupo que ela pede, três ou mais.)
+  const m60 = xpView(dg("masmorra-60"), xpParty(dg("masmorra-60"), 65, 3))!;
   assert.deepEqual([m60.tone, m60.paid, m60.holdsTo], ["full", 100, 69]);
   // A Caçada do aperto é recomendada 10 acima dela: paga menos que o cheio, mas preso pelo selo.
   const sealed = solo("cacada-51", 65);
@@ -324,6 +327,33 @@ test("D129: o XP cheio, o bônus e o corte; o selo que segura e a ponte da Caça
     bonusStep: 2,
     bonusMax: 20,
   });
+});
+
+// D131: a Masmorra conta como grupo de três no XP, e com o selo valendo para qualquer tamanho o
+// guerreiro sozinho e a dupla com tanque levavam o XP cheio de 10 a 19 níveis acima dela.
+test("D131: com menos de três a Masmorra não segura o XP, e a tela mostra o corte da regra", () => {
+  const d = dg("masmorra-40");
+  const at = (level: number, size: number) =>
+    xpView(d, xpParty(d, level, size))!;
+  // O trio no fim da janela de vinte níveis: cheio, preso pelo selo até o 59.
+  const trio = at(58, 3);
+  assert.deepEqual([trio.tone, trio.paid, trio.holdsTo], ["full", 100, 59]);
+  // Sozinho ou em dupla, no mesmo nível: o corte da diferença de nível, sem selo.
+  for (const size of [1, 2]) {
+    const v = at(58, size);
+    assert.deepEqual([v.tone, v.holdsTo, v.rampTo], ["cut", null, null]);
+    assert.ok(v.paid < 30, String(v.paid));
+    assert.equal(shortOfSeal(d, size), true);
+    // No nível dela ainda é o cheio: os monstros estão perto.
+    assert.deepEqual([at(40, size).tone, at(40, size).holdsTo], ["full", null]);
+  }
+  assert.equal(shortOfSeal(d, 3), false);
+  // Só a Masmorra: a Caçada segue segurando o XP de quem vai sozinho.
+  assert.equal(shortOfSeal(dg("cacada-51"), 1), false);
+  assert.equal(shortOfSeal(dg("regiao-1"), 1), false);
+  assert.equal(solo("cacada-51", 65).holdsTo, 69);
+  // O tamanho do selo é o que a tela diz que a Masmorra pede.
+  assert.equal(B.cfg.rewards.sealMinParty, askedParty(d));
 });
 
 test("D129: a conta usa o meu grupo de verdade quando ele tem o tamanho pedido; senão, heróis do meu nível", () => {

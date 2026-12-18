@@ -423,6 +423,16 @@ export const BALANCE = {
      * laço). Com 1 volta a regra de antes.
      */
     defeatShare: 0.5,
+    /**
+     * D131: o selo da Masmorra (D126) só segura o XP para o grupo que ela pede, este tanto de heróis
+     * ou mais; com menos gente vale a regra da diferença de nível. A Masmorra conta como grupo de três
+     * no XP (`partyScale.masmorraMin`) e quem a vence com menos gente só a vence bem acima do nível
+     * dela. Com o selo, o guerreiro sozinho tirava de 1,5 a 2,8 vezes o XP por hora da Caçada
+     * recomendada de 16 a 19 níveis acima das Masmorras 40, 140, 190 e 340, mais por cabeça do que
+     * um trio na mesma Masmorra, e a dupla com tanque, de 1,3 a 2,2 vezes na Masmorra 40. Sem o selo,
+     * de 0,3 a 0,9 vez. Com 2 o selo volta a valer para a dupla; com 1, a regra de antes.
+     */
+    sealMinParty: 3,
   },
 
   /** §13: drops. Chance de item por criatura e a raridade que sai (as chances somam 1). */

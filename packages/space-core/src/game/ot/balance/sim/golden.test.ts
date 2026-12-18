@@ -82,7 +82,7 @@ import {
  * são os mesmos do 43 ao 47.
  */
 const GOLDEN = {
-  engine: 48,
+  engine: 49,
   runs: "2c4256e9c3844884",
   frames: "54d6d40543031be0",
 };

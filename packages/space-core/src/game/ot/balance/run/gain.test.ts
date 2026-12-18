@@ -241,7 +241,13 @@ test("D129: o XP cheio da vitória é o do herói no nível dos monstros, em tod
     victoryXp(id, [level])![0]! / full(id, 1)!;
   assert.equal(Math.round(paid("cacada-51", 65) * 100), 65);
   assert.equal(paid("cacada-51", 61), paid("cacada-51", 69));
-  assert.equal(paid("masmorra-60", 65), 1);
+  // D131: o selo da Masmorra segura o XP do grupo que ela pede; sozinho, cinco níveis acima do chefe
+  // dela, os lacaios já pagam menos.
+  assert.equal(
+    victoryXp("masmorra-60", [65, 65, 65])![0]! / full("masmorra-60", 3)!,
+    1,
+  );
+  assert.equal(Math.round(paid("masmorra-60", 65) * 100), 96);
   assert.equal(Math.round(paid("cacada-70", 55) * 100), 120);
   assert.equal(Math.round(paid("cacada-30", 55) * 100), 10);
   assert.equal(full("nao-existe", 1), null);

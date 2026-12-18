@@ -31,6 +31,7 @@ import {
   readinessOf,
   shortOfFullParty,
   shortOfGroup,
+  shortOfSeal,
   xpParty,
   xpView,
 } from "./dungeonUi";
@@ -610,7 +611,12 @@ function MyGroup(props: {
         </Show>
         <Show when={shortGroup()}>
           <Muted role="note">
-            ⚠ {groupShortNote(props.lobby.members.length, askedParty(d()!))}
+            ⚠{" "}
+            {groupShortNote(
+              props.lobby.members.length,
+              askedParty(d()!),
+              shortOfSeal(d()!, props.lobby.members.length),
+            )}
           </Muted>
         </Show>
         <Show when={noRegion().length > 0}>

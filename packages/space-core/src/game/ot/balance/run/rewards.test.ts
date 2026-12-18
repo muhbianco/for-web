@@ -214,6 +214,81 @@ test("D130: sozinho, morrer na Masmorra recomendada não rende mais que vencer a
   assert.ok(above <= cases / 10, `acima da Caçada em ${above} de ${cases}`);
 });
 
+// D131: a Masmorra conta como grupo de três no XP, e quem a vence com menos gente só a vence bem
+// acima do nível dela. Com o selo da D126 valendo para qualquer tamanho de grupo, esse herói levava
+// o XP cheio de três: o guerreiro sozinho, de 16 a 19 níveis acima das Masmorras 40, 140, 190 e 340,
+// tirava de 1,5 a 2,8 vezes o XP por hora da Caçada recomendada, e a dupla com tanque, de 1,3 a 2,2
+// vezes na Masmorra 40.
+test("D131: o selo da Masmorra só segura o XP para o grupo que ela pede", () => {
+  const victoryXp = createVictoryXp();
+  const xp = (id: string, level: number, size: number) =>
+    victoryXp(
+      id,
+      Array.from({ length: size }, () => level),
+    )![0]!;
+  const m40 = dungeonById("masmorra-40")!;
+  // O tamanho é o mesmo que a Masmorra conta no XP e que a tela diz que ela pede.
+  assert.equal(B.cfg.rewards.sealMinParty, B.cfg.partyScale.masmorraMin);
+  assert.equal(xpSealOf(m40, 1), undefined);
+  assert.equal(xpSealOf(m40, 2), undefined);
+  assert.deepEqual(xpSealOf(m40, 3), { from: 40, to: 59 });
+  // A Caçada segue segurando o XP de quem vai sozinho.
+  assert.deepEqual(xpSealOf(dungeonById("cacada-51")!, 1), {
+    from: 61,
+    to: 69,
+  });
+  for (const size of [1, 2]) {
+    // Com menos de três vale a regra da diferença de nível: o XP cai a cada nível do herói.
+    const at40 = xp("masmorra-40", 40, size);
+    assert.equal(xp("masmorra-40", 41, size), at40);
+    assert.ok(xp("masmorra-40", 50, size) < at40 * 0.75);
+    assert.ok(xp("masmorra-40", 55, size) < xp("masmorra-40", 50, size));
+    assert.ok(xp("masmorra-40", 59, size) < at40 * 0.2);
+    // Nas janelas de dez níveis também.
+    assert.ok(xp("masmorra-60", 69, size) < xp("masmorra-60", 60, size) * 0.85);
+  }
+  // O trio segue com o XP cheio a janela inteira.
+  assert.equal(xp("masmorra-40", 59, 3), xp("masmorra-40", 40, 3));
+});
+
+// A medida que pediu a regra (D131): o guerreiro é o único que vence sozinho uma Masmorra ainda
+// dentro da janela do selo dela, e com o selo tirava ali o dobro da Caçada recomendada.
+test("D131: sozinho, vencer a Masmorra de vinte níveis de janela não rende mais que a Caçada recomendada", () => {
+  const GAP = 12;
+  const M = createMonsters(B);
+  const rate = (id: string, level: number) => {
+    const d = dungeonById(id)!;
+    const me = encounters.fighter("guerreiro", level, { ...BUILD, solo: true });
+    let xp = 0;
+    let secs = 0;
+    let wins = 0;
+    for (let seed = 1001; seed <= 1004; seed++) {
+      const run = simulateRun(
+        d,
+        [me],
+        { mode: "aleatorio", random: randomSource(new Rng(seed)) },
+        B,
+        M,
+      );
+      if (run.outcome === "vitoria") wins++;
+      xp += runRewards(d, [level], run).heroes[0]!.xp;
+      secs += run.seconds + GAP;
+    }
+    return { perSecond: xp / secs, wins };
+  };
+  for (const [dungeon, hunt, level] of [
+    ["masmorra-40", "cacada-40", 59],
+    ["masmorra-140", "cacada-140", 159],
+  ] as const) {
+    const m = rate(dungeon, level);
+    const h = rate(hunt, level);
+    assert.equal(m.wins, 4, `${dungeon} no ${level}: ${m.wins} de 4`);
+    assert.equal(h.wins, 4, `${hunt} no ${level}: ${h.wins} de 4`);
+    const ratio = m.perSecond / h.perSecond;
+    assert.ok(ratio < 0.6, `${dungeon} no ${level}: ${ratio.toFixed(2)}×`);
+  }
+});
+
 // D125: o jogo mandava o herói para a Caçada e cortava o XP dela a cada nível que ele subia. Do 40 ao
 // 49 a recomendada era a Caçada 30, que pagava de 70% a 16% (369 corridas e 5,5 h de luta para dez
 // níveis; os dez de antes, 71 corridas e 1,5 h), e do 50 em diante toda recomendada caía até 10%.
@@ -259,7 +334,7 @@ test("D125: enquanto a Caçada tem o selo, o XP dela não cai a cada nível do h
   assert.ok(xp("cacada-51", 70) < xp("cacada-51", 69) * 0.6);
   assert.ok(xp("cacada-40", 61) < xp("cacada-40", 60) * 0.5);
   // Em grupo vale a média do grupo (P66), dentro da mesma janela.
-  const seal = xpSealOf(dungeonById("cacada-51")!);
+  const seal = xpSealOf(dungeonById("cacada-51")!, 1);
   assert.deepEqual(xpDeltas([62, 68], 51, B, seal), [10, 10]);
   assert.deepEqual(xpDeltas([72, 74], 51, B, seal), [22, 22]);
 });
@@ -280,7 +355,7 @@ test("D128: a primeira Caçada do aperto cobra a distância aos poucos, e toda t
   );
   // No primeiro nível da janela o herói conta como o nível da Caçada, e sobe um por nível até o que
   // as outras contam o tempo todo (o primeiro nível da janela).
-  const seal = xpSealOf(bridge)!;
+  const seal = xpSealOf(bridge, 1)!;
   assert.deepEqual(xpDeltas([50], 40, B, seal), [0]);
   assert.deepEqual(xpDeltas([55], 40, B, seal), [5]);
   assert.deepEqual(xpDeltas([60], 40, B, seal), [10]);
@@ -343,7 +418,8 @@ test("D126: enquanto a Masmorra tem o selo, o XP dela não cai a cada nível do 
     from: 90,
     to: 109,
   });
-  for (const size of [1, 3, 4, 5]) {
+  // D131: o selo da Masmorra vale do grupo de três para cima (com menos gente, o teste da D131).
+  for (const size of [3, 4, 5]) {
     // A Masmorra 40 paga o mesmo do 40 ao 59 e despenca quando a 60 ganha o selo.
     assert.equal(xp("masmorra-40", 50, size), xp("masmorra-40", 40, size));
     assert.equal(xp("masmorra-40", 59, size), xp("masmorra-40", 40, size));
@@ -354,13 +430,13 @@ test("D126: enquanto a Masmorra tem o selo, o XP dela não cai a cada nível do 
     assert.equal(xp("masmorra-90", 109, size), xp("masmorra-90", 90, size));
   }
   // Em grupo vale a média do grupo (P66), dentro da mesma janela.
-  const seal = xpSealOf(dungeonById("masmorra-40")!);
+  const seal = xpSealOf(dungeonById("masmorra-40")!, 3);
   assert.deepEqual(xpDeltas([45, 59], 40, B, seal), [0, 0]);
   assert.deepEqual(xpDeltas([62, 64], 40, B, seal), [23, 23]);
   // Com mais de vinte níveis de diferença cada um conta o seu: quem passou da janela não é puxado.
   assert.deepEqual(xpDeltas([45, 70], 40, B, seal), [0, 30]);
   // O Chefe de Região fica de fora: não leva selo (D127) e paga como antes.
-  assert.equal(xpSealOf(dungeonById("regiao-1")!), undefined);
+  assert.equal(xpSealOf(dungeonById("regiao-1")!, 5), undefined);
   assert.equal(sealWindow(dungeonById("regiao-1")!), undefined);
   assert.ok(xp("regiao-1", 60) < xp("regiao-1", 50) * 0.8);
   assert.ok(xp("regiao-1", 75) < xp("regiao-1", 50) * 0.2);

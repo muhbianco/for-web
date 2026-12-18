@@ -1040,6 +1040,22 @@ const SCENARIOS: Scenario[] = [
       }),
   },
   {
+    id: "tv-dupla-acima",
+    label: "TV (dupla bem acima da Masmorra)",
+    screen: "tv",
+    // D131: a dupla de tanque e cura vence a Masmorra 40 dezoito níveis acima dela, mas com menos de
+    // três a Masmorra não segura o XP: o saguão mostra o corte da diferença de nível.
+    build: () =>
+      world(stateOf(grow("guerreiro", 58, 40), { cleared: CLEARED_SOME }), {
+        lobbies: {
+          x: lobbyOf("masmorra-40", [
+            { id: "u-ana", name: "Ana", cls: "guerreiro", level: 58 },
+            { id: "u-caio", name: "Caio", cls: "padre", level: 57 },
+          ]),
+        },
+      }),
+  },
+  {
     id: "corrida",
     label: "Corrida (sala 1)",
     screen: "run",

@@ -418,14 +418,25 @@ export function groupAskFull(min: number, max: number, asked: number): string {
   return t`De ${min} a ${max} heróis. Feita para ${asked} ou mais, com tanque, cura e dano: sozinho ou em dupla, só bem acima do nível dela.`;
 }
 
-/** No detalhe, quando o tamanho escolhido é menor que o que ela pede. */
-export function groupShortXp(asked: number): string {
-  return t`Com menos de ${asked} heróis, só se vence a Masmorra bem acima do nível dela.`;
+/**
+ * No detalhe, quando o tamanho escolhido é menor que o que ela pede. `noSeal` (D131,
+ * `shortOfSeal`): com esse tamanho a Masmorra também não segura o XP da recomendada.
+ */
+export function groupShortXp(asked: number, noSeal: boolean): string {
+  return noSeal
+    ? t`Com menos de ${asked} heróis, só se vence a Masmorra bem acima do nível dela, e ela não segura o XP: ele cai com a distância de nível.`
+    : t`Com menos de ${asked} heróis, só se vence a Masmorra bem acima do nível dela.`;
 }
 
 /** No saguão, quando o grupo diante da Masmorra tem menos gente do que ela pede. */
-export function groupShortNote(members: number, asked: number): string {
-  return t`A Masmorra pede ${asked} ou mais, com tanque, cura e dano, e o grupo tem ${members}. Com menos gente, só bem acima do nível dela.`;
+export function groupShortNote(
+  members: number,
+  asked: number,
+  noSeal: boolean,
+): string {
+  return noSeal
+    ? t`A Masmorra pede ${asked} ou mais, com tanque, cura e dano, e o grupo tem ${members}. Com menos gente, só bem acima do nível dela, e ela não segura o XP: ele cai com a distância de nível.`
+    : t`A Masmorra pede ${asked} ou mais, com tanque, cura e dano, e o grupo tem ${members}. Com menos gente, só bem acima do nível dela.`;
 }
 
 /**

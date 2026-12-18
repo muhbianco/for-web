@@ -22,7 +22,7 @@ import {
   partyReadiness,
   RARITY_IDS,
   ALL_REGIONS,
-  sealWindow,
+  xpSealOf,
 } from "@muchat/space-core/game/ot/balance";
 
 /**
@@ -129,6 +129,15 @@ export function askedParty(d: DungeonDef): number {
  */
 export function shortOfGroup(d: DungeonDef, members: number): boolean {
   return d.kind === "masmorra" && members < askedParty(d);
+}
+
+/**
+ * D131: o grupo tem menos gente do que o selo da Masmorra pede (`rewards.sealMinParty`), e o XP
+ * dela cai com a distância de nível, como em qualquer DG que não é a recomendada. É a regra do
+ * núcleo (`xpSealOf`); aqui só para a frase.
+ */
+export function shortOfSeal(d: DungeonDef, members: number): boolean {
+  return d.kind === "masmorra" && members < B.cfg.rewards.sealMinParty;
 }
 
 /** Quantos níveis acima dela a DG é recomendada: 10 na Caçada de depois da zona de entrada, 0 no resto. */
@@ -406,7 +415,8 @@ export function xpView(d: DungeonDef, party: XpParty, rate = 1): XpView | null {
     spread > B.cfg.rewards.sharedDeltaSpread
       ? level
       : Math.round(levels.reduce((a, b) => a + b, 0) / levels.length);
-  const seal = sealWindow(d);
+  // D131: o selo da Masmorra só vale para o grupo que ela pede (a regra do núcleo).
+  const seal = xpSealOf(d, levels.length);
   const sealed = !!seal && used >= seal.from && used <= seal.to;
   return {
     xp,

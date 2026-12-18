@@ -21,6 +21,7 @@ import {
   rarityRows,
   recommendedGap,
   shortOfGroup,
+  shortOfSeal,
   xpRule,
 } from "./dungeonUi";
 import {
@@ -270,7 +271,11 @@ export default function DungeonDetail(props: {
               </Show>
               <Show when={shortOfGroup(props.def, size())}>
                 <Muted role="note">
-                  ⚠ {groupShortXp(askedParty(props.def))}
+                  ⚠{" "}
+                  {groupShortXp(
+                    askedParty(props.def),
+                    shortOfSeal(props.def, size()),
+                  )}
                 </Muted>
               </Show>
             </Xp>
