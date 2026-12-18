@@ -430,7 +430,8 @@ export const BALANCE = {
      * dela. Com o selo, o guerreiro sozinho tirava de 1,5 a 2,8 vezes o XP por hora da Caçada
      * recomendada de 16 a 19 níveis acima das Masmorras 40, 140, 190 e 340, mais por cabeça do que
      * um trio na mesma Masmorra, e a dupla com tanque, de 1,3 a 2,2 vezes na Masmorra 40. Sem o selo,
-     * de 0,3 a 0,9 vez. Com 2 o selo volta a valer para a dupla; com 1, a regra de antes.
+     * de 0,3 a 0,9 vez. Com 2 o selo volta a valer para a dupla; com 1, a regra de antes. O dono
+     * confirmou a linha em três em 18/12/2026 ("Dupla perde também").
      */
     sealMinParty: 3,
   },
