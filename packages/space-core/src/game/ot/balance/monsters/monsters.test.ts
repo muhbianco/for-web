@@ -4,6 +4,7 @@ import test from "node:test";
 import { Rng } from "../../../rng.ts";
 import { fight, randomSource } from "../combat/fight.ts";
 import type { EnemyInput, FighterInput } from "../combat/types.ts";
+import { BALANCE } from "../config.ts";
 import { CLASS_IDS } from "../content.ts";
 import {
   ALL_DUNGEONS,
@@ -14,7 +15,7 @@ import {
   hasSeal,
 } from "../dungeons/catalog.ts";
 import { DUNGEON_EDGE } from "../dungeons/edge.generated.ts";
-import { balance as B } from "../formulas.ts";
+import { balance as B, createBalance } from "../formulas.ts";
 import { createHero, heroRunFighter } from "../hero.ts";
 import { simulateRun } from "../run/simulate.ts";
 import {
@@ -314,6 +315,52 @@ test("D134: com rolagem, o farm de 4 e o de 5 vencem a Masmorra do nível como o
   const [t, f4, f5] = [below(trio!), below(four!), below(five!)];
   assert.ok(f4 > t, `4 heróis ${f4} × trio ${t}`);
   assert.ok(f5 > t, `5 heróis ${f5} × trio ${t}`);
+});
+
+// D135: a cura contínua que conta com o Golpe Pesado está pronta e desligada (`healHotBracesBuster`).
+// O bolso da D134 era o grupo maior caindo mais que o trio abaixo do nível, com paladino e druida
+// nas Masmorras 80 a 110: o tanque caía num Golpe Pesado com a cura contínua chegando depois dele.
+// Medido em 100 corridas na Masmorra 80 com os heróis no 76: 70, 42 e 33 vitórias (3, 4 e 5 heróis)
+// sem a chave; 98, 90 e 97 com ela. Ela fica desligada porque muda o aperto da Região: é o teste do
+// D127, logo abaixo, que cai se alguém a ligar sem regerar a tabela.
+test("D135: a cura contínua adiantada, se ligada, fecha o bolso do grupo maior abaixo do nível", () => {
+  assert.equal(B.cfg.skills.healHotBracesBuster, false);
+  const ON = (() => {
+    const cfg = structuredClone(BALANCE);
+    cfg.skills.healHotBracesBuster = true;
+    return createBalance(cfg);
+  })();
+  const d = dungeonById("masmorra-80")!;
+  const SEEDS = 20;
+  const wins = (comp: readonly string[], Bx = B, Mx = M) => {
+    const party = comp.map((c) =>
+      belowLimitFighter(c as FighterInput["cls"], 76, {}, Bx),
+    );
+    let won = 0;
+    for (let seed = 1001; seed <= 1000 + SEEDS; seed++) {
+      const run = simulateRun(
+        d,
+        party,
+        { mode: "aleatorio", random: randomSource(new Rng(seed)) },
+        Bx,
+        Mx,
+      );
+      if (run.outcome === "vitoria") won++;
+    }
+    return won;
+  };
+  const trio = FARM_TRIOS[1]!;
+  const MON = createMonsters(ON);
+  for (const comp of [
+    [...trio, "mago"],
+    [...trio, "mago", "assassino"],
+  ]) {
+    const on = wins(comp, ON, MON);
+    const off = wins(comp);
+    const who = `${comp.length} heróis`;
+    assert.ok(on >= 0.8 * SEEDS, `${who}: ${on} de ${SEEDS}`);
+    assert.ok(on >= off + 5, `${who}: ${on} com a chave, ${off} sem`);
+  }
 });
 
 test("D53: o chefe de Região (até o do 500) cai para os 4 no limite perfeito: tanque, tanque, cura, dano; tanque, cura, cura, dano; tanque, cura, dano, dano", () => {

@@ -319,6 +319,29 @@ export const BALANCE = {
     healEmergencyPotionGate: "agora" as "estoque" | "agora" | "nenhum",
     /** Linha da exceção para quem ainda tem poção (0 = o tanque continua primeiro; D26). */
     healEmergencyWithPotionBelow: 0,
+    /**
+     * D135: a cura se prepara para o Golpe Pesado do chefe, que tem hora certa. Nestes segundos antes
+     * dele, o tanque que o golpe deixaria com `healBusterGuardBelow` da vida ou menos passa à frente
+     * do aliado em emergência (`healEmergencyBelow`; 0 segundos = não). Com os dois em emergência
+     * grave, vai primeiro quem ficaria pior. Só vale com a vez do tanque (`healTankFirst`).
+     * Medido em 100 corridas com guerreiro, padre, mago, caçador e assassino nas Masmorras 40, 60 e
+     * 80: 95, 94 e 93 vitórias sem a regra; 100, 99 e 100 com 6 s e 0,2. Com 0 de margem (só o golpe
+     * que mataria) nada muda; com 0,4 ou sem margem o mago do trio passa a cair no fim do jogo
+     * (Masmorra 410: 87 → 84 e 83). Com 7 s ou mais a cura sai do mago do trio cedo demais (Masmorra
+     * 110, 300 corridas: 288 → 275 vitórias).
+     */
+    healBusterGuardSeconds: 6,
+    healBusterGuardBelow: 0.2,
+    /**
+     * D135, pronta e DESLIGADA: a cura contínua num aliado conta com o Golpe Pesado que cai nele
+     * enquanto ela dura (o que ele tirar, ela repõe), e com isso fica no tanque mesmo com a vida dele
+     * quase cheia. Ligada, fecha o bolso da D134 (Masmorra 80 com paladino, druida e caçador 4 níveis
+     * abaixo, 100 corridas com 3, 4 e 5 heróis: 70, 42 e 33 vitórias → 98, 90 e 97). Fica desligada
+     * porque muda o aperto: com ela esse trio vence o Chefe das Regiões 1 e 2 três níveis acima dele,
+     * o que o D127 proíbe, e três compras do druida e do alquimista deixam de mudar a bateria do
+     * `inert.test.ts`. Ligar pede regerar o aperto da Região, que é decisão do dono.
+     */
+    healHotBracesBuster: false,
   },
 
   /**

@@ -3782,6 +3782,35 @@ export function fight(
    */
   const dire = (q: Hero): number => ratio(q) - aimedHit(q) / maxHp(q);
 
+  /**
+   * D135: o Golpe Pesado que cai em `q` nos próximos `within` segundos, com as defesas dele e
+   * descontado o escudo que ele tem. O Golpe Pesado tem hora certa, então a cura conta com ele
+   * antes do aviso. É uma estimativa para a IA.
+   */
+  const busterHit = (q: Hero, within: number): number => {
+    if (within <= 0) return 0;
+    let out = 0;
+    for (const e of enemies) {
+      if (!e.alive || !e.input.buster || e.target !== q) continue;
+      if (e.busterTimer > within) continue;
+      const m = e.input.level;
+      out +=
+        e.input.autoRaw *
+        e.input.buster.mult *
+        (e.inPhase && e.input.phase ? e.input.phase.damageMult : 1) *
+        B.capTakenMultiplier(
+          (1 - B.heroPhysicalReduction(q.ch.def, m)) *
+            takenMult(q, e, false, true),
+        ) *
+        (1 - B.levelDiffMod(q.ch.level - m));
+    }
+    if (out <= 0) return 0;
+    return Math.max(
+      0,
+      out - (q.shield > 0 && q.shieldUntil > t ? q.shield : 0),
+    );
+  };
+
   const healPlan = (
     h: Hero,
     s: SkillDef,
@@ -3789,7 +3818,9 @@ export function fight(
     anyone = false,
   ): { ok: boolean; ally?: Hero } => {
     const useful = cfg.skills.healMinUseful;
-    const need = (q: Hero) => Math.max(0, maxHp(q) - q.hp - pendingHot(q));
+    // D135: `ahead` é o Golpe Pesado que a cura contínua ainda pega (0 nas outras curas).
+    const need = (q: Hero, ahead = 0) =>
+      Math.max(0, maxHp(q) - q.hp + ahead - pendingHot(q));
     const group = s.effects.some(
       (x) =>
         (x.type === "cura" || x.type === "hot" || x.type === "pocao") &&
@@ -3815,6 +3846,11 @@ export function fight(
         ? `${s.id}:hot:${hot.coefMatkPerSec ?? 0}:${hot.pctMaxHpPerSec ?? 0}`
         : null;
     const cap = hot && hot.type === "hot" ? hotCap(h, hot) : Infinity;
+    // D135: a cura contínua conta com o Golpe Pesado que cai enquanto ela dura.
+    const hotSeconds =
+      hot && hot.type === "hot" && cfg.skills.healHotBracesBuster
+        ? (hot.durationMs / 1000) * (1 + (h.input.talents?.hotTime ?? 0))
+        : 0;
     let best: { q: Hero; lands: number } | null = null;
     let bestTank: { q: Hero; lands: number } | null = null;
     let emergency: Hero | null = null;
@@ -3837,7 +3873,7 @@ export function fight(
       if (potion && q === h) continue;
       const amount = expectedHeal(h, s, q);
       if (amount <= 0) continue;
-      const lands = Math.min(amount, need(q));
+      const lands = Math.min(amount, need(q, busterHit(q, hotSeconds)));
       // A poção arremessada não espera render em quem está na linha de emergência.
       const urgent =
         potion && q.input.role !== "tanque" && dire(q) < emergencyLine(q);
@@ -3857,7 +3893,24 @@ export function fight(
         emergency = q;
     }
     if (doomed) return { ok: true, ally: doomed.q };
-    if (emergency && !(bestTank && ratio(bestTank.q) <= dire(emergency)))
+    // D135: perto do Golpe Pesado, o tanque que ele deixaria quase sem vida não espera a emergência
+    // (só com a vez do tanque: a regra "em quem mais precisa" segue sem ela).
+    const guarded = (q: Hero, other: Hero): boolean => {
+      if (anyone || !cfg.skills.healTankFirst) return false;
+      const hit = busterHit(q, cfg.skills.healBusterGuardSeconds);
+      return (
+        hit > 0 &&
+        ratio(q) - hit / maxHp(q) <=
+          Math.min(dire(other), cfg.skills.healBusterGuardBelow)
+      );
+    };
+    if (
+      emergency &&
+      !(
+        bestTank &&
+        (ratio(bestTank.q) <= dire(emergency) || guarded(bestTank.q, emergency))
+      )
+    )
       return { ok: true, ally: emergency };
     if (potion && (s.charges ?? 1) > 1 && alive.length > 1) {
       const busy = (h.charges.get(s.id) ?? []).filter((u) => u > t).length;

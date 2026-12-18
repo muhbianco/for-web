@@ -144,8 +144,13 @@ import { killXp, xpSealOf } from "./rewards.ts";
  * Sozinho ou em dupla vale a regra da diferença de nível. Regra de luta nenhuma mudou e nenhuma
  * tabela foi regerada: muda o XP de cada abate da Masmorra para quem entra com menos de três e está
  * mais de cinco níveis acima dos monstros, que vai nos quadros da corrida.
+ *
+ * 50 (18/12/2026, D135): a cura se prepara para o Golpe Pesado do chefe. Nos 6 s antes do golpe, o
+ * tanque que ele deixaria com 20% da vida ou menos passa à frente do aliado em emergência. É regra
+ * de luta (a IA da cura); nenhuma tabela foi regerada. A outra metade (a cura contínua que conta com
+ * o golpe que vem) ficou pronta e desligada no config: ligada, muda o aperto da Região.
  */
-export const ENGINE_VERSION = 49;
+export const ENGINE_VERSION = 50;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

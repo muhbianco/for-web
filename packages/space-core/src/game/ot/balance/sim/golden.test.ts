@@ -80,11 +80,17 @@ import {
  * 48 (D128): a Caçada 40 cobra a distância do aperto aos poucos na janela do selo. A bateria não mede
  * recompensa e os quadros gravados não passam pela Caçada 40 com herói do 50 ao 59: os dois hashes
  * são os mesmos do 43 ao 47.
+ *
+ * 50 (D135): a cura se prepara para o Golpe Pesado do chefe (nos segundos antes dele, o tanque que o
+ * golpe deixaria quase sem vida passa à frente da emergência). É regra de luta: os dois hashes
+ * mudam. Com `healBusterGuardSeconds: 0` no config, a bateria dá os dois hashes do 49
+ * (`2c4256e9c3844884` e `54d6d40543031be0`). A cura contínua que conta com o golpe que vem
+ * (`healHotBracesBuster`) está desligada; ligada, o hash das corridas vira `c22185426a89c7ef`.
  */
 const GOLDEN = {
-  engine: 49,
-  runs: "2c4256e9c3844884",
-  frames: "54d6d40543031be0",
+  engine: 50,
+  runs: "40a4d3a95b870d73",
+  frames: "bfa1db68f15c1497",
 };
 
 const num = (x: number): number => Number(x.toPrecision(10));
