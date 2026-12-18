@@ -1192,6 +1192,10 @@ export const BALANCE = {
      * perfil de referência, como antes do D41. Medido em 26/11/2026, logo depois do deploy: com o
      * aperto, o mago recém-criado perdia 59% da 1ª Caçada (D37 pede que o kit inicial vença ela) e,
      * na jornada solo, empacava no L11 (antes do D41, no L30); as Masmorras só abrem no 40 (D19).
+     * D133: por isso a Caçada do 40 ao 49 ainda é a 30, fácil e paga inteira pelo selo (D125), e rende
+     * ao grupo o mesmo XP por hora que a primeira Masmorra (de 0,97 a 1,21 vez; as outras Masmorras
+     * rendem de 1,5 a 2,0 vez a Caçada). Ficou assim: a Masmorra 40 paga na curva das outras e dá o
+     * equipamento do nível. Subir este número leva o aperto e a distância para dentro dessa faixa.
      */
     entryHuntsUpTo: 39,
   },

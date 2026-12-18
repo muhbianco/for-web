@@ -14,8 +14,10 @@ import {
 } from "../dungeons/catalog.ts";
 import { balance as B } from "../formulas.ts";
 import { createMonsters } from "../monsters/generate.ts";
+import { belowLimitFighter } from "../sim/calibration.ts";
 import { limitEncounters as E, encounters } from "../sim/encounters.ts";
 import { createVictoryXp } from "./gain.ts";
+import { dungeonLootOdds } from "./lootOdds.ts";
 import {
   type RewardKill,
   creatureGoldTotal,
@@ -287,6 +289,84 @@ test("D131: sozinho, vencer a Masmorra de vinte níveis de janela não rende mai
     const ratio = m.perSecond / h.perSecond;
     assert.ok(ratio < 0.6, `${dungeon} no ${level}: ${ratio.toFixed(2)}×`);
   }
+});
+
+// D133: no nível dela, a primeira Masmorra paga ao trio o mesmo XP por hora que caçar (de 0,98 a 1,20
+// vez do 40 ao 49; as outras Masmorras, de 1,5 a 2,0 vez). Medido e deixado como está. Por vitória
+// ela paga na curva das outras; quem está fora da curva é a caçada do 40 ao 49, que ainda é a Caçada
+// 30 da zona de entrada (`limit.entryHuntsUpTo`), fácil e com o XP preso pelo selo (D125). O que a
+// Masmorra 40 dá a mais é o equipamento: os itens do nível, três vezes os Épicos por hora, e só ela dá
+// Lendário e Pedra de Proteção. O teste segura as duas pontas: se ela passar a render bem menos que a
+// caçada, ou deixar de dar o equipamento, a primeira DG de grupo perde a razão de ser.
+test("D133: a primeira Masmorra não rende ao trio menos que a Caçada recomendada, e é ela que dá o equipamento", () => {
+  const GAP = 12;
+  const M = createMonsters(B);
+  const TRIO = ["guerreiro", "padre", "mago"] as const;
+  const rate = (id: string, level: number) => {
+    const d = dungeonById(id)!;
+    const party = TRIO.map((c) => belowLimitFighter(c, level, {}, B));
+    const levels = TRIO.map(() => level);
+    let xp = 0;
+    let secs = 0;
+    let wins = 0;
+    for (let seed = 1001; seed <= 1004; seed++) {
+      const run = simulateRun(
+        d,
+        party,
+        { mode: "aleatorio", random: randomSource(new Rng(seed)) },
+        B,
+        M,
+      );
+      if (run.outcome === "vitoria") wins++;
+      xp += runRewards(d, levels, run).heroes[0]!.xp;
+      secs += run.seconds + GAP;
+    }
+    return { perSecond: xp / secs, perHour: (3600 * 4) / secs, wins };
+  };
+  // Épico ou melhor que cada herói do trio espera por vitória.
+  const epic = (id: string) => {
+    const e = dungeonLootOdds(dungeonById(id)!, TRIO.length).perHero.expected;
+    return e.epico + e.lendario;
+  };
+
+  // Por vitória, a Masmorra 40 paga na curva da 60: a razão entre as duas é a do XP do monstro.
+  const victoryXp = createVictoryXp();
+  const full = (id: string, level: number) =>
+    victoryXp(id, [level, level, level])![0]!;
+  const paid = full("masmorra-40", 40) / full("masmorra-60", 60);
+  const curve = B.lacaioXp(40) / B.lacaioXp(60);
+  assert.ok(
+    Math.abs(paid / curve - 1) < 0.05,
+    `${paid.toFixed(3)} × ${curve.toFixed(3)}`,
+  );
+
+  for (const level of [40, 49]) {
+    const m = rate("masmorra-40", level);
+    const h = rate("cacada-30", level);
+    assert.equal(m.wins, 4, `masmorra-40 no ${level}: ${m.wins} de 4`);
+    assert.equal(h.wins, 4, `cacada-30 no ${level}: ${h.wins} de 4`);
+    const xp = m.perSecond / h.perSecond;
+    assert.ok(xp > 0.85, `XP por hora no ${level}: ${xp.toFixed(2)}×`);
+    const gear =
+      (epic("masmorra-40") * m.perHour) / (epic("cacada-30") * h.perHour);
+    assert.ok(gear > 2.5, `Épicos por hora no ${level}: ${gear.toFixed(2)}×`);
+  }
+  // Os itens são os do nível dela, dez acima dos da caçada, e só ela dá Lendário e Pedra.
+  const mo = dungeonLootOdds(dungeonById("masmorra-40")!, TRIO.length);
+  const co = dungeonLootOdds(dungeonById("cacada-30")!, TRIO.length);
+  assert.deepEqual(mo.itemLevels, { min: 36, max: 40 });
+  assert.equal(co.itemLevels.max, 30);
+  assert.ok(mo.perHero.expected.lendario > 0);
+  assert.equal(co.perHero.expected.lendario, 0);
+  assert.ok(mo.protectionStone > 0);
+  assert.equal(co.protectionStone, 0);
+
+  // Fora da zona de entrada a Masmorra é também o XP do grupo.
+  const m80 = rate("masmorra-80", 80);
+  const h80 = rate("cacada-70", 80);
+  assert.equal(m80.wins, 4, `masmorra-80 no 80: ${m80.wins} de 4`);
+  const later = m80.perSecond / h80.perSecond;
+  assert.ok(later > 1.4, `XP por hora no 80: ${later.toFixed(2)}×`);
 });
 
 // D125: o jogo mandava o herói para a Caçada e cortava o XP dela a cada nível que ele subia. Do 40 ao
