@@ -261,6 +261,61 @@ test("D53/D71: o farm abaixo do limite vence ~9 em 10 Masmorras do nível (4 e 5
   assert.ok(wins / total >= 0.88, `o farm vence ${wins} de ${total}`);
 });
 
+// D134: o teste de cima cobra o farm no modo esperado. Com rolagem, medido em 18/12/2026 nas 37
+// Masmorras até a 490, 100 corridas por grupo: o trio de farm vence 94,9%, o de 4 e o de 5, 99,4%; com
+// os heróis 4, 8 e 12 níveis abaixo da Masmorra, 20%, 49% e 56%. Trazer mais gente não deixa a
+// Masmorra mais difícil. O grupo de 5 só fica atrás do trio nas Masmorras 40, 60 e 80 (94% contra
+// 99%): é uma cura para quatro, e o tanque cai num Golpe Pesado. Este teste segura os dois lados com
+// rolagem: os três tamanhos acima de `limit.winTarget` no nível, e os maiores vencendo mais que o
+// trio abaixo dele. São 30 corridas por Masmorra: com 8, o grupo de 5 somava 20 de 24 só pelo sorteio
+// (com 100, de 93 a 98 em cada uma das três).
+test("D134: com rolagem, o farm de 4 e o de 5 vencem a Masmorra do nível como o trio, e mais que ele abaixo do nível", () => {
+  const [trio, , four, five] = FARM_TRIOS;
+  const wins = (
+    id: string,
+    comp: readonly string[],
+    level: number,
+    seeds: number,
+  ) => {
+    const d = dungeonById(id)!;
+    const party = comp.map((c) =>
+      belowLimitFighter(c as FighterInput["cls"], level),
+    );
+    let won = 0;
+    for (let seed = 1001; seed <= 1000 + seeds; seed++) {
+      const run = simulateRun(
+        d,
+        party,
+        { mode: "aleatorio", random: randomSource(new Rng(seed)) },
+        B,
+        M,
+      );
+      if (run.outcome === "vitoria") won++;
+    }
+    return won;
+  };
+  // No nível: as duas Masmorras onde o grupo de 5 mais perde (40 e 80) e uma do meio.
+  const AT = [40, 80, 240];
+  const SEEDS = 30;
+  for (const comp of [trio!, four!, five!]) {
+    const won = AT.reduce(
+      (a, lv) => a + wins(`masmorra-${lv}`, comp, lv, SEEDS),
+      0,
+    );
+    const runs = AT.length * SEEDS;
+    assert.ok(
+      won / runs >= B.cfg.limit.winTarget,
+      `${comp.join("+")}: ${won} de ${runs}`,
+    );
+  }
+  // Oito níveis abaixo da Masmorra o trio quase não vence; com mais um e com mais dois, vence.
+  const below = (comp: readonly string[]) =>
+    wins("masmorra-240", comp, 232, 10);
+  const [t, f4, f5] = [below(trio!), below(four!), below(five!)];
+  assert.ok(f4 > t, `4 heróis ${f4} × trio ${t}`);
+  assert.ok(f5 > t, `5 heróis ${f5} × trio ${t}`);
+});
+
 test("D53: o chefe de Região (até o do 500) cai para os 4 no limite perfeito: tanque, tanque, cura, dano; tanque, cura, cura, dano; tanque, cura, dano, dano", () => {
   for (const d of DUNGEONS.filter((x) => x.kind === "regional"))
     for (const c of REGION_PARTIES)

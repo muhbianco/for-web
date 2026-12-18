@@ -39,7 +39,9 @@ export const FARM_TRIOS: readonly (readonly ClassId[])[] = [
   ["guerreiro", "padre", "mago"],
   ["paladino", "druida", "cacador"],
   // Mais gente não pode deixar o farm mais difícil (a sala cresce com o grupo): o de 4 e o de 5
-  // abaixo do limite também farmam (o mago da jornada em grupo de 4 empacava no L80).
+  // abaixo do limite também farmam (o mago da jornada em grupo de 4 empacava no L80). D134: com
+  // rolagem, nas 37 Masmorras o de 4 e o de 5 vencem 99,4% e o trio 94,9%; o de 5 só fica atrás do
+  // trio nas Masmorras 40, 60 e 80 (94% contra 99%), com uma cura para quatro.
   ["guerreiro", "padre", "mago", "cacador"],
   ["guerreiro", "padre", "mago", "cacador", "assassino"],
 ];
