@@ -1600,6 +1600,10 @@ msgid "A largada não saiu: {0}"
 msgstr ""
 
 #: components/space/game/gameText.ts
+msgid "A Masmorra pede {asked} ou mais, com tanque, cura e dano, e o grupo tem {members}. Com menos gente, só bem acima do nível dela, e ela não segura o XP: ele cai com a distância de nível."
+msgstr ""
+
+#: components/space/game/gameText.ts
 msgid "A Masmorra pede {asked} ou mais, com tanque, cura e dano, e o grupo tem {members}. Com menos gente, só bem acima do nível dela."
 msgstr ""
 
@@ -3556,6 +3560,10 @@ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "Com lacaios do chefe de pé"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Com menos de {asked} heróis, só se vence a Masmorra bem acima do nível dela, e ela não segura o XP: ele cai com a distância de nível."
 msgstr ""
 
 #: components/space/game/gameText.ts
