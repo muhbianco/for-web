@@ -10,12 +10,14 @@ import {
 } from "@muchat/space-core/game/ot/balance";
 
 import {
+  askedGroupXp,
   askedParty,
   bossLoot,
   dungeonAsksOf,
   dungeonCatalog,
   dungeonLock,
   dungeonRow,
+  joinView,
   kindParty,
   membersWithoutRegion,
   partySizeFor,
@@ -379,4 +381,134 @@ test("D129: a conta usa o meu grupo de verdade quando ele tem o tamanho pedido; 
   const far = xpView(d, xpParty(d, 95, 2, { levels: [95, 60], me: 0 }))!;
   assert.equal(far.counts, null);
   assert.equal(far.holdsTo, null);
+});
+
+test("D132: o cartão de um grupo aberto diz o XP de quem entra, o tamanho do grupo e o papel que ele traz", () => {
+  const m40 = dg("masmorra-40");
+  const tank = { level: 58, cls: "guerreiro" as const };
+  const duo = [tank, { level: 57, cls: "padre" as const }];
+  // Dupla de tanque e cura 18 níveis acima da Masmorra 40: com o mago o grupo chega aos três que
+  // ela pede, fecha os papéis, e ela volta a segurar o XP cheio (D131).
+  const j = joinView(m40, duo, { level: 58, cls: "mago" });
+  assert.equal(j.size, 3);
+  assert.equal(j.asked, askedParty(m40));
+  assert.equal(j.group, "reaches");
+  assert.equal(j.fills, "dps");
+  assert.deepEqual(j.missing, []);
+  assert.equal(j.xp!.tone, "full");
+  assert.equal(j.xp!.holdsTo, 59);
+  assert.equal(j.xp!.party, 3);
+  // É a conta do servidor para o grupo como fica comigo: eu sou o último.
+  const server = createVictoryXp()("masmorra-40", [58, 57, 58])!;
+  assert.equal(j.xp!.xp, server[2]);
+  assert.equal(
+    joinView(m40, duo, { level: 58, cls: "mago" }, 2).xp!.xp,
+    Math.floor(server[2]! * 2),
+  );
+  // E é mais do que cada um leva na dupla, que a Masmorra não segura.
+  const now = xpView(m40, { levels: [58, 57], me: 0, real: true })!;
+  assert.ok(j.xp!.xp > now.xp * 3, `${j.xp!.xp} × ${now.xp}`);
+
+  // Mais um tanque ao lado do tanque: ficam dois, sem cura e sem dano, e o corte segue.
+  const two = joinView(m40, [tank], { level: 58, cls: "paladino" });
+  assert.equal(two.size, 2);
+  assert.equal(two.group, "short");
+  assert.equal(two.fills, null);
+  assert.deepEqual(two.missing, ["suporte", "dps"]);
+  assert.equal(two.xp!.tone, "cut");
+  assert.equal(two.xp!.holdsTo, null);
+  // Quem traz um papel que faltava, mas não fecha o grupo.
+  const heal = joinView(m40, [tank], { level: 58, cls: "druida" });
+  assert.equal(heal.group, "short");
+  assert.equal(heal.fills, "suporte");
+  assert.deepEqual(heal.missing, ["dps"]);
+  // O grupo já tinha o tamanho e os papéis: nada a dizer.
+  const four = joinView(m40, [...duo, { level: 58, cls: "mago" }], {
+    level: 58,
+    cls: "cacador",
+  });
+  assert.equal(four.group, "ok");
+  assert.equal(four.fills, null);
+  assert.deepEqual(four.missing, []);
+
+  // Caçada: joga-se sozinho, e papel não conta.
+  const c51 = dg("cacada-51");
+  const hunt = joinView(c51, [{ level: 65, cls: "mago" }], {
+    level: 65,
+    cls: "mago",
+  });
+  assert.equal(hunt.asked, 1);
+  assert.equal(hunt.group, "ok");
+  assert.equal(hunt.fills, null);
+  assert.deepEqual(hunt.missing, []);
+  assert.equal(
+    hunt.xp!.xp,
+    xpView(c51, { levels: [65, 65], me: 1, real: true })!.xp,
+  );
+
+  // Chefe de Região: pede o grupo cheio (D127).
+  const r1 = dg("regiao-1");
+  const max = r1.party.max;
+  const some = (n: number) =>
+    Array.from({ length: n }, () => ({
+      level: r1.level,
+      cls: "guerreiro" as const,
+    }));
+  const priest = { level: r1.level, cls: "padre" as const };
+  assert.equal(joinView(r1, some(max - 1), priest).group, "reaches");
+  assert.equal(joinView(r1, some(max - 1), priest).asked, max);
+  assert.equal(joinView(r1, some(max - 2), priest).group, "short");
+  assert.deepEqual(joinView(r1, some(max - 2), priest).missing, ["dps"]);
+});
+
+test("D132: no saguão, o XP com o grupo que a DG pede fica ao lado do XP do grupo de agora", () => {
+  const m40 = dg("masmorra-40");
+  // A dupla 18 níveis acima: hoje, o corte da regra; com os três, o XP cheio, preso até o 59.
+  const duo = { levels: [58, 57], me: 0, real: true };
+  const now = xpView(m40, duo)!;
+  const asked = askedGroupXp(m40, duo)!;
+  assert.equal(now.tone, "cut");
+  assert.equal(asked.party, 3);
+  assert.equal(asked.tone, "full");
+  assert.equal(asked.holdsTo, 59);
+  assert.ok(asked.xp > now.xp * 3, `${asked.xp} × ${now.xp}`);
+  // A vaga que falta é de um herói do meu nível, e eu sigo no meu lugar.
+  assert.equal(
+    asked.xp,
+    xpView(m40, { levels: [58, 57, 58], me: 0, real: false })!.xp,
+  );
+  // Sozinho: duas vagas.
+  const alone = askedGroupXp(m40, { levels: [58], me: 0, real: false })!;
+  assert.equal(alone.party, 3);
+  assert.equal(alone.xp, xpView(m40, xpParty(m40, 58, 3))!.xp);
+  // A taxa do servidor entra na conta.
+  assert.equal(askedGroupXp(m40, duo, 2)!.xp, asked.xp * 2);
+
+  // No nível dela a dupla leva mais por vitória do que cada um do trio, e não vence (D130): o
+  // número do trio é o que vale, e por isso a linha aparece mesmo sendo menor.
+  const m60 = dg("masmorra-60");
+  const at = { levels: [65, 64], me: 0, real: true };
+  const trio = askedGroupXp(m60, at)!;
+  assert.equal(trio.tone, "full");
+  assert.equal(trio.holdsTo, 69);
+  assert.ok(trio.xp < xpView(m60, at)!.xp);
+
+  // Com o grupo que ela pede, ou na Caçada, não há o que mostrar.
+  assert.equal(
+    askedGroupXp(m40, { levels: [58, 57, 58], me: 0, real: true }),
+    null,
+  );
+  assert.equal(
+    askedGroupXp(dg("cacada-51"), { levels: [65], me: 0, real: false }),
+    null,
+  );
+  // Chefe de Região: o grupo cheio.
+  const r1 = dg("regiao-1");
+  const of = (n: number) => ({
+    levels: Array<number>(n).fill(r1.level),
+    me: 0,
+    real: true,
+  });
+  assert.equal(askedGroupXp(r1, of(r1.party.max - 1))!.party, r1.party.max);
+  assert.equal(askedGroupXp(r1, of(r1.party.max)), null);
 });

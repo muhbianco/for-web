@@ -27,7 +27,7 @@ import {
 } from "@muchat/space-core/game/ot/balance";
 
 import type { AiPresetId } from "./aiPresets";
-import type { XpView } from "./dungeonUi";
+import type { JoinView, PartyRole, XpView } from "./dungeonUi";
 import type { AmmoState, DerivedKey } from "./heroModel";
 
 /**
@@ -537,6 +537,54 @@ export function xpWhy(
 export function xpGroupNote(v: XpView): string | null {
   if (v.counts === null) return null;
   return t`No seu grupo vale a média dos níveis (${v.counts}), não o seu (${v.level}).`;
+}
+
+/**
+ * D132: o cartão de um grupo aberto, para quem pensa em entrar (`joinView`, dungeonUi.ts), e a linha
+ * do saguão com o XP do grupo que a DG pede (`askedGroupXp`). Contam as medidas das frases da
+ * Masmorra (D130 e D131) e do Chefe (D127): se o grupo pedido mudar, mudam juntas.
+ */
+/** O que a minha entrada faz ao tamanho do grupo; `null` quando não há o que dizer. */
+export function joinGroupText(
+  kind: DungeonKind,
+  v: Pick<JoinView, "group" | "size" | "asked">,
+): string | null {
+  const { size, asked } = v;
+  if (v.group === "ok") return null;
+  if (kind === "regional")
+    return v.group === "reaches"
+      ? t`Com você o grupo fecha os ${asked} que o Chefe de Região pede.`
+      : t`Com você o grupo fica com ${size}, e o Chefe de Região pede os ${asked}.`;
+  return v.group === "reaches"
+    ? t`Com você o grupo chega aos ${asked} que a Masmorra pede.`
+    : t`Com você o grupo fica com ${size}, e a Masmorra pede ${asked} ou mais.`;
+}
+
+/** O papel que eu trago e faltava no grupo. */
+export function joinFillsText(role: PartyRole): string {
+  const name = roleName(role);
+  return t`Você entra como ${name}, papel que faltava no grupo.`;
+}
+
+/** Os papéis que faltam mesmo comigo; `null` quando não falta nenhum. */
+export function joinMissingText(missing: readonly PartyRole[]): string | null {
+  const [first, second] = missing.map(roleName);
+  if (!first) return null;
+  return second
+    ? t`Mesmo com você, o grupo fica sem ${first} e sem ${second}.`
+    : t`Mesmo com você, o grupo fica sem ${first}.`;
+}
+
+/** No saguão, antes do XP do grupo que a DG pede. */
+export function askedGroupLabel(kind: DungeonKind, asked: number): string {
+  return kind === "regional"
+    ? t`Com os ${asked} que ele pede:`
+    : t`Com os ${asked} que ela pede:`;
+}
+
+/** Depois do XP que a DG segura enquanto é a recomendada (D125 e D126). */
+export function xpHoldsText(to: number): string {
+  return t`segue assim até o nível ${to}`;
 }
 
 export function archetypeName(a: ArchetypeKey): string {

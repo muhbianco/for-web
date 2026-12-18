@@ -1056,6 +1056,71 @@ const SCENARIOS: Scenario[] = [
       }),
   },
   {
+    id: "tv-grupos-abertos",
+    label: "TV (grupos abertos, mago 58 sem grupo)",
+    screen: "tv",
+    // D132: cada grupo aberto diz o que entrar dá a mim e ao grupo. A dupla acima da Masmorra 40
+    // fecha os três comigo e volta a segurar o XP; o tanque sozinho na Masmorra 60 segue sem cura; o
+    // Chefe fecha os cinco; na Caçada, só o XP.
+    build: () =>
+      world(stateOf(grow("mago", 58, 40), { cleared: CLEARED_REGION1 }), {
+        lobbies: {
+          a: lobbyOf(
+            "masmorra-40",
+            [
+              { id: "u-bia", name: "Bia", cls: "guerreiro", level: 58 },
+              { id: "u-caio", name: "Caio", cls: "padre", level: 57 },
+            ],
+            { id: "lb-a" },
+          ),
+          b: lobbyOf(
+            "masmorra-60",
+            [{ id: "u-duda", name: "Duda", cls: "paladino", level: 62 }],
+            { id: "lb-b" },
+          ),
+          c: lobbyOf(
+            "regiao-1",
+            [
+              {
+                id: "u-edu",
+                name: "Edu",
+                cls: "guerreiro",
+                level: 55,
+                regions: [1],
+              },
+              {
+                id: "u-fabi",
+                name: "Fabi",
+                cls: "padre",
+                level: 54,
+                regions: [1],
+              },
+              {
+                id: "u-gui",
+                name: "Gui",
+                cls: "cacador",
+                level: 56,
+                regions: [1],
+              },
+              {
+                id: "u-hugo",
+                name: "Hugo",
+                cls: "assassino",
+                level: 55,
+                regions: [1],
+              },
+            ],
+            { id: "lb-c" },
+          ),
+          d: lobbyOf(
+            "cacada-51",
+            [{ id: "u-iris", name: "Iris", cls: "cacador", level: 60 }],
+            { id: "lb-d" },
+          ),
+        },
+      }),
+  },
+  {
     id: "corrida",
     label: "Corrida (sala 1)",
     screen: "run",

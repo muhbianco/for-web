@@ -23,9 +23,11 @@ import {
 import {
   type DungeonFilter,
   type XpView,
+  askedGroupXp,
   askedParty,
   dungeonCatalog,
   dungeonRow,
+  joinView,
   membersWithoutRegion,
   partySizeFor,
   readinessOf,
@@ -36,14 +38,20 @@ import {
   xpView,
 } from "./dungeonUi";
 import {
+  askedGroupLabel,
   capabilityHint,
   capabilityName,
   challengeShortNote,
   groupShortNote,
+  joinFillsText,
+  joinGroupText,
+  joinMissingText,
   riskText,
   roleName,
   signatureHint,
   signatureName,
+  xpHoldsText,
+  xpPerLevel,
   xpPerWin,
   xpTag,
 } from "./gameText";
@@ -82,7 +90,7 @@ export interface TvLink extends GameLink {
  * a escolha de DG (26/11/2026): as recomendadas para o nível, a legenda dos tipos, o catálogo por
  * região com "Concluída" e a trava do Chefe de Região, e o detalhe de cada DG com o que cai e a
  * chance de cada raridade. Em cada DG, o XP de uma vitória no nível do herói (D129). Sem relógio em
- * lugar nenhum (D21).
+ * lugar nenhum (D21). Em cada grupo aberto, o que entrar dá a mim e ao grupo (D132).
  */
 export default function TvMenu(props: {
   link: TvLink;
@@ -130,6 +138,13 @@ export default function TvMenu(props: {
   /** O XP de uma vitória na DG, para mim, com a taxa do servidor em vigor. */
   const xpOf = (d: DungeonDef, size = partyOf(d)) =>
     xpView(d, xpParty(d, level(), size, xpGroup()), props.hero?.rates.exp ?? 1);
+  /** D132: o XP de uma vitória para mim com o grupo que a DG pede, quando o meu é menor. */
+  const askedXpOf = (d: DungeonDef, size: number) =>
+    askedGroupXp(
+      d,
+      xpParty(d, level(), size, xpGroup()),
+      props.hero?.rates.exp ?? 1,
+    );
   const picking = () => !props.mine || (leader() && changing());
   const shown = () => {
     const id = detail();
@@ -311,6 +326,10 @@ export default function TvMenu(props: {
                     const def = dungeonById(l().dungeon);
                     return def ? xpOf(def, l().members.length) : null;
                   })()}
+                  askedXp={(() => {
+                    const def = dungeonById(l().dungeon);
+                    return def ? askedXpOf(def, l().members.length) : null;
+                  })()}
                   onShow={() => setDetail(l().dungeon)}
                 />
               )}
@@ -328,6 +347,19 @@ export default function TvMenu(props: {
                         ? dungeonRow(def, level(), cleared()).lock
                         : null;
                     };
+                    // D132: o que entrar dá a mim e ao grupo, só onde dá para entrar.
+                    const join = createMemo(() => {
+                      const def = d();
+                      const hero = props.hero?.hero;
+                      if (!def || !hero || lock() || l.members.length >= l.max)
+                        return null;
+                      return joinView(
+                        def,
+                        l.members,
+                        { level: hero.level, cls: hero.cls },
+                        props.hero?.rates.exp ?? 1,
+                      );
+                    });
                     return (
                       <Panel>
                         <Row>
@@ -344,6 +376,49 @@ export default function TvMenu(props: {
                             )
                             .join(", ")}
                         </Muted>
+                        <Show when={join()}>
+                          {(j) => (
+                            <>
+                              <Show when={j().xp}>
+                                {(v) => (
+                                  <XpRow
+                                    aria-label={t`Experiência por vitória, entrando`}
+                                  >
+                                    <Muted>{t`Entrando, para você:`}</Muted>
+                                    <strong>{xpPerWin(v())}</strong>
+                                    <Show when={v().tone !== "full"}>
+                                      <Tag data-tone={xpTone(v())}>
+                                        {xpTag(v())}
+                                      </Tag>
+                                    </Show>
+                                    <Show when={xpPerLevel(v())}>
+                                      {(pace) => <Muted>{pace()}</Muted>}
+                                    </Show>
+                                  </XpRow>
+                                )}
+                              </Show>
+                              <Show
+                                when={joinGroupText(d()?.kind ?? "cacada", j())}
+                              >
+                                {(s) => (
+                                  <Muted role="note">
+                                    {j().group === "reaches" ? "✓" : "⚠"} {s()}
+                                  </Muted>
+                                )}
+                              </Show>
+                              <Show when={j().fills}>
+                                {(role) => (
+                                  <Muted role="note">
+                                    ✓ {joinFillsText(role())}
+                                  </Muted>
+                                )}
+                              </Show>
+                              <Show when={joinMissingText(j().missing)}>
+                                {(s) => <Muted role="note">⚠ {s()}</Muted>}
+                              </Show>
+                            </>
+                          )}
+                        </Show>
                         <Btn
                           type="button"
                           data-tone="primary"
@@ -459,6 +534,8 @@ function MyGroup(props: {
   changing: boolean;
   /** D129: o XP de uma vitória para mim, com este grupo. */
   xp: XpView | null;
+  /** D132: o mesmo com o grupo que a DG pede, quando este é menor. */
+  askedXp: XpView | null;
   onStart: () => void;
   onLoop: (on: boolean) => void;
   onLeave: (disband: boolean) => void;
@@ -531,6 +608,20 @@ function MyGroup(props: {
               </Show>
               <Show when={xpPace(v())}>
                 {(pace) => <Muted>{pace()}</Muted>}
+              </Show>
+            </XpRow>
+          )}
+        </Show>
+        <Show when={props.askedXp}>
+          {(v) => (
+            <XpRow aria-label={t`Experiência por vitória com o grupo pedido`}>
+              <Muted>
+                {askedGroupLabel(d()?.kind ?? "masmorra", v().party)}
+              </Muted>
+              <strong>{xpPerWin(v())}</strong>
+              <Tag data-tone={xpTone(v())}>{xpTag(v())}</Tag>
+              <Show when={v().holdsTo}>
+                {(to) => <Muted>{xpHoldsText(to())}</Muted>}
               </Show>
             </XpRow>
           )}

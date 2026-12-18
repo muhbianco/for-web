@@ -11,6 +11,7 @@ import {
   type RpgLobbyMember,
   balance as B,
   bossMissing,
+  CLASSES,
   createMonsters,
   createVictoryXp,
   createVictoryXpFull,
@@ -430,4 +431,79 @@ export function xpView(d: DungeonDef, party: XpParty, rate = 1): XpView | null {
     party: levels.length,
     real: party.real,
   };
+}
+
+// ------------------------------------------------------------ Entrar num grupo (D132)
+
+export type PartyRole = "tanque" | "suporte" | "dps";
+const PARTY_ROLES: PartyRole[] = ["tanque", "suporte", "dps"];
+
+/** O que muda, para mim e para o grupo, se eu entrar num grupo aberto. */
+export interface JoinView {
+  /** O XP de uma vitória para mim, com o grupo como fica comigo (a conta do servidor). */
+  xp: XpView | null;
+  /** O grupo comigo. */
+  size: number;
+  /** O grupo que a DG pede (`askedParty`); 1 na Caçada. */
+  asked: number;
+  /**
+   * `reaches`: faltava gente e comigo o grupo chega ao que a DG pede; `short`: comigo ainda falta;
+   * `ok`: o grupo já tinha o tamanho, ou a DG não pede grupo.
+   */
+  group: "reaches" | "short" | "ok";
+  /** O papel que faltava no grupo e eu trago; `null` na Caçada, onde papel não conta. */
+  fills: PartyRole | null;
+  /** Os papéis que faltam mesmo comigo (vazio na Caçada). */
+  missing: PartyRole[];
+}
+
+/**
+ * D132: o cartão de um grupo aberto, visto por quem pensa em entrar. O XP é o de `xpView` com o
+ * grupo como fica comigo (os níveis de quem está lá e o meu, e eu por último); o tamanho é medido
+ * contra o que a DG pede (D127 e D130) e os papéis, contra tanque, cura e dano, que a Masmorra e o
+ * Chefe cobram.
+ */
+export function joinView(
+  d: DungeonDef,
+  members: readonly { level: number; cls: ClassId }[],
+  me: { level: number; cls: ClassId },
+  rate = 1,
+): JoinView {
+  const levels = [...members.map((m) => m.level), me.level];
+  const size = levels.length;
+  const asked = askedParty(d);
+  const has = (classes: readonly ClassId[], role: PartyRole) =>
+    classes.some((c) => CLASSES[c].role === role);
+  const before = members.map((m) => m.cls);
+  const after = [...before, me.cls];
+  const roles = d.kind !== "cacada";
+  const mine = CLASSES[me.cls].role;
+  return {
+    xp: xpView(d, { levels, me: size - 1, real: true }, rate),
+    size,
+    asked,
+    group: size < asked ? "short" : members.length < asked ? "reaches" : "ok",
+    fills: roles && !has(before, mine) ? mine : null,
+    missing: roles ? PARTY_ROLES.filter((r) => !has(after, r)) : [],
+  };
+}
+
+/**
+ * D132: o XP de uma vitória para mim com o grupo que a DG pede, quando o meu ainda não tem esse
+ * tamanho: quem está comigo e, nas vagas que faltam, heróis do meu nível. `null` quando o grupo já
+ * tem o tamanho, ou a DG não pede grupo (a Caçada). No saguão fica ao lado do XP do grupo de agora:
+ * é o número do grupo para o qual a Masmorra e o Chefe foram feitos, e com menos de três a Masmorra
+ * nem segura o XP (D131).
+ */
+export function askedGroupXp(
+  d: DungeonDef,
+  party: XpParty,
+  rate = 1,
+): XpView | null {
+  const asked = askedParty(d);
+  const { levels, me } = party;
+  const mine = levels[me];
+  if (mine === undefined || levels.length >= asked) return null;
+  const more = Array<number>(asked - levels.length).fill(mine);
+  return xpView(d, { levels: [...levels, ...more], me, real: false }, rate);
 }
