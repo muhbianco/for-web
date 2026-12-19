@@ -342,6 +342,19 @@ export const BALANCE = {
      * `inert.test.ts`. Ligar pede regerar o aperto da Região, que é decisão do dono.
      */
     healHotBracesBuster: false,
+    /**
+     * D136: a cura não espera render (`healMinUseful`) no aliado que o golpe já anunciado pelo chefe
+     * (Investida, Marca de Execução, Conjuração) deixaria com `healDoomedBelow` da vida ou menos, desde
+     * que ela ainda cure alguma coisa. `false` = como era até o motor 50. A cura grande do padre só
+     * "rende" no mago com menos de metade da vida, e ele entrava no golpe anunciado com 75% a 88% dela
+     * (era ele a primeira queda de guerreiro, padre e mago nas Masmorras do fim). Medido nas 37
+     * Masmorras no nível, 100 corridas cada: esse trio vence 94,9% sem a regra e 96,5%, 97,2% e 97,5%
+     * com margem de 0, 0,05 e 0,1. Com 0,1 o grupo de cinco 4 níveis abaixo perde um pouco (82,3% →
+     * 81,4%; com 0,05, 82,1%), e de 0,15 para cima a cura completa arranhões de quem aguentaria o
+     * golpe e falta ao tanque (Masmorra 110, 200 corridas: 192 → 183 com 0,15 e 167 com 0,2).
+     */
+    healDoomedNoWait: true,
+    healDoomedBelow: 0.05,
   },
 
   /**

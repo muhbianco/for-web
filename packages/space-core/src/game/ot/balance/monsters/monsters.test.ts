@@ -363,6 +363,47 @@ test("D135: a cura contínua adiantada, se ligada, fecha o bolso do grupo maior 
   }
 });
 
+// D136: a cura não espera render em quem o golpe anunciado derrubaria. Era o mago a primeira queda do
+// trio de guerreiro, padre e mago nas Masmorras do fim: a cura grande do padre só "rende" nele com
+// menos de metade da vida, e ele entrava na Marca de Execução ou na Conjuração com 75% a 88% dela.
+// Medido em 100 corridas nas Masmorras 370, 410 e 430: 89, 87 e 89 vitórias sem a regra; 98, 99 e 99
+// com ela. Nas 37 Masmorras no nível o trio vai de 94,9% para 97,2%.
+test("D136: com a cura completando quem o golpe anunciado derrubaria, o trio de um herói de dano vence as Masmorras do fim", () => {
+  const OLD = (() => {
+    const cfg = structuredClone(BALANCE);
+    cfg.skills.healDoomedNoWait = false;
+    return createBalance(cfg);
+  })();
+  const MOLD = createMonsters(OLD);
+  const SEEDS = 40;
+  const LEVELS = [370, 410, 430];
+  const wins = (Bx = B, Mx = M) => {
+    let won = 0;
+    for (const lv of LEVELS) {
+      const d = dungeonById(`masmorra-${lv}`)!;
+      const party = FARM_TRIOS[0]!.map((c) =>
+        belowLimitFighter(c as FighterInput["cls"], lv, {}, Bx),
+      );
+      for (let seed = 1001; seed <= 1000 + SEEDS; seed++) {
+        const run = simulateRun(
+          d,
+          party,
+          { mode: "aleatorio", random: randomSource(new Rng(seed)) },
+          Bx,
+          Mx,
+        );
+        if (run.outcome === "vitoria") won++;
+      }
+    }
+    return won;
+  };
+  const total = SEEDS * LEVELS.length;
+  const now = wins();
+  const before = wins(OLD, MOLD);
+  assert.ok(now >= 0.93 * total, `${now} de ${total}`);
+  assert.ok(now >= before + 5, `${now} com a regra, ${before} sem`);
+});
+
 test("D53: o chefe de Região (até o do 500) cai para os 4 no limite perfeito: tanque, tanque, cura, dano; tanque, cura, cura, dano; tanque, cura, dano, dano", () => {
   for (const d of DUNGEONS.filter((x) => x.kind === "regional"))
     for (const c of REGION_PARTIES)

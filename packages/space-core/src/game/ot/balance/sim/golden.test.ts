@@ -86,11 +86,15 @@ import {
  * mudam. Com `healBusterGuardSeconds: 0` no config, a bateria dá os dois hashes do 49
  * (`2c4256e9c3844884` e `54d6d40543031be0`). A cura contínua que conta com o golpe que vem
  * (`healHotBracesBuster`) está desligada; ligada, o hash das corridas vira `c22185426a89c7ef`.
+ *
+ * 51 (D136): a cura não espera render em quem o golpe que o chefe já anunciou deixaria com 5% da
+ * vida ou menos. É regra de luta: os dois hashes mudam. Com `healDoomedNoWait: false` no config, a
+ * bateria dá os dois hashes do 50 (`40a4d3a95b870d73` e `bfa1db68f15c1497`).
  */
 const GOLDEN = {
-  engine: 50,
-  runs: "40a4d3a95b870d73",
-  frames: "bfa1db68f15c1497",
+  engine: 51,
+  runs: "22eab293859a70cc",
+  frames: "922b9f13b701ca62",
 };
 
 const num = (x: number): number => Number(x.toPrecision(10));

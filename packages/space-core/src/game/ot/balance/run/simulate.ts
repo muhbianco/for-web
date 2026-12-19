@@ -149,8 +149,12 @@ import { killXp, xpSealOf } from "./rewards.ts";
  * tanque que ele deixaria com 20% da vida ou menos passa à frente do aliado em emergência. É regra
  * de luta (a IA da cura); nenhuma tabela foi regerada. A outra metade (a cura contínua que conta com
  * o golpe que vem) ficou pronta e desligada no config: ligada, muda o aperto da Região.
+ *
+ * 51 (19/12/2026, D136): a cura não espera render em quem o golpe que o chefe já anunciou
+ * (Investida, Marca de Execução, Conjuração) deixaria com 5% da vida ou menos. É regra de luta (a
+ * IA da cura); nenhuma tabela foi regerada.
  */
-export const ENGINE_VERSION = 50;
+export const ENGINE_VERSION = 51;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

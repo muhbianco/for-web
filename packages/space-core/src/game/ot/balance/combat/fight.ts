@@ -3877,7 +3877,14 @@ export function fight(
       // A poção arremessada não espera render em quem está na linha de emergência.
       const urgent =
         potion && q.input.role !== "tanque" && dire(q) < emergencyLine(q);
-      if (lands < useful * amount && !urgent) continue;
+      // D136: nenhuma cura espera render em quem o golpe que o chefe já anunciou (Investida, Marca
+      // de Execução, Conjuração) deixaria quase sem vida, desde que ela ainda cure alguma coisa.
+      const doomedSoon =
+        cfg.skills.healDoomedNoWait &&
+        lands > 0 &&
+        aimedHit(q) > 0 &&
+        dire(q) <= cfg.skills.healDoomedBelow;
+      if (lands < useful * amount && !urgent && !doomedSoon) continue;
       if (triage) {
         const hit = announced(q);
         const left = (q.hp - hit) / maxHp(q);
