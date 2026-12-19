@@ -2908,8 +2908,8 @@ msgstr "Bypasses slowmode in channels"
 #. placeholder {0}: chestRoom()
 #. placeholder {1}: bagSel().length - chestRoom()
 #: components/space/game/ChestDialog.tsx
-msgid "Cabem só {0} no baú: tire {1} da escolha."
-msgstr "Cabem só {0} no baú: tire {1} da escolha."
+#~ msgid "Cabem só {0} no baú: tire {1} da escolha."
+#~ msgstr "Cabem só {0} no baú: tire {1} da escolha."
 
 #: components/space/game/gameText.ts
 msgid "Caçada"
@@ -5565,6 +5565,10 @@ msgstr "Escolher os que aparecem"
 msgid "Escolher personagem"
 msgstr "Escolher personagem"
 
+#: components/space/game/ChestDialog.tsx
+msgid "Escolher todos os Lendários"
+msgstr "Escolher todos os Lendários"
+
 #: components/space/game/BuildPanel.tsx
 msgid "escolhida"
 msgstr "escolhida"
@@ -7724,6 +7728,12 @@ msgstr "Mostrar lista de salas"
 msgid "Mostrar mais ({0})"
 msgstr "Mostrar mais ({0})"
 
+#. placeholder {0}: Math.min(CHEST_PAGE, hidden())
+#. placeholder {1}: hidden()
+#: components/space/game/ChestDialog.tsx
+msgid "Mostrar mais {0} (faltam {1})"
+msgstr "Mostrar mais {0} (faltam {1})"
+
 #: components/space/game/PartyDock.tsx
 msgid "Mostrar o grupo"
 msgstr "Mostrar o grupo"
@@ -8493,14 +8503,18 @@ msgstr "O alvo sofre mais dano de todos."
 msgid "O áudio de {0} está saindo atrasado do computador de origem"
 msgstr "O áudio de {0} está saindo atrasado do computador de origem"
 
+#: components/space/game/gameText.ts
+msgid "O baú chegou ao tamanho máximo. Alguém precisa pegar algo antes."
+msgstr "O baú chegou ao tamanho máximo. Alguém precisa pegar algo antes."
+
 #. placeholder {0}: slots()
 #: components/space/game/ChestDialog.tsx
-msgid "O baú está cheio ({0} itens)."
-msgstr "O baú está cheio ({0} itens)."
+#~ msgid "O baú está cheio ({0} itens)."
+#~ msgstr "O baú está cheio ({0} itens)."
 
 #: components/space/game/gameText.ts
-msgid "O baú está cheio (100 itens). Alguém precisa pegar algo antes."
-msgstr "O baú está cheio (100 itens). Alguém precisa pegar algo antes."
+#~ msgid "O baú está cheio (100 itens). Alguém precisa pegar algo antes."
+#~ msgstr "O baú está cheio (100 itens). Alguém precisa pegar algo antes."
 
 #: components/space/game/gameText.ts
 msgid "O baú está ocupado agora. Tente de novo num instante."

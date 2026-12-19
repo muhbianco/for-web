@@ -13,7 +13,6 @@ import {
   type RpgChestEvent,
   type RpgChestLogRow,
   type RpgHeroState,
-  CHEST_SLOTS,
   chestNeedsConfirm,
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
@@ -24,7 +23,6 @@ import {
   Input,
   Ledger,
   Long,
-  Meter,
   MoveBar,
   Pane,
   PaneHead,
@@ -68,6 +66,14 @@ const RANK: Record<OwnedItem["rarity"], number> = {
   lendario: 4,
 };
 
+/**
+ * O baú não tem limite de itens (04/12/2026): a grade mostra 200 por vez ("Mostrar mais"), porque o
+ * ▲/▼ custa ~0,5 ms por item e um baú com milhares travaria a janela a cada mudança do herói.
+ */
+const CHEST_PAGE = 200;
+
+const isLegendary = (x: OwnedItem) => x.rarity === "lendario";
+
 const when = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
@@ -83,6 +89,9 @@ const when = new Intl.DateTimeFormat("pt-BR", {
  *
  * Desde 28/11/2026 (o dono): o baú guarda ouro também, e item que passa 5 dias nele some (o selo no
  * canto diz quanto falta). A mochila não tem limite: listas acima de 40 vão em pedaços.
+ *
+ * Desde 04/12/2026 (o dono): o baú também não tem limite de itens (eram 100), e cada coluna tem
+ * "Escolher todos os Lendários".
  */
 export default function ChestDialog(props: {
   link: GameLink;
@@ -136,6 +145,8 @@ function ChestPanel(props: {
   /** A leitura do baú falhou (longe, jogo desligado…): o motivo fica até a próxima tentativa. */
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [coins, setCoins] = createSignal(0);
+  /** Quantos itens do baú a grade mostra (CHEST_PAGE por vez). */
+  const [shown, setShown] = createSignal(CHEST_PAGE);
   // O relógio do selo "some em": um tique por minuto basta.
   const [now, setNow] = createSignal(Date.now());
   const tick = setInterval(() => setNow(Date.now()), 60_000);
@@ -177,7 +188,6 @@ function ChestPanel(props: {
   });
 
   const items = () => chest()?.items ?? [];
-  const slots = () => chest()?.slots ?? CHEST_SLOTS;
   const list = createMemo(() => {
     const q = query().trim().toLocaleLowerCase("pt-BR");
     const all = items();
@@ -192,7 +202,9 @@ function ChestPanel(props: {
           : b.ilvl - a.ilvl || RANK[b.rarity] - RANK[a.rarity],
     );
   });
-  const chestMarks = createMemo(() => marksOf(h(), list()));
+  const visible = createMemo(() => list().slice(0, shown()));
+  const hidden = () => list().length - visible().length;
+  const chestMarks = createMemo(() => marksOf(h(), visible()));
   const bagMarksNow = createMemo(() => bagMarks(h()));
   // O que está escolhido e ainda existe (outra pessoa pode ter pegado).
   const chestSel = createMemo(() => {
@@ -203,7 +215,6 @@ function ChestPanel(props: {
     const has = new Set(h().bag.map((x) => x.uid));
     return pickBag().filter((u) => has.has(u));
   });
-  const chestRoom = () => Math.max(0, slots() - items().length);
   /** Quanto falta para o item sumir do baú (5 dias desde que entrou). */
   const left = (uid: string) => {
     const c = chest();
@@ -285,25 +296,21 @@ function ChestPanel(props: {
   };
 
   const hint = () =>
-    bagSel().length > chestRoom()
-        ? chestRoom() > 0
-          ? t`Cabem só ${chestRoom()} no baú: tire ${bagSel().length - chestRoom()} da escolha.`
-          : t`O baú está cheio (${slots()} itens).`
-        : precious()
-          ? t`Tem item +7 ou Lendário na escolha: confirme, porque qualquer pessoa pode pegar.`
-          : t`Escolha itens no baú ou na mochila para mover.`;
+    precious()
+      ? t`Tem item +7 ou Lendário na escolha: confirme, porque qualquer pessoa pode pegar.`
+      : t`Escolha itens no baú ou na mochila para mover.`;
+  /** Os Lendários do baú (os que a busca mostra), com a ordem por raridade para aparecerem no topo. */
+  const pickChestLegendary = () => {
+    setSort("raridade");
+    setPickChest(list().filter(isLegendary).map((x) => x.uid));
+  };
 
   return (
     <Wrap>
       <Ledger aria-label={t`Resumo do baú`}>
-        <Stat data-warn={chestRoom() <= 5 ? "" : undefined}>
+        <Stat>
           <small>{t`Itens no baú`}</small>
-          <strong>
-            {items().length}/{slots()}
-          </strong>
-          <Meter aria-hidden="true">
-            <span style={{ width: `${(items().length / slots()) * 100}%` }} />
-          </Meter>
+          <strong>{items().length}</strong>
         </Stat>
         <Stat>
           <small>{t`Ouro no baú`}</small>
@@ -426,7 +433,7 @@ function ChestPanel(props: {
                 >
                   <Stash
                     label={t`Itens no baú`}
-                    items={list()}
+                    items={visible()}
                     selected={chestSel()}
                     onSelect={setPickChest}
                     onQuick={(u) => void take([u])}
@@ -434,11 +441,32 @@ function ChestPanel(props: {
                     tag={left}
                     hero={h()}
                   />
+                  <Show when={hidden() > 0}>
+                    <Row>
+                      <Btn
+                        type="button"
+                        data-size="sm"
+                        data-tone="quiet"
+                        onClick={() => setShown((n) => n + CHEST_PAGE)}
+                      >
+                        {t`Mostrar mais ${Math.min(CHEST_PAGE, hidden())} (faltam ${hidden()})`}
+                      </Btn>
+                    </Row>
+                  </Show>
                 </Show>
               </Show>
             </Show>
-            <Show when={chestSel().length > 0}>
-              <Row>
+            <Row>
+              <Btn
+                type="button"
+                data-size="sm"
+                data-tone="quiet"
+                disabled={!list().some(isLegendary)}
+                onClick={pickChestLegendary}
+              >
+                {t`Escolher todos os Lendários`}
+              </Btn>
+              <Show when={chestSel().length > 0}>
                 <Btn
                   type="button"
                   data-size="sm"
@@ -447,8 +475,8 @@ function ChestPanel(props: {
                 >
                   {t`Limpar`}
                 </Btn>
-              </Row>
-            </Show>
+              </Show>
+            </Row>
             <Tip>{t`O item some 5 dias depois de entrar no baú (o canto diz quanto falta). O ouro não some.`}</Tip>
           </Pane>
 
@@ -499,6 +527,17 @@ function ChestPanel(props: {
               >
                 {t`Escolher o que não dá para vestir`}
               </Btn>
+              <Btn
+                type="button"
+                data-size="sm"
+                data-tone="quiet"
+                disabled={!h().bag.some(isLegendary)}
+                onClick={() =>
+                  setPickBag(h().bag.filter(isLegendary).map((x) => x.uid))
+                }
+              >
+                {t`Escolher todos os Lendários`}
+              </Btn>
               <Show when={bagSel().length > 0}>
                 <Btn
                   type="button"
@@ -532,7 +571,7 @@ function ChestPanel(props: {
                 ? "error"
                 : done()
                   ? "ok"
-                  : bagSel().length > chestRoom() || precious()
+                  : precious()
                     ? "warn"
                     : undefined
             }
@@ -540,20 +579,12 @@ function ChestPanel(props: {
             <span>{cmd.error() ? `⚠ ${cmd.error()}` : (done() ?? hint())}</span>
           </Status>
           <Show
-            when={precious() && bagSel().length <= chestRoom()}
+            when={precious()}
             fallback={
               <Btn
                 type="button"
-                data-tone={
-                  bagSel().length > 0 && bagSel().length <= chestRoom()
-                    ? "primary"
-                    : undefined
-                }
-                disabled={
-                  cmd.busy() ||
-                  bagSel().length === 0 ||
-                  bagSel().length > chestRoom()
-                }
+                data-tone={bagSel().length > 0 ? "primary" : undefined}
+                disabled={cmd.busy() || bagSel().length === 0}
                 onClick={() => void put(bagSel())}
               >
                 ←{" "}

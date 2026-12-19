@@ -477,8 +477,12 @@ export const RpgRankCmd = cmd("rpg.rank", empty);
  * um por servidor do Muchat, aberto em qualquer baú do mapa (apagar ou mudar o baú de lugar não perde
  * nada). `chest` é o baú ao lado do qual a pessoa está: o servidor confere a distância. Pôr sai da
  * mochila; pegar vai para a mochila e o que não couber, para o cofre. +7 e Lendário pedem `confirm`.
+ *
+ * Sem limite de itens desde 04/12/2026 (o dono: "retira o limite do baú compartilhado"; eram 100). O
+ * teto que fica é físico: o documento do baú (no Mongo, e inteiro para quem abre a janela) não passa
+ * de 1 MB. Um item ocupa ~270 bytes (medido no baú de produção), então cabem ~3.800.
  */
-export const CHEST_SLOTS = 100;
+export const CHEST_DOC_MAX_BYTES = 1024 * 1024;
 /** Quantas linhas do histórico do baú o servidor guarda (e manda). */
 export const CHEST_LOG_KEEP = 40;
 /** Item que passa 5 dias no baú some (28/11/2026, o dono). O ouro não some. */
@@ -942,7 +946,6 @@ export interface RpgChestEvent {
   re?: string;
   d: {
     rev: number;
-    slots: number;
     items: OwnedItem[];
     put_at: Record<string, number>;
     ttl_ms: number;

@@ -2,9 +2,9 @@ import {
   type OwnedItem,
   type RpgChestEvent,
   type RpgChestLogRow,
+  CHEST_DOC_MAX_BYTES,
   CHEST_ITEM_TTL_MS,
   CHEST_LOG_KEEP,
-  CHEST_SLOTS,
   ITEM_RULES,
   checkItems,
   itemName,
@@ -24,12 +24,14 @@ import type { RpgOutcome, RpgTransfer } from "./hero.ts";
  * saída e quem recebe credita pelo `id`, uma vez só. Se o processo cair no meio, a próxima leitura de
  * quem deu entrega de novo, e nada some nem duplica.
  * - Pôr: a mochila do herói vai para a fila de saída dele (`chestOut`), o baú credita (`chestCredit`) e o
- *   herói dá baixa (`transferSettled`); baú cheio devolve tudo.
+ *   herói dá baixa (`transferSettled`); baú que passaria de 1 MB devolve tudo.
  * - Pegar: o baú tira os itens para a fila de saída dele (`chestDebit`), o herói credita (`transferIn`) e
  *   o baú dá baixa (`chestSettled`); sem herói, volta para o baú.
  * - O ouro (28/11/2026) passa pelo mesmo caminho (`gold` da transferência) e não some.
  * - Item que passa 5 dias no baú some (28/11/2026, o dono): `chestExpire` antes de toda mudança e o
  *   app nem vê (`chestEvent`). O baú gravado antes disso não tem `put_at`: conta da última mudança.
+ * - Sem limite de itens desde 04/12/2026 (eram 100): o teto é o tamanho do documento
+ *   (`CHEST_DOC_MAX_BYTES`, ~3.800 itens).
  */
 
 export const CHEST_VERSION = 1;
@@ -110,6 +112,11 @@ function addLog(c: RpgChestDoc, row: RpgChestLogRow) {
   c.log = [row, ...c.log].slice(0, CHEST_LOG_KEEP);
 }
 
+/** O tamanho do baú como ele é gravado e mandado (JSON), para o teto de `CHEST_DOC_MAX_BYTES`. */
+export function chestDocBytes(c: RpgChestDoc): number {
+  return Buffer.byteLength(JSON.stringify(c), "utf8");
+}
+
 /** O item passou de 5 dias no baú (28/11/2026): some. */
 export function chestExpired(c: RpgChestDoc, uid: string, now: number): boolean {
   return (c.put_at[uid] ?? c.updated_at) + CHEST_ITEM_TTL_MS <= now;
@@ -132,8 +139,9 @@ export function chestExpire(c: RpgChestDoc, now: number): number {
 }
 
 /**
- * Credita o que `from` pôs (uma vez por id): itens e ouro. Não cabe: recusa (`chest_full`) e quem pôs
- * recebe de volta. Um item que o baú já tem (mesmo uid) não entra duas vezes.
+ * Credita o que `from` pôs (uma vez por id): itens e ouro. Sem limite de itens (04/12/2026); só recusa
+ * (`chest_full`) se o baú passaria de `CHEST_DOC_MAX_BYTES`, e quem pôs recebe de volta. Um item que
+ * o baú já tem (mesmo uid) não entra duas vezes.
  */
 export function chestCredit(
   c: RpgChestDoc,
@@ -144,9 +152,18 @@ export function chestCredit(
   if (c.inbox.includes(t.id)) return ok;
   const have = new Set(c.items.map((x) => x.uid));
   const fresh = t.items.filter((x) => !have.has(x.uid));
-  if (c.items.length + fresh.length > CHEST_SLOTS) return no("chest_full");
-  c.items = [...c.items, ...fresh];
-  c.put_at = { ...c.put_at, ...Object.fromEntries(fresh.map((x) => [x.uid, now])) };
+  const items = [...c.items, ...fresh];
+  const putAt = {
+    ...c.put_at,
+    ...Object.fromEntries(fresh.map((x) => [x.uid, now])),
+  };
+  if (
+    fresh.length > 0 &&
+    chestDocBytes({ ...c, items, put_at: putAt }) > CHEST_DOC_MAX_BYTES
+  )
+    return no("chest_full");
+  c.items = items;
+  c.put_at = putAt;
   c.gold += t.gold;
   c.inbox = [...c.inbox, t.id].slice(-CHEST_INBOX_KEEP);
   if (fresh.length > 0 || t.gold > 0)
@@ -221,7 +238,6 @@ export function chestEvent(
     ...(re ? { re } : {}),
     d: {
       rev: c.rev,
-      slots: CHEST_SLOTS,
       items,
       put_at: Object.fromEntries(
         items.map((x) => [x.uid, c.put_at[x.uid] ?? c.updated_at]),

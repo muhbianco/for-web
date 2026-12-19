@@ -1182,7 +1182,7 @@ export function errorText(code?: string, reason?: string): string {
     case "no_run":
       return t`Essa corrida já acabou.`;
     case "chest_full":
-      return t`O baú está cheio (100 itens). Alguém precisa pegar algo antes.`;
+      return t`O baú chegou ao tamanho máximo. Alguém precisa pegar algo antes.`;
     case "chest_sem_ouro":
       return t`O baú não tem esse ouro todo (alguém pegou antes?).`;
     case "chest_gone":

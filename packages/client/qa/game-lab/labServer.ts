@@ -11,8 +11,8 @@ import {
   type RpgRunView,
   type RunFrame,
   type RunResult,
+  CHEST_DOC_MAX_BYTES,
   CHEST_ITEM_TTL_MS,
-  CHEST_SLOTS,
   CLASS_IDS,
   ammoSum,
   ammoTotal,
@@ -150,7 +150,6 @@ export class LabServer implements TvLink {
     );
     return {
       rev: this.chest.rev,
-      slots: CHEST_SLOTS,
       items,
       put_at: Object.fromEntries(
         items.map((x) => [x.uid, this.chest.put_at[x.uid] ?? now]),
@@ -512,7 +511,12 @@ export class LabServer implements TvLink {
           return this.refuse(re, "item-nao-encontrado", "rpg_invalid");
         if (!d.confirm && items.some((x) => chestNeedsConfirm(x)))
           return this.refuse(re, "confirmacao", "rpg_invalid");
-        if (this.chest.items.length + items.length > CHEST_SLOTS)
+        // Sem limite de itens (04/12/2026): só o teto de tamanho, como no servidor.
+        if (
+          new TextEncoder().encode(
+            JSON.stringify({ ...this.chest, items: [...this.chest.items, ...items] }),
+          ).length > CHEST_DOC_MAX_BYTES
+        )
           return this.refuse(re, "chest_full", "rpg_invalid");
         this.chest = {
           ...this.chest,

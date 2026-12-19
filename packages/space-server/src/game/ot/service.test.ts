@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  CHEST_DOC_MAX_BYTES,
   CHEST_ITEM_TTL_MS,
-  CHEST_SLOTS,
   CLASS_IDS,
   type ClassId,
   hasKitV2,
@@ -25,7 +25,7 @@ import {
 
 import { silentLog } from "../../log.ts";
 import type { SessionPort, Viewer } from "../../space/runtime.ts";
-import { MemoryChestStore, newChest } from "./chest.ts";
+import { MemoryChestStore, chestDocBytes, newChest } from "./chest.ts";
 import { RUN_STALE_MS } from "./hero.ts";
 import { LOBBY, LobbyHub } from "./lobby.ts";
 import { MemoryRecordStore } from "./records.ts";
@@ -1518,7 +1518,8 @@ test("baú compartilhado: Ana põe, Bia pega em outro baú do mesmo servidor; hi
     [mine.d.rev],
   );
   assert.equal(mine.d.log[0]!.name, "Ana");
-  assert.equal(mine.d.slots, CHEST_SLOTS);
+  // Sem limite de itens desde 04/12/2026: o baú não manda mais quantas vagas tem.
+  assert.equal("slots" in mine.d, false);
   assert.ok(t.host.notices.some((e) => e.t === "rpg.chest.changed"));
 
   // Outro baú do mapa abre o mesmo conteúdo.
@@ -1554,7 +1555,7 @@ test("baú compartilhado: Ana põe, Bia pega em outro baú do mesmo servidor; hi
   ]);
 });
 
-test("baú: longe, cheio, +7 sem confirmar e item que não está na mochila são recusados sem mexer em nada", async () => {
+test("baú: longe, no teto de tamanho, +7 sem confirmar e item que não está na mochila são recusados sem mexer em nada", async () => {
   const t = setup();
   const { item } = await chestPair(t);
   const far = await t.send("rpg.chest.put", { chest: "bau-longe", uids: [item.uid] });
@@ -1577,12 +1578,24 @@ test("baú: longe, cheio, +7 sem confirmar e item que não está na mochila são
     { code: "rpg_invalid", reason: "item-nao-encontrado" },
   ]);
 
-  // Cheio: 100 itens (cópias com outro uid) já guardados.
-  const full = newChest("S1", 1);
-  full.items = Array.from({ length: CHEST_SLOTS }, (_, i) => ({
-    ...item,
-    uid: `cheio-${i}`,
-  }));
+  // Sem limite de itens desde 04/12/2026 (eram 100): cheio é só o teto de tamanho do documento.
+  // Cópias do elmo com outro uid, o bastante para chegar ao teto.
+  const per =
+    Buffer.byteLength(JSON.stringify({ ...item, uid: "cheio-00000" }), "utf8") + 1;
+  const fill = (n: number) => {
+    const c = newChest("S1", 1);
+    c.items = Array.from({ length: n }, (_, i) => ({
+      ...item,
+      uid: `cheio-${String(i).padStart(5, "0")}`,
+    }));
+    return c;
+  };
+  const room = CHEST_DOC_MAX_BYTES - chestDocBytes(newChest("S1", 1));
+
+  // No teto: recusa antes de mexer na mochila.
+  const full = fill(Math.ceil(room / per));
+  assert.ok(chestDocBytes(full) >= CHEST_DOC_MAX_BYTES);
+  assert.ok(full.items.length > 1_000);
   t.chests.docs.set("S1", full);
   const t2 = setup({ store: t.store, runStore: t.runStore, chests: t.chests });
   const no = await t2.send("rpg.chest.put", {
@@ -1594,21 +1607,44 @@ test("baú: longe, cheio, +7 sem confirmar e item que não está na mochila são
     { code: "rpg_invalid", reason: "chest_full" },
   ]);
   assert.ok(t.store.docs.get("U1")!.hero.bag.some((x) => x.uid === item.uid));
-  assert.equal(t.chests.docs.get("S1")!.items.length, CHEST_SLOTS);
+  assert.equal(t.store.docs.get("U1")!.outbox.length, 0);
+  assert.equal(t.chests.docs.get("S1")!.items.length, full.items.length);
 
-  // Confirmado e com lugar, o +7 entra.
-  full.items.pop();
-  t.chests.docs.set("S1", full);
+  // Abaixo do teto, mas sem lugar para mais um: o crédito recusa e o item volta para a mochila.
+  const almost = fill(Math.floor(room / per));
+  assert.ok(chestDocBytes(almost) < CHEST_DOC_MAX_BYTES);
+  assert.ok(chestDocBytes(almost) + per > CHEST_DOC_MAX_BYTES);
+  t.chests.docs.set("S1", almost);
   const t3 = setup({ store: t.store, runStore: t.runStore, chests: t.chests });
-  const yes = await t3.send("rpg.chest.put", {
+  const back = await t3.send("rpg.chest.put", {
     chest: "bau-1",
     uids: [item.uid],
     confirm: true,
   });
   await settle(t3, "U1");
-  assert.deepEqual(t3.s.errors(yes), []);
-  assert.equal(t.chests.docs.get("S1")!.items.length, CHEST_SLOTS);
-  assert.ok(t.chests.docs.get("S1")!.items.some((x) => x.uid === item.uid));
+  assert.deepEqual(t3.s.errors(back), [
+    { code: "rpg_invalid", reason: "chest_full" },
+  ]);
+  assert.ok(t.store.docs.get("U1")!.hero.bag.some((x) => x.uid === item.uid));
+  assert.equal(t.store.docs.get("U1")!.outbox.length, 0);
+  assert.equal(t.chests.docs.get("S1")!.items.length, almost.items.length);
+
+  // Confirmado e com lugar, o +7 entra: o baú passa de mil itens.
+  const roomy = fill(Math.floor(room / per) - 10);
+  t.chests.docs.set("S1", roomy);
+  const t4 = setup({ store: t.store, runStore: t.runStore, chests: t.chests });
+  const yes = await t4.send("rpg.chest.put", {
+    chest: "bau-1",
+    uids: [item.uid],
+    confirm: true,
+  });
+  await settle(t4, "U1");
+  assert.deepEqual(t4.s.errors(yes), []);
+  const after = t.chests.docs.get("S1")!;
+  assert.equal(after.items.length, roomy.items.length + 1);
+  assert.ok(after.items.length > 1_000);
+  assert.ok(after.items.some((x) => x.uid === item.uid));
+  assert.ok(chestDocBytes(after) <= CHEST_DOC_MAX_BYTES);
 });
 
 test("baú: o processo caiu depois do crédito e antes da baixa; a leitura do herói dá baixa sem creditar de novo", async () => {

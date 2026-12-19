@@ -2908,8 +2908,8 @@ msgstr "Omite el modo pausado en los canales"
 #. placeholder {0}: chestRoom()
 #. placeholder {1}: bagSel().length - chestRoom()
 #: components/space/game/ChestDialog.tsx
-msgid "Cabem só {0} no baú: tire {1} da escolha."
-msgstr ""
+#~ msgid "Cabem só {0} no baú: tire {1} da escolha."
+#~ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "Caçada"
@@ -5565,6 +5565,10 @@ msgstr ""
 msgid "Escolher personagem"
 msgstr ""
 
+#: components/space/game/ChestDialog.tsx
+msgid "Escolher todos os Lendários"
+msgstr ""
+
 #: components/space/game/BuildPanel.tsx
 msgid "escolhida"
 msgstr ""
@@ -7724,6 +7728,12 @@ msgstr ""
 msgid "Mostrar mais ({0})"
 msgstr ""
 
+#. placeholder {0}: Math.min(CHEST_PAGE, hidden())
+#. placeholder {1}: hidden()
+#: components/space/game/ChestDialog.tsx
+msgid "Mostrar mais {0} (faltam {1})"
+msgstr ""
+
 #: components/space/game/PartyDock.tsx
 msgid "Mostrar o grupo"
 msgstr ""
@@ -8493,14 +8503,18 @@ msgstr ""
 msgid "O áudio de {0} está saindo atrasado do computador de origem"
 msgstr ""
 
-#. placeholder {0}: slots()
-#: components/space/game/ChestDialog.tsx
-msgid "O baú está cheio ({0} itens)."
+#: components/space/game/gameText.ts
+msgid "O baú chegou ao tamanho máximo. Alguém precisa pegar algo antes."
 msgstr ""
 
+#. placeholder {0}: slots()
+#: components/space/game/ChestDialog.tsx
+#~ msgid "O baú está cheio ({0} itens)."
+#~ msgstr ""
+
 #: components/space/game/gameText.ts
-msgid "O baú está cheio (100 itens). Alguém precisa pegar algo antes."
-msgstr ""
+#~ msgid "O baú está cheio (100 itens). Alguém precisa pegar algo antes."
+#~ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "O baú está ocupado agora. Tente de novo num instante."
