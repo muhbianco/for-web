@@ -8652,6 +8652,10 @@ msgstr ""
 msgid "O grupo de {names} entrou na dungeon {dungeon}."
 msgstr ""
 
+#: components/space/game/TvMenu.tsx
+msgid "O grupo divide a conta das poções: no fim da corrida, quem bebeu menos paga parte das de quem bebeu mais."
+msgstr ""
+
 #: components/space/game/gameText.ts
 msgid "O grupo está cheio."
 msgstr ""
@@ -10300,6 +10304,14 @@ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "Raro"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Rateio das poções: pagou {n} de ouro ao grupo (já descontado acima)."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Rateio das poções: recebeu {n} de ouro do grupo (já somado acima)."
 msgstr ""
 
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsEditor.tsx
