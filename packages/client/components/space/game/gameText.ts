@@ -778,6 +778,17 @@ export function supplyLeftText(x: {
     : t`As poções do grupo dão para cerca de ${runs} corridas: as de vida de ${name} acabam primeiro.`;
 }
 
+/** D141: no Mercador, o que a corrida do grupo pede da poção que está no cinto. */
+export function supplyShopText(
+  dungeon: string,
+  x: { from: number; to: number | null },
+): string {
+  const { from, to } = x;
+  return to === null
+    ? t`Seu grupo em ${dungeon}: a corrida pede pelo menos ${from} destas.`
+    : t`Seu grupo em ${dungeon}: a corrida costuma pedir de ${from} a ${to} destas.`;
+}
+
 /** O que a mecânica faz, em uma linha (o aviso na tela da corrida). */
 export function mechanicHint(m: MechanicEvent): string {
   switch (m) {

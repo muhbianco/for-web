@@ -1890,7 +1890,12 @@ test("previsão das poções (rpg.lobby.supply, D140): o estoque de cada um e o 
   // Sem grupo não há o que prever.
   const alone = await t.send("rpg.lobby.supply");
   assert.deepEqual(t.s.errors(alone), []);
-  assert.deepEqual(last(t.s), { dungeon: null, won: false, members: [] });
+  assert.deepEqual(last(t.s), {
+    dungeon: null,
+    won: false,
+    you: "U1",
+    members: [],
+  });
 
   await t.send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });
   await t.sendAs(bia, "rpg.lobby.join", { tv: "tv1" });
@@ -1901,6 +1906,7 @@ test("previsão das poções (rpg.lobby.supply, D140): o estoque de cada um e o 
   await t.send("rpg.lobby.supply");
   const first = last(t.s);
   assert.equal(first.dungeon, "cacada-1");
+  assert.equal(first.you, "U1");
   assert.equal(first.won, true, "a dupla vence a Caçada 1 na previsão");
   assert.deepEqual(
     first.members.map((m) => m.user_id),
@@ -1926,7 +1932,8 @@ test("previsão das poções (rpg.lobby.supply, D140): o estoque de cada um e o 
     first.members.map((m) => m.need),
   );
   await t.sendAs(bia, "rpg.lobby.supply");
-  assert.deepEqual(last(bia), last(t.s));
+  // A resposta diz quem perguntou (D141); o resto é igual para os dois.
+  assert.deepEqual(last(bia), { ...last(t.s), you: "U2" });
 
   // O herói de outro fora do cache: resposta sem previsão, e a leitura dele fica pedida.
   t.svc.forget("U2");

@@ -21,11 +21,17 @@ import { styled } from "styled-system/jsx";
 
 import { ItemCard, ItemGrid } from "./ItemCard";
 import {
+  type SupplyShopping,
+  SUPPLY_RUNS_SHOWN,
+  supplyShopping,
+} from "./dungeonUi";
+import {
   ammoName,
   ammoWarnText,
   offhandName,
   sizeName,
   slotName,
+  supplyShopText,
   weightName,
 } from "./gameText";
 import {
@@ -51,6 +57,8 @@ import {
   num,
   pct,
 } from "./heroModel";
+import { dungeonName } from "./partyUi";
+import { useSupply } from "./useSupply";
 
 type Tab = "pocoes" | "municao" | "itens" | "vender";
 
@@ -69,6 +77,11 @@ export function MerchantPanel(props: {
   const [tab, setTab] = createSignal<Tab>("pocoes");
   const [ok, setOk] = createSignal<string | null>(null);
   const h = () => props.state.hero;
+  // D141: o que a corrida do meu grupo pede das poções do cinto (a mesma conta do aviso da TV).
+  const supplyData = useSupply(() => props.link, {
+    key: () => JSON.stringify(h().belt),
+  });
+  const shopping = createMemo(() => supplyShopping(supplyData(), h()));
   const ranged = () => {
     const f = h().equipment.arma?.family;
     return !!f && FAMILIES[f].kind === "ranged";
@@ -105,7 +118,12 @@ export function MerchantPanel(props: {
       />
       <Notice error={cmd.error()} ok={ok()} />
       <Show when={tab() === "pocoes"}>
-        <Potions state={props.state} busy={cmd.busy()} onBuy={buy} />
+        <Potions
+          state={props.state}
+          busy={cmd.busy()}
+          supply={shopping()}
+          onBuy={buy}
+        />
       </Show>
       <Show when={tab() === "municao"}>
         <Show when={!ranged()}>
@@ -157,9 +175,16 @@ export function MerchantPanel(props: {
 
 type BuyFn = (buy: Record<string, unknown>, done: string) => void;
 
-function Potions(props: { state: RpgHeroState; busy: boolean; onBuy: BuyFn }) {
+function Potions(props: {
+  state: RpgHeroState;
+  busy: boolean;
+  /** D141: o que a corrida do meu grupo pede das poções do cinto; null fora de grupo. */
+  supply: SupplyShopping | null;
+  onBuy: BuyFn;
+}) {
   const { t } = useLingui();
   const h = () => props.state.hero;
+  const runs = SUPPLY_RUNS_SHOWN;
   const kinds = [
     { kind: "hp" as const, label: () => t`Poção de vida` },
     { kind: "mp" as const, label: () => t`Poção de mana` },
@@ -179,6 +204,11 @@ function Potions(props: { state: RpgHeroState; busy: boolean; onBuy: BuyFn }) {
                   Math.max(1, Math.min(10_000, Math.floor(h().gold / o.price)));
                 const total = () => o.price * n();
                 const short = () => total() - h().gold;
+                // A conta do grupo vale para o tamanho que está no cinto.
+                const need = () =>
+                  o.equipped
+                    ? props.supply?.items.find((x) => x.kind === k.kind)
+                    : undefined;
                 return (
                   <Panel>
                     <Row>
@@ -197,6 +227,44 @@ function Potions(props: { state: RpgHeroState; busy: boolean; onBuy: BuyFn }) {
                       <Gold n={gold(o.price)} />
                       <Muted>{t`cada`}</Muted>
                     </Row>
+                    <Show when={need()}>
+                      {(x) => (
+                        <>
+                          <Muted role="note">
+                            {supplyShopText(
+                              dungeonName(props.supply?.dungeon ?? ""),
+                              x(),
+                            )}
+                          </Muted>
+                          <Show when={x().next > 0 || (x().many ?? 0) > 0}>
+                            <Row>
+                              <Show when={x().next > 0}>
+                                <Btn
+                                  type="button"
+                                  data-size="sm"
+                                  onClick={() =>
+                                    setN(Math.min(10_000, x().next))
+                                  }
+                                >
+                                  {t`Para a próxima: ${x().next}`}
+                                </Btn>
+                              </Show>
+                              <Show when={(x().many ?? 0) > x().next}>
+                                <Btn
+                                  type="button"
+                                  data-size="sm"
+                                  onClick={() =>
+                                    setN(Math.min(10_000, x().many ?? 1))
+                                  }
+                                >
+                                  {t`Para ${runs} corridas: ${x().many ?? 0}`}
+                                </Btn>
+                              </Show>
+                            </Row>
+                          </Show>
+                        </>
+                      )}
+                    </Show>
                     <Stepper
                       label={t`Quantidade`}
                       value={n()}

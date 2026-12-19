@@ -8,6 +8,7 @@ import {
   type PartyReadiness,
   type RarityId,
   type Region,
+  type RpgHeroState,
   type RpgLobbyMember,
   type RpgLobbyView,
   type RpgSupplyEvent,
@@ -577,4 +578,57 @@ export function supplyView(
   const tight =
     short.length === 0 && left !== null && left.runs < SUPPLY_RUNS_SHOWN;
   return { short, left: tight ? left : null };
+}
+
+/** D141: o que a corrida do grupo pede de uma poção do meu cinto, e quanto falta comprar. */
+export interface SupplyBuy {
+  kind: "hp" | "mp";
+  /** O que eu levo desse tamanho agora. */
+  has: number;
+  /** A faixa da corrida, como em `SupplyShort`; `to` null: o grupo cai na previsão (piso). */
+  from: number;
+  to: number | null;
+  /** Quantas faltam para a próxima corrida; 0: já dá. */
+  next: number;
+  /** Quantas faltam para `SUPPLY_RUNS_SHOWN` corridas; null no piso. */
+  many: number | null;
+}
+
+export interface SupplyShopping {
+  dungeon: string;
+  items: SupplyBuy[];
+}
+
+/**
+ * O que o Mercador mostra na poção do cinto de quem está num grupo (D141): a mesma conta do aviso
+ * da TV, para a minha linha da resposta. O estoque é o do herói na tela, que muda na compra; o da
+ * resposta pode estar velho. Para várias corridas a folga entra uma vez só: as outras vão no ritmo
+ * previsto, que é como o saguão conta quantas corridas o estoque dá. null: fora de grupo, sem
+ * previsão, ou a corrida não bebe.
+ */
+export function supplyShopping(
+  s: RpgSupplyEvent["d"] | null | undefined,
+  hero: Pick<RpgHeroState["hero"], "potions" | "belt">,
+): SupplyShopping | null {
+  if (!s || !s.dungeon) return null;
+  const me = s.members.find((m) => m.user_id === s.you);
+  if (!me?.need) return null;
+  const items: SupplyBuy[] = [];
+  for (const kind of ["hp", "mp"] as const) {
+    const need = me.need[kind];
+    if (need <= 0) continue;
+    const has = hero.potions[kind][hero.belt[kind]];
+    const c = supplyCheck(has, need, s.won);
+    items.push({
+      kind,
+      has,
+      from: need,
+      to: s.won ? c.asked : null,
+      next: Math.max(0, c.asked - has),
+      many: s.won
+        ? Math.max(0, need * (SUPPLY_RUNS_SHOWN - 1) + c.asked - has)
+        : null,
+    });
+  }
+  return items.length > 0 ? { dungeon: s.dungeon, items } : null;
 }

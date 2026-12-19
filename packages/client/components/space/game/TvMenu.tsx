@@ -1,12 +1,4 @@
-import {
-  For,
-  Show,
-  createEffect,
-  createMemo,
-  createSignal,
-  on,
-  onCleanup,
-} from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 
 import { useLingui } from "@lingui/solid/macro";
 import type { SpaceUiState } from "@muchat/space-client";
@@ -14,7 +6,6 @@ import {
   type DungeonDef,
   type RpgHeroState,
   type RpgLobbyView,
-  type RpgSupplyEvent,
   CLASSES,
   SIGNATURE_CATEGORIES,
   dungeonById,
@@ -87,6 +78,7 @@ import {
   roles,
 } from "./partyUi";
 import RankView from "./RankView";
+import { useSupply } from "./useSupply";
 
 /** O que a TV usa do SpaceView além dos comandos. */
 export interface TvLink extends GameLink {
@@ -591,66 +583,21 @@ function MyGroup(props: {
   });
   const mark = { tem: "✓", kit: "•", falta: "✗" } as const;
   // D140: as poções que a próxima corrida pede. O servidor faz a conta para este grupo; o painel
-  // pergunta quando o grupo, a DG ou o meu estoque mudam, e a cada 30 s (os outros também compram).
-  // Comandos à parte: a pergunta não trava os botões nem mostra erro (servidor antigo não responde).
-  const supplyCmd = useCommands(() => props.link);
-  const [supplyData, setSupplyData] = createSignal<RpgSupplyEvent["d"] | null>(
-    null,
-  );
-  let alive = true;
-  let asking = false;
-  let again = false;
-  let unsupported = false;
-  let supplyRetry: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => {
-    alive = false;
-    clearTimeout(supplyRetry);
+  // pergunta quando o grupo, a DG ou o meu estoque mudam (e a cada 30 s, dentro do `useSupply`).
+  const supplyData = useSupply(() => props.link, {
+    key: () =>
+      [
+        props.lobby.id,
+        props.lobby.dungeon,
+        props.lobby.state,
+        props.lobby.runs,
+        props.lobby.members
+          .map((m) => `${m.user_id}:${m.cls}:${m.level}`)
+          .join(","),
+        props.myPotions,
+      ].join("|"),
+    paused: () => props.lobby.state === "running",
   });
-  const loadSupply = async (retry = true): Promise<void> => {
-    if (unsupported || props.lobby.state === "running") return;
-    // Um pedido por vez: o que chega no meio fica para logo depois, e nenhuma mudança se perde.
-    if (asking) {
-      again = true;
-      return;
-    }
-    asking = true;
-    const r = await supplyCmd.run("rpg.lobby.supply", {});
-    asking = false;
-    if (!alive) return;
-    if (again) {
-      again = false;
-      return loadSupply(retry);
-    }
-    if (!r?.ok) {
-      // Recusa que não passa com o tempo (servidor antigo, só assistindo): não pergunta mais.
-      if (r && r.code !== "timeout" && r.code !== "rate_limited")
-        unsupported = true;
-      return;
-    }
-    if (r.e.t !== "rpg.supply") return;
-    const d = r.e.d as unknown as RpgSupplyEvent["d"];
-    setSupplyData(d);
-    // Sem previsão desta vez (o servidor ainda lia o herói de alguém, ou acabou de fazer a conta
-    // deste grupo): pergunta de novo em 5 s, uma vez só.
-    clearTimeout(supplyRetry);
-    if (retry && d.dungeon && d.members.every((m) => m.need === null))
-      supplyRetry = setTimeout(() => void loadSupply(false), 5000);
-  };
-  const supplyKey = createMemo(() =>
-    [
-      props.lobby.id,
-      props.lobby.dungeon,
-      props.lobby.state,
-      props.lobby.runs,
-      props.lobby.members
-        .map((m) => `${m.user_id}:${m.cls}:${m.level}`)
-        .join(","),
-      props.myPotions,
-    ].join("|"),
-  );
-  createEffect(on(supplyKey, () => void loadSupply()));
-  const supplyTimer = setInterval(() => void loadSupply(), 30_000);
-  onCleanup(() => clearInterval(supplyTimer));
   const supply = createMemo(() =>
     props.lobby.state === "running"
       ? null

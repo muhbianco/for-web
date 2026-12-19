@@ -655,7 +655,7 @@ export class LabServer implements TvLink {
           return this.emit({
             t: "rpg.supply",
             re,
-            d: { dungeon: null, won: false, members: [] },
+            d: { dungeon: null, won: false, you: this.me, members: [] },
           });
         const heroes = this.partyHeroes(cur);
         const forecast = supplyForecast(
@@ -668,6 +668,7 @@ export class LabServer implements TvLink {
           d: {
             dungeon: dg.id,
             won: forecast?.won ?? false,
+            you: this.me,
             members: cur.members.map((m, i) => ({
               user_id: m.user_id,
               hp: heroes[i]!.potions.hp[heroes[i]!.belt.hp],

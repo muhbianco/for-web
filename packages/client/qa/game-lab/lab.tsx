@@ -635,6 +635,24 @@ const SCENARIOS: Scenario[] = [
     build: () => world(stateOf(hunter52())),
   },
   {
+    id: "mercador-grupo",
+    label: "Mercador (em grupo: quanto falta para a corrida)",
+    screen: "npc",
+    npc: "mercador",
+    // D141: o padre da cena `tv-pocoes` vai ao Mercador com o grupo montado. A poção do cinto diz o
+    // que a corrida pede e os atalhos põem a quantidade que falta.
+    build: () =>
+      world(stateOf(planHero("padre", 60, 48, "luz-de-masmorra")), {
+        lobbies: {
+          x: lobbyOf("masmorra-40", [
+            { id: "u-ana", name: "Ana", cls: "padre", level: 60 },
+            { id: "u-bia", name: "Bia", cls: "guerreiro", level: 60 },
+            { id: "u-duda", name: "Duda", cls: "mago", level: 59 },
+          ]),
+        },
+      }),
+  },
+  {
     id: "ferreiro",
     label: "Ferreiro",
     screen: "npc",

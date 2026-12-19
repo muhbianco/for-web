@@ -904,9 +904,15 @@ export interface RpgSupplyEvent {
   re?: string;
   /**
    * `dungeon` null e `members` vazio: quem perguntou não está em grupo. `won` falso: o grupo cai na
-   * previsão mesmo sem limite de poção, e `need` é só o que cada um bebe até cair (um piso).
+   * previsão mesmo sem limite de poção, e `need` é só o que cada um bebe até cair (um piso). `you`:
+   * quem perguntou (o Mercador acha a própria linha por ele, D141).
    */
-  d: { dungeon: string | null; won: boolean; members: RpgSupplyMember[] };
+  d: {
+    dungeon: string | null;
+    won: boolean;
+    you: string;
+    members: RpgSupplyMember[];
+  };
 }
 
 /**

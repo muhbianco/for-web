@@ -30,6 +30,7 @@ import {
   shortOfFullParty,
   shortOfGroup,
   shortOfSeal,
+  supplyShopping,
   supplyView,
   topRarities,
   xpParty,
@@ -533,6 +534,7 @@ test("D140: o saguão diz quem pode ficar sem poção e para quantas corridas o 
   const reply = (ana: number, beto: number, won = true) => ({
     dungeon: "masmorra-190",
     won,
+    you: "U1",
     members: [
       { user_id: "U1", hp: 300, mp: ana, need: { hp: 4, mp: 120 } },
       { user_id: "U2", hp: beto, mp: 400, need: { hp: 4, mp: 28 } },
@@ -587,6 +589,97 @@ test("D140: o saguão diz quem pode ficar sem poção e para quantas corridas o 
       ...reply(80, 3),
       members: reply(80, 3).members.map((m) => ({ ...m, need: null })),
     }),
+    null,
+  );
+});
+
+test("D141: o Mercador diz quantas poções do cinto faltam para a corrida do grupo", () => {
+  const hero = (mp: number, hp: number) =>
+    ({
+      belt: { hp: "media", mp: "pequena" },
+      potions: {
+        hp: { pequena: 900, media: hp, grande: 0 },
+        mp: { pequena: mp, media: 900, grande: 0 },
+      },
+    }) as unknown as Parameters<typeof supplyShopping>[1];
+  const reply = (won = true) => ({
+    dungeon: "masmorra-190",
+    won,
+    you: "U1",
+    members: [
+      // O estoque da resposta pode estar velho (acabei de comprar): vale o do herói na tela.
+      { user_id: "U1", hp: 0, mp: 0, need: { hp: 4, mp: 120 } },
+      { user_id: "U2", hp: 50, mp: 400, need: { hp: 9, mp: 28 } },
+    ],
+  });
+  // 30 de mana para uma corrida que pede de 120 a 155: faltam 125 para a próxima. Para dez corridas,
+  // nove no ritmo previsto e a última com a folga: 9 × 120 + 155 − 30.
+  assert.deepEqual(supplyShopping(reply(), hero(30, 2)), {
+    dungeon: "masmorra-190",
+    items: [
+      { kind: "hp", has: 2, from: 4, to: 10, next: 8, many: 44 },
+      { kind: "mp", has: 30, from: 120, to: 155, next: 125, many: 1205 },
+    ],
+  });
+  // Dá para a próxima e não para dez: só a conta das dez.
+  assert.deepEqual(
+    supplyShopping(reply(), hero(200, 10))!.items.map((x) => [
+      x.kind,
+      x.next,
+      x.many,
+    ]),
+    [
+      ["hp", 0, 36],
+      ["mp", 0, 1035],
+    ],
+  );
+  // Estoque para dez corridas ou mais: a faixa aparece e não há o que comprar.
+  assert.deepEqual(
+    supplyShopping(reply(), hero(5000, 500))!.items.map((x) => [
+      x.next,
+      x.many,
+    ]),
+    [
+      [0, 0],
+      [0, 0],
+    ],
+  );
+  // O grupo cai na previsão: só o piso, sem conta de dez corridas.
+  assert.deepEqual(supplyShopping(reply(false), hero(30, 2)), {
+    dungeon: "masmorra-190",
+    items: [
+      { kind: "hp", has: 2, from: 4, to: null, next: 2, many: null },
+      { kind: "mp", has: 30, from: 120, to: null, next: 90, many: null },
+    ],
+  });
+  // Fora de grupo, resposta sem a minha linha, sem previsão, ou corrida que não bebe: nada.
+  assert.equal(supplyShopping(null, hero(30, 2)), null);
+  assert.equal(
+    supplyShopping(
+      { dungeon: null, won: false, you: "U1", members: [] },
+      hero(30, 2),
+    ),
+    null,
+  );
+  assert.equal(supplyShopping({ ...reply(), you: "U9" }, hero(30, 2)), null);
+  assert.equal(
+    supplyShopping(
+      {
+        ...reply(),
+        members: reply().members.map((m) => ({ ...m, need: null })),
+      },
+      hero(30, 2),
+    ),
+    null,
+  );
+  assert.equal(
+    supplyShopping(
+      {
+        ...reply(),
+        members: reply().members.map((m) => ({ ...m, need: { hp: 0, mp: 0 } })),
+      },
+      hero(30, 2),
+    ),
     null,
   );
 });

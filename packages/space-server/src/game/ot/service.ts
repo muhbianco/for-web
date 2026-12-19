@@ -1364,7 +1364,7 @@ export class RpgService {
     const lobby = host.lobbyOf(userId);
     const dungeon = lobby ? dungeonById(lobby.dungeon) : undefined;
     if (!lobby || !dungeon)
-      return send({ dungeon: null, won: false, members: [] });
+      return send({ dungeon: null, won: false, you: userId, members: [] });
     const lobbyId = lobby.id;
     const members = lobby.members.map((m) => m.user_id);
     const mine = await this.load(userId);
@@ -1396,6 +1396,7 @@ export class RpgService {
     send({
       dungeon: dungeon.id,
       won: forecast?.won ?? false,
+      you: userId,
       members: members.map((id, i) => {
         const h = heroes[i];
         return {
