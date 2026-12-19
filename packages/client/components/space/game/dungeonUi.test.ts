@@ -30,6 +30,7 @@ import {
   shortOfFullParty,
   shortOfGroup,
   shortOfSeal,
+  supplyView,
   topRarities,
   xpParty,
   xpRule,
@@ -511,4 +512,81 @@ test("D132: no saguão, o XP com o grupo que a DG pede fica ao lado do XP do gru
   });
   assert.equal(askedGroupXp(r1, of(r1.party.max - 1))!.party, r1.party.max);
   assert.equal(askedGroupXp(r1, of(r1.party.max)), null);
+});
+
+// D140: o aviso das poções antes da largada. A previsão vem do servidor; a tela só compara.
+test("D140: o saguão diz quem pode ficar sem poção e para quantas corridas o estoque dá", () => {
+  const member = (
+    user_id: string,
+    name: string,
+    cls: "guerreiro" | "padre",
+  ) => ({
+    user_id,
+    name,
+    cls,
+    level: 190,
+  });
+  const lobby = {
+    dungeon: "masmorra-190",
+    members: [member("U1", "Ana", "padre"), member("U2", "Beto", "guerreiro")],
+  } as unknown as Parameters<typeof supplyView>[0];
+  const reply = (ana: number, beto: number, won = true) => ({
+    dungeon: "masmorra-190",
+    won,
+    members: [
+      { user_id: "U1", hp: 300, mp: ana, need: { hp: 4, mp: 120 } },
+      { user_id: "U2", hp: beto, mp: 400, need: { hp: 4, mp: 28 } },
+    ],
+  });
+  // 80 de mana para uma corrida que pede de 120 a 155: avisa; a vida do Beto também.
+  assert.deepEqual(supplyView(lobby, reply(80, 3)), {
+    short: [
+      { user_id: "U1", name: "Ana", kind: "mp", has: 80, from: 120, to: 155 },
+      { user_id: "U2", name: "Beto", kind: "hp", has: 3, from: 4, to: 10 },
+    ],
+    left: null,
+  });
+  // Dá para a média e não para a folga: ainda avisa.
+  assert.equal(supplyView(lobby, reply(130, 100))!.short.length, 1);
+  // Ninguém em falta e pouco estoque: quantas corridas e de quem acaba primeiro.
+  assert.deepEqual(supplyView(lobby, reply(400, 100)), {
+    short: [],
+    left: { runs: 3, name: "Ana", kind: "mp" },
+  });
+  // Com folga grande não diz nada.
+  assert.deepEqual(supplyView(lobby, reply(5000, 100)), {
+    short: [],
+    left: null,
+  });
+  // O grupo cai na previsão: a conta é um piso, sem folga e sem conta de corridas.
+  assert.deepEqual(supplyView(lobby, reply(80, 4, false)), {
+    short: [
+      { user_id: "U1", name: "Ana", kind: "mp", has: 80, from: 120, to: null },
+    ],
+    left: null,
+  });
+  assert.deepEqual(supplyView(lobby, reply(120, 4, false)), {
+    short: [],
+    left: null,
+  });
+  // Resposta de outra DG ou de outro grupo (chegou atrasada), ou sem previsão: nada.
+  assert.equal(supplyView(lobby, null), null);
+  assert.equal(
+    supplyView(lobby, { ...reply(80, 3), dungeon: "masmorra-180" }),
+    null,
+  );
+  assert.equal(
+    supplyView(lobby, {
+      ...reply(80, 3),
+      members: reply(80, 3).members.slice(0, 1),
+    }),
+    null,
+  );
+  assert.equal(
+    supplyView(lobby, {
+      ...reply(80, 3),
+      members: reply(80, 3).members.map((m) => ({ ...m, need: null })),
+    }),
+    null,
+  );
 });

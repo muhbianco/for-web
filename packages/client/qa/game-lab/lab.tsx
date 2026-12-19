@@ -914,6 +914,68 @@ const SCENARIOS: Scenario[] = [
       }),
   },
   {
+    id: "tv-pocoes",
+    label: "TV (as poções não dão para a corrida)",
+    screen: "tv",
+    // D140: eu de padre, o único que cura, com 30 poções de mana no cinto. O saguão avisa antes da
+    // largada o que eu levo e o que a corrida costuma pedir (a previsão é feita para este grupo).
+    build: () =>
+      world(stateOf(planHero("padre", 60, 48, "luz-de-masmorra")), {
+        lobbies: {
+          x: lobbyOf("masmorra-40", [
+            { id: "u-ana", name: "Ana", cls: "padre", level: 60 },
+            { id: "u-bia", name: "Bia", cls: "guerreiro", level: 60 },
+            { id: "u-duda", name: "Duda", cls: "mago", level: 59 },
+          ]),
+        },
+      }),
+  },
+  {
+    id: "tv-pocoes-piso",
+    label: "TV (o grupo cai na previsão: as poções pedem pelo menos)",
+    screen: "tv",
+    // D140: o mesmo padre na Masmorra 70, onde este grupo cai na previsão mesmo sem limite de poção.
+    // A conta vira piso: o que eu bebo até o grupo cair já passa do que eu levo.
+    build: () =>
+      world(stateOf(planHero("padre", 75, 60, "luz-de-masmorra")), {
+        lobbies: {
+          x: lobbyOf("masmorra-70", [
+            { id: "u-ana", name: "Ana", cls: "padre", level: 75 },
+            { id: "u-bia", name: "Bia", cls: "guerreiro", level: 75 },
+            { id: "u-duda", name: "Duda", cls: "mago", level: 74 },
+          ]),
+        },
+      }),
+  },
+  {
+    id: "tv-pocoes-folga",
+    label: "TV (as poções dão para poucas corridas)",
+    screen: "tv",
+    // D140: um grupo que vence a previsão, com 400 poções de mana no meu cinto. Ninguém em falta; o
+    // saguão diz para quantas corridas o estoque dá e de quem acaba primeiro.
+    build: () => {
+      const h = planHero("padre", 60, 48, "luz-de-masmorra");
+      return world(
+        stateOf({
+          ...h,
+          potions: {
+            ...h.potions,
+            mp: { ...h.potions.mp, [h.belt.mp]: 400 },
+          },
+        }),
+        {
+          lobbies: {
+            x: lobbyOf("masmorra-40", [
+              { id: "u-ana", name: "Ana", cls: "padre", level: 60 },
+              { id: "u-bia", name: "Bia", cls: "guerreiro", level: 60 },
+              { id: "u-duda", name: "Duda", cls: "mago", level: 59 },
+            ]),
+          },
+        },
+      );
+    },
+  },
+  {
     id: "tv-capacidades",
     label: "TV (o que o chefe pede e o que o grupo tem)",
     screen: "tv",

@@ -743,6 +743,41 @@ export function riskText(r: NonNullable<PartyReadiness["risk"]>): string {
   return t`Sem "${missing}" no grupo: ${mechanic} vai depender de "${fallback}".`;
 }
 
+/** D140: quem pode ficar sem poção na próxima corrida (o que leva e a faixa que ela costuma pedir). */
+export function supplyShortText(x: {
+  name: string;
+  kind: "hp" | "mp";
+  has: number;
+  from: number;
+  to: number | null;
+}): string {
+  const { name, has, from, to } = x;
+  // Sem teto: o grupo cai na previsão, e a conta é só o que o herói bebe até lá.
+  if (to === null)
+    return x.kind === "mp"
+      ? t`Poções de mana de ${name}: leva ${has}, e esta corrida pede pelo menos ${from}.`
+      : t`Poções de vida de ${name}: leva ${has}, e esta corrida pede pelo menos ${from}.`;
+  return x.kind === "mp"
+    ? t`Poções de mana de ${name}: leva ${has}, e esta corrida costuma pedir de ${from} a ${to}.`
+    : t`Poções de vida de ${name}: leva ${has}, e esta corrida costuma pedir de ${from} a ${to}.`;
+}
+
+/** D140: para quantas corridas as poções do grupo dão e de quem acabam primeiro. */
+export function supplyLeftText(x: {
+  runs: number;
+  name: string;
+  kind: "hp" | "mp";
+}): string {
+  const { runs, name } = x;
+  if (runs <= 1)
+    return x.kind === "mp"
+      ? t`As poções do grupo dão para mais uma corrida: as de mana de ${name} acabam primeiro.`
+      : t`As poções do grupo dão para mais uma corrida: as de vida de ${name} acabam primeiro.`;
+  return x.kind === "mp"
+    ? t`As poções do grupo dão para cerca de ${runs} corridas: as de mana de ${name} acabam primeiro.`
+    : t`As poções do grupo dão para cerca de ${runs} corridas: as de vida de ${name} acabam primeiro.`;
+}
+
 /** O que a mecânica faz, em uma linha (o aviso na tela da corrida). */
 export function mechanicHint(m: MechanicEvent): string {
   switch (m) {

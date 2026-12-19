@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 
 import {
   CHEST_SLOTS,
@@ -22,9 +22,11 @@ import {
   type RpgStateEvent,
   type RpgRankEvent,
   type RpgStatsEvent,
+  type RpgSupplyEvent,
   type RunFrame,
   type RunResult,
   type RunSpoils,
+  type SupplyForecast,
   ENGINE_VERSION,
   GAIN_MAX_RUNS,
   GATED_CLASS_IDS,
@@ -81,6 +83,7 @@ import {
   simulateRun,
   spendBuildPoints,
   spendSkillPoint,
+  supplyForecast,
   swapBuild,
   switchClass,
   unequipItem,
@@ -256,6 +259,31 @@ export interface RpgHost {
   ): void;
 }
 
+/**
+ * A chave da previsão das poções (D140): a DG e os lutadores como entram na conta, sem o estoque de
+ * poções (a previsão não olha) e com a munição limitada a `SUPPLY_AMMO_CAP`.
+ */
+function supplyKey(dungeon: string, fighters: readonly FighterInput[]): string {
+  const shape = fighters.map((f) => ({
+    ...f,
+    potions: { ...f.potions, stock: 0, hpStock: 0, mpStock: 0 },
+    ...(f.ammo
+      ? {
+          ammo: {
+            ...f.ammo,
+            loads: f.ammo.loads.map((l) => ({
+              ...l,
+              stock: Math.min(l.stock, SUPPLY_AMMO_CAP),
+            })),
+          },
+        }
+      : {}),
+  }));
+  return createHash("sha1")
+    .update(JSON.stringify([dungeon, shape]))
+    .digest("hex");
+}
+
 /** O registro que vai para quem chega no meio da corrida. */
 const FEED_MAX = 40;
 /** Fechamento que falhou (banco) tenta de novo depois disto. */
@@ -267,6 +295,15 @@ const STATS_CACHE_MS = 60_000;
 const STATS_CACHE_MAX = 200;
 /** O ranking de cada espaço fica guardado por isto (todo mundo vê o mesmo; a vitória nova apaga). */
 const RANK_CACHE_MS = 30_000;
+/** A previsão das poções fica guardada por grupo (D140): quantos grupos, no máximo. */
+const SUPPLY_CACHE_MAX = 200;
+/**
+ * Uma previsão nova por grupo a cada tanto: quem troca de build sem parar não faz o servidor correr
+ * uma luta por pedido. No intervalo a resposta sai sem previsão, e a tela pergunta de novo.
+ */
+const SUPPLY_MIN_GAP_MS = 3000;
+/** Munição acima disto não muda a previsão (uma corrida não atira tanto): a chave não olha o resto. */
+const SUPPLY_AMMO_CAP = 2000;
 /** A carga das vitórias antigas no ranking: a versão (subir refaz) e o teto da leitura. */
 const RANK_BACKFILL_VERSION = 1;
 const RANK_BACKFILL_MAX = 50_000;
@@ -363,6 +400,11 @@ export class RpgService {
   private readonly chestCache = new Map<string, RpgChestDoc>();
   /** O ranking pronto (`rpg.rank`; global, um só para todo mundo). */
   private rank: { at: number; d: RpgRankEvent["d"] } | null = null;
+  /** A previsão das poções de cada grupo (`rpg.lobby.supply`, D140) e a chave do que a gerou. */
+  private readonly supply = new Map<
+    string,
+    { key: string; forecast: SupplyForecast | null; at: number }
+  >();
   /** O nome de um servidor do Muchat (o ranking diz de onde é cada herói). */
   private readonly serverName: (id: string) => string | null;
   /** As classes que este servidor deixa criar (as novas, só as que o operador abriu). */
@@ -1145,6 +1187,8 @@ export class RpgService {
             : { tv: "", lobby: null, none: true },
         });
       }
+      case "rpg.lobby.supply":
+        return this.sendSupply(session, host, userId, cmd.id);
       case "rpg.run.leave":
         return this.leaveRun(session, host, cmd.id);
       case "rpg.run.watch": {
@@ -1296,6 +1340,78 @@ export class RpgService {
     }
     const ev: RpgRankEvent = { v: 1, t: "rpg.rank", re, d: hit.d };
     session.send(ev as unknown as Record<string, unknown>);
+  }
+
+  /**
+   * As poções que a próxima corrida pede de cada herói do grupo de quem pergunta (D140). A conta é
+   * uma corrida no modo esperado, o custo de uma largada, e fica guardada por grupo: só é refeita
+   * quando o grupo, a DG ou a build de alguém muda (o estoque não entra na chave), e no máximo uma
+   * vez a cada `SUPPLY_MIN_GAP_MS` por grupo. Os outros heróis
+   * vêm do cache, sem fila e sem banco: quem pergunta já está na fila dele, e esperar a fila de outro
+   * travaria dois pedidos cruzados. Herói fora do cache: a resposta sai sem previsão e a leitura
+   * dele fica pedida para a próxima.
+   */
+  private async sendSupply(
+    session: SessionPort,
+    host: RpgHost,
+    userId: string,
+    re: string,
+  ): Promise<void> {
+    const send = (d: RpgSupplyEvent["d"]) => {
+      const ev: RpgSupplyEvent = { v: 1, t: "rpg.supply", re, d };
+      session.send(ev as unknown as Record<string, unknown>);
+    };
+    const lobby = host.lobbyOf(userId);
+    const dungeon = lobby ? dungeonById(lobby.dungeon) : undefined;
+    if (!lobby || !dungeon)
+      return send({ dungeon: null, won: false, members: [] });
+    const lobbyId = lobby.id;
+    const members = lobby.members.map((m) => m.user_id);
+    const mine = await this.load(userId);
+    const heroes = members.map((id) => {
+      const doc = id === userId ? mine : this.peek(id);
+      if (!doc && id !== userId)
+        this.enqueue(
+          id,
+          async () => void (await this.load(id)),
+          () => undefined,
+        );
+      return doc ? runHeroCopy(doc.hero) : null;
+    });
+    let forecast: SupplyForecast | null = null;
+    if (heroes.every((h) => h !== null)) {
+      const fighters = heroes.map((h) => heroRunFighter(h!));
+      const key = supplyKey(dungeon.id, fighters);
+      const hit = this.supply.get(lobbyId);
+      const now = this.now();
+      if (hit && hit.key === key) forecast = hit.forecast;
+      else if (!hit || now - hit.at >= SUPPLY_MIN_GAP_MS) {
+        forecast = supplyForecast(dungeon, fighters);
+        this.supply.delete(lobbyId);
+        if (this.supply.size >= SUPPLY_CACHE_MAX)
+          this.supply.delete(this.supply.keys().next().value!);
+        this.supply.set(lobbyId, { key, forecast, at: now });
+      }
+    }
+    send({
+      dungeon: dungeon.id,
+      won: forecast?.won ?? false,
+      members: members.map((id, i) => {
+        const h = heroes[i];
+        return {
+          user_id: id,
+          hp: h ? h.potions.hp[h.belt.hp] : 0,
+          mp: h ? h.potions.mp[h.belt.mp] : 0,
+          need: (h && forecast?.need[i]) || null,
+        };
+      }),
+    });
+  }
+
+  /** O herói se estiver no cache, sem banco e sem fila: só para quem consulta e não grava. */
+  private peek(userId: string): RpgHeroDoc | null {
+    const hit = this.cache.get(userId);
+    return hit && hit.cleared !== undefined ? hit : null;
   }
 
   private forgetStats(userId: string) {

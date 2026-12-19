@@ -65,6 +65,7 @@ import {
   spendSkillPoint,
   startDojo,
   stopDojo,
+  supplyForecast,
   swapBuild,
   switchClass,
   unequipItem,
@@ -646,6 +647,36 @@ export class LabServer implements TvLink {
       }
       case "rpg.run.watch":
         return this.emit({ t: "rpg.run", re, d: {} });
+      case "rpg.lobby.supply": {
+        // D140: a previsão de verdade, para o grupo da cena (eu e os bots com 100 poções de cada).
+        const cur = Object.values(this.world.lobbies)[0];
+        const dg = cur ? dungeonById(cur.dungeon) : undefined;
+        if (!cur || !dg)
+          return this.emit({
+            t: "rpg.supply",
+            re,
+            d: { dungeon: null, won: false, members: [] },
+          });
+        const heroes = this.partyHeroes(cur);
+        const forecast = supplyForecast(
+          dg,
+          heroes.map((x) => heroRunFighter(x)),
+        );
+        return this.emit({
+          t: "rpg.supply",
+          re,
+          d: {
+            dungeon: dg.id,
+            won: forecast?.won ?? false,
+            members: cur.members.map((m, i) => ({
+              user_id: m.user_id,
+              hp: heroes[i]!.potions.hp[heroes[i]!.belt.hp],
+              mp: heroes[i]!.potions.mp[heroes[i]!.belt.mp],
+              need: forecast?.need[i] ?? null,
+            })),
+          },
+        });
+      }
       case "rpg.rank": {
         // Um ranking de exemplo (28/11/2026): nomes inventados, o "u-ana" é quem joga no laboratório.
         const at = Date.now() - 3 * 86_400_000;
@@ -742,16 +773,9 @@ export class LabServer implements TvLink {
     };
   }
 
-  /**
-   * Uma corrida de verdade no simulador: eu e os bots do grupo, `record: true`, um quadro por
-   * segundo (÷ `speed`). No fim, a recompensa e o loot pelas mesmas funções do núcleo.
-   */
-  startRun(
-    lobby: RpgLobbyView,
-    opts: { seek?: number | "chefe" | "fim"; open?: boolean } = {},
-  ) {
+  /** Os heróis do grupo como entram na corrida: eu, e um bot de cada classe com 100 poções. */
+  private partyHeroes(lobby: RpgLobbyView): HeroV5[] {
     const me = this.hero()!;
-    const d = dungeonById(lobby.dungeon)!;
     // A vitrine fixa o kit (e a IA "sempre") de cada um, para todas as skills aparecerem.
     const withKit = (h: HeroV5, uid: string): HeroV5 => {
       const kit = this.world.kits?.[uid];
@@ -772,7 +796,7 @@ export class LabServer implements TvLink {
         skills: { ...skills, slots: kit, builds, ai: sempre(kit) },
       };
     };
-    const heroes = lobby.members.map((m) =>
+    return lobby.members.map((m) =>
       withKit(
         m.user_id === this.me
           ? me
@@ -786,6 +810,19 @@ export class LabServer implements TvLink {
         m.user_id,
       ),
     );
+  }
+
+  /**
+   * Uma corrida de verdade no simulador: eu e os bots do grupo, `record: true`, um quadro por
+   * segundo (÷ `speed`). No fim, a recompensa e o loot pelas mesmas funções do núcleo.
+   */
+  startRun(
+    lobby: RpgLobbyView,
+    opts: { seek?: number | "chefe" | "fim"; open?: boolean } = {},
+  ) {
+    const me = this.hero()!;
+    const d = dungeonById(lobby.dungeon)!;
+    const heroes = this.partyHeroes(lobby);
     const res: RunResult = simulateRun(
       d,
       heroes.map((x) => heroRunFighter(x)),

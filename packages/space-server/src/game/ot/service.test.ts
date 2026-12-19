@@ -18,6 +18,7 @@ import {
   type RpgRunTickEvent,
   type RpgStateEvent,
   type RpgStatsEvent,
+  type RpgSupplyEvent,
   unpackTimeline,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -1878,4 +1879,81 @@ test("munição: sem flecha o caçador larga assim mesmo (tiro improvisado) e na
   // Quem não usa arco nem besta não leva o contador.
   const t2 = setup();
   assert.equal((await huntRun(t2)).members[0]!.ammo, undefined);
+});
+
+test("previsão das poções (rpg.lobby.supply, D140): o estoque de cada um e o que a corrida pede; fora do cache, sem previsão desta vez", async () => {
+  const t = setup();
+  const bia = t.session("U2");
+  await t.send("rpg.class", { cls: "mago" });
+  await t.sendAs(bia, "rpg.class", { cls: "padre" });
+  const last = (s: FakeSession) => s.of<RpgSupplyEvent>("rpg.supply").at(-1)!.d;
+  // Sem grupo não há o que prever.
+  const alone = await t.send("rpg.lobby.supply");
+  assert.deepEqual(t.s.errors(alone), []);
+  assert.deepEqual(last(t.s), { dungeon: null, won: false, members: [] });
+
+  await t.send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });
+  await t.sendAs(bia, "rpg.lobby.join", { tv: "tv1" });
+  edit(t, "U1", (h) => ({
+    ...h,
+    potions: { ...h.potions, mp: { ...h.potions.mp, [h.belt.mp]: 7 } },
+  }));
+  await t.send("rpg.lobby.supply");
+  const first = last(t.s);
+  assert.equal(first.dungeon, "cacada-1");
+  assert.equal(first.won, true, "a dupla vence a Caçada 1 na previsão");
+  assert.deepEqual(
+    first.members.map((m) => m.user_id),
+    ["U1", "U2"],
+  );
+  assert.equal(first.members[0]!.mp, 7);
+  const bh = bia.hero()!.hero;
+  assert.equal(first.members[1]!.hp, bh.potions.hp[bh.belt.hp]);
+  for (const m of first.members) {
+    assert.ok(m.need);
+    assert.ok(Number.isInteger(m.need.hp) && m.need.hp >= 0);
+    assert.ok(Number.isInteger(m.need.mp) && m.need.mp >= 0);
+  }
+  // Quem pergunta é qualquer um do grupo; o estoque muda e a previsão é a mesma.
+  edit(t, "U1", (h) => ({
+    ...h,
+    potions: { ...h.potions, mp: { ...h.potions.mp, [h.belt.mp]: 0 } },
+  }));
+  await t.send("rpg.lobby.supply");
+  assert.equal(last(t.s).members[0]!.mp, 0);
+  assert.deepEqual(
+    last(t.s).members.map((m) => m.need),
+    first.members.map((m) => m.need),
+  );
+  await t.sendAs(bia, "rpg.lobby.supply");
+  assert.deepEqual(last(bia), last(t.s));
+
+  // O herói de outro fora do cache: resposta sem previsão, e a leitura dele fica pedida.
+  t.svc.forget("U2");
+  await t.send("rpg.lobby.supply");
+  const cold = last(t.s);
+  assert.deepEqual(
+    cold.members.map((m) => m.need),
+    [null, null],
+  );
+  await t.svc.idle("U2");
+  await t.send("rpg.lobby.supply");
+  assert.deepEqual(
+    last(t.s).members.map((m) => m.need),
+    first.members.map((m) => m.need),
+  );
+
+  // A build de alguém muda logo depois: a conta nova espera o intervalo do grupo (3 s), e até lá a
+  // resposta sai sem previsão, com o estoque de cada um.
+  t.clock.advance(1000);
+  edit(t, "U1", (h) => ({ ...h, level: h.level + 5 }));
+  await t.send("rpg.lobby.supply");
+  assert.deepEqual(
+    last(t.s).members.map((m) => m.need),
+    [null, null],
+  );
+  assert.equal(last(t.s).members[0]!.mp, 0);
+  t.clock.advance(2000);
+  await t.send("rpg.lobby.supply");
+  assert.ok(last(t.s).members.every((m) => m.need));
 });

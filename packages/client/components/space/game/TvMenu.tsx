@@ -1,4 +1,12 @@
-import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  onCleanup,
+} from "solid-js";
 
 import { useLingui } from "@lingui/solid/macro";
 import type { SpaceUiState } from "@muchat/space-client";
@@ -6,6 +14,7 @@ import {
   type DungeonDef,
   type RpgHeroState,
   type RpgLobbyView,
+  type RpgSupplyEvent,
   CLASSES,
   SIGNATURE_CATEGORIES,
   dungeonById,
@@ -34,6 +43,7 @@ import {
   shortOfFullParty,
   shortOfGroup,
   shortOfSeal,
+  supplyView,
   xpParty,
   xpView,
 } from "./dungeonUi";
@@ -50,6 +60,8 @@ import {
   roleName,
   signatureHint,
   signatureName,
+  supplyLeftText,
+  supplyShortText,
   xpHoldsText,
   xpPerLevel,
   xpPerWin,
@@ -119,6 +131,11 @@ export default function TvMenu(props: {
   const cls = () => props.hero?.hero.cls ?? "guerreiro";
   const cleared = () => props.hero?.cleared ?? [];
   const leader = () => props.mine?.leader === props.myId;
+  /** D140: as minhas poções e o cinto; quando mudam, o aviso de poções do grupo pergunta de novo. */
+  const myPotions = createMemo(() => {
+    const h = props.hero?.hero;
+    return h ? JSON.stringify([h.potions, h.belt, h.supplies]) : "";
+  });
   const joinable = () => props.lobbies.filter((l) => l.id !== props.mine?.id);
   const runs = () => props.board?.runs ?? [];
   const where = (room: string) => props.roomTitle(room) ?? t`outra sala`;
@@ -304,7 +321,9 @@ export default function TvMenu(props: {
             <Show when={props.mine}>
               {(l) => (
                 <MyGroup
+                  link={props.link}
                   lobby={l()}
+                  myPotions={myPotions()}
                   myId={props.myId}
                   leader={leader()}
                   busy={cmd.busy()}
@@ -527,7 +546,10 @@ export default function TvMenu(props: {
 }
 
 function MyGroup(props: {
+  link: TvLink;
   lobby: RpgLobbyView;
+  /** D140: muda quando as minhas poções ou o meu cinto mudam. */
+  myPotions: string;
   myId: string | null;
   leader: boolean;
   busy: boolean;
@@ -568,6 +590,72 @@ function MyGroup(props: {
     return def && def.kind !== "cacada" ? readinessOf(props.lobby.members, def) : null;
   });
   const mark = { tem: "✓", kit: "•", falta: "✗" } as const;
+  // D140: as poções que a próxima corrida pede. O servidor faz a conta para este grupo; o painel
+  // pergunta quando o grupo, a DG ou o meu estoque mudam, e a cada 30 s (os outros também compram).
+  // Comandos à parte: a pergunta não trava os botões nem mostra erro (servidor antigo não responde).
+  const supplyCmd = useCommands(() => props.link);
+  const [supplyData, setSupplyData] = createSignal<RpgSupplyEvent["d"] | null>(
+    null,
+  );
+  let alive = true;
+  let asking = false;
+  let again = false;
+  let unsupported = false;
+  let supplyRetry: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => {
+    alive = false;
+    clearTimeout(supplyRetry);
+  });
+  const loadSupply = async (retry = true): Promise<void> => {
+    if (unsupported || props.lobby.state === "running") return;
+    // Um pedido por vez: o que chega no meio fica para logo depois, e nenhuma mudança se perde.
+    if (asking) {
+      again = true;
+      return;
+    }
+    asking = true;
+    const r = await supplyCmd.run("rpg.lobby.supply", {});
+    asking = false;
+    if (!alive) return;
+    if (again) {
+      again = false;
+      return loadSupply(retry);
+    }
+    if (!r?.ok) {
+      // Recusa que não passa com o tempo (servidor antigo, só assistindo): não pergunta mais.
+      if (r && r.code !== "timeout" && r.code !== "rate_limited")
+        unsupported = true;
+      return;
+    }
+    if (r.e.t !== "rpg.supply") return;
+    const d = r.e.d as unknown as RpgSupplyEvent["d"];
+    setSupplyData(d);
+    // Sem previsão desta vez (o servidor ainda lia o herói de alguém, ou acabou de fazer a conta
+    // deste grupo): pergunta de novo em 5 s, uma vez só.
+    clearTimeout(supplyRetry);
+    if (retry && d.dungeon && d.members.every((m) => m.need === null))
+      supplyRetry = setTimeout(() => void loadSupply(false), 5000);
+  };
+  const supplyKey = createMemo(() =>
+    [
+      props.lobby.id,
+      props.lobby.dungeon,
+      props.lobby.state,
+      props.lobby.runs,
+      props.lobby.members
+        .map((m) => `${m.user_id}:${m.cls}:${m.level}`)
+        .join(","),
+      props.myPotions,
+    ].join("|"),
+  );
+  createEffect(on(supplyKey, () => void loadSupply()));
+  const supplyTimer = setInterval(() => void loadSupply(), 30_000);
+  onCleanup(() => clearInterval(supplyTimer));
+  const supply = createMemo(() =>
+    props.lobby.state === "running"
+      ? null
+      : supplyView(props.lobby, supplyData()),
+  );
   return (
     <Section aria-label={t`Seu grupo`}>
       <h3>{t`Seu grupo`}</h3>
@@ -709,6 +797,23 @@ function MyGroup(props: {
               shortOfSeal(d()!, props.lobby.members.length),
             )}
           </Muted>
+        </Show>
+        <Show when={supply()}>
+          {(s) => (
+            <>
+              <For each={s().short}>
+                {(x) => <Muted role="note">⚠ {supplyShortText(x)}</Muted>}
+              </For>
+              <Show when={s().short.length > 0}>
+                <Muted>
+                  {t`Quem fica sem poção no meio do chefe costuma derrubar o grupo. O Mercador vende.`}
+                </Muted>
+              </Show>
+              <Show when={s().left}>
+                {(x) => <Muted>{supplyLeftText(x())}</Muted>}
+              </Show>
+            </>
+          )}
         </Show>
         <Show when={noRegion().length > 0}>
           <Muted role="note">

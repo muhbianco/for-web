@@ -190,6 +190,7 @@ export type GameWireEvent = {
     | "rpg.run"
     | "rpg.stats"
     | "rpg.rank"
+    | "rpg.supply"
     | "rpg.chest"
     | "rpg.chest.changed"
     | "error";
@@ -800,6 +801,13 @@ export class SpaceView {
         const re = typeof e.re === "string" ? e.re : undefined;
         if (re) this.gameCommands.delete(re);
         this.emitGame({ t: "rpg.rank", re, d });
+        return;
+      }
+      case "rpg.supply": {
+        // The TV asked what the next run takes in potions (D140): only its own command waits for it.
+        const re = typeof e.re === "string" ? e.re : undefined;
+        if (re) this.gameCommands.delete(re);
+        this.emitGame({ t: "rpg.supply", re, d });
         return;
       }
       case "rpg.board": {

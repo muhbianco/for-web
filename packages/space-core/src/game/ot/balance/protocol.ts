@@ -448,6 +448,11 @@ export const RpgLobbyLoopCmd = cmd(
   "rpg.lobby.loop",
   z.object({ on: z.boolean() }).strict(),
 );
+/**
+ * As poções que a próxima corrida pede de cada herói do grupo de quem pergunta (D140): o servidor
+ * faz a previsão para o grupo e a DG de agora e responde com `rpg.supply`.
+ */
+export const RpgLobbySupplyCmd = cmd("rpg.lobby.supply", empty);
 /** Sai da corrida: livre na hora, sem a recompensa dela (o que gastou até ali fica gasto). */
 export const RpgRunLeaveCmd = cmd("rpg.run.leave", empty);
 /** Assistir uma corrida de outra sala (o quadro do menu). */
@@ -547,6 +552,7 @@ export const RpgCommand = z.discriminatedUnion("t", [
   RpgLobbyStartCmd,
   RpgLobbyDungeonCmd,
   RpgLobbyLoopCmd,
+  RpgLobbySupplyCmd,
   RpgLobbyPrepCmd,
   RpgRunLeaveCmd,
   RpgRunWatchCmd,
@@ -877,6 +883,30 @@ export interface RpgRankEvent {
   t: "rpg.rank";
   re?: string;
   d: { solo: RpgRankRow[]; grupo: RpgRankRow[] };
+}
+
+/** As poções de um herói do grupo diante do que a próxima corrida pede (D140). */
+export interface RpgSupplyMember {
+  user_id: string;
+  /** O que ele tem agora do tamanho que leva no cinto. */
+  hp: number;
+  mp: number;
+  /**
+   * O que a previsão diz que ele bebe na corrida (`run/supply.ts`). `null`: sem previsão desta vez
+   * (o servidor ainda não tinha o herói de alguém do grupo à mão).
+   */
+  need: { hp: number; mp: number } | null;
+}
+
+export interface RpgSupplyEvent {
+  v: 1;
+  t: "rpg.supply";
+  re?: string;
+  /**
+   * `dungeon` null e `members` vazio: quem perguntou não está em grupo. `won` falso: o grupo cai na
+   * previsão mesmo sem limite de poção, e `need` é só o que cada um bebe até cair (um piso).
+   */
+  d: { dungeon: string | null; won: boolean; members: RpgSupplyMember[] };
 }
 
 /**

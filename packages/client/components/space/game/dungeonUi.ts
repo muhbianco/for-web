@@ -9,6 +9,8 @@ import {
   type RarityId,
   type Region,
   type RpgLobbyMember,
+  type RpgLobbyView,
+  type RpgSupplyEvent,
   balance as B,
   bossMissing,
   CLASSES,
@@ -23,6 +25,7 @@ import {
   partyReadiness,
   RARITY_IDS,
   ALL_REGIONS,
+  supplyCheck,
   xpSealOf,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -506,4 +509,72 @@ export function askedGroupXp(
   if (mine === undefined || levels.length >= asked) return null;
   const more = Array<number>(asked - levels.length).fill(mine);
   return xpView(d, { levels: [...levels, ...more], me, real: false }, rate);
+}
+
+/** Com menos corridas de estoque que isto, o saguão diz para quantas as poções do grupo dão (D140). */
+export const SUPPLY_RUNS_SHOWN = 10;
+
+/** Um herói que pode ficar sem um tipo de poção na próxima corrida. */
+export interface SupplyShort {
+  user_id: string;
+  name: string;
+  kind: "hp" | "mp";
+  /** O que ele leva no cinto. */
+  has: number;
+  /**
+   * A faixa que a corrida costuma pedir: a previsão e a previsão com a folga. `to` null: o grupo cai
+   * na previsão, e `from` é só o que o herói bebe até lá (pede pelo menos isso).
+   */
+  from: number;
+  to: number | null;
+}
+
+export interface SupplyView {
+  /** Quem pode ficar sem poção, na ordem do grupo (mana antes de vida). */
+  short: SupplyShort[];
+  /** Ninguém em falta e estoque curto: quantas corridas ele aguenta e de quem acaba primeiro. */
+  left: { runs: number; name: string; kind: "hp" | "mp" } | null;
+}
+
+/**
+ * As poções do grupo diante do que a próxima corrida pede (D140). `null` sem resposta do servidor,
+ * com resposta de outro grupo ou de outra DG (chegou atrasada), ou sem previsão para ninguém.
+ */
+export function supplyView(
+  l: RpgLobbyView,
+  s: RpgSupplyEvent["d"] | null | undefined,
+): SupplyView | null {
+  if (!s || s.dungeon !== l.dungeon) return null;
+  if (
+    s.members.length !== l.members.length ||
+    s.members.some((m, i) => m.user_id !== l.members[i]!.user_id)
+  )
+    return null;
+  const short: SupplyShort[] = [];
+  let left: SupplyView["left"] = null;
+  let any = false;
+  for (let i = 0; i < s.members.length; i++) {
+    const m = s.members[i]!;
+    if (!m.need) continue;
+    any = true;
+    const name = l.members[i]!.name;
+    for (const kind of ["mp", "hp"] as const) {
+      const c = supplyCheck(m[kind], m.need[kind], s.won);
+      if (c.short)
+        short.push({
+          user_id: m.user_id,
+          name,
+          kind,
+          has: m[kind],
+          from: m.need[kind],
+          to: s.won ? c.asked : null,
+        });
+      else if (c.runs !== null && (left === null || c.runs < left.runs))
+        left = { runs: c.runs, name, kind };
+    }
+  }
+  if (!any) return null;
+  const tight =
+    short.length === 0 && left !== null && left.runs < SUPPLY_RUNS_SHOWN;
+  return { short, left: tight ? left : null };
 }
