@@ -1481,6 +1481,24 @@ const SCENARIOS: Scenario[] = [
     run: { dungeon: "masmorra-40", seek: "fim" },
   },
   {
+    id: "corrida-sem-pocao-fim",
+    label: "Corrida (fim: as poções de mana acabaram)",
+    screen: "run",
+    // D137: eu de padre, o único que cura, com 30 poções de mana no cinto. Elas acabam no chefe, e
+    // o resumo conta de quem e quando.
+    build: () =>
+      world(stateOf(planHero("padre", 75, 60, "luz-de-masmorra")), {
+        lobbies: {
+          x: lobbyOf("masmorra-70", [
+            { id: "u-ana", name: "Ana", cls: "padre", level: 75 },
+            { id: "u-bia", name: "Bia", cls: "guerreiro", level: 75 },
+            { id: "u-duda", name: "Duda", cls: "mago", level: 74 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-70", seek: "fim" },
+  },
+  {
     id: "corrida-janela-fim",
     label: "Corrida (fim: uma quebra e a janela)",
     screen: "run",

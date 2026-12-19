@@ -147,6 +147,52 @@ export function runStory(m: RunMeter): RunStory {
   };
 }
 
+/** Um estoque de poções que acabou durante a corrida (D137). */
+export interface StoryDry {
+  /** O índice do herói na corrida. */
+  hero: number;
+  mana: boolean;
+  /** O segundo do último gole (0: o medidor não viu, e o resumo não diz quando). */
+  s: number;
+}
+
+/** Quantos estoques acabados o resumo conta, no máximo. */
+export const DRY_MAX = 3;
+
+/**
+ * Os estoques de poção que acabaram (D137): quem largou com poções de um tipo e bebeu todas. Vem do
+ * que o servidor conta no fim (`used`) contra o que havia no cinto no começo (`start`), então vale
+ * também para quem não assistiu à corrida. O segundo é o do último gole, do medidor. Primeiro o que
+ * acabou mais cedo; sem o segundo, por último.
+ *
+ * Nas corridas de referência é o que derruba o grupo de um só curandeiro: nas 37 Masmorras, em 98 das
+ * 103 derrotas de guerreiro, padre e mago o padre tinha zerado o estoque.
+ */
+export function potionsDry(
+  start: readonly { hp: number; mp: number }[],
+  used: readonly ({ hp: number; mp: number } | undefined)[],
+  m: Pick<RunMeter, "pot">,
+): StoryDry[] {
+  const out: StoryDry[] = [];
+  start.forEach((had, hero) => {
+    const spent = used[hero];
+    if (!spent) return;
+    for (const kind of ["mp", "hp"] as const) {
+      if (!(had[kind] > 0) || spent[kind] < had[kind]) continue;
+      const s = m.pot?.[hero]?.[kind] ?? 0;
+      out.push({ hero, mana: kind === "mp", s: s > 0 ? s : 0 });
+    }
+  });
+  const order = (d: StoryDry) => (d.s > 0 ? d.s : Number.POSITIVE_INFINITY);
+  return out
+    .sort((a, b) => {
+      const x = order(a);
+      const y = order(b);
+      return x < y ? -1 : x > y ? 1 : 0;
+    })
+    .slice(0, DRY_MAX);
+}
+
 /** "1 min 23 s" / "45 s". */
 export function clockText(s: number): string {
   const m = Math.floor(s / 60);

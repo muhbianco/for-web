@@ -51,7 +51,7 @@ import {
   prepText,
   startView,
 } from "./partyUi";
-import { clockText, runStory, shareText } from "./runStory";
+import { clockText, potionsDry, runStory, shareText } from "./runStory";
 import { feedLine, runCast } from "./runUi";
 import { useWide, useWindowDrag } from "./windowDrag";
 
@@ -962,6 +962,39 @@ function EndCard(props: {
       else
         out.push(
           t`Por um fio aos ${when}, ${where}: ${who} ficou com ${weak} da vida e o grupo com ${group}.`,
+        );
+    }
+    // As poções que acabaram (D137): na derrota é a primeira coisa a olhar; na vitória, o aviso de
+    // que na próxima faltam. Do que o servidor conta no fim contra o que havia no cinto no começo.
+    const dry = potionsDry(
+      members.map((m) => m.potions),
+      members.map(
+        (m) => props.members.find((x) => x.user_id === m.user_id)?.potions_used,
+      ),
+      props.state.meter,
+    );
+    for (const p of dry) {
+      const who = heroName(p.hero);
+      const when = p.s > 0 ? clockText(p.s) : null;
+      if (p.mana)
+        out.push(
+          when
+            ? solo
+              ? t`As poções de mana acabaram aos ${when}.`
+              : t`As poções de mana de ${who} acabaram aos ${when}.`
+            : solo
+              ? t`As poções de mana acabaram antes do fim.`
+              : t`As poções de mana de ${who} acabaram antes do fim.`,
+        );
+      else
+        out.push(
+          when
+            ? solo
+              ? t`As poções de vida acabaram aos ${when}.`
+              : t`As poções de vida de ${who} acabaram aos ${when}.`
+            : solo
+              ? t`As poções de vida acabaram antes do fim.`
+              : t`As poções de vida de ${who} acabaram antes do fim.`,
         );
     }
     const d = s.damage;

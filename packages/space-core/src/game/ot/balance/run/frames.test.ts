@@ -498,3 +498,55 @@ test("medidor: a melhor janela de Vulnerável é a quebra em que mais saiu vida 
     best: null,
   });
 });
+
+test("medidor: o último gole de cada poção, que em quem zerou o estoque é quando as poções acabaram (D137)", () => {
+  const d = dungeonById("masmorra-110")!;
+  // O trio de referência com 10 poções cada: quem cura bebe todas antes do fim.
+  const few = (["guerreiro", "padre", "mago"] as ClassId[]).map((c) => {
+    const f = belowLimitFighter(c, 110);
+    return { ...f, potions: { ...f.potions, stock: 10 } };
+  });
+  const r = simulateRun(d, few, { mode: "esperado", record: true });
+  const f = r.frames!;
+  const m = meterOf(f, 3);
+
+  // À mão: o segundo do último evento de poção de cada herói, por tipo, e quantas ele bebeu.
+  const last = few.map(() => ({ hp: 0, mp: 0 }));
+  const drunk = few.map(() => 0);
+  for (const fr of f)
+    for (const ev of fr.e)
+      if (ev.k === "pocao") {
+        last[ev.a]![ev.mana ? "mp" : "hp"] = fr.s;
+        drunk[ev.a]!++;
+      }
+  assert.deepEqual(m.pot, last);
+  // Quem cura zerou o estoque, e o último gole dele (de mana) é o segundo em que ele acabou.
+  assert.equal(r.heroes[1]!.pots, 0, "o estoque de quem cura acabou");
+  assert.equal(drunk[1], 10);
+  assert.ok(
+    last[1]!.mp > 0 && last[1]!.mp < f.at(-1)!.s,
+    "acabou antes do fim",
+  );
+  // Quem não bebeu fica em zero.
+  assert.ok(last.some((p) => p.hp === 0 || p.mp === 0));
+
+  // Quem chega no meio com o total do servidor termina igual; a cópia não divide a conta.
+  const half = meterOf(f, 3, Math.floor(f.length / 2));
+  const rest = cloneMeter(half);
+  for (const fr of f) addFrame(rest, fr);
+  assert.deepEqual(rest.pot, m.pot);
+  assert.notDeepEqual(half.pot, m.pot);
+  // Um medidor de antes do D137 (sem o campo, ou com ele torto) começa a contar daqui.
+  const zeros = few.map(() => ({ hp: 0, mp: 0 }));
+  assert.deepEqual(cloneMeter({ ...m, pot: undefined }).pot, zeros);
+  assert.deepEqual(cloneMeter({ ...m, pot: [{ hp: 1, mp: 2 }] }).pot, zeros);
+  assert.deepEqual(
+    cloneMeter({ ...m, pot: m.pot!.map(() => ({ hp: Number.NaN, mp: 0 })) })
+      .pot,
+    zeros,
+  );
+  assert.deepEqual(emptyMeter(2).pot, [
+    { hp: 0, mp: 0 },
+    { hp: 0, mp: 0 },
+  ]);
+});

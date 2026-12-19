@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  DRY_MAX,
   LOW_CALM,
   LOW_TIGHT_GROUP,
   LOW_TIGHT_HERO,
   WINDOW_MIN_CUT,
   clockText,
+  potionsDry,
   runStory,
   shareText,
 } from "./runStory.ts";
@@ -187,5 +189,69 @@ test("a janela da Postura (D114): a melhor da corrida, só de quem contou a corr
   assert.equal(
     window({ best: { ...best, cut: WINDOW_MIN_CUT } })?.cut,
     WINDOW_MIN_CUT,
+  );
+});
+
+test("as poções que acabaram (D137): quem largou com elas e bebeu todas, com o segundo do último gole", () => {
+  const start = [
+    { hp: 40, mp: 0 },
+    { hp: 30, mp: 100 },
+    { hp: 20, mp: 50 },
+  ];
+  const used = [
+    { hp: 12, mp: 0 },
+    { hp: 3, mp: 100 },
+    { hp: 20, mp: 49 },
+  ];
+  const pot = [
+    { hp: 190, mp: 0 },
+    { hp: 77, mp: 185 },
+    { hp: 120, mp: 191 },
+  ];
+  // O padre bebeu as 100 de mana (a última aos 185 s) e o mago, as 20 de vida (aos 120 s). O
+  // guerreiro largou sem poção de mana: nada acabou, ele nunca teve.
+  assert.deepEqual(potionsDry(start, used, { pot }), [
+    { hero: 2, mana: false, s: 120 },
+    { hero: 1, mana: true, s: 185 },
+  ]);
+  // Sobrou uma: não acabou.
+  assert.deepEqual(
+    potionsDry([{ hp: 5, mp: 5 }], [{ hp: 4, mp: 4 }], {
+      pot: [{ hp: 9, mp: 9 }],
+    }),
+    [],
+  );
+  // Sem o medidor (servidor de antes, ou quem chegou depois do último gole) o resumo não diz quando,
+  // e esses vão depois dos que têm hora.
+  assert.deepEqual(potionsDry(start, used, {}), [
+    { hero: 1, mana: true, s: 0 },
+    { hero: 2, mana: false, s: 0 },
+  ]);
+  assert.deepEqual(
+    potionsDry(start, used, {
+      pot: [
+        { hp: 0, mp: 0 },
+        { hp: 0, mp: 0 },
+        { hp: 120, mp: 0 },
+      ],
+    }),
+    [
+      { hero: 2, mana: false, s: 120 },
+      { hero: 1, mana: true, s: 0 },
+    ],
+  );
+  // Quem saiu da conta do fim (sem `used`) fica de fora; e o resumo não passa de `DRY_MAX` linhas.
+  assert.deepEqual(
+    potionsDry(start, [undefined, undefined, undefined], { pot }),
+    [],
+  );
+  const many = Array.from({ length: 5 }, () => ({ hp: 1, mp: 1 }));
+  const all = potionsDry(many, many, {
+    pot: many.map((_, i) => ({ hp: 10 + i, mp: 50 + i })),
+  });
+  assert.equal(all.length, DRY_MAX);
+  assert.deepEqual(
+    all.map((d) => d.s),
+    [10, 11, 12],
   );
 });

@@ -67,6 +67,11 @@ export interface RunMeter {
   low?: MeterLow;
   /** As janelas de Vulnerável (D114); nasce no primeiro segundo somado. */
   win?: MeterWindows;
+  /**
+   * D137: o segundo do último gole de cada herói, por tipo de poção (0: não bebeu desde que o medidor
+   * conta). De quem terminou com o estoque zerado, é o segundo em que as poções acabaram.
+   */
+  pot?: { hp: number; mp: number }[];
 }
 
 const validMax = (max: unknown, heroes: number): max is number[] =>
@@ -87,6 +92,7 @@ export function emptyMeter(heroes: number, hpMax?: number[]): RunMeter {
     healBy: Array.from({ length: heroes }, () => ({})),
     impact: Array.from({ length: heroes }, () => 0),
     breaks: 0,
+    pot: Array.from({ length: heroes }, () => ({ hp: 0, mp: 0 })),
   };
 }
 
@@ -164,6 +170,12 @@ export function addFrame(m: RunMeter, f: RunFrame): void {
   if (f.ip) for (let i = 0; i < n; i++) m.impact[i]! += f.ip[i] ?? 0;
   for (const ev of f.e) {
     if (ev.k === "mecanica" && ev.s === "quebra") m.breaks++;
+    if (ev.k === "pocao") {
+      // D137: o último gole de cada tipo (a cura da poção de vida entra abaixo, como "pocao").
+      const p = m.pot?.[ev.a];
+      if (p) p[ev.mana ? "mp" : "hp"] = f.s;
+      continue;
+    }
     if (ev.k !== "golpe" && ev.k !== "magia") continue;
     if (!(ev.v > 0)) continue;
     if (ev.k === "magia" && ev.cura) {
@@ -243,5 +255,12 @@ export function cloneMeter(m: RunMeter): RunMeter {
         ? [...m.impact]
         : m.dmg.map(() => 0),
     breaks: typeof m.breaks === "number" ? m.breaks : 0,
+    // O último gole (D137): de um servidor de antes dele o campo não vem, e a conta começa aqui.
+    pot:
+      Array.isArray(m.pot) &&
+      m.pot.length === m.dmg.length &&
+      m.pot.every((p) => !!p && finite(p.hp, p.mp))
+        ? m.pot.map((p) => ({ hp: p.hp, mp: p.mp }))
+        : m.dmg.map(() => ({ hp: 0, mp: 0 })),
   };
 }

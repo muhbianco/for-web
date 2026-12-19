@@ -404,6 +404,59 @@ test("D136: com a cura completando quem o golpe anunciado derrubaria, o trio de 
   assert.ok(now >= before + 5, `${now} com a regra, ${before} sem`);
 });
 
+// D137: o que derruba o trio de guerreiro, padre e mago nas Masmorras 160 a 190 é o estoque de poções
+// da régua (100 por herói, vida e mana juntas), e não o golpe. O chefe dessas Masmorras dura uns 200 s
+// contra 150 s das de antes, o padre bebe as 100 antes do fim, fica sem mana e o tanque cai nos
+// últimos segundos. Medido em 100 corridas nas 37 Masmorras: o padre zera o estoque em 1.149 de
+// 3.700, e em 98 das 103 derrotas ele tinha zerado; com 150 poções o trio vence 100 de 100 nas
+// Masmorras 160, 170, 180 e 190 (eram 93, 97, 91 e 89) e nenhuma fica abaixo de 9 em 10. Os outros
+// grupos não chegam perto de zerar. Quem mexer no estoque da régua, no tempo do chefe ou no gasto de
+// mana de quem cura precisa rever este teste e o D137.
+test("D137: nas Masmorras 180 e 190 o trio de um só curandeiro cai quando o estoque de poções da régua acaba", () => {
+  const SEEDS = 40;
+  const LEVELS = [180, 190];
+  const tally = (stock?: number) => {
+    let won = 0;
+    let dry = 0;
+    let lost = 0;
+    let lostDry = 0;
+    for (const lv of LEVELS) {
+      const d = dungeonById(`masmorra-${lv}`)!;
+      const party = FARM_TRIOS[0]!.map((c) => {
+        const f = belowLimitFighter(c as FighterInput["cls"], lv, {}, B);
+        return stock ? { ...f, potions: { ...f.potions, stock } } : f;
+      });
+      const healer = party.findIndex((f) => f.cls === "padre");
+      for (let seed = 1001; seed <= 1000 + SEEDS; seed++) {
+        const run = simulateRun(
+          d,
+          party,
+          { mode: "aleatorio", random: randomSource(new Rng(seed)) },
+          B,
+          M,
+        );
+        const out = run.heroes[healer]!.pots <= 0;
+        if (out) dry++;
+        if (run.outcome === "vitoria") won++;
+        else {
+          lost++;
+          if (out) lostDry++;
+        }
+      }
+    }
+    return { won, dry, lost, lostDry };
+  };
+  const total = SEEDS * LEVELS.length;
+  const ruler = tally();
+  // Com o estoque da régua quem cura quase sempre termina sem poção, e toda derrota é sem poção.
+  assert.ok(ruler.dry >= 0.8 * total, `${ruler.dry} de ${total} sem poção`);
+  assert.equal(ruler.lostDry, ruler.lost, "derrota com poção sobrando");
+  // Com 150 poções ele não zera, e o trio não perde: não há outra causa escondida.
+  const more = tally(150);
+  assert.equal(more.dry, 0);
+  assert.ok(more.won >= total - 1, `${more.won} de ${total}`);
+});
+
 test("D53: o chefe de Região (até o do 500) cai para os 4 no limite perfeito: tanque, tanque, cura, dano; tanque, cura, cura, dano; tanque, cura, dano, dano", () => {
   for (const d of DUNGEONS.filter((x) => x.kind === "regional"))
     for (const c of REGION_PARTIES)
