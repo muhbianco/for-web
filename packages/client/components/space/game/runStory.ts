@@ -165,8 +165,9 @@ export const DRY_MAX = 3;
  * também para quem não assistiu à corrida. O segundo é o do último gole, do medidor. Primeiro o que
  * acabou mais cedo; sem o segundo, por último.
  *
- * Nas corridas de referência é o que derruba o grupo de um só curandeiro: nas 37 Masmorras, em 98 das
- * 103 derrotas de guerreiro, padre e mago o padre tinha zerado o estoque.
+ * Nas corridas de referência é o que derruba o trio de um só curandeiro nas Masmorras 160 a 190: com
+ * 100 poções ele perde 30 de 400 corridas lá, e com 150, nenhuma. Não é sempre a causa: numa luta já
+ * perdida, que se arrasta, o estoque também acaba. Por isso a frase conta o fato e não culpa ninguém.
  */
 export function potionsDry(
   start: readonly { hp: number; mp: number }[],
