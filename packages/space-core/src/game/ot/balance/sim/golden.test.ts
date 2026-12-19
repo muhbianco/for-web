@@ -90,11 +90,16 @@ import {
  * 51 (D136): a cura não espera render em quem o golpe que o chefe já anunciou deixaria com 5% da
  * vida ou menos. É regra de luta: os dois hashes mudam. Com `healDoomedNoWait: false` no config, a
  * bateria dá os dois hashes do 50 (`40a4d3a95b870d73` e `bfa1db68f15c1497`).
+ *
+ * 52 (D139): o aperto das 37 Masmorras gerado de novo com as regras de hoje (mesma régua). Nenhuma
+ * regra de luta mudou: mudam os dois hashes porque a bateria joga Masmorras, e o golpe e o
+ * Cataclismo de 30 delas são outros. Com a tabela de antes a bateria dá os dois hashes do 51
+ * (`22eab293859a70cc` e `922b9f13b701ca62`).
  */
 const GOLDEN = {
-  engine: 51,
-  runs: "22eab293859a70cc",
-  frames: "922b9f13b701ca62",
+  engine: 52,
+  runs: "de0a01f205c75551",
+  frames: "aeb586e0326cf47a",
 };
 
 const num = (x: number): number => Number(x.toPrecision(10));

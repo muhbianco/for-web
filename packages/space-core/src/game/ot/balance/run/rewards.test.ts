@@ -298,8 +298,13 @@ test("D131: sozinho, vencer a Masmorra de vinte níveis de janela não rende mai
 // Masmorra 40 dá a mais é o equipamento: os itens do nível, três vezes os Épicos por hora, e só ela dá
 // Lendário e Pedra de Proteção. O teste segura as duas pontas: se ela passar a render bem menos que a
 // caçada, ou deixar de dar o equipamento, a primeira DG de grupo perde a razão de ser.
+// D139: com o aperto das Masmorras gerado de novo o trio abaixo do limite vence a do próprio nível
+// perto de 9 em 10 (a 40 no 40: 56 de 60; com a tabela de antes, 60 de 60), e ela paga 0,95 vez o XP
+// por hora da caçada no 40 e 1,07 no 49. O teste media 4 corridas e pedia as 4 vitórias; passou a
+// medir 20 e a pedir 8 em 10 da Masmorra.
 test("D133: a primeira Masmorra não rende ao trio menos que a Caçada recomendada, e é ela que dá o equipamento", () => {
   const GAP = 12;
+  const RUNS = 20;
   const M = createMonsters(B);
   const TRIO = ["guerreiro", "padre", "mago"] as const;
   const rate = (id: string, level: number) => {
@@ -309,7 +314,7 @@ test("D133: a primeira Masmorra não rende ao trio menos que a Caçada recomenda
     let xp = 0;
     let secs = 0;
     let wins = 0;
-    for (let seed = 1001; seed <= 1004; seed++) {
+    for (let seed = 1001; seed <= 1000 + RUNS; seed++) {
       const run = simulateRun(
         d,
         party,
@@ -321,7 +326,7 @@ test("D133: a primeira Masmorra não rende ao trio menos que a Caçada recomenda
       xp += runRewards(d, levels, run).heroes[0]!.xp;
       secs += run.seconds + GAP;
     }
-    return { perSecond: xp / secs, perHour: (3600 * 4) / secs, wins };
+    return { perSecond: xp / secs, perHour: (3600 * RUNS) / secs, wins };
   };
   // Épico ou melhor que cada herói do trio espera por vitória.
   const epic = (id: string) => {
@@ -343,8 +348,11 @@ test("D133: a primeira Masmorra não rende ao trio menos que a Caçada recomenda
   for (const level of [40, 49]) {
     const m = rate("masmorra-40", level);
     const h = rate("cacada-30", level);
-    assert.equal(m.wins, 4, `masmorra-40 no ${level}: ${m.wins} de 4`);
-    assert.equal(h.wins, 4, `cacada-30 no ${level}: ${h.wins} de 4`);
+    assert.ok(
+      m.wins >= 0.8 * RUNS,
+      `masmorra-40 no ${level}: ${m.wins} de ${RUNS}`,
+    );
+    assert.equal(h.wins, RUNS, `cacada-30 no ${level}: ${h.wins} de ${RUNS}`);
     const xp = m.perSecond / h.perSecond;
     assert.ok(xp > 0.85, `XP por hora no ${level}: ${xp.toFixed(2)}×`);
     const gear =
@@ -364,7 +372,10 @@ test("D133: a primeira Masmorra não rende ao trio menos que a Caçada recomenda
   // Fora da zona de entrada a Masmorra é também o XP do grupo.
   const m80 = rate("masmorra-80", 80);
   const h80 = rate("cacada-70", 80);
-  assert.equal(m80.wins, 4, `masmorra-80 no 80: ${m80.wins} de 4`);
+  assert.ok(
+    m80.wins >= 0.8 * RUNS,
+    `masmorra-80 no 80: ${m80.wins} de ${RUNS}`,
+  );
   const later = m80.perSecond / h80.perSecond;
   assert.ok(later > 1.4, `XP por hora no 80: ${later.toFixed(2)}×`);
 });

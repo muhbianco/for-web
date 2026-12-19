@@ -153,8 +153,14 @@ import { killXp, xpSealOf } from "./rewards.ts";
  * 51 (19/12/2026, D136): a cura não espera render em quem o golpe que o chefe já anunciou
  * (Investida, Marca de Execução, Conjuração) deixaria com 5% da vida ou menos. É regra de luta (a
  * IA da cura); nenhuma tabela foi regerada.
+ *
+ * 52 (19/12/2026, D139, o dono: "Gera de novo"): o aperto das 37 Masmorras foi gerado de novo com as
+ * regras de hoje e a mesma régua (um estoque de 100 poções). A tabela vinha de antes das curas dos
+ * D134 a D136, e o trio abaixo do limite vencia 97,8% das Masmorras 260 a 490. Mudam o golpe ou o
+ * Cataclismo de 30 Masmorras: até a 240 quase nada (em média +1%), da 260 à 490 o golpe sobe 6% a 7%
+ * em média (de 0 a +13%). Nenhuma regra de luta mudou; Caçadas e Regiões ficam como estavam.
  */
-export const ENGINE_VERSION = 51;
+export const ENGINE_VERSION = 52;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";
