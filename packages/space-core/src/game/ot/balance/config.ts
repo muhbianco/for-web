@@ -197,8 +197,19 @@ export const BALANCE = {
      * mana ao grupo às custas da própria (a Canção não vale para ele) e gasta ×1,4 — ~14 poções
      * de mana por corrida, contra ~2 do mago. Acima de ×1,4 o druida como cura única perde no
      * limite as Masmorras do 110 ao 140 (a poção de mana toma a recarga da de vida).
+     *
+     * D143: o caçador desceu de ×0,89 para ×0,65. A mana dele não decide a luta: com poção no cinto
+     * nenhuma skill fica barrada, e as corridas saem iguais com qualquer custo (4 grupos, as 37
+     * Masmorras, 12 corridas sorteadas em cada: as mesmas vitórias, o mesmo tempo e o mesmo dano de
+     * cada herói com ×0,89, ×0,65, ×0,55, ×0,45 e de graça). Ela só custava ouro, e quase o dobro da
+     * do outro físico de dano: no grupo de 5 no limite (a medida do §13: guerreiro, padre, mago, caçador
+     * e assassino, modo esperado) o caçador deixava em poção de 10,5% a 20,2% do ouro da corrida e o
+     * assassino de 5,6% a 11,8%. Com ×0,65 o caçador deixa de 5,5% a 12,1%: a conta do assassino. No
+     * mesmo grupo abaixo do limite, com rolagem, ele vai de 17%–41% para 10%–26% (o assassino deixa
+     * de 11% a 21%). Abaixo de ×0,65 as poções do grupo saem da meta do §13 em mais Masmorras
+     * (`sim/report.ts`): 8 das 37 ficam abaixo de 5% com ×0,65, e 14 com ×0,55.
      */
-    classCost: { assassino: 0.86, cacador: 0.89, druida: 1.4 } as Partial<
+    classCost: { assassino: 0.86, cacador: 0.65, druida: 1.4 } as Partial<
       Record<string, number>
     >,
   },

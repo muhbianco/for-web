@@ -159,8 +159,12 @@ import { killXp, xpSealOf } from "./rewards.ts";
  * D134 a D136, e o trio abaixo do limite vencia 97,8% das Masmorras 260 a 490. Mudam o golpe ou o
  * Cataclismo de 30 Masmorras: até a 240 quase nada (em média +1%), da 260 à 490 o golpe sobe 6% a 7%
  * em média (de 0 a +13%). Nenhuma regra de luta mudou; Caçadas e Regiões ficam como estavam.
+ *
+ * 53 (19/12/2026, D143, o dono: "sim, vamos para a mana do caçador"): o custo de mana das skills do
+ * caçador desce de ×0,89 para ×0,65 (`mana.classCost`). Com poção no cinto a luta sai igual; muda
+ * quanta mana ele gasta e quantas poções bebe, e por isso os quadros da tela. Nenhuma tabela regerada.
  */
-export const ENGINE_VERSION = 52;
+export const ENGINE_VERSION = 53;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

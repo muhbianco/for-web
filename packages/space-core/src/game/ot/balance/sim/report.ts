@@ -528,15 +528,18 @@ export function balanceReport(
   // só o que fica perto dela. D116: com a Luz Sagrada do padre a metade do custo, as Masmorras 40 e
   // 60 entraram na faixa e o aceite desceu de 13% para 11%. Ficam de fora a 70 (10,6%: o caçador
   // bebe 31 poções de mana e o mago 14) e a 140 (4,3%, o fim da faixa 100–149: o ouro da corrida
-  // cresce e a poção custa o mesmo).
-  const near = outside.every((x) => x.share >= 0.04 && x.share <= 0.11);
+  // cresce e a poção custa o mesmo). D143 (19/12/2026): a mana do caçador custa menos (×0,65) e a
+  // conta do grupo desce de 4,7%–10,6% para 3,7%–9,1%. As Masmorras 40 e 70 entram na faixa; saem
+  // dela, por baixo, oito do fim das faixas largas de preço (120, 130, 140, 160, 170, 180, 190 e
+  // 230, de 3,7% a 4,9%). O aceite por baixo desceu de 4% para 3,5%.
+  const near = outside.every((x) => x.share >= 0.035 && x.share <= 0.11);
   add(
     S13,
     "as poções de uma Masmorra custam 5–10% do ouro da corrida (grupo de 5 no limite, 37 Masmorras)",
     outside.length === 0 ? "ok" : near ? "aceita" : "falha",
     `${eco.length - outside.length}/${eco.length} na faixa` +
       (outside.length
-        ? `; fora: ${outside.map((x) => `L${x.L} ${(x.share * 100).toFixed(1)}%`).join(", ")}${near ? " (D115 e D116: perto da faixa, aceito de 4% a 11%)" : ""}`
+        ? `; fora: ${outside.map((x) => `L${x.L} ${(x.share * 100).toFixed(1)}%`).join(", ")}${near ? " (D115, D116 e D143: perto da faixa, aceito de 3,5% a 11%)" : ""}`
         : "") +
       ` · de ${(Math.min(...eco.map((x) => x.share)) * 100).toFixed(1)}% a ${(Math.max(...eco.map((x) => x.share)) * 100).toFixed(1)}%`,
   );

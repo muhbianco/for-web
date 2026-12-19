@@ -95,11 +95,17 @@ import {
  * regra de luta mudou: mudam os dois hashes porque a bateria joga Masmorras, e o golpe e o
  * Cataclismo de 30 delas são outros. Com a tabela de antes a bateria dá os dois hashes do 51
  * (`22eab293859a70cc` e `922b9f13b701ca62`).
+ *
+ * 53 (D143): o custo de mana das skills do caçador desce de ×0,89 para ×0,65. O que a luta decide
+ * não muda em nenhuma das 219 corridas da bateria (resultado, tempo, dano, cura, poções de vida,
+ * tiros e skills de cada herói são os mesmos); mudam os dois hashes porque eles guardam também a mana
+ * que sobrou e as poções de mana bebidas. Com `classCost.cacador: 0.89` a bateria dá os dois hashes
+ * do 52 (`de0a01f205c75551` e `aeb586e0326cf47a`).
  */
 const GOLDEN = {
-  engine: 52,
-  runs: "de0a01f205c75551",
-  frames: "aeb586e0326cf47a",
+  engine: 53,
+  runs: "6478f6abc2bef984",
+  frames: "db56db3a7faa4206",
 };
 
 const num = (x: number): number => Number(x.toPrecision(10));
