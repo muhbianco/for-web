@@ -2381,6 +2381,22 @@ msgid "as poções de vida não entram em recarga"
 msgstr ""
 
 #: components/space/game/gameText.ts
+msgid "As poções do grupo dão para cerca de {runs} corridas: as de mana de {name} acabam primeiro."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "As poções do grupo dão para cerca de {runs} corridas: as de vida de {name} acabam primeiro."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "As poções do grupo dão para mais uma corrida: as de mana de {name} acabam primeiro."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "As poções do grupo dão para mais uma corrida: as de vida de {name} acabam primeiro."
+msgstr ""
+
+#: components/space/game/gameText.ts
 msgid "as poções que ele mesmo bebe valem +{value}% e recarregam {haste}% mais rápido."
 msgstr ""
 
@@ -9587,6 +9603,22 @@ msgstr ""
 msgid "Poções"
 msgstr ""
 
+#: components/space/game/gameText.ts
+msgid "Poções de mana de {name}: leva {has}, e esta corrida costuma pedir de {from} a {to}."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Poções de mana de {name}: leva {has}, e esta corrida pede pelo menos {from}."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Poções de vida de {name}: leva {has}, e esta corrida costuma pedir de {from} a {to}."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Poções de vida de {name}: leva {has}, e esta corrida pede pelo menos {from}."
+msgstr ""
+
 #. placeholder {0}: st().potions[i()]?.hp ?? 0
 #. placeholder {1}: st().potions[i()]?.mp ?? 0
 #: components/space/game/RunPanel.tsx
@@ -10136,6 +10168,10 @@ msgstr ""
 
 #: components/space/ServerTypeSettings.tsx
 msgid "Quem estiver no mapa sai dele na hora. Quem estiver numa sala com voz continua a conversa no canal de voz da mesma sala. O mapa e a decoração ficam guardados para quando voltar a ser Espaço."
+msgstr ""
+
+#: components/space/game/TvMenu.tsx
+msgid "Quem fica sem poção no meio do chefe costuma derrubar o grupo. O Mercador vende."
 msgstr ""
 
 #: components/space/game/TvMenu.tsx
