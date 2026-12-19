@@ -9228,9 +9228,19 @@ msgstr "Papéis no grupo"
 msgid "Para"
 msgstr "Para"
 
+#. placeholder {0}: x().many ?? 0
+#: components/space/game/MerchantPanel.tsx
+msgid "Para {runs} corridas: {0}"
+msgstr "Para {runs} corridas: {0}"
+
 #: components/space/game/TrainingDialog.tsx
 msgid "Para a próxima"
 msgstr "Para a próxima"
+
+#. placeholder {0}: x().next
+#: components/space/game/MerchantPanel.tsx
+msgid "Para a próxima: {0}"
+msgstr "Para a próxima: {0}"
 
 #: components/space/game/skillText.ts
 msgid "Para de desviar enquanto você estiver abaixo de {min} da vida."
@@ -11446,6 +11456,14 @@ msgstr "Seu computador não está dando conta"
 #: components/space/game/TvMenu.tsx
 msgid "Seu grupo"
 msgstr "Seu grupo"
+
+#: components/space/game/gameText.ts
+msgid "Seu grupo em {dungeon}: a corrida costuma pedir de {from} a {to} destas."
+msgstr "Seu grupo em {dungeon}: a corrida costuma pedir de {from} a {to} destas."
+
+#: components/space/game/gameText.ts
+msgid "Seu grupo em {dungeon}: a corrida pede pelo menos {from} destas."
+msgstr "Seu grupo em {dungeon}: a corrida pede pelo menos {from} destas."
 
 #. placeholder {0}: dungeonName(props.mine.dungeon)
 #: components/space/game/TvMenu.tsx

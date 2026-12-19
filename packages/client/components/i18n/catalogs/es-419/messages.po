@@ -9244,8 +9244,18 @@ msgstr ""
 msgid "Para"
 msgstr ""
 
+#. placeholder {0}: x().many ?? 0
+#: components/space/game/MerchantPanel.tsx
+msgid "Para {runs} corridas: {0}"
+msgstr ""
+
 #: components/space/game/TrainingDialog.tsx
 msgid "Para a próxima"
+msgstr ""
+
+#. placeholder {0}: x().next
+#: components/space/game/MerchantPanel.tsx
+msgid "Para a próxima: {0}"
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -11461,6 +11471,14 @@ msgstr ""
 #: components/space/game/DungeonPicker.tsx
 #: components/space/game/TvMenu.tsx
 msgid "Seu grupo"
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Seu grupo em {dungeon}: a corrida costuma pedir de {from} a {to} destas."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Seu grupo em {dungeon}: a corrida pede pelo menos {from} destas."
 msgstr ""
 
 #. placeholder {0}: dungeonName(props.mine.dungeon)
