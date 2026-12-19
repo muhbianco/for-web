@@ -19,6 +19,7 @@ import {
   type RpgStateEvent,
   type RpgStatsEvent,
   type RpgSupplyEvent,
+  potionShares,
   unpackTimeline,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -1963,4 +1964,71 @@ test("previsão das poções (rpg.lobby.supply, D140): o estoque de cada um e o 
   t.clock.advance(2000);
   await t.send("rpg.lobby.supply");
   assert.ok(last(t.s).members.every((m) => m.need));
+});
+
+test("rateio das poções (D142): quem não bebeu paga parte das poções de quem bebeu; o ouro do fim já vem com a parte de cada um", async () => {
+  const t = setup();
+  const bia = t.session("U2");
+  await t.send("rpg.class", { cls: "mago" });
+  await t.sendAs(bia, "rpg.class", { cls: "padre" });
+  // Ana larga sem poção. Bia leva 500 de cada e bebe assim que a vida ou a mana saem do cheio.
+  const stock =
+    (n: number, at: number) =>
+    (h: RpgHeroState["hero"]): RpgHeroState["hero"] => ({
+      ...h,
+      supplies: { hp: at, mp: at },
+      potions: {
+        hp: { ...h.potions.hp, [h.belt.hp]: n },
+        mp: { ...h.potions.mp, [h.belt.mp]: n },
+      },
+    });
+  edit(t, "U1", stock(0, 0.5));
+  edit(t, "U2", stock(500, 0.99));
+  await t.send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });
+  await t.sendAs(bia, "rpg.lobby.join", { tv: "tv1" });
+  const before = ["U1", "U2"].map((id) => t.store.docs.get(id)!.hero.gold);
+  const start = await t.send("rpg.lobby.start");
+  assert.deepEqual(t.s.errors(start), []);
+  t.clock.advance(LOBBY.countdownMs);
+  await t.tick();
+  const run = t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d.run;
+  const doc = t.runStore.docs.get(run.id)!;
+  t.clock.advance(doc.seconds * 1000);
+  await t.svc.tickRuns();
+  await t.svc.idle("U1");
+  await t.svc.idle("U2");
+  const end = t.s.of<RpgRunEvent>("rpg.run").at(-1)!.d.end!;
+  assert.deepEqual(
+    end.members.map((m) => m.user_id),
+    ["U1", "U2"],
+  );
+  assert.deepEqual(end.members[0]!.potions_used, { hp: 0, mp: 0 });
+  const drank = end.members[1]!.potions_used;
+  assert.ok(drank.hp + drank.mp > 0, "a Bia bebeu na corrida");
+  // A parte de cada um é a da regra do núcleo, sobre o ouro que os abates pagaram.
+  const share = end.members.map((m) => m.reward!.potion_share ?? 0);
+  assert.deepEqual(
+    share,
+    potionShares(
+      end.members.map((m, i) => ({
+        level: doc.members[i]!.hero.level,
+        belt: doc.members[i]!.hero.belt,
+        used: m.potions_used,
+        gold: m.reward!.gold - share[i]!,
+      })),
+    ),
+  );
+  assert.ok(share[0]! < 0, `Ana paga: ${share[0]}`);
+  assert.equal(share[1], -share[0]!, "o que Ana paga é o que Bia recebe");
+  // O ouro que entra no herói é o do fim, e a corrida gravada guarda a parte de cada um.
+  ["U1", "U2"].forEach((id, i) =>
+    assert.equal(
+      t.store.docs.get(id)!.hero.gold,
+      before[i]! + end.members[i]!.reward!.gold,
+    ),
+  );
+  assert.deepEqual(
+    doc.members.map((m) => m.spoils.potionShare ?? 0),
+    share,
+  );
 });

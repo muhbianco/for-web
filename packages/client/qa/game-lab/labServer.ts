@@ -42,6 +42,7 @@ import {
   memberCaps,
   packFrames,
   planTransfer,
+  potionShares,
   raiseAttributes,
   refineItem,
   reenchantItem,
@@ -945,6 +946,19 @@ export class LabServer implements TvLink {
     // Como o servidor (D75): o que a luta tirou do estoque, por tipo.
     const spentAmmo = (i: number) =>
       ammoSum(res.rooms.map((r) => r.heroes[i]?.ammoUsed));
+    const used = view.members.map((m, i) => ({
+      hp: Math.max(0, m.potions.hp - (res.heroes[i]?.hpPots ?? m.potions.hp)),
+      mp: Math.max(0, m.potions.mp - (res.heroes[i]?.mpPots ?? m.potions.mp)),
+    }));
+    // Como o servidor (D142): o grupo rateia as poções que bebeu.
+    const share = potionShares(
+      heroes.map((h, i) => ({
+        level: h.level,
+        belt: h.belt,
+        used: used[i]!,
+        gold: rewards.heroes[i]!.gold,
+      })),
+    );
     const end: RpgRunEndView = {
       outcome: res.outcome,
       members: view.members.map((m, i) => {
@@ -959,22 +973,14 @@ export class LabServer implements TvLink {
           reward: {
             xp: rewards.heroes[i]!.xp,
             job_xp: jobXpOf(rewards.heroes[i]!.xp, heroes[i]!.equipment),
-            gold: rewards.heroes[i]!.gold,
+            gold: rewards.heroes[i]!.gold + share[i]!,
+            ...(share[i] ? { potion_share: share[i]! } : {}),
             items,
             ores: loot.ores[i] ?? {},
             stones: loot.protectionStones[i] ?? 0,
           },
           left: [],
-          potions_used: {
-            hp: Math.max(
-              0,
-              m.potions.hp - (res.heroes[i]?.hpPots ?? m.potions.hp),
-            ),
-            mp: Math.max(
-              0,
-              m.potions.mp - (res.heroes[i]?.mpPots ?? m.potions.mp),
-            ),
-          },
+          potions_used: used[i]!,
           ammo_used: ammoTotal(spentAmmo(i)),
           levels_gained: 0,
           jobs_gained: 0,

@@ -762,6 +762,11 @@ function MyGroup(props: {
             </>
           )}
         </Show>
+        <Show when={props.lobby.members.length > 1}>
+          <Muted>
+            {t`O grupo divide a conta das poções: no fim da corrida, quem bebeu menos paga parte das de quem bebeu mais.`}
+          </Muted>
+        </Show>
         <Show when={noRegion().length > 0}>
           <Muted role="note">
             ⚠{" "}

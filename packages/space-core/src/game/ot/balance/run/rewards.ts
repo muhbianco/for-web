@@ -10,6 +10,7 @@ import {
   type DungeonType,
   balance as gameBalance,
 } from "../formulas.ts";
+import { potionPrice } from "../npcs/merchant.ts";
 import type { RunResult } from "./simulate.ts";
 
 /**
@@ -226,4 +227,63 @@ export function runRewards(
     B,
     xpSealOf(d, levels.length, B),
   );
+}
+
+type PotionSizeId = keyof Balance["cfg"]["potions"]["sizes"];
+
+/** D142: o que um herói bebeu na corrida, para o rateio. */
+export interface PotionBill {
+  /** O nível e o cinto dão o preço: o do Mercador para ele. */
+  level: number;
+  belt: { hp: PotionSizeId; mp: PotionSizeId };
+  used: { hp: number; mp: number };
+  /** O ouro que a corrida pagou a ele: o que ele põe no rateio sai daqui e tem teto. */
+  gold: number;
+}
+
+/** Quanto valem, no Mercador, as poções que o herói bebeu. */
+export function potionCost(
+  b: Pick<PotionBill, "level" | "belt" | "used">,
+  B: Balance = gameBalance,
+): number {
+  const price = potionPrice(b.level, B);
+  const sizes = B.cfg.potions.sizes;
+  return (
+    b.used.hp * price.hp * sizes[b.belt.hp].mult +
+    b.used.mp * price.mp * sizes[b.belt.mp].mult
+  );
+}
+
+/**
+ * D142: o rateio das poções. Devolve, por herói, o ouro que entra (positivo) ou sai (negativo) do
+ * que a corrida pagou a ele. A conta do grupo é a soma do que cada um bebeu, ao preço do Mercador, e
+ * a parte de cada um é essa soma dividida por igual. Quem bebeu menos que a parte dele paga a
+ * diferença, até `rewards.potionShareCap` do ouro que a corrida lhe pagou; o que foi pago vai para
+ * quem bebeu mais, na proporção do que cada um passou da parte. Nenhum ouro é criado: o teto e o
+ * arredondamento só fazem quem bebeu mais receber um pouco menos. Sozinho não há rateio.
+ */
+export function potionShares(
+  bills: PotionBill[],
+  B: Balance = gameBalance,
+): number[] {
+  const cap = B.cfg.rewards.potionShareCap;
+  const none = bills.map(() => 0);
+  if (bills.length < 2 || cap <= 0) return none;
+  const cost = bills.map((b) => potionCost(b, B));
+  const fair = cost.reduce((a, c) => a + c, 0) / bills.length;
+  const pays = bills.map((b, i) =>
+    cost[i]! < fair
+      ? Math.min(
+          Math.floor(fair - cost[i]!),
+          Math.floor(cap * Math.max(0, b.gold)),
+        )
+      : 0,
+  );
+  const pool = pays.reduce((a, x) => a + x, 0);
+  const owed = cost.reduce((a, c) => a + Math.max(0, c - fair), 0);
+  if (pool <= 0 || owed <= 0) return none;
+  return bills.map((_, i) => {
+    if (cost[i]! > fair) return Math.floor((pool * (cost[i]! - fair)) / owed);
+    return pays[i]! > 0 ? -pays[i]! : 0;
+  });
 }

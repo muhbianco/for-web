@@ -767,6 +767,8 @@ export interface RpgRunMemberEnd {
     xp: number;
     job_xp: number;
     gold: number;
+    /** D142: a parte de `gold` que veio do rateio das poções do grupo (negativa: pagou). */
+    potion_share?: number;
     items: OwnedItem[];
     ores: Partial<Record<Material, number>>;
     stones: number;

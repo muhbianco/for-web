@@ -470,6 +470,21 @@ export const BALANCE = {
      * confirmou a linha em três em 18/12/2026 ("Dupla perde também").
      */
     sealMinParty: 3,
+    /**
+     * D142: o rateio das poções. Em grupo, quem bebeu menos que a parte dele paga a diferença a quem
+     * bebeu mais (`potionShares`), e isto é o teto do que cada um põe: a fração do ouro que a corrida
+     * pagou a ele. Com 0 não há rateio.
+     *
+     * Sem o rateio, a poção era a conta de quem cura sozinho: no trio de guerreiro, padre e mago
+     * abaixo do limite (37 Masmorras, 20 corridas sorteadas em cada, só as vitórias), o padre deixava
+     * em poção de 37% a 61% do ouro da corrida até a Masmorra 290, o guerreiro de 10% a 23% e o mago,
+     * de 2% a 13% da 110 em diante. Com o rateio os três deixam o mesmo: de 15% a 29% da 110 em diante
+     * e de 25% a 40% nas Masmorras 40 a 90. O grupo não gasta menos: a conta só deixa de cair num herói.
+     * O teto segura o grupo de níveis desiguais e a corrida de conta muito alta: bateu para o mago em
+     * 24 das 712 vitórias desse trio, em 34 das 740 do grupo de 4 (com o caçador) e em 20 das 740 do
+     * grupo de 5 (com o assassino), e em nenhuma das 740 do grupo de 5 com padre e druida.
+     */
+    potionShareCap: 0.25,
   },
 
   /** §13: drops. Chance de item por criatura e a raridade que sai (as chances somam 1). */

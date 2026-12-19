@@ -55,6 +55,7 @@ import {
   skillManaCostFor,
   skillCooldownMs,
   planTransfer,
+  potionShares,
   raiseAttributes,
   randomSource,
   refineItem,
@@ -1682,6 +1683,20 @@ export class RpgService {
   ): RunSpoils[] {
     const levels = heroes.map((h) => h.level);
     const rewards = runRewards(dungeon, levels, result);
+    const used = heroes.map((_, i) => ({
+      hp: result.rooms.reduce((a, r) => a + r.heroes[i]!.hpPotions, 0),
+      mp: result.rooms.reduce((a, r) => a + r.heroes[i]!.mpPotions, 0),
+    }));
+    // D142: o grupo rateia as poções que bebeu. O ouro de cada um já sai com a parte dele; quem sai
+    // antes do fim não leva nada (como antes) e a parte dos outros não muda.
+    const share = potionShares(
+      heroes.map((h, i) => ({
+        level: h.level,
+        belt: h.belt,
+        used: used[i]!,
+        gold: rewards.heroes[i]!.gold,
+      })),
+    );
     const loot = runLoot(
       dungeon,
       heroes.map((h) => h.cls),
@@ -1694,16 +1709,14 @@ export class RpgService {
         xp,
         // A Coroa do Mentor vestida na largada soma o bônus dela (jobXpOf).
         jobXp: jobXpOf(xp, heroes[i]!.equipment),
-        gold: rewards.heroes[i]!.gold,
+        gold: rewards.heroes[i]!.gold + share[i]!,
+        ...(share[i] ? { potionShare: share[i]! } : {}),
         items: loot.items
           .filter((x) => x.hero === i)
           .map((x) => ({ ...x.item, uid: randomUUID() })),
         ores: loot.ores[i] ?? {},
         stones: loot.protectionStones[i] ?? 0,
-        potionsUsed: {
-          hp: result.rooms.reduce((a, r) => a + r.heroes[i]!.hpPotions, 0),
-          mp: result.rooms.reduce((a, r) => a + r.heroes[i]!.mpPotions, 0),
-        },
+        potionsUsed: used[i]!,
         // D75: o que a luta tirou do estoque, por tipo (o tiro improvisado não gasta nada).
         ...ammoSpentIn(result, i),
       };
@@ -1950,6 +1963,9 @@ export class RpgService {
                 xp: m.spoils.xp,
                 job_xp: m.spoils.jobXp,
                 gold: m.spoils.gold,
+                ...(m.spoils.potionShare
+                  ? { potion_share: m.spoils.potionShare }
+                  : {}),
                 items: r.dropped.length > 0 ? [] : m.spoils.items,
                 ores: m.spoils.ores,
                 stones: m.spoils.stones,

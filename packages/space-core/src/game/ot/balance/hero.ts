@@ -1226,6 +1226,11 @@ export interface RunSpoils {
   xp: number;
   jobXp: number;
   gold: number;
+  /**
+   * D142: a parte de `gold` que veio do rateio das poções do grupo (negativa: o herói pagou). Já
+   * está em `gold`; fica à parte para a tela dizer. Sem rateio, o campo não vem.
+   */
+  potionShare?: number;
   items: OwnedItem[];
   ores: Partial<Record<Material, number>>;
   stones: number;

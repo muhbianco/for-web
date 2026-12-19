@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { Rng } from "../../../rng.ts";
 import { randomSource } from "../combat/fight.ts";
+import { BALANCE } from "../config.ts";
 import { CLASS_IDS } from "../content.ts";
 import {
   ALL_DUNGEONS,
@@ -12,17 +13,21 @@ import {
   hasSeal,
   sealWindow,
 } from "../dungeons/catalog.ts";
-import { balance as B } from "../formulas.ts";
+import { balance as B, createBalance } from "../formulas.ts";
 import { createMonsters } from "../monsters/generate.ts";
+import { potionPrice } from "../npcs/merchant.ts";
 import { belowLimitFighter } from "../sim/calibration.ts";
 import { limitEncounters as E, encounters } from "../sim/encounters.ts";
 import { createVictoryXp } from "./gain.ts";
 import { dungeonLootOdds } from "./lootOdds.ts";
 import {
+  type PotionBill,
   type RewardKill,
   creatureGoldTotal,
   creatureXpTotal,
   killXp,
+  potionCost,
+  potionShares,
   rewardsFor,
   runRewards,
   xpDeltas,
@@ -614,4 +619,135 @@ test("a corrida conta cada criatura da sala uma vez e marca os invocados", () =>
   assert.ok(own.every((k) => k.alive.every(Boolean)));
   const r = runRewards(d, [70, 70, 70, 70], run);
   assert.ok(r.success && r.heroes.every((h) => h.xp > 0 && h.gold > 0));
+});
+
+// D142: o rateio das poções.
+
+const bill = (hp: number, mp: number, gold = 4655, level = 60): PotionBill => ({
+  level,
+  belt: { hp: "pequena", mp: "pequena" },
+  used: { hp, mp },
+  gold,
+});
+
+test("D142: o grupo rateia as poções; quem bebeu menos paga a diferença a quem bebeu mais", () => {
+  // Os preços da faixa do 60, de onde saem os números abaixo.
+  assert.deepEqual(potionPrice(60), { hp: 23, mp: 28 });
+  // O trio da Masmorra 60 no modo esperado: guerreiro, padre e mago, 4.655 de ouro cada.
+  const trio = [bill(18, 12), bill(0, 72), bill(5, 43)];
+  assert.deepEqual(
+    trio.map((b) => potionCost(b)),
+    [750, 2016, 1319],
+  );
+  // A parte de cada um é 4.085 / 3 = 1.361,7: o guerreiro e o mago pagam o que falta para ela e o
+  // padre recebe. No fim os três ficam com a mesma conta.
+  const shares = potionShares(trio);
+  assert.deepEqual(shares, [-611, 653, -42]);
+  assert.deepEqual(
+    trio.map((b, i) => potionCost(b) - shares[i]!),
+    [1361, 1363, 1361],
+  );
+  // Quem bebeu exatamente a parte dele não paga nem recebe.
+  assert.deepEqual(
+    potionShares([bill(0, 0), bill(0, 30), bill(0, 60)]),
+    [-840, 0, 840],
+  );
+  // Sozinho, ninguém bebeu ou todos beberam igual: sem rateio.
+  assert.deepEqual(potionShares([bill(10, 50)]), [0]);
+  assert.deepEqual(potionShares([bill(0, 0), bill(0, 0)]), [0, 0]);
+  assert.deepEqual(
+    potionShares([bill(3, 7), bill(3, 7), bill(3, 7)]),
+    [0, 0, 0],
+  );
+  // O tamanho do cinto e o nível do herói entram no preço, como no Mercador.
+  assert.equal(
+    potionCost({ ...bill(1, 1), belt: { hp: "media", mp: "grande" } }),
+    23 * 2 + 28 * 3,
+  );
+  assert.ok(potionCost(bill(1, 1, 0, 200)) > potionCost(bill(1, 1)));
+  // Com 0 no teto não há rateio.
+  const cfg = structuredClone(BALANCE);
+  cfg.rewards.potionShareCap = 0;
+  assert.deepEqual(potionShares(trio, createBalance(cfg)), [0, 0, 0]);
+});
+
+test("D142: ninguém põe no rateio mais de um quarto do ouro que a corrida lhe pagou, e nenhum ouro é criado", () => {
+  assert.equal(B.cfg.rewards.potionShareCap, 0.25);
+  // Um bebeu 100 de mana (2.800) numa corrida que pagou 400 a cada um: a parte do colega seria
+  // 1.400, e ele põe 100.
+  assert.deepEqual(
+    potionShares([bill(0, 0, 400), bill(0, 100, 400)]),
+    [-100, 100],
+  );
+  // Dois pagam, cada um com o seu teto (um caiu cedo e levou menos ouro): quem bebeu recebe só o
+  // que foi pago.
+  assert.deepEqual(
+    potionShares([bill(0, 0, 4000), bill(0, 0, 400), bill(0, 150, 4000)]),
+    [-1000, -100, 1100],
+  );
+  // Em grupos quaisquer: a soma nunca passa de zero (o arredondamento perde menos de 1 de ouro por
+  // herói), quem paga não passa do teto nem do que faltava, e quem recebe não passa do que bebeu a
+  // mais.
+  let seed = 7;
+  const rnd = (n: number) => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % n;
+  };
+  for (let k = 0; k < 500; k++) {
+    const n = 2 + rnd(4);
+    const bills = Array.from({ length: n }, () =>
+      bill(rnd(60), rnd(140), rnd(9000), [40, 60, 190, 340][rnd(4)]!),
+    );
+    const cost = bills.map((b) => potionCost(b));
+    const fair = cost.reduce((a, c) => a + c, 0) / n;
+    const shares = potionShares(bills);
+    const sum = shares.reduce((a, s) => a + s, 0);
+    assert.ok(sum <= 0 && sum > -n, `a soma do rateio deu ${sum}`);
+    shares.forEach((s, i) => {
+      assert.ok(Number.isInteger(s));
+      if (cost[i]! >= fair) assert.ok(s >= 0 && s <= cost[i]! - fair);
+      else
+        assert.ok(
+          s <= 0 && -s <= fair - cost[i]! && -s <= 0.25 * bills[i]!.gold,
+        );
+    });
+  }
+});
+
+test("D142: no trio da Masmorra 190 o padre é quem mais bebe; com o rateio os três ficam com a mesma conta", () => {
+  const d = dungeonById("masmorra-190")!;
+  const cs = ["guerreiro", "padre", "mago"] as const;
+  const party = cs.map((c) => {
+    const f = belowLimitFighter(c, 190, {}, B);
+    return {
+      ...f,
+      potions: { ...f.potions, stock: 4000, hpStock: 2000, mpStock: 2000 },
+    };
+  });
+  const run = simulateRun(d, party, { mode: "esperado" });
+  assert.equal(run.outcome, "vitoria");
+  const rw = runRewards(d, [190, 190, 190], run);
+  const bills = cs.map(
+    (_, i): PotionBill => ({
+      level: 190,
+      belt: { hp: "pequena", mp: "pequena" },
+      used: {
+        hp: run.rooms.reduce((a, r) => a + r.heroes[i]!.hpPotions, 0),
+        mp: run.rooms.reduce((a, r) => a + r.heroes[i]!.mpPotions, 0),
+      },
+      gold: rw.heroes[i]!.gold,
+    }),
+  );
+  const cost = bills.map((b) => potionCost(b));
+  assert.ok(
+    cost[1]! > 2 * cost[0]! && cost[1]! > 2 * cost[2]!,
+    `a conta de cada um: ${cost.join(", ")}`,
+  );
+  const shares = potionShares(bills);
+  assert.ok(shares[1]! > 0 && shares[0]! < 0 && shares[2]! < 0);
+  const net = cost.map((c, i) => c - shares[i]!);
+  assert.ok(
+    Math.max(...net) - Math.min(...net) <= 2,
+    `depois do rateio: ${net.join(", ")}`,
+  );
 });

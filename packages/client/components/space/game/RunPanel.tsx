@@ -38,6 +38,7 @@ import {
   kindName,
   mechanicHint,
   mechanicName,
+  potionShareText,
   rarityName,
   slotName,
   weaponSourceName,
@@ -1158,6 +1159,9 @@ function EndCard(props: {
                         <span>{t`${r().stones} Pedra de Proteção`}</span>
                       </Show>
                     </Rewards>
+                    <Show when={r().potion_share}>
+                      {(n) => <small>{potionShareText(n())}</small>}
+                    </Show>
                     <Show when={r().items.length > 0}>
                       <Items>
                         <For each={r().items}>

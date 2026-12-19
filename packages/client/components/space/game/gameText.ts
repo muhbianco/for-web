@@ -778,6 +778,14 @@ export function supplyLeftText(x: {
     : t`As poções do grupo dão para cerca de ${runs} corridas: as de vida de ${name} acabam primeiro.`;
 }
 
+/** D142: no fim da corrida, o que o rateio das poções pôs ou tirou do ouro do herói. */
+export function potionShareText(share: number): string {
+  const n = xpFmt.format(Math.abs(share));
+  return share > 0
+    ? t`Rateio das poções: recebeu ${n} de ouro do grupo (já somado acima).`
+    : t`Rateio das poções: pagou ${n} de ouro ao grupo (já descontado acima).`;
+}
+
 /** D141: no Mercador, o que a corrida do grupo pede da poção que está no cinto. */
 export function supplyShopText(
   dungeon: string,
