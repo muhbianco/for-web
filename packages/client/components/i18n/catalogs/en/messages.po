@@ -2340,6 +2340,38 @@ msgstr "as poções bebidas não saem do estoque"
 msgid "as poções bebidas valem {up}"
 msgstr "as poções bebidas valem {up}"
 
+#: components/space/game/RunPanel.tsx
+msgid "As poções de mana acabaram antes do fim."
+msgstr "As poções de mana acabaram antes do fim."
+
+#: components/space/game/RunPanel.tsx
+msgid "As poções de mana acabaram aos {when}."
+msgstr "As poções de mana acabaram aos {when}."
+
+#: components/space/game/RunPanel.tsx
+msgid "As poções de mana de {who} acabaram antes do fim."
+msgstr "As poções de mana de {who} acabaram antes do fim."
+
+#: components/space/game/RunPanel.tsx
+msgid "As poções de mana de {who} acabaram aos {when}."
+msgstr "As poções de mana de {who} acabaram aos {when}."
+
+#: components/space/game/RunPanel.tsx
+msgid "As poções de vida acabaram antes do fim."
+msgstr "As poções de vida acabaram antes do fim."
+
+#: components/space/game/RunPanel.tsx
+msgid "As poções de vida acabaram aos {when}."
+msgstr "As poções de vida acabaram aos {when}."
+
+#: components/space/game/RunPanel.tsx
+msgid "As poções de vida de {who} acabaram antes do fim."
+msgstr "As poções de vida de {who} acabaram antes do fim."
+
+#: components/space/game/RunPanel.tsx
+msgid "As poções de vida de {who} acabaram aos {when}."
+msgstr "As poções de vida de {who} acabaram aos {when}."
+
 #: components/space/game/skillText.ts
 msgid "as poções de vida e de mana não entram em recarga"
 msgstr "as poções de vida e de mana não entram em recarga"
