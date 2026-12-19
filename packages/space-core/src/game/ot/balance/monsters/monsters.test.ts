@@ -457,6 +457,48 @@ test("D137: nas Masmorras 180 e 190 o trio de um só curandeiro cai quando o est
   assert.ok(more.won >= total - 1, `${more.won} de ${total}`);
 });
 
+// D138: dar à régua os dois estoques do herói de verdade (100 de vida e 100 de mana) não tira o trio do
+// relógio das poções. O padre bebe quase só mana: de 2 a 4 poções de vida na corrida inteira e umas
+// 120 de mana na Masmorra 190, quando ela não falta. Com os dois estoques ele segue sem mana em 355 de
+// 400 corridas das Masmorras 160 a 190 (o trio vence 384; com o estoque único, 370). E o estoque maior
+// piora: com 100 de vida e 200 de mana o gerador do aperto, que busca o golpe sem Cataclismo, sobe o
+// golpe das Masmorras 410 a 490 em 11% a 41% e estica a luta do trio com o chefe até 425 s. O estoque
+// é o fôlego do grupo de um só curandeiro, e é ele que segura a duração da luta na régua.
+test("D138: com dois estoques de 100 o padre do trio continua sem poção de mana nas Masmorras 180 e 190", () => {
+  const SEEDS = 40;
+  const LEVELS = [180, 190];
+  let dry = 0;
+  let hpDrunk = 0;
+  for (const lv of LEVELS) {
+    const d = dungeonById(`masmorra-${lv}`)!;
+    const party = FARM_TRIOS[0]!.map((c) => {
+      const f = belowLimitFighter(c as FighterInput["cls"], lv, {}, B);
+      return {
+        ...f,
+        potions: { ...f.potions, stock: 200, hpStock: 100, mpStock: 100 },
+      };
+    });
+    const healer = party.findIndex((f) => f.cls === "padre");
+    for (let seed = 1001; seed <= 1000 + SEEDS; seed++) {
+      const h = simulateRun(
+        d,
+        party,
+        { mode: "aleatorio", random: randomSource(new Rng(seed)) },
+        B,
+        M,
+      ).heroes[healer]!;
+      if ((h.mpPots ?? 0) <= 0) dry++;
+      hpDrunk += 100 - (h.hpPots ?? 100);
+    }
+  }
+  const total = SEEDS * LEVELS.length;
+  assert.ok(dry >= 0.8 * total, `${dry} de ${total} sem poção de mana`);
+  assert.ok(
+    hpDrunk <= 10 * total,
+    `${hpDrunk} poções de vida em ${total} corridas`,
+  );
+});
+
 test("D53: o chefe de Região (até o do 500) cai para os 4 no limite perfeito: tanque, tanque, cura, dano; tanque, cura, cura, dano; tanque, cura, dano, dano", () => {
   for (const d of DUNGEONS.filter((x) => x.kind === "regional"))
     for (const c of REGION_PARTIES)

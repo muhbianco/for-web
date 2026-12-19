@@ -72,6 +72,14 @@ export const REFERENCE_BELT: Partial<
 /**
  * As poções do herói de referência na luta: 100 no estoque, a de vida no tamanho do cinto dele.
  * Com `base`, o valor da poção pequena vem de quem chama (o relatório que mexe nela).
+ *
+ * D138 (19/12/2026): o estoque é um só, de 100, e fica assim. Ele é o fôlego do grupo de um só
+ * curandeiro: o gerador do aperto busca o golpe sem Cataclismo, e o que encerra a luta do trio abaixo
+ * do limite é a poção de mana do padre acabar (ele bebe umas 0,6 por segundo, e 2 a 4 de vida na
+ * corrida inteira). Medido sem gravar tabela: com dois estoques de 100, como o herói de verdade, o
+ * padre segue sem mana em 355 de 400 corridas das Masmorras 160 a 190; com 100 de vida e 200 de mana
+ * o gerador sobe o golpe das Masmorras 410 a 490 em 11% a 41% e a luta do trio com o chefe vai até
+ * 425 s (com o estoque de hoje, até 300 s). Antes de mexer aqui, ler o D138 em `99-lacunas.md`.
  */
 export function referencePotions(
   cls: ClassId,
