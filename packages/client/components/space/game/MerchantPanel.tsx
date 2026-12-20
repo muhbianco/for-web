@@ -602,7 +602,16 @@ const AmmoWarn = styled("p", {
   base: { margin: 0, fontSize: "0.85em", color: "#ffcfc6" },
 });
 const Wrap = styled("div", {
-  base: { display: "flex", flexDirection: "column", gap: "12px" },
+  base: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "12px",
+    // No toque, os botões pequenos do Mercador ("Para a próxima", "Selecionar tudo"…) também têm
+    // 44 px de altura.
+    "@media (pointer: coarse)": {
+      "& button[data-size=sm]": { minHeight: "44px" },
+    },
+  },
 });
 const Cards = styled("div", {
   base: {

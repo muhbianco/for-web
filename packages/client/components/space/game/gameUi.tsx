@@ -864,6 +864,10 @@ const StepWrap = styled("div", {
     alignItems: "center",
     gap: "4px",
     flexWrap: "wrap",
+    // No toque, −, + e os atalhos são alvos de 44 px de altura (o `sm` do Btn os deixava em 30).
+    "@media (pointer: coarse)": {
+      "& > button[data-size=sm]": { minHeight: "44px" },
+    },
   },
 });
 const StepInput = styled("input", {
