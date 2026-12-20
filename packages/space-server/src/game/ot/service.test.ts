@@ -6,6 +6,11 @@ import {
   CHEST_ITEM_TTL_MS,
   CLASS_IDS,
   type ClassId,
+  KITS_V2,
+  type OwnedItem,
+  balance as B,
+  freshHeroSkills,
+  generateItem,
   hasKitV2,
   isV2,
   learnableSkills,
@@ -26,7 +31,7 @@ import {
 import { silentLog } from "../../log.ts";
 import type { SessionPort, Viewer } from "../../space/runtime.ts";
 import { MemoryChestStore, chestDocBytes, newChest } from "./chest.ts";
-import { RUN_STALE_MS } from "./hero.ts";
+import { RPG_DOC_MAX_BYTES, RUN_STALE_MS, rpgDocBytes } from "./hero.ts";
 import { LOBBY, LobbyHub } from "./lobby.ts";
 import { MemoryRecordStore } from "./records.ts";
 import { MemoryRunStore } from "./runs.ts";
@@ -788,6 +793,67 @@ test("build nova: o guerreiro gravado na build antiga migra ao ser lido, grava u
   });
   assert.equal(later.s.errors(half)[0]?.code, "rpg_invalid");
   assert.deepEqual(later.s.hero()!.hero.skills, after);
+});
+
+test("teto do documento (20/12/2026): o herói que estava no teto antigo migra a build e continua jogando", async () => {
+  // O herói mais cheio da produção estava a 890 bytes dos 256 KB de antes. A leitura que leva a build
+  // antiga para a nova guarda a antiga ao lado, e com o teto antigo todo comando dele voltava
+  // "too_large" até vender itens.
+  const OLD_MAX = 256 * 1024;
+  const t = setup();
+  await t.send("rpg.class", { cls: "assassino" });
+  await t.send("rpg.hero.switch", { cls: "guerreiro" });
+  // As duas classes na build antiga, com IA em todas as skills (o que mais pesa na build nova).
+  const ai = [
+    { kind: "aliadosAbaixo" as const, pct: 0.35, min: 2 },
+    { kind: "meuHpAbaixo" as const, pct: 0.5 },
+    { kind: "soEmChefe" as const },
+  ];
+  const old = (cls: ClassId) => ({
+    ...freshHeroSkills(cls),
+    tier: 4 as const,
+    ai: Object.fromEntries(KITS_V2[cls]!.skills.map((s) => [s.id, ai])),
+  });
+  edit(t, "U1", (h) => ({
+    ...h,
+    level: 198,
+    job: 150,
+    gold: 50_000,
+    skills: old("guerreiro"),
+    roster: {
+      ...h.roster,
+      assassino: { ...h.roster!.assassino!, job: 150, skills: old("assassino") },
+    },
+  }));
+  // A mochila cheia até encostar no teto antigo.
+  const doc = t.store.docs.get("U1")!;
+  const base = generateItem({ slot: "anel" }, 150, "lendario", { next: () => 0.5 }, B);
+  const item = (i: number): OwnedItem => ({ ...base, uid: `cheio${i}` });
+  const each = Buffer.byteLength(JSON.stringify(item(1000))) + 1;
+  const count = Math.floor((OLD_MAX - rpgDocBytes(doc) - 100) / each);
+  doc.hero.bag.push(...Array.from({ length: count }, (_, i) => item(1000 + i)));
+  t.svc.forget("U1");
+  const full = rpgDocBytes(doc);
+  assert.ok(full <= OLD_MAX && full > OLD_MAX - 400, `${full} bytes antes`);
+
+  const fresh = setup({ store: t.store, runStore: t.runStore });
+  await fresh.send("rpg.open");
+  const read = t.store.docs.get("U1")!;
+  assert.ok(isV2(read.hero.skills));
+  assert.ok(isV2(read.hero.roster!.assassino!.skills));
+  assert.equal(read.hero.bag.length, doc.hero.bag.length);
+  // A migração soma mais do que a folga que havia…
+  const grown = rpgDocBytes(read);
+  assert.ok(grown > OLD_MAX, `${grown} bytes depois`);
+  // …e o teto de agora ainda deixa fechar uma corrida com item (a folga de 1 KB do `settleRunFitting`).
+  assert.ok(grown <= RPG_DOC_MAX_BYTES - 1024, `${grown} bytes depois`);
+  // Um comando que grava: a compra no Mercador passa.
+  const buy = await fresh.send("rpg.shop.buy", {
+    npc: "mercador-1",
+    buy: { kind: "pocao", type: "hp", size: "pequena", count: 5 },
+  });
+  assert.deepEqual(fresh.s.errors(buy), []);
+  assert.ok(fresh.s.hero()!.hero.potions.hp.pequena >= 5);
 });
 
 test("objetivo da build (D112): fica gravado com a build em uso, volta ao automático e recusa o que não existe", async () => {

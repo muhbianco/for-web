@@ -477,8 +477,15 @@ export function rpgHeroState(
  * O teto do documento do herói. Era 64 KB; com a mochila sem limite (28/11/2026) subiu para 256 KB:
  * um item ocupa ~190 bytes (medido), então cabem ~1.200 itens. O app recebe o herói inteiro a cada
  * mudança, por isso o teto não some.
+ *
+ * 20/12/2026: 264 KB. A leitura que leva a build antiga para a nova guarda a antiga ao lado
+ * (`fitHeroSkills`), e o documento cresce o tamanho da build nova mais 39 bytes por classe: até
+ * 720 bytes sem IA, 1.664 com IA de tela em todas as skills e 2.256 no pior que o esquema aceita
+ * (medido nas sete classes). O herói mais cheio da produção estava a 890 bytes dos 256 KB: migrado,
+ * todo comando dele voltaria "too_large" até vender itens. Os 8 KB a mais cobrem a migração de quem
+ * tem até três classes em qualquer caso; na produção ninguém tinha mais de duas.
  */
-export const RPG_DOC_MAX_BYTES = 256 * 1024;
+export const RPG_DOC_MAX_BYTES = 264 * 1024;
 export function rpgDocBytes(d: RpgHeroDoc): number {
   return Buffer.byteLength(JSON.stringify(d), "utf8");
 }
