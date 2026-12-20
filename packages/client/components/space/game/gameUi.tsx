@@ -391,7 +391,12 @@ export const Btn = styled("button", {
     gap: "6px",
     textAlign: "center",
     touchAction: "manipulation",
-    "@media (pointer: coarse)": { minHeight: "44px", minWidth: "44px" },
+    "@media (pointer: coarse)": {
+      minHeight: "44px",
+      minWidth: "44px",
+      // O pequeno (`data-size=sm`) segue com menos enchimento, mas no toque não perde a altura.
+      "&[data-size=sm]": { minHeight: "44px" },
+    },
     "&:hover:not(:disabled)": { filter: "brightness(1.15)" },
     "&:focus-visible": {
       outline: "2px solid var(--md-sys-color-primary)",
@@ -864,10 +869,6 @@ const StepWrap = styled("div", {
     alignItems: "center",
     gap: "4px",
     flexWrap: "wrap",
-    // No toque, −, + e os atalhos são alvos de 44 px de altura (o `sm` do Btn os deixava em 30).
-    "@media (pointer: coarse)": {
-      "& > button[data-size=sm]": { minHeight: "44px" },
-    },
   },
 });
 const StepInput = styled("input", {

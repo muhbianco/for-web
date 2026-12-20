@@ -606,11 +606,6 @@ const Wrap = styled("div", {
     display: "flex",
     flexDirection: "column",
     gap: "12px",
-    // No toque, os botões pequenos do Mercador ("Para a próxima", "Selecionar tudo"…) também têm
-    // 44 px de altura.
-    "@media (pointer: coarse)": {
-      "& button[data-size=sm]": { minHeight: "44px" },
-    },
   },
 });
 const Cards = styled("div", {
