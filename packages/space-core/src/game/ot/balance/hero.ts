@@ -285,6 +285,12 @@ export function createHero(
 const isRangedClass = (cls: ClassId) =>
   FAMILIES[CLASSES[cls].referenceWeapon].kind === "ranged";
 
+/** As flechas comuns sobem até as do herói novo; quem já tem isso ou mais fica como está. */
+const withStarterAmmo = (h: HeroV5, B: Balance): HeroV5 =>
+  (h.ammo.comum ?? 0) >= B.cfg.items.starterAmmo
+    ? h
+    : { ...h, ammo: { ...h.ammo, comum: B.cfg.items.starterAmmo } };
+
 /** O kit do herói novo (D37): o equipamento do perfil de referência do L1, cada peça com um id novo. */
 function starterKit(
   cls: ClassId,
@@ -601,7 +607,16 @@ export function fitHeroSkills(
       );
       if (migrated) {
         changed = true;
-        return { ...x, skills: migrated, skillsV1: x.skills, skillsV1At: now };
+        const next = {
+          ...x,
+          skills: migrated,
+          skillsV1: x.skills,
+          skillsV1At: now,
+        };
+        // O caçador de antes do rework chega com as 100 flechas do herói antigo, e a luta nova gasta
+        // (D75): uma Masmorra leva as 100. Na virada, e só nela, as comuns sobem até as do herói
+        // novo (20/12/2026, a pedido do dono: "Completar até 500").
+        return isRangedClass(x.cls) ? withStarterAmmo(next, B) : next;
       }
       const r = fitSkillsToJob(x.cls, x.job, x.skills, B);
       if (!r.changed) return x;

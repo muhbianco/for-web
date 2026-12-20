@@ -904,6 +904,41 @@ test("build nova: a classe guardada também migra, e a build antiga guardada é 
   assert.deepEqual(asHunter.roster!.guerreiro!.skillsV1, saved.skillsV1);
 });
 
+test("build nova: na virada o caçador antigo fica com as flechas do herói novo, uma vez só", () => {
+  // O caçador de antes do rework: build antiga e as 100 flechas que a luta não gastava.
+  const oldHunter = (comum: number): HeroV5 => ({
+    ...createHero("cacador", id),
+    level: 90,
+    job: 50,
+    skills: freshHeroSkills("cacador"),
+    ammo: { comum, afiada: 7 },
+  });
+  const full = B.cfg.items.starterAmmo;
+  const read = fitHeroSkills(oldHunter(100), B, 1);
+  assert.equal(read.changed, true);
+  assert.ok(isV2(read.hero.skills));
+  assert.deepEqual(read.hero.ammo, { comum: full, afiada: 7 });
+  assert.equal(checkHero(JSON.parse(JSON.stringify(read.hero))).ok, true);
+  // Quem já tinha mais fica com o que tinha.
+  assert.equal(fitHeroSkills(oldHunter(full + 300), B, 1).hero.ammo.comum, full + 300);
+  // Só na virada: depois de gastar, a leitura seguinte não completa de novo.
+  const spent = { ...read.hero, ammo: { ...read.hero.ammo, comum: 10 } };
+  const again = fitHeroSkills(spent, B, 2);
+  assert.equal(again.changed, false);
+  assert.equal(again.hero.ammo.comum, 10);
+  // Classe que não atira não ganha flecha.
+  assert.deepEqual(fitHeroSkills(oldWarrior(), B, 1).hero.ammo, oldWarrior().ammo);
+  // O caçador guardado, com a conta jogando de outra classe, também completa ao virar.
+  const account = ok(switchClass(oldHunter(100), "guerreiro", id)).hero;
+  assert.ok(!isV2(account.roster!.cacador!.skills));
+  assert.equal(account.ammo.comum, 100);
+  const saved = fitHeroSkills(account, B, 3);
+  assert.equal(saved.changed, true);
+  assert.equal(saved.hero.cls, "guerreiro");
+  assert.ok(isV2(saved.hero.roster!.cacador!.skills));
+  assert.equal(saved.hero.ammo.comum, full);
+});
+
 test("build nova: documento com mais pontos gastos que o job dá é recusado", () => {
   const h = fitHeroSkills(oldWarrior(), B, 1).hero;
   const cheat = JSON.parse(JSON.stringify({ ...h, job: 100 }));
