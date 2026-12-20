@@ -541,6 +541,10 @@ const Sources = styled("details", {
     borderRadius: "10px",
     background: "var(--md-sys-color-surface-container)",
     "& > summary": { cursor: "pointer", fontWeight: 700, minHeight: "32px" },
+    // No toque a linha que abre tem 44 px, com o texto no meio.
+    "@media (pointer: coarse)": {
+      "& > summary": { minHeight: "44px", paddingTop: "11px" },
+    },
   },
 });
 const Source = styled("p", {

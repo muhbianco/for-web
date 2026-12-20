@@ -784,6 +784,10 @@ const FilterRow = styled("div", {
       scrollbarWidth: "none",
       "& > *": { flex: "0 0 auto" },
     },
+    // No toque a faixa de arrastar ("Nível do item") tem a altura dos filtros.
+    "@media (pointer: coarse)": {
+      "& > input[type=range]": { minHeight: "44px" },
+    },
   },
 });
 const Lbl = styled("span", {

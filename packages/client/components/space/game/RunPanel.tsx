@@ -1236,7 +1236,6 @@ function EndCard(props: {
                 </Pill>
                 <LoopToggle>
                   <input
-                    id="rpg-outcome-loop"
                     type="checkbox"
                     role="switch"
                     checked={!!l().loop}
@@ -1247,7 +1246,7 @@ function EndCard(props: {
                       })
                     }
                   />
-                  <label for="rpg-outcome-loop">{t`Repetir sem parar`}</label>
+                  <span>{t`Repetir sem parar`}</span>
                 </LoopToggle>
               </PartyRow>
             </Show>
@@ -2196,19 +2195,20 @@ const PartyRow = styled("div", {
   },
 });
 
-const LoopToggle = styled("span", {
+// O rótulo envolve a chave: a linha inteira, de 44 px, liga e desliga (a caixa sozinha tem 20×20).
+const LoopToggle = styled("label", {
   base: {
     display: "inline-flex",
     alignItems: "center",
     gap: "6px",
     minHeight: "44px",
+    cursor: "pointer",
     "& input": {
       width: "20px",
       height: "20px",
       accentColor: "#d9b45a",
       cursor: "pointer",
     },
-    "& label": { cursor: "pointer" },
   },
 });
 

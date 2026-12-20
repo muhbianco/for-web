@@ -923,6 +923,8 @@ const Slider = styled("label", {
     gap: "2px",
     fontSize: "0.85em",
     "& > input": { width: "100%", minHeight: "32px", accentColor: "#d9b45a" },
+    // No toque a faixa de arrastar tem a altura dos botões.
+    "@media (pointer: coarse)": { "& > input": { minHeight: "44px" } },
   },
 });
 const Facts = styled("div", {

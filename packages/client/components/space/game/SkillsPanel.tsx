@@ -1123,6 +1123,12 @@ const EditRow = styled("div", {
     },
     "& input[type=number]": { width: "4em" },
     "& label": { display: "inline-flex", alignItems: "center", gap: "4px" },
+    // No toque, a lista, o número, o deslizador e a linha da caixa de marcar têm 44 px de altura.
+    "@media (pointer: coarse)": {
+      "& select, & input[type=number], & input[type=range], & label": {
+        minHeight: "44px",
+      },
+    },
   },
 });
 export const Footer = styled("div", {
