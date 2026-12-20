@@ -63,6 +63,8 @@ import {
   KITS_V2,
   legendaryOf,
   levelProgress,
+  perkClass,
+  perkKind,
   perkRangeText,
   PERKS,
   perkText,
@@ -691,6 +693,43 @@ export function skillPerkSources(
   // O primeiro dos maiores, como o motor escolhe.
   const best = sizes.indexOf(Math.max(...sizes));
   if (best >= 0) out[best]!.active = true;
+  return out;
+}
+
+export interface WornRule {
+  /** O id do perk de Regra. */
+  id: string;
+  /** O nome da Regra. */
+  name: string;
+  /** O que ela muda na classe. */
+  text: string;
+  /** O item que a carrega (o primeiro, se vier em mais de um: a Regra não soma). */
+  item: string;
+}
+
+/**
+ * As Regras vestidas que valem para o herói (D146): as da classe dele, uma vez cada. A Regra de
+ * outra classe fica no item e não liga nada.
+ */
+export function wornRules(h: HeroV5): WornRule[] {
+  const out: WornRule[] = [];
+  for (const it of Object.values(h.equipment) as (OwnedItem | undefined)[]) {
+    if (!it) continue;
+    for (const p of itemPerks(it)) {
+      const rule = PERKS[p.skill]?.rule;
+      const full = perkText(p);
+      if (perkKind(p) !== "regra" || perkClass(p) !== h.cls || !rule || !full)
+        continue;
+      if (out.some((x) => x.id === p.skill)) continue;
+      const at = full.indexOf(": ");
+      out.push({
+        id: p.skill,
+        name: rule.name,
+        text: at >= 0 ? full.slice(at + 2) : full,
+        item: itemName(it, legendaryOf(it)?.name),
+      });
+    }
+  }
   return out;
 }
 

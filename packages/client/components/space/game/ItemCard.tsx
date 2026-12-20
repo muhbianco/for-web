@@ -220,7 +220,7 @@ export function ItemCard(props: {
             ★ {p.text}
             <Show when={p.cls && props.hero && p.cls !== props.hero.cls}>
               {" "}
-              <Muted>{t`(skill de ${CLASSES[p.cls!].titles[1]}: não vale para você)`}</Muted>
+              <Muted>{t`(perk de ${CLASSES[p.cls!].titles[1]}: não vale para você)`}</Muted>
             </Show>
           </Legend>
         )}

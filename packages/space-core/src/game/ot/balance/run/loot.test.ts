@@ -127,9 +127,9 @@ test("o Lendário que cai é qualquer item do jogo, com o perk da classe de quem
   const r = rng(5);
   const n = 6000;
   for (const cls of CLASS_IDS) {
-    // As 8 skills do kit da classe (D90: o perk é escrito contra a build nova).
+    // As 8 skills do kit da classe (D90: o perk é escrito contra a build nova) e a Regra dela (D146).
     const own = new Set(perkPool(cls));
-    assert.equal(own.size, 8, cls);
+    assert.equal(own.size, 9, cls);
     let crown = 0;
     let named = 0;
     let other = 0;
@@ -153,7 +153,8 @@ test("o Lendário que cai é qualquer item do jogo, com o perk da classe de quem
         assert.equal(perks[0]!.skill, "xp-de-job");
         continue;
       }
-      // O perk é sempre de uma skill da classe de quem dropou (o de origem só quando é dela).
+      // O perk é sempre da classe de quem dropou: de uma skill dela ou a Regra (o de origem só
+      // quando é dela).
       assert.ok(own.has(perks[0]!.skill), `${cls}: perk ${perks[0]!.skill}`);
       if (item.legendary) named++;
       else other++;

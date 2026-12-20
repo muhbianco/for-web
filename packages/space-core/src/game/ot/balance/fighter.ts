@@ -22,7 +22,7 @@ import {
 } from "./equipment.ts";
 import type { HeroStats } from "./formulas.ts";
 import { type Balance, balance as gameBalance } from "./formulas.ts";
-import { legendaryMods } from "./items/legendary.ts";
+import { legendaryMods, legendaryTalents } from "./items/legendary.ts";
 import { type Reference, createReference } from "./reference.ts";
 import { compileLoadout } from "./skills/compile.ts";
 import type { HeroSkills } from "./skills/tree.ts";
@@ -77,6 +77,7 @@ function buildPatch(
   skills: AnyHeroSkills,
   B: Balance,
   perks: ReturnType<typeof legendaryMods>,
+  rules: ReturnType<typeof legendaryTalents> = [],
 ): Patch | null {
   if (!isV2(skills)) return null;
   const kit = KITS_V2[hero.cls];
@@ -88,6 +89,7 @@ function buildPatch(
     { hands: fam.hands, aps: fam.aps },
     B,
     perks,
+    rules,
   );
 }
 
@@ -161,6 +163,7 @@ export function heroSkillDef(
     { ...skills, slots: [id] },
     B,
     perks ? legendaryMods(hero.equipment) : {},
+    perks ? legendaryTalents(hero.equipment, hero.cls) : [],
   );
   return patch?.skills[0] ?? null;
 }
@@ -192,8 +195,10 @@ export function heroFighter(
   const c = CLASSES[hero.cls];
   const fam = FAMILIES[hero.equipment.arma?.family ?? UNARMED];
   const perks = legendaryMods(hero.equipment);
-  // A build nova: as skills e o que os nós de trilha somam no lutador.
-  const patch = buildPatch(hero, skills, B, perks);
+  // Os perks de Regra (D146): as regras de classe que os lendários vestidos ligam.
+  const rules = legendaryTalents(hero.equipment, hero.cls);
+  // A build nova: as skills e o que os nós de trilha e os lendários somam no lutador.
+  const patch = buildPatch(hero, skills, B, perks, rules);
   // Sem Escudo, Sem Medo: o escudo equipado não conta (os derivados saem sem ele).
   const worn = wornWith(hero, patch);
   // O traço de Precisão do caçador entra em todos os derivados que a luta pode usar; os nós

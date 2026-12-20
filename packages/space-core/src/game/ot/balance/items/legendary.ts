@@ -1,12 +1,13 @@
 import type { ClassId } from "../content.ts";
 import type { Equipment, ItemInstance } from "../equipment.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
-import type { SkillMod } from "../skills/v2/schema.ts";
+import type { SkillMod, TalentMod } from "../skills/v2/schema.ts";
 import type { ItemBase } from "./generate.ts";
 import {
   type ItemPerk,
   JOB_XP_PERK,
   perkMods,
+  perkTalents,
   perkText,
   perkValue,
 } from "./perks.ts";
@@ -152,6 +153,18 @@ export function legendaryMods(eq: Equipment): Record<string, SkillMod[]> {
     const mods = perkMods({ skill, value, v: 2 });
     if (mods.length > 0) out[skill] = mods;
   }
+  return out;
+}
+
+/**
+ * As regras de classe que os perks de Regra vestidos ligam (D146), para a compilação da build nova:
+ * só os da classe do herói, e o mesmo perk em mais de um item vale uma vez. Em ordem de id, para a
+ * ordem dos itens no corpo não mudar a luta.
+ */
+export function legendaryTalents(eq: Equipment, cls: ClassId): TalentMod[] {
+  const out: TalentMod[] = [];
+  for (const skill of Object.keys(wornPerks(eq)).sort())
+    out.push(...perkTalents({ skill, value: 1, v: 2 }, cls));
   return out;
 }
 

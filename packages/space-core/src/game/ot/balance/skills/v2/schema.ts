@@ -260,7 +260,9 @@ export type TalentSums = {
  * - `conjuraEscola`: a cada `every` skills da escola, a skill `cast` do herói (com o rank, as
  *   bifurcações e os nós dele) sai de graça e tira `posture` da barra de Postura (Era do Gelo).
  *
- * No `recurso`, `streak` mexe na sequência (`ResourceInput.streak`): `free` e os extras por escola.
+ * No `recurso`, `streak` mexe na sequência (`ResourceInput.streak`): `free`, os extras por escola e,
+ * com `at` e `bonus`, em que magia seguida ela fecha e quanto vale; `carry` troca a fração do
+ * recurso que passa de uma sala para a seguinte.
  */
 export type TalentMod =
   | { kind: "stat"; stat: FighterStat; value: number }
@@ -283,7 +285,14 @@ export type TalentMod =
       streak?: {
         free?: boolean;
         extras?: Partial<Record<School, StreakExtra>>;
+        /** A sequência fecha nesta magia seguida, e com este bônus (o perk de Regra do Mago). */
+        at?: number;
+        bonus?: number;
       };
+      /** A fração do recurso que passa de uma sala para a seguinte (o perk de Regra do Caçador). */
+      carry?: number;
+      /** A fração do teto com que o recurso começa a corrida. */
+      start?: number;
     }
   | { kind: "contraFamilia"; families: Family[]; value: number }
   | { kind: "skill"; skills: string[]; mods: SkillMod[] }

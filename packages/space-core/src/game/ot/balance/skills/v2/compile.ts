@@ -541,7 +541,9 @@ function activeNodes(kit: ClassKit, hs: BuildV2, B: Balance): ActiveNode[] {
 /**
  * A build inteira para a luta: as skills dos slots compiladas e o que os nós somam no lutador.
  * `hands` é a arma empunhada (os nós de duas mãos só contam com ela) e `aps`, os ataques por
- * segundo de base dela (o ganho de recurso que pede arma lenta).
+ * segundo de base dela (o ganho de recurso que pede arma lenta). `rules` são as regras de classe
+ * que os lendários vestidos ligam (os perks de Regra, D146): entram depois dos nós, como um nó de
+ * um rank cada.
  */
 export function compileBuildV2(
   kit: ClassKit,
@@ -549,6 +551,7 @@ export function compileBuildV2(
   ctx: { hands: 1 | 2; aps?: number },
   B: Balance = gameBalance,
   extra: Record<string, SkillMod[]> = {},
+  rules: readonly TalentMod[] = [],
 ): FighterPatch {
   const add = {
     hp: 0,
@@ -613,7 +616,8 @@ export function compileBuildV2(
 
   // O que a classe traz sempre entra antes dos nós comprados.
   const innate = (kit.innate ?? []).map((mod) => ({ mod, ups: 1 }));
-  for (const { mod, ups } of [...innate, ...activeNodes(kit, hs, B)]) {
+  const worn = rules.map((mod) => ({ mod, ups: 1 }));
+  for (const { mod, ups } of [...innate, ...activeNodes(kit, hs, B), ...worn]) {
     switch (mod.kind) {
       case "stat": {
         const v = mod.value * ups;
@@ -659,12 +663,28 @@ export function compileBuildV2(
               resource.gain.push({ on, value: mod.gain.add * ups });
           }
         }
-        if (mod.state) (resource.states ??= []).push({ ...mod.state });
+        // O estado com o id de um que já existe toma o lugar dele (a Regra que muda o limiar).
+        if (mod.state) {
+          const states = (resource.states ??= []);
+          const at = states.findIndex((x) => x.id === mod.state!.id);
+          if (at >= 0) states[at] = { ...mod.state };
+          else states.push({ ...mod.state });
+        }
         if (mod.max) resource.max = Math.max(resource.max, mod.max);
         if (mod.perPoint) resource.perPoint = { ...mod.perPoint };
+        if (mod.carry !== undefined) resource.carryPct = mod.carry;
+        if (mod.start !== undefined)
+          resource.start = Math.round(resource.max * mod.start);
         // A sequência: o nó liga o "sem custo" e troca o extra de uma escola (o que ele diz vale).
         if (mod.streak && resource.streak) {
           if (mod.streak.free) resource.streak.free = true;
+          // A sequência que fecha mais cedo: a conta guarda até a magia anterior à que fecha.
+          if (mod.streak.at !== undefined) {
+            resource.streak.at = mod.streak.at;
+            resource.max = mod.streak.at - 1;
+          }
+          if (mod.streak.bonus !== undefined)
+            resource.streak.bonus = mod.streak.bonus;
           const extras = (resource.streak.extras ??= {});
           for (const [school, ex] of Object.entries(mod.streak.extras ?? {}))
             extras[school as keyof typeof extras] = {

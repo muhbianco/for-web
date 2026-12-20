@@ -2,9 +2,23 @@ import type { SkillHook } from "../combat/types.ts";
 import type { ClassId } from "../content.ts";
 import { efeito, fis, gancho, valor } from "../skills/dsl.ts";
 import { SKILLS_BY_CLASS } from "../skills/index.ts";
-import { corte, depois, escala, principal } from "../skills/v2/dsl.ts";
+import {
+  corte,
+  depois,
+  entreSalas,
+  escala,
+  estado,
+  ganho,
+  nasSkills,
+  porPonto,
+  principal,
+  sequencia,
+  somaNaSkill,
+  talento,
+  teto,
+} from "../skills/v2/dsl.ts";
 import { KITS_V2 } from "../skills/v2/index.ts";
-import type { SkillMod } from "../skills/v2/schema.ts";
+import type { SkillMod, TalentMod } from "../skills/v2/schema.ts";
 import type { RandomSource } from "./generate.ts";
 
 /**
@@ -25,17 +39,26 @@ import type { RandomSource } from "./generate.ts";
  * faz quando a skill é do núcleo da build; o piso da faixa é a metade.
  *
  * O mesmo perk em mais de um item não soma: vale o maior (items/legendary.ts).
+ *
+ * Os perks de Regra (D146, 20/12/2026; doc 09, seção 5): um por classe. Não é número numa skill:
+ * muda uma regra da classe, como um nó especial pequeno (`talents`, o mesmo vocabulário dos nós de
+ * trilha). Não tem tamanho, vale só para a classe dona e rola junto com os das skills dela. Na tela
+ * o tipo se chama Aspecto. É o primeiro dos três tipos novos; o Elo e a Terceira via entram depois.
  */
 
 /**
  * Um perk no item: a skill e o tamanho que saiu. `v: 2` marca o valor já na faixa de hoje; sem a
  * marca, o valor foi rolado antes da D90 e vale pela posição dele na faixa de antes (`legacy`).
+ * No perk de Regra, `skill` é o id do perk e `value` é sempre 1.
  */
 export interface ItemPerk {
   skill: string;
   value: number;
   v?: 2;
 }
+
+/** O tipo do perk: o número numa skill (os 72 de sempre) ou a Regra da classe (D146). */
+export type PerkKind = "numero" | "regra";
 
 /** O perk da Coroa do Mentor (+XP de job): não é skill, e a rolagem nunca cai nele. */
 export const JOB_XP_PERK = "xp-de-job";
@@ -52,6 +75,8 @@ export interface PerkTemplate {
    * posição na faixa de hoje (o teto de antes é o teto de hoje).
    */
   legacy?: readonly [number, number];
+  /** O perk de Regra: a classe dona, o nome dele e as regras que liga (D146). */
+  rule?: { cls: ClassId; name: string; talents: readonly TalentMod[] };
 }
 
 const pctOf = (v: number): string => {
@@ -111,6 +136,22 @@ const recarga = (
 const hook =
   (add: SkillHook, field: string): Mods =>
   (v) => [gancho(add, field, v)];
+
+/** Um perk de Regra: sem tamanho (o valor é sempre 1) e sem efeito numa skill só dele. */
+const regra = (
+  cls: ClassId,
+  name: string,
+  text: string,
+  talents: TalentMod[],
+): PerkTemplate => ({
+  min: 1,
+  max: 1,
+  step: 1,
+  // Na tela o tipo se chama Aspecto: "regra" já é a palavra da IA da skill ("Montar a regra").
+  text: () => `Aspecto · ${name}: ${text}`,
+  mods: () => [],
+  rule: { cls, name, talents },
+});
 
 export const PERKS: Record<string, PerkTemplate> = {
   // ---------------------------------------------------------------- Guerreiro
@@ -303,6 +344,76 @@ export const PERKS: Record<string, PerkTemplate> = {
   transmutacao: mais(0.08, 0.16, "Transmutação"),
   "grande-obra": recarga(0.1, 0.2, "Grande Obra"),
 
+  // ---------------------------------------------------------------- Regra (D146): um por classe
+  // Os tamanhos saíram da medida de 20/12 (herói do topo, com e sem o perk: dano, escada solo e
+  // cinco grupos de 5). Bloquear com duas mãos (a ideia da ficha para o guerreiro) piorava o
+  // Berserker: bloquear tira a Fúria que vem do dano sofrido.
+  "sangue-quente": regra(
+    "guerreiro",
+    "Sangue Quente",
+    "o guerreiro fica Enfurecido já com 30 de Fúria, e o Enfurecido vale +15% de dano.",
+    [estado("enfurecido", 30, "dano", 0.15)],
+  ),
+  // A Fé de quem não bloqueia: o Juiz de duas mãos só a tinha do Escudo da Fé gasto.
+  provacao: regra(
+    "paladino",
+    "Provação",
+    "+1 de Fé a cada 10% da vida máxima que o paladino perde.",
+    [ganho("sofrido", { add: 0.1 })],
+  ),
+  "setimo-portal": regra("monge", "Sétimo Portal", "o teto do Chi sobe para 7.", [
+    teto(7),
+  ]),
+  // Bater também enche a Graça: o padre que bate chega ao Curar e ao Escudo com ela pronta.
+  "graca-pela-luz": regra(
+    "padre",
+    "Graça pela Luz",
+    "a Luz Sagrada e o Castigo Divino dão 1 de Graça cada.",
+    [
+      nasSkills(
+        ["luz-sagrada", "castigo-divino"],
+        [somaNaSkill({ resourceGain: 1 })],
+      ),
+    ],
+  ),
+  // Subir o teto da Seiva (a ideia da ficha) não mudava nada: a conta não passa de 10 em luta.
+  "seiva-farta": regra(
+    "druida",
+    "Seiva Farta",
+    "cada ponto de Seiva vale o dobro: +2% de ATQ e MATQ.",
+    [porPonto("poder", 0.02)],
+  ),
+  // Guardar Reagentes passa a valer alguma coisa: gastar tudo deixa o alquimista sem a guarda.
+  "frascos-a-mao": regra(
+    "alquimista",
+    "Frascos à Mão",
+    "com 4 Reagentes ou mais, o alquimista sofre −6% de dano.",
+    [estado("frascos-a-mao", 4, "reducao", 0.06)],
+  ),
+  // A sequência curta deixa alternar dois elementos: a Sobrecarga vale um pouco menos e o extra
+  // do elemento sai mais vezes. Com +15% e +20% o perk tirava dano.
+  "sintonia-curta": regra(
+    "mago",
+    "Sintonia Curta",
+    "a Sobrecarga sai na segunda magia seguida do mesmo elemento, com +25% de dano no lugar de +30%.",
+    [sequencia({ at: 2, bonus: 0.25 })],
+  ),
+  // Só passar o Foco inteiro entre as salas não se sentia na medida; a corrida começa com ele cheio.
+  "folego-de-caca": regra(
+    "cacador",
+    "Fôlego de Caça",
+    "o caçador começa a corrida com o Foco cheio, e o Foco passa inteiro de uma sala para a seguinte.",
+    [entreSalas(1, 1)],
+  ),
+  // O golpe básico entre as skills: é o Passo de Caça do Batedor, maior. Devolver Combo nos
+  // finalizadores (a ideia da ficha) não mudava nada: quem limita o finalizador é a recarga.
+  "sem-pausa": regra(
+    "assassino",
+    "Sem Pausa",
+    "depois de lançar uma skill, o que falta para o próximo golpe básico cai pela metade.",
+    [talento({ swingReset: 0.5 })],
+  ),
+
   // ---------------------------------------------------------------- fora das skills
   [JOB_XP_PERK]: perk(
     0.05,
@@ -338,17 +449,35 @@ export function perkText(p: ItemPerk): string | null {
   return t ? t.text(perkValueText(t, perkValue(p))) : null;
 }
 
-/** A classe dona da skill do perk (`null` para o da Coroa, que vale para todas). */
+/** A classe dona do perk: a da skill dele ou a da Regra (`null` para o da Coroa, que vale para todas). */
 export function perkClass(p: ItemPerk): ClassId | null {
+  const rule = PERKS[p.skill]?.rule;
+  if (rule) return rule.cls;
   for (const [cls, kit] of Object.entries(KITS_V2))
     if (kit.skills.some((s) => s.id === p.skill)) return cls as ClassId;
   return null;
+}
+
+/** O tipo do perk (D146): a Regra da classe ou o número numa skill. */
+export function perkKind(p: ItemPerk): PerkKind {
+  return PERKS[p.skill]?.rule ? "regra" : "numero";
 }
 
 /** O efeito do perk na skill, para a compilação da build nova. */
 export function perkMods(p: ItemPerk): SkillMod[] {
   const t = PERKS[p.skill];
   return t ? t.mods(perkValue(p)) : [];
+}
+
+/** As regras de classe que o perk de Regra liga, para um herói da classe `cls`; de outra, nada. */
+export function perkTalents(p: ItemPerk, cls: ClassId): readonly TalentMod[] {
+  const rule = PERKS[p.skill]?.rule;
+  return rule && rule.cls === cls ? rule.talents : [];
+}
+
+/** Os perks de Regra de uma classe (hoje, um). */
+export function rulePerks(cls: ClassId): string[] {
+  return Object.keys(PERKS).filter((id) => PERKS[id]!.rule?.cls === cls);
 }
 
 /** A faixa do perk de uma skill, formatada ("de 8% a 16%"; `null` se for fixo). */
@@ -358,15 +487,22 @@ export function perkRangeText(skill: string): string | null {
   return `de ${perkValueText(t, t.min)} a ${perkValueText(t, t.max)}`;
 }
 
-/** As skills em que o perk de um lendário da classe pode cair: as do kit dela. */
+/**
+ * Os perks que um lendário da classe pode ter: os das skills do kit dela e a Regra dela (D146),
+ * todos com a mesma chance.
+ */
 export function perkPool(cls: ClassId): string[] {
   const ids = (KITS_V2[cls]?.skills ?? SKILLS_BY_CLASS[cls]).map((s) => s.id);
-  return ids.filter((id) => Object.hasOwn(PERKS, id));
+  return [
+    ...ids.filter((id) => Object.hasOwn(PERKS, id)),
+    ...rulePerks(cls),
+  ];
 }
 
 /**
- * Rola um perk para a classe: uma das skills dela (menos as de `exclude`, as que o item já tem), com
- * o tamanho em passos de `step` entre `min` e `max`, todos com a mesma chance.
+ * Rola um perk para a classe: uma das skills dela ou a Regra (menos os de `exclude`, os que o item
+ * já tem), com o tamanho em passos de `step` entre `min` e `max`, todos com a mesma chance. A Regra
+ * não tem tamanho.
  */
 export function rollPerk(
   cls: ClassId,

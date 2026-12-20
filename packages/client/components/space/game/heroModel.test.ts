@@ -37,6 +37,7 @@ import {
   stagePlan,
   stageSpend,
   suggestRaise,
+  wornRules,
 } from "./heroModel.ts";
 import { ICON, iconPixels, OUTLINE } from "./pixelArt.ts";
 
@@ -608,4 +609,37 @@ test("perks de lendário (D90): o mesmo perk em dois itens aparece nos dois, e s
     [["colar", true]],
   );
   assert.deepEqual(skillPerkSources(worn, "nevasca"), []);
+});
+
+test("Regra vestida (D146): a da classe aparece uma vez, com o item; a de outra classe não", () => {
+  const h = at("mago", 300, 120);
+  const piece = (slot: "elmo" | "botas" | "colar", skill: string) => ({
+    ...generateItem(
+      slot === "colar" ? { slot } : { slot, weight: "leve" },
+      300,
+      "lendario",
+      { next: () => 0.5 },
+    ),
+    uid: id(),
+    perks: [{ skill, value: 1, v: 2 as const }],
+  });
+  assert.deepEqual(wornRules(h), []);
+  const worn: HeroV5 = {
+    ...h,
+    equipment: {
+      ...h.equipment,
+      elmo: piece("elmo", "sintonia-curta"),
+      botas: piece("botas", "sintonia-curta"),
+      colar: piece("colar", "setimo-portal"),
+    } as HeroV5["equipment"],
+  };
+  const rules = wornRules(worn);
+  assert.deepEqual(
+    rules.map((r) => [r.id, r.name]),
+    [["sintonia-curta", "Sintonia Curta"]],
+  );
+  assert.match(rules[0]!.text, /^a Sobrecarga sai na segunda magia/);
+  assert.ok(rules[0]!.item.length > 0);
+  // E nenhuma skill a lista como perk dela: a Regra é da classe.
+  assert.deepEqual(skillPerkSources(worn, "seta-arcana"), []);
 });

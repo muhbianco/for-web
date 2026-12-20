@@ -50,6 +50,11 @@ msgstr ""
 msgid "— O chefe! —"
 msgstr ""
 
+#. placeholder {0}: c()
+#: components/space/game/SmithPanel.tsx
+msgid "— perk de {0}: não vale para você."
+msgstr ""
+
 #. placeholder {0}: ev.st + 1
 #: components/space/game/runUi.ts
 msgid "— Sala {0} —"
@@ -57,8 +62,8 @@ msgstr ""
 
 #. placeholder {0}: c()
 #: components/space/game/SmithPanel.tsx
-msgid "— skill de {0}: não vale para você."
-msgstr ""
+#~ msgid "— skill de {0}: não vale para você."
+#~ msgstr ""
 
 #. placeholder {0}: Math.round(affixRarityShift(r, B) * 100)
 #: components/space/game/ArsenalView.tsx
@@ -107,14 +112,19 @@ msgstr ""
 msgid "(padrão)"
 msgstr ""
 
+#. placeholder {0}: CLASSES[p.cls!].titles[1]
+#: components/space/game/ItemCard.tsx
+msgid "(perk de {0}: não vale para você)"
+msgstr ""
+
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "(recebendo)"
 msgstr ""
 
 #. placeholder {0}: CLASSES[p.cls!].titles[1]
 #: components/space/game/ItemCard.tsx
-msgid "(skill de {0}: não vale para você)"
-msgstr ""
+#~ msgid "(skill de {0}: não vale para você)"
+#~ msgstr ""
 
 #: components/space/game/SmithPanel.tsx
 msgid "(vazio)"
@@ -2419,6 +2429,10 @@ msgstr ""
 #. placeholder {0}: chest()?.log.length ?? 0
 #: components/space/game/ChestDialog.tsx
 msgid "As últimas {0} vezes que alguém pôs ou pegou."
+msgstr ""
+
+#: components/space/game/BuildPanel.tsx
+msgid "Aspecto"
 msgstr ""
 
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsEditor.tsx
@@ -10592,6 +10606,10 @@ msgstr "∷ᒷ⊣╎ᓭℸᒷ∷"
 msgid "Registered since <0/>"
 msgstr ""
 
+#: components/space/game/BuildPanel.tsx
+#~ msgid "Regra"
+#~ msgstr ""
+
 #: components/space/game/SkillsPanel.tsx
 msgid "Regra sua"
 msgstr ""
@@ -10846,8 +10864,18 @@ msgstr ""
 
 #. placeholder {0}: className()
 #: components/space/game/SmithPanel.tsx
-msgid "Rolar troca o perk por um numa das skills de {0} (a sua classe), com o tamanho sorteado na faixa da skill. Os afixos não mudam: isso é o Reforjar."
+#~ msgid "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou a Regra da classe, que não tem tamanho. Os afixos não mudam: isso é o Reforjar."
+#~ msgstr ""
+
+#. placeholder {0}: className()
+#: components/space/game/SmithPanel.tsx
+msgid "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto da classe, que não tem tamanho. Os afixos não mudam: isso é o Reforjar."
 msgstr ""
+
+#. placeholder {0}: className()
+#: components/space/game/SmithPanel.tsx
+#~ msgid "Rolar troca o perk por um numa das skills de {0} (a sua classe), com o tamanho sorteado na faixa da skill. Os afixos não mudam: isso é o Reforjar."
+#~ msgstr ""
 
 #: components/app/interface/settings/server/roles/ServerRoleEditor.tsx
 msgid "Role Colour"

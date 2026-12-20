@@ -22,7 +22,7 @@ import { simulateRun } from "../run/simulate.ts";
 import { referenceSkills } from "../sim/encounters.ts";
 import { compileLoadout } from "../skills/compile.ts";
 import { type HeroSkillsV2, freshHeroSkillsV2 } from "../skills/v2/build.ts";
-import { compileSkillV2 } from "../skills/v2/compile.ts";
+import { compileBuildV2, compileSkillV2 } from "../skills/v2/compile.ts";
 import { KITS_V2 } from "../skills/v2/index.ts";
 import { planBuild } from "../skills/v2/plan.ts";
 import type { ForkPick, SkillContentV2 } from "../skills/v2/schema.ts";
@@ -33,6 +33,7 @@ import {
   jobXpBonus,
   jobXpOf,
   legendaryMods,
+  legendaryTalents,
   wornPerks,
 } from "./legendary.ts";
 import {
@@ -40,12 +41,15 @@ import {
   JOB_XP_PERK,
   PERKS,
   perkClass,
+  perkKind,
   perkMods,
   perkPool,
   perkRangeText,
+  perkTalents,
   perkText,
   perkValue,
   rollPerk,
+  rulePerks,
 } from "./perks.ts";
 import { dismantle, reforge } from "./smith.ts";
 import { itemTooltip } from "./view.ts";
@@ -145,9 +149,10 @@ test("toda skill de todo kit tem perk, com faixa válida e texto, e ele muda a s
       assert.equal(perkClass(perkOf(s.id, t.min)), cls);
     }
   }
-  // Só as 8 skills de cada classe (64 com o Monge) e o da Coroa.
+  // Só as 8 skills de cada classe (72 com o Monge e o Alquimista), a Regra de cada uma (D146) e o
+  // da Coroa.
   assert.equal(total, 8 * CLASS_IDS.length);
-  assert.equal(Object.keys(PERKS).length, total + 1);
+  assert.equal(Object.keys(PERKS).length, total + CLASS_IDS.length + 1);
   assert.equal(perkClass({ skill: JOB_XP_PERK, value: 0.05 }), null);
 });
 
@@ -311,10 +316,13 @@ test("o perk rolado antes da D90 vale pela posição na faixa de antes; o novo, 
   }
 });
 
-test("a rolagem cai numa das 8 skills do kit (menos as excluídas), no passo da faixa, já na escala nova", () => {
+test("a rolagem cai numa das 8 skills do kit ou na Regra da classe (menos os excluídos), no passo da faixa, já na escala nova", () => {
   const r = rng(3);
   for (const cls of CLASS_IDS) {
-    const ids = KITS_V2[cls]!.skills.map((s) => s.id);
+    const skills = KITS_V2[cls]!.skills.map((s) => s.id);
+    // D146: a Regra da classe rola junto, com a mesma chance de cada skill.
+    const ids = [...skills, ...rulePerks(cls)];
+    assert.equal(ids.length, 9, cls);
     assert.deepEqual(perkPool(cls), ids);
     const seen = new Set<string>();
     for (let i = 0; i < 800; i++) {
@@ -432,7 +440,13 @@ test("o perk rolado vale vestido; o herói rolado passa no esquema, que guarda a
   const h = ok(rerollPerk({ ...base, bag: [staff] }, staff.uid, 0, rng(7))).hero;
   const it = h.bag[0]!;
   const mods = legendaryMods({ arma: it } as Equipment);
-  for (const p of it.perks!) assert.ok(mods[p.skill]?.length, p.skill);
+  // O perk de skill entra na skill; o de Regra (D146), nas regras da classe.
+  const rules = legendaryTalents({ arma: it } as Equipment, "druida");
+  for (const p of it.perks!)
+    assert.ok(
+      perkKind(p) === "regra" ? rules.length : mods[p.skill]?.length,
+      p.skill,
+    );
   assert.equal(mods["curar"], undefined);
   const check = checkHero(h);
   assert.ok(check.ok, check.ok ? "" : check.reason);
@@ -592,4 +606,174 @@ test("Coroa do Mentor vestida: o XP de job da corrida ganha +5%; rolada para ski
   // Na mochila não conta: só vestida.
   const rolled = { ...crown, perks: [perkOf("curar", 0.15)] };
   assert.equal(jobXpOf(xp, { elmo: rolled } as Equipment), base);
+});
+
+// ---------------------------------------------------------------- D146: o perk de Regra
+
+/** A build compilada com as regras dos perks `ids` vestidos (de qualquer classe). */
+const withRules = (
+  cls: ClassId,
+  slots: string[],
+  ids: string[],
+  hands: 1 | 2 = 1,
+) =>
+  compileBuildV2(
+    KITS_V2[cls]!,
+    allSkills(cls, slots),
+    { hands, aps: 1 },
+    B,
+    {},
+    ids.flatMap((skill) => perkTalents(perkOf(skill, 1), cls)),
+  );
+const skillOf = (p: { skills: SkillDef[] }, id: string) => {
+  const sk = p.skills.find((x) => x.id === id);
+  assert.ok(sk, id);
+  return sk;
+};
+
+test("D146: cada classe tem uma Regra, sem tamanho, que só vale para ela", () => {
+  const all = CLASS_IDS.flatMap((cls) => rulePerks(cls));
+  assert.equal(new Set(all).size, CLASS_IDS.length);
+  for (const cls of CLASS_IDS) {
+    const [rule, ...rest] = rulePerks(cls);
+    assert.ok(rule && rest.length === 0, cls);
+    // O id não é de skill nenhuma: o perk de skill e a Regra não se confundem no item.
+    for (const kit of Object.values(KITS_V2))
+      assert.ok(!kit.skills.some((sk) => sk.id === rule), rule);
+    const p = perkOf(rule, 1);
+    assert.equal(perkKind(p), "regra");
+    assert.equal(perkClass(p), cls);
+    assert.equal(perkValue(p), 1);
+    assert.equal(perkValue({ skill: rule, value: 0.3 }), 1);
+    assert.equal(perkRangeText(rule), null);
+    assert.deepEqual(perkMods(p), []);
+    const text = perkText(p)!;
+    assert.match(text, /^Aspecto · .+: .+\.$/, rule);
+    assert.ok(!text.includes("100%"), text);
+    assert.ok(perkTalents(p, cls).length > 0, rule);
+    for (const other of CLASS_IDS)
+      if (other !== cls) assert.deepEqual(perkTalents(p, other), [], rule);
+  }
+  // O perk de skill continua sendo número, e o da Coroa também não é Regra.
+  assert.equal(perkKind(perkOf("seta-arcana", 0.1)), "numero");
+  assert.equal(perkKind({ skill: JOB_XP_PERK, value: 0.05 }), "numero");
+  assert.deepEqual(perkTalents(perkOf("seta-arcana", 0.1), "mago"), []);
+});
+
+test("D146: o que cada Regra muda na build compilada", () => {
+  // Guerreiro: o Enfurecido do kit muda de limiar e de tamanho, e segue sendo um estado só.
+  const g = ["golpe-provocador"];
+  assert.deepEqual(withRules("guerreiro", g, [], 2).resource!.states, [
+    { id: "enfurecido", min: 50, stat: "dano", value: 0.1 },
+  ]);
+  assert.deepEqual(withRules("guerreiro", g, ["sangue-quente"], 2).resource!.states, [
+    { id: "enfurecido", min: 30, stat: "dano", value: 0.15 },
+  ]);
+  // Paladino: a Fé também vem da vida perdida (1 a cada 10%).
+  const fe = (ids: string[]) =>
+    withRules("paladino", ["golpe-sagrado"], ids).resource!.gain;
+  assert.equal(fe([]).find((x) => x.on === "sofrido"), undefined);
+  assert.deepEqual(
+    fe(["provacao"]).find((x) => x.on === "sofrido"),
+    { on: "sofrido", value: 0.1 },
+  );
+  assert.equal(fe(["provacao"]).length, fe([]).length + 1);
+  // Monge: o teto do recurso.
+  assert.equal(withRules("monge", ["palma-de-ferro"], []).resource!.max, 5);
+  assert.equal(
+    withRules("monge", ["palma-de-ferro"], ["setimo-portal"]).resource!.max,
+    7,
+  );
+  // Druida: cada ponto de Seiva vale o dobro; o teto da conta não muda.
+  const d0 = withRules("druida", ["espinhos"], []).resource!;
+  const d1 = withRules("druida", ["espinhos"], ["seiva-farta"]).resource!;
+  assert.deepEqual([d0.max, d0.perPoint], [10, { stat: "poder", value: 0.01 }]);
+  assert.deepEqual([d1.max, d1.perPoint], [10, { stat: "poder", value: 0.02 }]);
+  // Padre: as duas skills de dano dão Graça; o Curar segue como estava.
+  const pd = ["luz-sagrada", "castigo-divino", "curar"];
+  const p0 = withRules("padre", pd, []);
+  const p1 = withRules("padre", pd, ["graca-pela-luz"]);
+  for (const id of ["luz-sagrada", "castigo-divino"]) {
+    assert.equal(skillOf(p0, id).resourceGain, undefined, id);
+    assert.equal(skillOf(p1, id).resourceGain, 1, id);
+  }
+  assert.deepEqual(skillOf(p1, "curar"), skillOf(p0, "curar"));
+  // Alquimista: guardar 4 Reagentes ou mais vira guarda; as skills ficam como estavam.
+  const al = ["frasco-de-acido", "fogo-alquimico"];
+  const a0 = withRules("alquimista", al, []);
+  const a1 = withRules("alquimista", al, ["frascos-a-mao"]);
+  assert.equal(a0.resource!.states, undefined);
+  assert.deepEqual(a1.resource!.states, [
+    { id: "frascos-a-mao", min: 4, stat: "reducao", value: 0.06 },
+  ]);
+  assert.deepEqual(a1.skills, a0.skills);
+  // Mago: a sequência fecha na segunda, vale menos, e a conta guarda só a anterior.
+  const m0 = withRules("mago", ["seta-arcana"], []).resource!;
+  const m1 = withRules("mago", ["seta-arcana"], ["sintonia-curta"]).resource!;
+  assert.deepEqual([m0.streak!.at, m0.streak!.bonus, m0.max], [3, 0.3, 2]);
+  assert.deepEqual([m1.streak!.at, m1.streak!.bonus, m1.max], [2, 0.25, 1]);
+  assert.deepEqual(m1.streak!.extras, m0.streak!.extras);
+  // Caçador: a corrida começa com o Foco cheio, e ele passa inteiro de uma sala para a outra.
+  const c0 = withRules("cacador", ["rajada-dupla"], []).resource!;
+  const c1 = withRules("cacador", ["rajada-dupla"], ["folego-de-caca"]).resource!;
+  assert.deepEqual([c0.start, c0.carryPct], [0, 0.5]);
+  assert.deepEqual([c1.start, c1.carryPct, c1.max], [100, 1, 100]);
+  // Assassino: o golpe básico vem mais cedo depois de uma skill; as skills ficam como estavam.
+  const as = ["estripar", "emboscada", "lamina-envenenada"];
+  const s0 = withRules("assassino", as, []);
+  const s1 = withRules("assassino", as, ["sem-pausa"]);
+  assert.equal(s0.talents?.swingReset, undefined);
+  assert.equal(s1.talents?.swingReset, 0.5);
+  assert.deepEqual(s1.skills, s0.skills);
+});
+
+test("D146: a Regra vestida chega ao lutador da classe dona, uma vez só, e não ao de outra classe", () => {
+  const item = (slot: string, perks: ItemPerk[]): ItemInstance =>
+    ({ slot, ilvl: 300, rarity: "lendario", refine: 0, affixes: [], perks }) as never;
+  const fighter = (cls: ClassId, extra: object) => {
+    const h = R.referenceBalanceHero(cls, 300);
+    const hs = planBuild(cls, B.jobForLevel(300), KITS_V2[cls]!.plans[0]!, B);
+    return heroFighter(
+      { ...h, equipment: { ...h.equipment, ...extra } },
+      hs,
+      {},
+      B,
+      R,
+    );
+  };
+  const one = { colar: item("colar", [perkOf("setimo-portal", 1)]) };
+  const two = { ...one, anel: item("anel", [perkOf("setimo-portal", 1)]) };
+  assert.equal(fighter("monge", {}).resource!.max, 5);
+  assert.equal(fighter("monge", one).resource!.max, 7);
+  assert.deepEqual(wornPerks(two as Equipment), { "setimo-portal": 1 });
+  assert.deepEqual(
+    legendaryTalents(two as Equipment, "monge"),
+    legendaryTalents(one as Equipment, "monge"),
+  );
+  assert.equal(legendaryTalents(one as Equipment, "monge").length, 1);
+  // Em outra classe o perk não liga nada: o assassino não ganha o teto do monge.
+  assert.deepEqual(legendaryTalents(one as Equipment, "assassino"), []);
+  const plain = { colar: item("colar", []) };
+  assert.deepEqual(fighter("assassino", one), fighter("assassino", plain));
+  // A Regra não é perk de skill: não entra nos mods de skill nenhuma.
+  assert.deepEqual(legendaryMods(one as Equipment), {});
+  // A skill que a ficha mostra já sai com a Regra: a Luz Sagrada que dá 1 de Graça.
+  const hero = R.referenceBalanceHero("padre", 300);
+  const hs = planBuild("padre", B.jobForLevel(300), KITS_V2.padre!.plans[0]!, B);
+  const worn = {
+    ...hero,
+    equipment: {
+      ...hero.equipment,
+      colar: item("colar", [perkOf("graca-pela-luz", 1)]),
+    } as Equipment,
+  };
+  assert.equal(heroSkillDef(worn, hs, "luz-sagrada", B)!.resourceGain, 1);
+  assert.equal(heroSkillDef(worn, hs, "luz-sagrada", B, false)!.resourceGain, undefined);
+  // E o tooltip do item mostra a frase com a classe dona.
+  assert.deepEqual(itemTooltip(worn.equipment.colar as ItemInstance).perks, [
+    {
+      text: "Aspecto · Graça pela Luz: a Luz Sagrada e o Castigo Divino dão 1 de Graça cada.",
+      cls: "padre",
+    },
+  ]);
 });

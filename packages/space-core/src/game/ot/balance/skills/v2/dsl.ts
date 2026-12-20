@@ -210,4 +210,15 @@ export const conjuraEscola = (
 export const sequencia = (streak: {
   free?: boolean;
   extras?: Partial<Record<School, StreakExtra>>;
+  at?: number;
+  bonus?: number;
 }): TalentMod => ({ kind: "recurso", streak });
+/**
+ * A fração do recurso de classe que passa de uma sala para a seguinte; `start`: a fração do teto
+ * com que ele começa a corrida.
+ */
+export const entreSalas = (carry: number, start?: number): TalentMod => ({
+  kind: "recurso",
+  carry,
+  ...(start !== undefined ? { start } : {}),
+});

@@ -209,6 +209,29 @@ const partyAssassin = () =>
     { id: "u-duda", name: "Duda", cls: "druida", level: 44 },
   ]);
 /**
+ * D146: um colar Lendário com a Regra do guerreiro e um anel Lendário com a Regra do monge (a de
+ * outra classe fica no item e não liga nada).
+ */
+const withRule = (h: ReturnType<typeof warrior>) => {
+  let seed = 23;
+  const rng = {
+    next: () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+  };
+  const jewel = (slot: "colar" | "anel", skill: string) => ({
+    ...generateItem({ slot }, h.level, "lendario", rng),
+    perks: [{ skill, value: 1, v: 2 as const }],
+    uid: `lab-regra-${slot}`,
+  });
+  return {
+    ...h,
+    equipment: {
+      ...h.equipment,
+      colar: jewel("colar", "sangue-quente"),
+      anel: jewel("anel", "setimo-portal"),
+    } as typeof h.equipment,
+  };
+};
+/**
  * D117: o tanque de espada e escudo de 10 níveis atrás, com um martelo de duas mãos do nível dele na
  * mochila. O "escolher o melhor sozinho" não tira o escudo: mostra a troca para confirmar.
  */
@@ -397,6 +420,28 @@ const SCENARIOS: Scenario[] = [
     screen: "hero",
     // Fase 3 do rework: ranks, bifurcações e trilhas. Sobram 30 pontos para marcar na tela.
     build: () => world(stateOf(warrior(120, 90, "bastiao-de-masmorra", 30))),
+  },
+  {
+    id: "ficha-regra",
+    label: "Ficha (guerreiro 120 com o Aspecto da classe vestido)",
+    screen: "hero",
+    // D146: o colar carrega a Regra do guerreiro (aparece no quadro da Fúria); o anel, a do monge
+    // (fica no item e não liga nada).
+    build: () =>
+      world(stateOf(withRule(warrior(120, 90, "bastiao-de-masmorra", 30)))),
+  },
+  {
+    id: "ferreiro-regra",
+    label: "Ferreiro (perk de Aspecto: sem tamanho; o de outra classe)",
+    screen: "npc",
+    npc: "ferreiro",
+    build: () =>
+      world(
+        stateOf({
+          ...withRule(warrior(120, 90, "bastiao-de-masmorra", 30)),
+          essence: 25,
+        }),
+      ),
   },
   {
     id: "ficha-berserker",

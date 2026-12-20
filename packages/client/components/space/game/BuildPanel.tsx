@@ -55,6 +55,7 @@ import {
   stageBuildSpend,
   stagePlan,
   tierJob,
+  wornRules,
 } from "./heroModel";
 import {
   AiSection,
@@ -230,6 +231,16 @@ export function BuildPanel(props: {
                 {(p) => (
                   <span>
                     <b>{p.name}:</b> {p.text}
+                  </span>
+                )}
+              </For>
+              <For each={wornRules(props.hero)}>
+                {(r) => (
+                  <span data-rule="">
+                    <b>
+                      ★ {t`Aspecto`} · {r.name}:
+                    </b>{" "}
+                    {r.text} <Muted>({r.item})</Muted>
                   </span>
                 )}
               </For>
@@ -950,6 +961,8 @@ const Trait = styled("div", {
     gap: "2px",
     fontSize: "0.88em",
     "& > strong": { color: "#e7c873" },
+    // A Regra vestida (D146): a cor do Lendário, para separar do que é do kit.
+    "& > span[data-rule] > b": { color: "#f0a04b" },
   },
 });
 const Plans = styled("div", {

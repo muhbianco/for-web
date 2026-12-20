@@ -728,7 +728,7 @@ function PerkBox(props: {
     <Panel>
       <strong>{t`Perk lendário`}</strong>
       <Muted>
-        {t`Rolar troca o perk por um numa das skills de ${className()} (a sua classe), com o tamanho sorteado na faixa da skill. Os afixos não mudam: isso é o Reforjar.`}
+        {t`Rolar troca o perk por um de ${className()} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto da classe, que não tem tamanho. Os afixos não mudam: isso é o Reforjar.`}
       </Muted>
       <For each={Array.from({ length: slots() }, (_, i) => i)}>
         {(i) => {
@@ -750,7 +750,7 @@ function PerkBox(props: {
                         {(c) => (
                           <Muted>
                             {" "}
-                            {t`— skill de ${c()}: não vale para você.`}
+                            {t`— perk de ${c()}: não vale para você.`}
                           </Muted>
                         )}
                       </Show>
