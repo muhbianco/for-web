@@ -983,6 +983,8 @@ const SlotName = styled("button", {
     padding: 0,
     cursor: "pointer",
     minHeight: "28px",
+    // É só o nome, mas é botão: no toque tem a altura dos outros.
+    "@media (pointer: coarse)": { minHeight: "44px" },
   },
 });
 const PresetRow = styled("div", {

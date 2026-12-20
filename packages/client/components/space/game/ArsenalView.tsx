@@ -819,6 +819,13 @@ const Chip = styled("button", {
       color: "#ffe9b0",
     },
     "&:focus-visible": { outline: "2px solid #d9b45a", outlineOffset: "2px" },
+    // No toque o filtro tem a altura dos outros botões do jogo.
+    "@media (pointer: coarse)": {
+      minHeight: "44px",
+      minWidth: "44px",
+      alignItems: "center",
+      justifyContent: "center",
+    },
   },
 });
 const Legend = styled("div", {

@@ -308,6 +308,7 @@ const Main = styled("button", {
     textAlign: "left",
     cursor: "pointer",
     minHeight: "36px",
+    "@media (pointer: coarse)": { minHeight: "44px" },
     "&:hover:not(:disabled)": { background: "rgba(217,180,90,0.16)" },
     "&:disabled": { cursor: "default", opacity: 1 },
     "& [data-text]": {
@@ -336,7 +337,7 @@ const Small = styled("button", {
     background: "rgba(255,255,255,0.05)",
     color: "inherit",
     cursor: "pointer",
-    "@media (pointer: coarse)": { width: "40px" },
+    "@media (pointer: coarse)": { width: "44px" },
   },
 });
 const Members = styled("ul", {
@@ -423,6 +424,6 @@ const Act = styled("button", {
     },
     "&[aria-pressed=true]": { background: "rgba(217,180,90,0.22)" },
     "&:disabled": { opacity: 0.5, cursor: "default" },
-    "@media (pointer: coarse)": { minHeight: "40px" },
+    "@media (pointer: coarse)": { minHeight: "44px" },
   },
 });

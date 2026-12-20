@@ -531,6 +531,8 @@ const Tab = styled("button", {
   base: {
     flex: "0 0 auto",
     minHeight: "44px",
+    minWidth: "44px",
+    justifyContent: "center",
     padding: "6px 14px",
     border: "none",
     borderBottom: "3px solid transparent",
