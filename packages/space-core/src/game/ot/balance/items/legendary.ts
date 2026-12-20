@@ -82,6 +82,24 @@ export const LEGENDARIES: LegendaryDef[] = [
     base: { slot: "arma", family: "katar" },
     perk: { skill: "emboscada", value: 0.12, v: 2 },
   },
+  // As duas classes da Fase 5 (D145, 20/12/2026; o dono reabriu a lista: "Tudo o que falta"). Cada
+  // uma numa família que ela usa e que não tinha lendário com nome (o bastão é do druida, o katar do
+  // assassino e o cetro do mago), com o perk no meio da faixa de uma skill do T1 que as builds da
+  // classe levam, como nos outros.
+  {
+    id: "lanca-do-punho-de-ferro",
+    name: "Lança do Punho de Ferro",
+    cls: "monge",
+    base: { slot: "arma", family: "lanca" },
+    perk: { skill: "palma-de-ferro", value: 0.12, v: 2 },
+  },
+  {
+    id: "besta-do-enxofre",
+    name: "Besta do Enxofre",
+    cls: "alquimista",
+    base: { slot: "arma", family: "besta" },
+    perk: { skill: "fogo-alquimico", value: 0.12, v: 2 },
+  },
   {
     id: "coroa-do-mentor",
     name: "Coroa do Mentor",

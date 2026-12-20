@@ -265,6 +265,9 @@ test("o perk de origem dos lendários do spec está na faixa da skill, com o tex
   assert.equal(text("bastao-do-carvalho-velho"), "Rejuvenescer +12%.");
   assert.equal(text("cetro-das-cinzas"), "Explosão de Fogo +12%.");
   assert.equal(text("arco-do-vendaval"), "Chuva de Flechas −20% de recarga.");
+  // As duas classes da Fase 5 (D145).
+  assert.equal(text("lanca-do-punho-de-ferro"), "Palma de Ferro +12%.");
+  assert.equal(text("besta-do-enxofre"), "Fogo Alquímico +12%.");
   assert.equal(text("coroa-do-mentor"), "+5% de XP de job.");
   assert.equal(perkRangeText("seta-arcana"), "de 6% a 12%");
   assert.equal(perkRangeText("estandarte-de-guerra"), "de 6% a 12%");

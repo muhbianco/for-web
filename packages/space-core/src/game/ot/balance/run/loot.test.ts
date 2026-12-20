@@ -8,8 +8,8 @@ import { dungeonById } from "../dungeons/catalog.ts";
 import { cannotEquip } from "../equipment.ts";
 import { balance as B } from "../formulas.ts";
 import { materialOf } from "../items/generate.ts";
-import { itemPerks } from "../items/legendary.ts";
-import { perkPool } from "../items/perks.ts";
+import { itemPerks, LEGENDARIES } from "../items/legendary.ts";
+import { perkClass, perkPool } from "../items/perks.ts";
 import { limitEncounters as E } from "../sim/encounters.ts";
 import {
   baseKey,
@@ -184,6 +184,38 @@ test("o Lendário que cai é qualquer item do jogo, com o perk da classe de quem
     }
   }
   assert.ok(seen);
+  // As duas classes da Fase 5 também (D145): a lança do monge e a besta do alquimista.
+  for (const [cls, id, skill] of [
+    ["monge", "lanca-do-punho-de-ferro", "palma-de-ferro"],
+    ["alquimista", "besta-do-enxofre", "fogo-alquimico"],
+  ] as const) {
+    let found = false;
+    for (let i = 0; i < 4000 && !found; i++) {
+      const it = rollItem(cls, 100, "lendario", r);
+      if (it.legendary === id) {
+        assert.deepEqual(itemPerks(it), [{ skill, value: 0.12, v: 2 }]);
+        found = true;
+      }
+    }
+    assert.ok(found, id);
+  }
+});
+
+test("D145: cada classe tem um lendário com nome, numa base que ela usa, e nenhuma base tem dois", () => {
+  const named = LEGENDARIES.filter((l) => l.cls !== null);
+  assert.deepEqual(named.map((l) => l.cls).sort(), [...CLASS_IDS].sort());
+  // O sorteio acha o lendário pela base (`namedOf`): com dois na mesma, o segundo nunca cairia.
+  assert.equal(new Set(named.map((l) => baseKey(l.base))).size, named.length);
+  for (const l of named) {
+    assert.ok(usesBase(l.cls!, l.base), l.id);
+    // O perk de origem é de uma skill da classe dele.
+    assert.equal(perkClass(l.perk), l.cls, l.id);
+    const odds = legendaryOdds(l.cls!).bases.find(
+      (b) => b.key === baseKey(l.base),
+    )!;
+    assert.equal(odds.named, l.id);
+    assert.equal(odds.usable, true, l.id);
+  }
 });
 
 test("D70: as 30 bases pesam igual, e o que a classe usa pesa legendaryUsableWeight (28/11/2026)", () => {
