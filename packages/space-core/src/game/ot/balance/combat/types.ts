@@ -250,6 +250,11 @@ export type Effect =
        */
       jumpScale?: number;
       /**
+       * O salto só cai em aliado abaixo desta fração da vida (Onda de Luz, D155: 0,5). Sem ninguém
+       * assim, a cura não salta. Sem o campo, salta para o de menos vida, esteja como estiver.
+       */
+      jumpBelow?: number;
+      /**
        * Cura que não leva a "Cura causada" de quem conjura. Nenhuma skill usa desde a D75 (a Imposição
        * de Mãos e a Última Resistência passaram a levar); fica para uma cura que precise ficar de fora.
        */

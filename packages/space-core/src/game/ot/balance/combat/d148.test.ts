@@ -79,6 +79,55 @@ test("D148: o salto de cura com `jumpScale` leva só essa parte; sem o campo, a 
   );
 });
 
+test("D155: o salto com `jumpBelow` só cai em aliado abaixo dessa fração da vida", () => {
+  // Um golpe só, no segundo 30, deixa os três com a mesma fração da vida; depois ninguém mais apanha
+  // e a cura (pequena perto da vida de teste) não tira ninguém do lugar.
+  const run = (jump: {
+    jumps?: number;
+    jumpScale?: number;
+    jumpBelow?: number;
+  }): { healed: number; left: number } => {
+    const healer = bare("padre", [
+      skill("cura", 2000, [
+        { type: "cura", target: "aliado", coefMatk: 0.3, ...jump },
+      ]),
+    ]);
+    const idle = bare("padre", []);
+    const boss: EnemyInput = {
+      archetype: "chefe",
+      level: L,
+      hp: 1e15,
+      autoRaw: 1,
+      attacksPerSecond: 0.001,
+      conjure: { everySeconds: 30, castSeconds: 1, raw: healer.stats.hp * 0.6 },
+    };
+    const r = fight(
+      [healer, idle, idle],
+      [boss],
+      { maxSeconds: 50, mode: "esperado" },
+      B,
+    );
+    return {
+      healed: r.heroes[0]!.healed,
+      left: 1 - r.heroes[1]!.taken / idle.stats.hp,
+    };
+  };
+  const one = run({});
+  assert.ok(one.healed > 0, "a cura entra depois do golpe");
+  assert.ok(one.left > 0.1 && one.left < 0.9, `sobrou ${one.left} da vida`);
+  const jump = { jumps: 1, jumpScale: 1 / 3 };
+  near(
+    run({ ...jump, jumpBelow: one.left + 0.05 }).healed / one.healed,
+    4 / 3,
+    "aliado abaixo da linha: a cura salta",
+  );
+  near(
+    run({ ...jump, jumpBelow: one.left - 0.05 }).healed / one.healed,
+    1,
+    "aliado acima da linha: não salta",
+  );
+});
+
 test("D148: a purga com `focusPct` vira dano no alvo do monge, na proporção do que apagou", () => {
   const dealt = (purga: { burstPct?: number; focusPct?: number }): number => {
     const ref = E.fighter("monge", L);

@@ -168,8 +168,11 @@ import { killXp, xpSealOf } from "./rewards.ts";
  * que o que o alvo ainda tem não entra no lugar dele (antes trocava, e o alvo perdia proteção); igual
  * ou maior troca e renova o tempo. Os escudos que não vêm de skill de escudo já eram assim. Nenhuma
  * tabela regerada.
+ *
+ * 55 (21/12/2026, D155, o dono: "Cortar para o tamanho das outras"): a Terceira via do Padre (Onda de
+ * Luz) só salta para aliado abaixo de metade da vida. Muda a luta só de quem veste esse perk.
  */
-export const ENGINE_VERSION = 54;
+export const ENGINE_VERSION = 55;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";

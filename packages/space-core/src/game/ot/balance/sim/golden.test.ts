@@ -106,9 +106,13 @@ import {
  * lugar dele. Mudam os dois hashes porque a bateria joga grupos em que dois escudos de skill caem no
  * mesmo herói. Com a regra de antes (o escudo de skill sempre troca) a bateria dá os dois hashes do 53
  * (`6478f6abc2bef984` e `db56db3a7faa4206`).
+ *
+ * 55 (D155): a Onda de Luz (a Terceira via do Padre) só salta para aliado abaixo de metade da vida.
+ * Os dois hashes são os do 54: nenhum herói da bateria veste perk, e a regra só muda a luta de quem
+ * veste esse.
  */
 const GOLDEN = {
-  engine: 54,
+  engine: 55,
   runs: "588dc74ea04f68eb",
   frames: "0cc38670ae0c80b7",
 };

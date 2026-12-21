@@ -687,8 +687,11 @@ export const PERKS: Record<string, PerkTemplate> = {
     "Onda de Luz",
     "curar",
     1,
-    "a cura salta para mais um aliado, o de menos vida, com um terço da força.",
-    [ajusta(0, { jumps: 1, jumpScale: 1 / 3 })],
+    "a cura salta para mais um aliado que esteja abaixo de metade da vida, o de menos vida, com um terço da força.",
+    // D155: sem a condição a via valia mais que o dobro das outras no grupo de um curandeiro só
+    // (+1,1 degrau nas Masmorras 560 a 700). Cortar a força para um quinto não mudava nada; o
+    // salto só em quem precisa leva a +0,6.
+    [ajusta(0, { jumps: 1, jumpScale: 1 / 3, jumpBelow: 0.5 })],
   ),
   // No lugar da Seiva Purificadora ou do Semear: a mesma cura, mais depressa.
   "estacao-das-chuvas": via(

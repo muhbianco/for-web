@@ -4838,12 +4838,17 @@ export function fight(
         let list = healTargets(eff.target, h, ally);
         // Quem recebe a cura inteira; os que vêm depois são os do salto.
         const direct = list.length;
-        // Corrente: a cura de um aliado salta para os de menos vida.
+        // Corrente: a cura de um aliado salta para os de menos vida. Com `jumpBelow` (Onda de Luz,
+        // D155), só para quem está abaixo dessa fração da vida: sem ninguém assim, não há salto.
         if (eff.jumps && eff.target === "aliado")
           list = [
             ...list,
             ...aliveHeroes()
-              .filter((q) => !list.includes(q))
+              .filter(
+                (q) =>
+                  !list.includes(q) &&
+                  (eff.jumpBelow === undefined || ratio(q) < eff.jumpBelow),
+              )
               .sort((a, b) => ratio(a) - ratio(b))
               .slice(0, eff.jumps),
           ];

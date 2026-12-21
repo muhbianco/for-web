@@ -1138,10 +1138,11 @@ test("D148: o que cada Terceira via põe na skill", () => {
   // Monge: o apagado vira dano no alvo.
   assert.equal(effect(on("monge"), "purga").focusPct, 1);
   assert.equal(effect(off("monge"), "purga").focusPct, undefined);
-  // Padre: um salto, com um terço da cura.
+  // Padre: um salto, com um terço da cura, só em aliado abaixo de metade da vida (D155).
   const cura = effect(on("padre"), "cura");
   assert.equal(cura.jumps, 1);
   near(cura.jumpScale!, 1 / 3, "onda-de-luz");
+  assert.equal(cura.jumpBelow, 0.5);
   near(cura.coefMatk!, effect(off("padre"), "cura").coefMatk!, "a cura em quem foi mirado não muda");
   // Druida: o mesmo total em 60% do tempo.
   const [h1, h0] = [effect(on("druida"), "hot"), effect(off("druida"), "hot")];
