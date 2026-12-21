@@ -643,3 +643,52 @@ test("Regra vestida (D146): a da classe aparece uma vez, com o item; a de outra 
   // E nenhuma skill a lista como perk dela: a Regra é da classe.
   assert.deepEqual(skillPerkSources(worn, "seta-arcana"), []);
 });
+
+test("Elo vestido (D147): aparece depois da Regra; fora dos slots a skill que dispara, sai parado com o nome dela", () => {
+  const h = at("mago", 300, 120);
+  const piece = (slot: "anel" | "colar" | "elmo", skill: string) => ({
+    ...generateItem(
+      slot === "elmo" ? { slot, weight: "leve" } : { slot },
+      300,
+      "lendario",
+      { next: () => 0.5 },
+    ),
+    uid: id(),
+    perks: [{ skill, value: 1, v: 2 as const }],
+  });
+  const others = h.skills.slots.filter((x) => x !== "meteoro");
+  const wear = (slots: string[]): HeroV5 => ({
+    ...h,
+    skills: { ...h.skills, slots },
+    equipment: {
+      ...h.equipment,
+      // O Elo vem antes na ordem dos itens e mesmo assim sai depois da Regra.
+      elmo: piece("elmo", "choque-termico"),
+      colar: piece("colar", "sintonia-curta"),
+      // O Elo de outra classe fica no item.
+      anel: piece("anel", "veia-aberta"),
+    } as HeroV5["equipment"],
+  });
+  // Com o Meteoro num slot, o Elo vale.
+  const on = wornRules(wear([...others.slice(0, 3), "meteoro"]));
+  assert.deepEqual(
+    on.map((r) => [r.id, r.kind, r.name, r.needs]),
+    [
+      ["sintonia-curta", "regra", "Sintonia Curta", undefined],
+      ["choque-termico", "elo", "Choque Térmico", undefined],
+    ],
+  );
+  assert.match(on[1]!.text, /^o Meteoro causa \+30% de dano em inimigo Gelado/);
+  assert.ok(on[1]!.item.length > 0);
+  // Sem ele, o Elo segue na lista, parado, e diz a skill que falta. A Regra não depende de slot.
+  const off = wornRules(wear(others.slice(0, 4)));
+  assert.deepEqual(
+    off.map((r) => [r.id, r.needs]),
+    [
+      ["sintonia-curta", undefined],
+      ["choque-termico", ["Meteoro"]],
+    ],
+  );
+  // Nenhuma skill lista o Elo como perk dela, nem a que o dispara.
+  assert.deepEqual(skillPerkSources(wear(others.slice(0, 4)), "meteoro"), []);
+});

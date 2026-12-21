@@ -287,6 +287,11 @@ export type Effect =
        * escolheu, quando ela escolhe um (Palavra de Proteção). Com chefe, fica em quem ele mira.
        */
       follow?: boolean;
+      /**
+       * O escudo não entra no lugar de um maior que ainda vale: o alvo fica com o que tem (o escudo
+       * pequeno dos perks de Elo, D147). Sem o campo, o escudo novo troca o que havia.
+       */
+      keep?: boolean;
     }
   | {
       type: "escudoDeMana";

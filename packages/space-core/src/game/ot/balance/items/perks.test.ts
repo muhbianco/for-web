@@ -47,6 +47,7 @@ import {
   perkRangeText,
   perkTalents,
   perkText,
+  perkTriggers,
   perkValue,
   rollPerk,
   rulePerks,
@@ -152,7 +153,8 @@ test("toda skill de todo kit tem perk, com faixa válida e texto, e ele muda a s
   // Só as 8 skills de cada classe (72 com o Monge e o Alquimista), a Regra de cada uma (D146) e o
   // da Coroa.
   assert.equal(total, 8 * CLASS_IDS.length);
-  assert.equal(Object.keys(PERKS).length, total + CLASS_IDS.length + 1);
+  // Mais a Regra (D146) e o Elo (D147) de cada classe, e o da Coroa.
+  assert.equal(Object.keys(PERKS).length, total + 2 * CLASS_IDS.length + 1);
   assert.equal(perkClass({ skill: JOB_XP_PERK, value: 0.05 }), null);
 });
 
@@ -316,13 +318,13 @@ test("o perk rolado antes da D90 vale pela posição na faixa de antes; o novo, 
   }
 });
 
-test("a rolagem cai numa das 8 skills do kit ou na Regra da classe (menos os excluídos), no passo da faixa, já na escala nova", () => {
+test("a rolagem cai numa das 8 skills do kit, na Regra ou no Elo da classe (menos os excluídos), no passo da faixa, já na escala nova", () => {
   const r = rng(3);
   for (const cls of CLASS_IDS) {
     const skills = KITS_V2[cls]!.skills.map((s) => s.id);
-    // D146: a Regra da classe rola junto, com a mesma chance de cada skill.
-    const ids = [...skills, ...rulePerks(cls)];
-    assert.equal(ids.length, 9, cls);
+    // D146 e D147: a Regra e o Elo da classe rolam junto, com a mesma chance de cada skill.
+    const ids = [...skills, ...rulePerks(cls), ...rulePerks(cls, "elo")];
+    assert.equal(ids.length, 10, cls);
     assert.deepEqual(perkPool(cls), ids);
     const seen = new Set<string>();
     for (let i = 0; i < 800; i++) {
@@ -440,11 +442,11 @@ test("o perk rolado vale vestido; o herói rolado passa no esquema, que guarda a
   const h = ok(rerollPerk({ ...base, bag: [staff] }, staff.uid, 0, rng(7))).hero;
   const it = h.bag[0]!;
   const mods = legendaryMods({ arma: it } as Equipment);
-  // O perk de skill entra na skill; o de Regra (D146), nas regras da classe.
+  // O perk de skill entra na skill; o de Regra (D146) e o de Elo (D147), nas regras da classe.
   const rules = legendaryTalents({ arma: it } as Equipment, "druida");
   for (const p of it.perks!)
     assert.ok(
-      perkKind(p) === "regra" ? rules.length : mods[p.skill]?.length,
+      perkKind(p) === "numero" ? mods[p.skill]?.length : rules.length,
       p.skill,
     );
   assert.equal(mods["curar"], undefined);
@@ -774,6 +776,230 @@ test("D146: a Regra vestida chega ao lutador da classe dona, uma vez só, e não
     {
       text: "Aspecto · Graça pela Luz: a Luz Sagrada e o Castigo Divino dão 1 de Graça cada.",
       cls: "padre",
+    },
+  ]);
+});
+
+// ---------------------------------------------------------------- D147: o perk de Elo
+
+const ELOS: Record<ClassId, string> = {
+  guerreiro: "resposta-de-ferro",
+  paladino: "fe-que-guarda",
+  monge: "palma-serena",
+  padre: "abrigo-da-luz",
+  druida: "raiz-brava",
+  alquimista: "gatilho-acido",
+  mago: "choque-termico",
+  cacador: "chuva-certeira",
+  assassino: "veia-aberta",
+};
+
+test("D147: cada classe tem um Elo, sem tamanho, que só vale para ela e diz a skill que dispara", () => {
+  for (const cls of CLASS_IDS) {
+    assert.deepEqual(rulePerks(cls, "elo"), [ELOS[cls]], cls);
+    // A Regra da classe segue sendo uma só, e não é o Elo.
+    assert.equal(rulePerks(cls).length, 1, cls);
+    assert.notEqual(rulePerks(cls)[0], ELOS[cls]);
+    const elo = ELOS[cls];
+    for (const kit of Object.values(KITS_V2))
+      assert.ok(!kit.skills.some((sk) => sk.id === elo), elo);
+    const p = perkOf(elo, 1);
+    assert.equal(perkKind(p), "elo");
+    assert.equal(perkClass(p), cls);
+    assert.equal(perkValue(p), 1);
+    assert.equal(perkValue({ skill: elo, value: 0.3 }), 1);
+    assert.equal(perkRangeText(elo), null);
+    assert.deepEqual(perkMods(p), []);
+    assert.match(perkText(p)!, /^Elo · .+: .+\.$/, elo);
+    // As skills que disparam são do kit da classe dona.
+    const triggers = perkTriggers(p);
+    assert.ok(triggers.length > 0, elo);
+    for (const id of triggers)
+      assert.ok(KITS_V2[cls]!.skills.some((sk) => sk.id === id), `${elo} ${id}`);
+    assert.ok(perkTalents(p, cls).length > 0, elo);
+    for (const other of CLASS_IDS)
+      if (other !== cls) assert.deepEqual(perkTalents(p, other), [], elo);
+  }
+  // A Regra e o perk de skill não disparam por skill nenhuma.
+  assert.deepEqual(perkTriggers(perkOf("setimo-portal", 1)), []);
+  assert.deepEqual(perkTriggers(perkOf("seta-arcana", 0.1)), []);
+  assert.equal(perkKind(perkOf("setimo-portal", 1)), "regra");
+});
+
+test("D147: o Elo põe na skill que dispara o efeito do texto, com o número fixo, e não mexe nas outras", () => {
+  /** O que o Elo acrescenta na skill `id`: os efeitos e os ganchos a mais. */
+  const added = (cls: ClassId, slots: string[], id: string) => {
+    const a = withRules(cls, slots, []);
+    const b = withRules(cls, slots, [ELOS[cls]]);
+    const sa = skillOf(a, id);
+    const sb = skillOf(b, id);
+    // As outras skills, o recurso e as regras da classe ficam como estavam.
+    for (const sk of a.skills)
+      if (sk.id !== id) assert.deepEqual(skillOf(b, sk.id), sk, sk.id);
+    assert.deepEqual(b.resource, a.resource);
+    assert.deepEqual(b.talents, a.talents);
+    // O que a skill já fazia segue igual, na mesma ordem: o Elo só acrescenta no fim.
+    assert.deepEqual(sb.effects.slice(0, sa.effects.length), sa.effects, id);
+    const ha = sa.hooks ?? [];
+    const hb = sb.hooks ?? [];
+    assert.deepEqual(hb.slice(0, ha.length), ha, id);
+    assert.deepEqual(
+      { ...sb, effects: sa.effects, hooks: sa.hooks },
+      { ...sa, effects: sa.effects, hooks: sa.hooks },
+      id,
+    );
+    return {
+      effects: sb.effects.slice(sa.effects.length),
+      hooks: hb.slice(ha.length),
+    };
+  };
+  assert.deepEqual(
+    added("guerreiro", ["muralha-de-ferro", "golpe-provocador"], "muralha-de-ferro"),
+    { effects: [], hooks: [{ on: "contraGolpe", coef: 0.6 }] },
+  );
+  assert.deepEqual(
+    added("paladino", ["julgamento", "golpe-sagrado"], "julgamento"),
+    {
+      effects: [],
+      hooks: [
+        {
+          on: "gasto",
+          min: 3,
+          effects: [
+            {
+              type: "escudo",
+              target: "proprio",
+              pctMaxHp: 0.04,
+              durationMs: 10_000,
+              keep: true,
+            },
+          ],
+        },
+      ],
+    },
+  );
+  assert.deepEqual(
+    added("monge", ["palma-de-ferro", "purgar-tormento"], "palma-de-ferro"),
+    { effects: [{ type: "purga", pct: 0.15 }], hooks: [] },
+  );
+  assert.deepEqual(added("padre", ["luz-sagrada", "curar"], "luz-sagrada"), {
+    effects: [
+      {
+        type: "escudo",
+        target: "aliado",
+        coefMatk: 0.05,
+        durationMs: 8000,
+        keep: true,
+      },
+    ],
+    hooks: [],
+  });
+  assert.deepEqual(added("druida", ["raizes", "espinhos"], "raizes"), {
+    effects: [
+      {
+        type: "dot",
+        element: "magico",
+        coefPerSec: 0.04,
+        durationMs: 8000,
+        targets: "area",
+      },
+    ],
+    hooks: [],
+  });
+  assert.deepEqual(
+    added("alquimista", ["frasco-de-acido", "catalisar"], "frasco-de-acido"),
+    { effects: [{ type: "catalisar", pct: 0.3 }], hooks: [] },
+  );
+  assert.deepEqual(added("mago", ["meteoro", "lanca-de-gelo"], "meteoro"), {
+    effects: [],
+    hooks: [{ on: "bonus", when: "estado", state: "gelado", value: 0.3 }],
+  });
+  assert.deepEqual(
+    added("cacador", ["chuva-de-flechas", "foco-mortal"], "chuva-de-flechas"),
+    {
+      effects: [
+        {
+          type: "buff",
+          target: "proprio",
+          stat: "critico",
+          value: 0.06,
+          durationMs: 4000,
+        },
+        {
+          type: "buff",
+          target: "proprio",
+          stat: "multCritico",
+          value: 0.12,
+          durationMs: 4000,
+        },
+      ],
+      hooks: [],
+    },
+  );
+  assert.deepEqual(added("assassino", ["estripar", "emboscada"], "estripar"), {
+    effects: [{ type: "catalisar", pct: 0.06 }],
+    hooks: [],
+  });
+});
+
+test("D147: sem a skill que dispara num slot, o Elo não muda nada; em toda bifurcação dela, ele entra", () => {
+  for (const cls of CLASS_IDS) {
+    const elo = ELOS[cls];
+    const triggers = perkTriggers(perkOf(elo, 1));
+    const kit = KITS_V2[cls]!;
+    const others = kit.skills
+      .map((sk) => sk.id)
+      .filter((id) => !triggers.includes(id))
+      .slice(0, 4);
+    assert.deepEqual(withRules(cls, others, [elo]), withRules(cls, others, []), elo);
+    for (const id of triggers) {
+      const rule = perkTalents(perkOf(elo, 1), cls);
+      for (const forks of FORKS) {
+        const hs = { ...allSkills(cls, [id]), forks: { [id]: forks } };
+        const size = (rules: typeof rule) => {
+          const sk = skillOf(
+            compileBuildV2(kit, hs, { hands: 1, aps: 1 }, B, {}, rules),
+            id,
+          );
+          return sk.effects.length + (sk.hooks ?? []).length;
+        };
+        assert.ok(size(rule) > size([]), `${elo} ${id} ${forks.join("")}`);
+      }
+    }
+  }
+});
+
+test("D147: o Elo vestido chega ao lutador da classe dona e aparece no tooltip com a classe", () => {
+  const item = (slot: string, perks: ItemPerk[]): ItemInstance =>
+    ({ slot, ilvl: 300, rarity: "lendario", refine: 0, affixes: [], perks }) as never;
+  const hero = R.referenceBalanceHero("assassino", 300);
+  const hs = planBuild("assassino", B.jobForLevel(300), KITS_V2.assassino!.plans[0]!, B);
+  const worn = {
+    ...hero,
+    equipment: {
+      ...hero.equipment,
+      anel: item("anel", [perkOf("veia-aberta", 1)]),
+      colar: item("colar", [perkOf("sem-pausa", 1)]),
+    } as Equipment,
+  };
+  // A Regra e o Elo vestidos juntos: os dois valem.
+  assert.equal(legendaryTalents(worn.equipment, "assassino").length, 2);
+  assert.deepEqual(legendaryTalents(worn.equipment, "monge"), []);
+  assert.deepEqual(legendaryMods(worn.equipment), {});
+  const last = (on: boolean) =>
+    heroSkillDef(worn, hs, "estripar", B, on)!.effects.at(-1);
+  assert.deepEqual(last(true), { type: "catalisar", pct: 0.06 });
+  assert.notEqual(last(false)?.type, "catalisar");
+  const f = heroFighter(worn, hs, {}, B, R);
+  assert.equal(f.talents?.swingReset, 0.5);
+  assert.deepEqual(skillOf(f, "estripar").effects.at(-1), {
+    type: "catalisar",
+    pct: 0.06,
+  });
+  assert.deepEqual(itemTooltip(worn.equipment.anel as ItemInstance).perks, [
+    {
+      text: "Elo · Veia Aberta: o Estripar rompe os DoTs do alvo: o veneno da Lâmina Envenenada e todo outro dano contínuo, de qualquer aliado, causam na hora 6% do que faltava e continuam.",
+      cls: "assassino",
     },
   ]);
 });

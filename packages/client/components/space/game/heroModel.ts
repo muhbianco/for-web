@@ -68,6 +68,7 @@ import {
   perkRangeText,
   PERKS,
   perkText,
+  perkTriggers,
   perkValue,
   perkValueText,
   planFor,
@@ -697,19 +698,27 @@ export function skillPerkSources(
 }
 
 export interface WornRule {
-  /** O id do perk de Regra. */
+  /** O id do perk de Regra ou de Elo. */
   id: string;
-  /** O nome da Regra. */
+  /** A Regra (na tela, "Aspecto", D146) ou o Elo (D147). */
+  kind: "regra" | "elo";
+  /** O nome da Regra ou do Elo. */
   name: string;
-  /** O que ela muda na classe. */
+  /** O que muda na classe. */
   text: string;
-  /** O item que a carrega (o primeiro, se vier em mais de um: a Regra não soma). */
+  /** O item que o carrega (o primeiro, se vier em mais de um: não soma). */
   item: string;
+  /**
+   * Só no Elo que está vestido e parado: os nomes das skills que o disparam, quando nenhuma delas
+   * está num slot. Sem o campo, ele vale agora.
+   */
+  needs?: string[];
 }
 
 /**
- * As Regras vestidas que valem para o herói (D146): as da classe dele, uma vez cada. A Regra de
- * outra classe fica no item e não liga nada.
+ * As Regras (D146) e os Elos (D147) vestidos que valem para o herói: os da classe dele, uma vez
+ * cada, as Regras primeiro. O de outra classe fica no item e não liga nada. O Elo só age com a
+ * skill que o dispara num slot: fora dele, sai com `needs`.
  */
 export function wornRules(h: HeroV5): WornRule[] {
   const out: WornRule[] = [];
@@ -718,19 +727,37 @@ export function wornRules(h: HeroV5): WornRule[] {
     for (const p of itemPerks(it)) {
       const rule = PERKS[p.skill]?.rule;
       const full = perkText(p);
-      if (perkKind(p) !== "regra" || perkClass(p) !== h.cls || !rule || !full)
+      const kind = perkKind(p);
+      if (kind === "numero" || perkClass(p) !== h.cls || !rule || !full)
         continue;
       if (out.some((x) => x.id === p.skill)) continue;
       const at = full.indexOf(": ");
+      const triggers = perkTriggers(p);
+      const idle =
+        triggers.length > 0 &&
+        !triggers.some((id) => h.skills.slots.includes(id));
+      const kit = KITS_V2[h.cls];
       out.push({
         id: p.skill,
+        kind,
         name: rule.name,
         text: at >= 0 ? full.slice(at + 2) : full,
         item: itemName(it, legendaryOf(it)?.name),
+        ...(idle
+          ? {
+              needs: triggers.map(
+                (id) => kit?.skills.find((s) => s.id === id)?.name ?? id,
+              ),
+            }
+          : {}),
       });
     }
   }
-  return out;
+  // As Regras antes dos Elos, cada grupo na ordem dos slots de equipamento.
+  return [
+    ...out.filter((x) => x.kind === "regra"),
+    ...out.filter((x) => x.kind === "elo"),
+  ];
 }
 
 export interface SkillRow {

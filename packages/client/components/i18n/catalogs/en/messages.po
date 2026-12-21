@@ -5153,6 +5153,10 @@ msgstr "Elite"
 msgid "Elmo"
 msgstr "Elmo"
 
+#: components/space/game/BuildPanel.tsx
+msgid "Elo"
+msgstr "Elo"
+
 #: components/space/game/skillText.ts
 msgid "em alvo com a marca {name}"
 msgstr "em alvo com a marca {name}"
@@ -9303,6 +9307,11 @@ msgstr "Para o som da TV só para você; a sala continua assistindo"
 msgid "Para você:"
 msgstr "Para você:"
 
+#. placeholder {0}: needs()
+#: components/space/game/BuildPanel.tsx
+msgid "Parado: {0} não está num slot."
+msgstr "Parado: {0} não está num slot."
+
 #: components/space/game/TrainingChip.tsx
 msgid "Parar"
 msgstr "Parar"
@@ -10869,8 +10878,13 @@ msgstr "Rolar o perk {0} ({1} Essência)"
 
 #. placeholder {0}: className()
 #: components/space/game/SmithPanel.tsx
-msgid "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto da classe, que não tem tamanho. Os afixos não mudam: isso é o Reforjar."
-msgstr "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto da classe, que não tem tamanho. Os afixos não mudam: isso é o Reforjar."
+#~ msgid "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto da classe, que não tem tamanho. Os afixos não mudam: isso é o Reforjar."
+#~ msgstr "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto da classe, que não tem tamanho. Os afixos não mudam: isso é o Reforjar."
+
+#. placeholder {0}: className()
+#: components/space/game/SmithPanel.tsx
+msgid "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto ou o Elo da classe, que não têm tamanho. Os afixos não mudam: isso é o Reforjar."
+msgstr "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto ou o Elo da classe, que não têm tamanho. Os afixos não mudam: isso é o Reforjar."
 
 #. placeholder {0}: className()
 #: components/space/game/SmithPanel.tsx

@@ -1,6 +1,6 @@
-import type { SkillHook } from "../combat/types.ts";
+import type { Effect, SkillHook } from "../combat/types.ts";
 import type { ClassId } from "../content.ts";
-import { efeito, fis, gancho, valor } from "../skills/dsl.ts";
+import { efeito, fis, fixo, gancho, valor } from "../skills/dsl.ts";
 import { SKILLS_BY_CLASS } from "../skills/index.ts";
 import {
   corte,
@@ -43,13 +43,19 @@ import type { RandomSource } from "./generate.ts";
  * Os perks de Regra (D146, 20/12/2026; doc 09, seção 5): um por classe. Não é número numa skill:
  * muda uma regra da classe, como um nó especial pequeno (`talents`, o mesmo vocabulário dos nós de
  * trilha). Não tem tamanho, vale só para a classe dona e rola junto com os das skills dela. Na tela
- * o tipo se chama Aspecto. É o primeiro dos três tipos novos; o Elo e a Terceira via entram depois.
+ * o tipo se chama Aspecto. É o primeiro dos três tipos novos.
+ *
+ * Os perks de Elo (D147, 20/12/2026): o segundo tipo, um por classe. Liga duas skills: a skill que
+ * dispara (`skills`) passa a fazer também um pedaço da outra, com o número que o texto diz (entra
+ * depois do rank), ou sai como a outra de tempos em tempos. Como a Regra, não tem tamanho e vale só
+ * para a classe dona; como o perk de skill, só vale com a skill que dispara num slot. A outra skill
+ * não precisa de slot. Nenhum repete uma bifurcação que a skill já tem. A Terceira via entra depois.
  */
 
 /**
  * Um perk no item: a skill e o tamanho que saiu. `v: 2` marca o valor já na faixa de hoje; sem a
  * marca, o valor foi rolado antes da D90 e vale pela posição dele na faixa de antes (`legacy`).
- * No perk de Regra, `skill` é o id do perk e `value` é sempre 1.
+ * No perk de Regra e no de Elo, `skill` é o id do perk e `value` é sempre 1.
  */
 export interface ItemPerk {
   skill: string;
@@ -57,8 +63,11 @@ export interface ItemPerk {
   v?: 2;
 }
 
-/** O tipo do perk: o número numa skill (os 72 de sempre) ou a Regra da classe (D146). */
-export type PerkKind = "numero" | "regra";
+/**
+ * O tipo do perk: o número numa skill (os 72 de sempre), a Regra da classe (D146) ou o Elo entre
+ * duas skills dela (D147).
+ */
+export type PerkKind = "numero" | "regra" | "elo";
 
 /** O perk da Coroa do Mentor (+XP de job): não é skill, e a rolagem nunca cai nele. */
 export const JOB_XP_PERK = "xp-de-job";
@@ -75,8 +84,17 @@ export interface PerkTemplate {
    * posição na faixa de hoje (o teto de antes é o teto de hoje).
    */
   legacy?: readonly [number, number];
-  /** O perk de Regra: a classe dona, o nome dele e as regras que liga (D146). */
-  rule?: { cls: ClassId; name: string; talents: readonly TalentMod[] };
+  /**
+   * O perk de Regra (D146) e o de Elo (D147): a classe dona, o nome dele e o que liga. No Elo,
+   * `kind` é "elo" e `skills` são as skills que disparam: fora dos slots, o perk não faz nada.
+   */
+  rule?: {
+    cls: ClassId;
+    name: string;
+    talents: readonly TalentMod[];
+    kind?: "elo";
+    skills?: readonly string[];
+  };
 }
 
 const pctOf = (v: number): string => {
@@ -152,6 +170,31 @@ const regra = (
   mods: () => [],
   rule: { cls, name, talents },
 });
+
+/**
+ * Um perk de Elo: a skill que dispara (`skills`) faz também um pedaço de outra, ou sai como ela.
+ * Sem tamanho.
+ */
+const elo = (
+  cls: ClassId,
+  name: string,
+  skills: string[],
+  text: string,
+  talents: TalentMod[],
+): PerkTemplate => ({
+  min: 1,
+  max: 1,
+  step: 1,
+  text: () => `Elo · ${name}: ${text}`,
+  mods: () => [],
+  rule: { cls, name, talents, kind: "elo", skills },
+});
+
+/** A skill passa a fazer também estes efeitos e ganchos, com o número que dizem (depois do rank). */
+const tambem = (
+  skill: string,
+  o: { effects?: Effect[]; hooks?: SkillHook[] },
+): TalentMod => nasSkills([skill], [depois(fixo(o))]);
 
 export const PERKS: Record<string, PerkTemplate> = {
   // ---------------------------------------------------------------- Guerreiro
@@ -414,6 +457,156 @@ export const PERKS: Record<string, PerkTemplate> = {
     [talento({ swingReset: 0.5 })],
   ),
 
+  // ---------------------------------------------------------------- os Elos (D147)
+  // A Muralha de quem não leva o Contra-Golpe num slot: o tanque devolve golpe na janela dela.
+  "resposta-de-ferro": elo(
+    "guerreiro",
+    "Resposta de Ferro",
+    ["muralha-de-ferro"],
+    "enquanto a Muralha de Ferro dura, cada bloqueio devolve um golpe de 60% do ATQ em quem bateu, como o Contra-Golpe.",
+    [tambem("muralha-de-ferro", { hooks: [{ on: "contraGolpe", coef: 0.6 }] })],
+  ),
+  // A ideia da ficha: o Julgamento cheio renova o Escudo da Fé, e o escudo gasto devolve Fé. Com
+  // 10% da vida o Elo rendia mais que o Escudo da Fé inteiro (20% a cada 20 s; o Julgamento sai a
+  // cada 8 s): no Juiz solo segurava 45% do dano. Com 4% é metade do ritmo da skill.
+  "fe-que-guarda": elo(
+    "paladino",
+    "Fé que Guarda",
+    ["julgamento"],
+    "o Julgamento que gasta 3 de Fé põe no paladino um Escudo da Fé pequeno, de 4% da vida máxima por 10 s; não troca um escudo maior.",
+    [
+      tambem("julgamento", {
+        hooks: [
+          {
+            on: "gasto",
+            min: 3,
+            effects: [
+              {
+                type: "escudo",
+                target: "proprio",
+                pctMaxHp: 0.04,
+                durationMs: 10_000,
+                keep: true,
+              },
+            ],
+          },
+        ],
+      }),
+    ],
+  ),
+  // A Palma está nas três builds: a dívida do Dano Adiado cai sem o Purgar num slot e sem Chi.
+  "palma-serena": elo(
+    "monge",
+    "Palma Serena",
+    ["palma-de-ferro"],
+    "a Palma de Ferro apaga 15% da dívida do Dano Adiado, como um Purgar Tormento pequeno, sem gastar Chi.",
+    [tambem("palma-de-ferro", { effects: [{ type: "purga", pct: 0.15 }] })],
+  ),
+  // A ideia da ficha: o padre que bate também protege (30% do Escudo Sagrado). A Luz sai a cada
+  // 3 s e o Escudo a cada 12 s: com os 12% da ficha o Elo rendia mais que a skill inteira (segurava
+  // 30% do dano do Inquisidor solo). Com 5% é metade do ritmo dela.
+  "abrigo-da-luz": elo(
+    "padre",
+    "Abrigo da Luz",
+    ["luz-sagrada"],
+    "a Luz Sagrada põe um Escudo Sagrado pequeno, de 5% do MATQ por 8 s, no aliado com menos vida; não troca um escudo maior.",
+    [
+      tambem("luz-sagrada", {
+        effects: [
+          {
+            type: "escudo",
+            target: "aliado",
+            coefMatk: 0.05,
+            durationMs: 8000,
+            keep: true,
+          },
+        ],
+      }),
+    ],
+  ),
+  // As Raízes espalham os Espinhos: mais um dano contínuo vivo por inimigo é mais um ponto de Seiva.
+  // Uma cura pequena nos Espinhos (contínua ou na hora) não mudava nada, e a contínua tirava
+  // vitórias do Bosque: a IA contava com ela e segurava o Florescer e o Rejuvenescer de verdade.
+  "raiz-brava": elo(
+    "druida",
+    "Raiz Brava",
+    ["raizes"],
+    "as Raízes deixam em todos os inimigos atingidos o dano contínuo dos Espinhos, bem mais fraco: 4% do MATQ por segundo, por 8 s.",
+    [
+      tambem("raizes", {
+        effects: [
+          {
+            type: "dot",
+            element: "magico",
+            coefPerSec: 0.04,
+            durationMs: 8000,
+            targets: "area",
+          },
+        ],
+      }),
+    ],
+  ),
+  // "Catalisar aplica Corroído" (a ideia da ficha) quase não mudava nada: o Frasco já mantém o
+  // estado em 20 de cada 24 s. O Frasco está nas três builds e catalisa os DoTs do grupo.
+  "gatilho-acido": elo(
+    "alquimista",
+    "Gatilho Ácido",
+    ["frasco-de-acido"],
+    "o Frasco de Ácido também catalisa, como o Catalisar: os DoTs que estão no alvo, de qualquer aliado, causam na hora 30% do que faltava e continuam.",
+    [tambem("frasco-de-acido", { effects: [{ type: "catalisar", pct: 0.3 }] })],
+  ),
+  // O gelo da Lança e da Nevasca prepara o Meteoro. Deixar Queimando no Meteoro já é uma
+  // bifurcação dele (Cratera), e a Seta que sai como Raio em Cadeia valia demais no Arcanista
+  // (+9% no chefe) e tirava dano do Piromante, que não tem o Raio num slot.
+  "choque-termico": elo(
+    "mago",
+    "Choque Térmico",
+    ["meteoro"],
+    "o Meteoro causa +30% de dano em inimigo Gelado (a Lança de Gelo e a Nevasca deixam Gelado).",
+    [
+      tambem("meteoro", {
+        hooks: [{ on: "bonus", when: "estado", state: "gelado", value: 0.3 }],
+      }),
+    ],
+  ),
+  // "A armadilha dá 30 de Foco" (a ideia da ficha) não mudava nada: no Armadilheiro quem limita o
+  // Tiro Carregado é a recarga, não o Foco. Deixar Sangrando na Chuva já é uma bifurcação dela.
+  // A Chuva está no Batedor e no Armadilheiro.
+  "chuva-certeira": elo(
+    "cacador",
+    "Chuva Certeira",
+    ["chuva-de-flechas"],
+    "a Chuva de Flechas dá ao caçador metade do Foco Mortal por 4 s: +6% de chance de crítico e +12% no multiplicador de crítico.",
+    [
+      tambem("chuva-de-flechas", {
+        effects: [
+          {
+            type: "buff",
+            target: "proprio",
+            stat: "critico",
+            value: 0.06,
+            durationMs: 4000,
+          },
+          {
+            type: "buff",
+            target: "proprio",
+            stat: "multCritico",
+            value: 0.12,
+            durationMs: 4000,
+          },
+        ],
+      }),
+    ],
+  ),
+  // O finalizador rompe o veneno da Lâmina e da Fumaça (e o sangramento que ele mesmo abre).
+  "veia-aberta": elo(
+    "assassino",
+    "Veia Aberta",
+    ["estripar"],
+    "o Estripar rompe os DoTs do alvo: o veneno da Lâmina Envenenada e todo outro dano contínuo, de qualquer aliado, causam na hora 6% do que faltava e continuam.",
+    [tambem("estripar", { effects: [{ type: "catalisar", pct: 0.06 }] })],
+  ),
+
   // ---------------------------------------------------------------- fora das skills
   [JOB_XP_PERK]: perk(
     0.05,
@@ -458,9 +651,15 @@ export function perkClass(p: ItemPerk): ClassId | null {
   return null;
 }
 
-/** O tipo do perk (D146): a Regra da classe ou o número numa skill. */
+/** O tipo do perk: a Regra da classe (D146), o Elo (D147) ou o número numa skill. */
 export function perkKind(p: ItemPerk): PerkKind {
-  return PERKS[p.skill]?.rule ? "regra" : "numero";
+  const rule = PERKS[p.skill]?.rule;
+  return rule ? (rule.kind ?? "regra") : "numero";
+}
+
+/** As skills que disparam o perk de Elo (fora dos slots ele não faz nada); nos outros tipos, nada. */
+export function perkTriggers(p: ItemPerk): readonly string[] {
+  return PERKS[p.skill]?.rule?.skills ?? [];
 }
 
 /** O efeito do perk na skill, para a compilação da build nova. */
@@ -469,15 +668,21 @@ export function perkMods(p: ItemPerk): SkillMod[] {
   return t ? t.mods(perkValue(p)) : [];
 }
 
-/** As regras de classe que o perk de Regra liga, para um herói da classe `cls`; de outra, nada. */
+/** O que o perk de Regra ou de Elo liga, para um herói da classe `cls`; de outra, nada. */
 export function perkTalents(p: ItemPerk, cls: ClassId): readonly TalentMod[] {
   const rule = PERKS[p.skill]?.rule;
   return rule && rule.cls === cls ? rule.talents : [];
 }
 
-/** Os perks de Regra de uma classe (hoje, um). */
-export function rulePerks(cls: ClassId): string[] {
-  return Object.keys(PERKS).filter((id) => PERKS[id]!.rule?.cls === cls);
+/** Os perks de Regra de uma classe (hoje, um); com `kind` "elo", os de Elo (hoje, um). */
+export function rulePerks(
+  cls: ClassId,
+  kind: Exclude<PerkKind, "numero"> = "regra",
+): string[] {
+  return Object.keys(PERKS).filter((id) => {
+    const rule = PERKS[id]!.rule;
+    return rule?.cls === cls && (rule.kind ?? "regra") === kind;
+  });
 }
 
 /** A faixa do perk de uma skill, formatada ("de 8% a 16%"; `null` se for fixo). */
@@ -488,21 +693,22 @@ export function perkRangeText(skill: string): string | null {
 }
 
 /**
- * Os perks que um lendário da classe pode ter: os das skills do kit dela e a Regra dela (D146),
- * todos com a mesma chance.
+ * Os perks que um lendário da classe pode ter: os das skills do kit dela, a Regra dela (D146) e o
+ * Elo dela (D147), todos com a mesma chance.
  */
 export function perkPool(cls: ClassId): string[] {
   const ids = (KITS_V2[cls]?.skills ?? SKILLS_BY_CLASS[cls]).map((s) => s.id);
   return [
     ...ids.filter((id) => Object.hasOwn(PERKS, id)),
     ...rulePerks(cls),
+    ...rulePerks(cls, "elo"),
   ];
 }
 
 /**
- * Rola um perk para a classe: uma das skills dela ou a Regra (menos os de `exclude`, os que o item
- * já tem), com o tamanho em passos de `step` entre `min` e `max`, todos com a mesma chance. A Regra
- * não tem tamanho.
+ * Rola um perk para a classe: uma das skills dela, a Regra ou o Elo (menos os de `exclude`, os que
+ * o item já tem), com o tamanho em passos de `step` entre `min` e `max`, todos com a mesma chance. A
+ * Regra e o Elo não têm tamanho.
  */
 export function rollPerk(
   cls: ClassId,

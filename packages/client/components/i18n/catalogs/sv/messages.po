@@ -5153,6 +5153,10 @@ msgstr ""
 msgid "Elmo"
 msgstr ""
 
+#: components/space/game/BuildPanel.tsx
+msgid "Elo"
+msgstr ""
+
 #: components/space/game/skillText.ts
 msgid "em alvo com a marca {name}"
 msgstr ""
@@ -9303,6 +9307,11 @@ msgstr ""
 msgid "Para você:"
 msgstr ""
 
+#. placeholder {0}: needs()
+#: components/space/game/BuildPanel.tsx
+msgid "Parado: {0} não está num slot."
+msgstr ""
+
 #: components/space/game/TrainingChip.tsx
 msgid "Parar"
 msgstr ""
@@ -10869,7 +10878,12 @@ msgstr ""
 
 #. placeholder {0}: className()
 #: components/space/game/SmithPanel.tsx
-msgid "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto da classe, que não tem tamanho. Os afixos não mudam: isso é o Reforjar."
+#~ msgid "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto da classe, que não tem tamanho. Os afixos não mudam: isso é o Reforjar."
+#~ msgstr ""
+
+#. placeholder {0}: className()
+#: components/space/game/SmithPanel.tsx
+msgid "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto ou o Elo da classe, que não têm tamanho. Os afixos não mudam: isso é o Reforjar."
 msgstr ""
 
 #. placeholder {0}: className()

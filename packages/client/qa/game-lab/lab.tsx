@@ -210,9 +210,13 @@ const partyAssassin = () =>
   ]);
 /**
  * D146: um colar Lendário com a Regra do guerreiro e um anel Lendário com a Regra do monge (a de
- * outra classe fica no item e não liga nada).
+ * outra classe fica no item e não liga nada). D147: os mesmos dois itens com outros perks (o Elo).
  */
-const withRule = (h: ReturnType<typeof warrior>) => {
+const withRule = (
+  h: ReturnType<typeof warrior>,
+  necklace = "sangue-quente",
+  ring = "setimo-portal",
+) => {
   let seed = 23;
   const rng = {
     next: () => (seed = (seed * 16807) % 2147483647) / 2147483647,
@@ -226,8 +230,8 @@ const withRule = (h: ReturnType<typeof warrior>) => {
     ...h,
     equipment: {
       ...h.equipment,
-      colar: jewel("colar", "sangue-quente"),
-      anel: jewel("anel", "setimo-portal"),
+      colar: jewel("colar", necklace),
+      anel: jewel("anel", ring),
     } as typeof h.equipment,
   };
 };
@@ -439,6 +443,55 @@ const SCENARIOS: Scenario[] = [
       world(
         stateOf({
           ...withRule(warrior(120, 90, "bastiao-de-masmorra", 30)),
+          essence: 25,
+        }),
+      ),
+  },
+  {
+    id: "ficha-elo",
+    label: "Ficha (guerreiro 120 com o Aspecto e o Elo da classe vestidos)",
+    screen: "hero",
+    // D147: o anel carrega o Elo do guerreiro; a Muralha de Ferro está num slot, então ele vale.
+    build: () =>
+      world(
+        stateOf(
+          withRule(
+            warrior(120, 90, "bastiao-de-masmorra", 30),
+            "sangue-quente",
+            "resposta-de-ferro",
+          ),
+        ),
+      ),
+  },
+  {
+    id: "ficha-elo-parado",
+    label: "Ficha (guerreiro 300 de duas mãos: o Elo vestido sem a skill num slot)",
+    screen: "hero",
+    // D147: o Berserker não leva a Muralha de Ferro nos slots: o Elo aparece parado, com o motivo.
+    build: () =>
+      world(
+        stateOf(
+          withRule(
+            warrior(300, 150, "berserker-solo"),
+            "sangue-quente",
+            "resposta-de-ferro",
+          ),
+        ),
+      ),
+  },
+  {
+    id: "ferreiro-elo",
+    label: "Ferreiro (perk de Elo: sem tamanho; o de outra classe)",
+    screen: "npc",
+    npc: "ferreiro",
+    build: () =>
+      world(
+        stateOf({
+          ...withRule(
+            warrior(120, 90, "bastiao-de-masmorra", 30),
+            "resposta-de-ferro",
+            "palma-serena",
+          ),
           essence: 25,
         }),
       ),

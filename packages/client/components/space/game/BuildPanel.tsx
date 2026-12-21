@@ -235,14 +235,21 @@ export function BuildPanel(props: {
                 )}
               </For>
               <For each={wornRules(props.hero)}>
-                {(r) => (
-                  <span data-rule="">
-                    <b>
-                      ★ {t`Aspecto`} · {r.name}:
-                    </b>{" "}
-                    {r.text} <Muted>({r.item})</Muted>
-                  </span>
-                )}
+                {(r) => {
+                  const needs = () => (r.needs ?? []).join(", ");
+                  return (
+                    <span data-rule="" data-idle={r.needs ? "" : undefined}>
+                      <b>
+                        ★ {r.kind === "elo" ? t`Elo` : t`Aspecto`} · {r.name}:
+                      </b>{" "}
+                      {r.text} <Muted>({r.item})</Muted>
+                      <Show when={r.needs}>
+                        {" "}
+                        <em>{t`Parado: ${needs()} não está num slot.`}</em>
+                      </Show>
+                    </span>
+                  );
+                }}
               </For>
             </Trait>
           )}
@@ -961,8 +968,11 @@ const Trait = styled("div", {
     gap: "2px",
     fontSize: "0.88em",
     "& > strong": { color: "#e7c873" },
-    // A Regra vestida (D146): a cor do Lendário, para separar do que é do kit.
+    // A Regra e o Elo vestidos (D146, D147): a cor do Lendário, para separar do que é do kit.
     "& > span[data-rule] > b": { color: "#f0a04b" },
+    // O Elo parado (a skill que o dispara está fora dos slots): apagado, com o aviso em vermelho.
+    "& > span[data-idle]": { opacity: 0.75 },
+    "& > span[data-idle] > em": { color: "#e07a6a", fontStyle: "normal" },
   },
 });
 const Plans = styled("div", {

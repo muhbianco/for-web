@@ -5034,6 +5034,9 @@ export function fight(
         }
         const breakHook = (s.hooks ?? []).find((x) => x.on === "escudoQuebra");
         for (const tt of targets) {
+          // O escudo que não troca um maior (os perks de Elo): quem já tem mais fica como está.
+          if (eff.keep && tt.shieldUntil > t && tt.shield >= amountFor(tt))
+            continue;
           tt.shield = amountFor(tt);
           tt.shieldUntil = until;
           tt.shieldSrc = s.id;
