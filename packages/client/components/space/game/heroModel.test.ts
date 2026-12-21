@@ -3,6 +3,8 @@ import test from "node:test";
 
 import {
   type HeroV5,
+  balance as B,
+  buyBuildSlot,
   createHero,
   evolveTier,
   freshHeroSkills,
@@ -20,6 +22,7 @@ import {
   buildBudget,
   buildCost,
   buildRows,
+  buildSlotOffer,
   buildSlots,
   buildTracks,
   derivedOf,
@@ -410,10 +413,19 @@ test("build nova: um rank marcado sobe o número e a mana; o nó de vida entra n
 
 test("builds salvas: a tela mostra a vaga em uso, a guardada com os pontos dela e a vazia", () => {
   const h = newBuildHero(at("guerreiro", 60, 30))!;
-  // Herói de antes da troca existir: a build dele é a vaga 1, a outra está vazia.
+  // Herói de antes da troca existir: a build dele é a vaga 1, a outra está vazia. A terceira
+  // aparece fechada até a classe abri-la no Mestre (D149).
+  const locked = {
+    slot: 2,
+    active: false,
+    empty: true,
+    spent: 0,
+    locked: true,
+  };
   assert.deepEqual(buildSlots(h), [
     { slot: 0, active: true, empty: false, spent: 0 },
     { slot: 1, active: false, empty: true, spent: 0 },
+    locked,
   ]);
   const spent = stagePlan(h, h.skills, recommendedPlans(h).fit!).skills;
   const cost = buildBudget(h, spent).spent;
@@ -425,9 +437,42 @@ test("builds salvas: a tela mostra a vaga em uso, a guardada com os pontos dela 
   assert.deepEqual(rows, [
     { slot: 0, active: false, empty: false, spent: cost },
     { slot: 1, active: true, empty: false, spent: 0 },
+    locked,
   ]);
   // Na vaga nova todos os pontos do job estão livres de novo.
   assert.equal(buildBudget(two).free, 29);
+});
+
+test("terceira vaga (D149): o Mestre mostra o preço e o que falta, e a vaga aberta entra na lista", () => {
+  const h = newBuildHero(at("guerreiro", 60, 30))!;
+  const price = B.cfg.build.extraSlotGold;
+  // Sem o ouro: a oferta diz quanto falta.
+  const poor = buildSlotOffer({ ...h, gold: 250_000 })!;
+  assert.deepEqual(poor, {
+    owned: 2,
+    max: 3,
+    open: true,
+    cost: price,
+    missing: price - 250_000,
+  });
+  assert.equal(buildSlotOffer({ ...h, gold: price })!.missing, 0);
+  // Comprada: a oferta fecha e a lista mostra a terceira como vaga vazia, sem cadeado.
+  const bought = buyBuildSlot({ ...h, gold: price });
+  assert.ok(bought.ok);
+  const three = newBuildHero(bought.hero)!;
+  assert.equal(three.gold, 0);
+  assert.deepEqual(buildSlotOffer(three), {
+    owned: 3,
+    max: 3,
+    open: false,
+    cost: price,
+    missing: price,
+  });
+  assert.deepEqual(buildSlots(three), [
+    { slot: 0, active: true, empty: false, spent: 0 },
+    { slot: 1, active: false, empty: true, spent: 0 },
+    { slot: 2, active: false, empty: true, spent: 0 },
+  ]);
 });
 
 test("build nova: a build recomendada marca o que cabe nos pontos livres, sem passar", () => {

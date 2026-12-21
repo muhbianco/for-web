@@ -6,9 +6,12 @@ import {
   type HeroSkillsV2,
   type SpendTargetV2,
   activeBuildSlot,
+  addBuildSlotV2,
   BUILD_SLOTS,
+  buildSlotCount,
   evolveV2,
   fitSkillsToJobV2,
+  FREE_BUILD_SLOTS,
   freshHeroSkillsV2,
   learnableSkillsV2,
   pointsSpentV2,
@@ -109,6 +112,8 @@ test("builds salvas: a vaga que não existe e a que já está em uso são recusa
     return r.error;
   };
   assert.equal(err(0), "vaga-ativa");
+  // D149: a terceira vaga existe, mas esta classe não a abriu.
+  assert.equal(err(FREE_BUILD_SLOTS), "vaga-fechada");
   assert.equal(err(BUILD_SLOTS), "vaga-invalida");
   assert.equal(err(-1), "vaga-invalida");
   assert.equal(err(0.5), "vaga-invalida");
@@ -197,4 +202,87 @@ test("builds salvas: as vagas do documento ficam no formato certo", () => {
   assert.deepEqual(fit.skills.ranks, one.ranks);
   // O documento sem os campos (todo herói de antes) não é tocado.
   assert.ok(!fitSkillsToJobV2(CLS, 30, one).changed);
+});
+
+// A terceira vaga (GDD §8, D149): só existe na classe que a abriu no Mestre.
+
+test("terceira vaga: aberta, começa em branco e as três builds vão e voltam inteiras", () => {
+  const one = built();
+  assert.equal(BUILD_SLOTS, 3);
+  assert.equal(buildSlotCount(one), FREE_BUILD_SLOTS);
+  const three = addBuildSlotV2(one)!;
+  assert.equal(buildSlotCount(three), 3);
+  // Abrir não mexe na build em uso nem troca de vaga, e a classe só abre uma.
+  assert.deepEqual(
+    { ...three, buildSlots: undefined },
+    { ...one, buildSlots: undefined },
+  );
+  assert.equal(activeBuildSlot(three), 0);
+  assert.equal(addBuildSlotV2(three), null);
+
+  const c = swap(three, 2);
+  assert.equal(activeBuildSlot(c), 2);
+  assert.equal(pointsSpentV2(c), 0, "a terceira começa em branco");
+  assert.equal(c.saved!.length, 3);
+  assert.equal(pointsSpentV2(savedBuildV2(c, 0)!), 6);
+  assert.equal(savedBuildV2(c, 1), null, "a segunda nunca foi usada");
+  const c2 = spend(c, 30, rank("grito-de-guerra"), rank("grito-de-guerra"));
+  // Da terceira para a segunda (em branco), e de volta para a primeira.
+  const b = spend(swap(c2, 1), 30, rank("muralha-de-ferro"));
+  assert.equal(pointsSpentV2(savedBuildV2(b, 2)!), 2);
+  const a = swap(b, 0);
+  assert.deepEqual(a.ranks, one.ranks);
+  assert.deepEqual(a.slots, one.slots);
+  assert.deepEqual(a.ai, one.ai);
+  assert.equal(pointsSpentV2(savedBuildV2(a, 1)!), 1);
+  assert.equal(pointsSpentV2(savedBuildV2(a, 2)!), 2);
+  assert.equal(a.resets, one.resets, "nenhuma troca gasta a redistribuição");
+
+  // A vaga é da classe: redistribuir zera só a build em uso e a vaga continua aberta.
+  const reset = resetSkillsV2(CLS, a).skills;
+  assert.equal(buildSlotCount(reset), 3);
+  assert.equal(pointsSpentV2(reset), 0);
+  assert.equal(pointsSpentV2(savedBuildV2(reset, 2)!), 2);
+  // Evoluir de tier ensina as skills novas nas três.
+  const t3 = evolveV2(CLS, 40, a);
+  assert.ok(t3.ok);
+  assert.equal(buildSlotCount(t3.skills), 3);
+  const learned = learnableSkillsV2(kit, 3).map((s) => s.id);
+  for (const build of [
+    t3.skills,
+    savedBuildV2(t3.skills, 1)!,
+    savedBuildV2(t3.skills, 2)!,
+  ])
+    for (const id of learned) assert.ok(build.ranks[id], id);
+});
+
+test("terceira vaga: o documento só guarda build em vaga que a classe tem", () => {
+  const one = built();
+  const blank = { ranks: {}, forks: {}, tree: {}, slots: [], ai: {} };
+  // Uma build na terceira vaga de quem não a abriu: a leitura tira só ela.
+  const odd: HeroSkillsV2 = { ...one, active: 0, saved: [null, blank, blank] };
+  assert.equal(savedBuildV2(odd, 2), null);
+  const fit = fitSkillsToJobV2(CLS, 30, odd);
+  assert.ok(fit.changed);
+  assert.equal(fit.skills.saved!.length, FREE_BUILD_SLOTS);
+  assert.deepEqual(fit.skills.ranks, one.ranks);
+  // A ativa numa vaga que a classe não tem volta para a primeira.
+  assert.equal(activeBuildSlot({ ...one, active: 2 }), 0);
+  assert.equal(activeBuildSlot({ ...one, active: 2, buildSlots: 3 }), 2);
+  // O número de vagas fora do que existe não abre nada a mais.
+  assert.equal(buildSlotCount({ ...one, buildSlots: 7 }), BUILD_SLOTS);
+  assert.equal(buildSlotCount({ ...one, buildSlots: 2.5 }), FREE_BUILD_SLOTS);
+  assert.equal(buildSlotCount({ ...one, buildSlots: 0 }), FREE_BUILD_SLOTS);
+  // A classe com as três em uso, dentro das regras, não é tocada na leitura.
+  const full = spend(
+    swap(spend(swap(addBuildSlotV2(one)!, 1), 30, rank("grito-de-guerra")), 2),
+    30,
+    rank("muralha-de-ferro"),
+  );
+  const same = fitSkillsToJobV2(CLS, 30, full);
+  assert.ok(!same.changed);
+  assert.equal(same.skills, full);
+  // E a de duas vagas, de antes da D149, também não.
+  const two = swap(one, 1);
+  assert.ok(!fitSkillsToJobV2(CLS, 30, two).changed);
 });

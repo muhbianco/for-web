@@ -691,6 +691,7 @@ test("venda e desmanche em lote: a soma dos itens, numa gravação só, tudo ou 
 import {
   BUILD_BATCH_MAX,
   SKILLS_V1_KEEP_MS,
+  buyBuildSlot,
   fitHeroSkills,
   setBuildGoal,
   setBurstHold,
@@ -703,6 +704,7 @@ import {
 } from "./hero.ts";
 import {
   buildGoal,
+  buildSlotCount,
   isV2,
   pointsSpentV2,
   savedBuildV2,
@@ -988,7 +990,9 @@ test("builds salvas: a troca não custa nada, vai e volta do banco e acompanha a
 test("builds salvas: recusas (a vaga em uso, a build antiga) e a guardada acima dos pontos", () => {
   const one = fitHeroSkills(oldWarrior(), B, 1).hero;
   assert.equal((swapBuild(one, 0) as { error: string }).error, "vaga-ativa");
-  assert.equal((swapBuild(one, 2) as { error: string }).error, "vaga-invalida");
+  // D149: a terceira vaga existe, mas a classe ainda não a abriu no Mestre.
+  assert.equal((swapBuild(one, 2) as { error: string }).error, "vaga-fechada");
+  assert.equal((swapBuild(one, 3) as { error: string }).error, "vaga-invalida");
   assert.equal(
     (swapBuild(oldWarrior(), 1) as { error: string }).error,
     "build-antiga",
@@ -1070,4 +1074,67 @@ test("regra das explosões: liga e desliga na build em uso, passa na validação
     (setBurstHold(oldWarrior(), false) as { error: string }).error,
     "build-antiga",
   );
+});
+
+// ------------------------------------------------------------ a terceira vaga de build (D149)
+
+test("terceira vaga: o Mestre abre por ouro, uma vez, e ela é da classe", () => {
+  const price = B.cfg.build.extraSlotGold;
+  assert.equal(price, 1_000_000);
+  const one = fitHeroSkills(oldWarrior(), B, 1).hero;
+  assert.ok(isV2(one.skills));
+  // Sem o ouro, nada muda; a build antiga não tem builds salvas.
+  const poor = { ...one, gold: price - 1 };
+  assert.equal((buyBuildSlot(poor) as { error: string }).error, "sem-ouro");
+  assert.equal(
+    (buyBuildSlot({ ...oldWarrior(), gold: price }) as { error: string }).error,
+    "build-antiga",
+  );
+  const rich = { ...one, gold: price + 500 };
+  const bought = ok(buyBuildSlot(rich));
+  assert.equal(bought.cost, price);
+  assert.equal(bought.hero.gold, 500);
+  assert.ok(isV2(bought.hero.skills));
+  assert.equal(buildSlotCount(bought.hero.skills), 3);
+  // A compra não mexe na build em uso nem gasta a redistribuição.
+  assert.deepEqual(
+    { ...bought.hero.skills, buildSlots: undefined },
+    { ...one.skills, buildSlots: undefined },
+  );
+  // Uma vez por classe: a segunda compra é recusada mesmo com ouro.
+  assert.equal(
+    (buyBuildSlot({ ...bought.hero, gold: price }) as { error: string }).error,
+    "vagas-no-teto",
+  );
+
+  // A terceira começa em branco, e o documento com as três vai e volta do banco sem mudar.
+  const third = ok(swapBuild(bought.hero, 2)).hero;
+  assert.ok(isV2(third.skills));
+  assert.equal(pointsSpentV2(third.skills), 0);
+  assert.equal(third.gold, 500, "trocar continua sem custo");
+  const rank = { kind: "rank", skill: "golpe-provocador" } as const;
+  const spent = ok(spendBuildPoints(third, [rank, rank])).hero;
+  const second = ok(
+    spendBuildPoints(ok(swapBuild(spent, 1)).hero, [rank]),
+  ).hero;
+  const checked = checkHero(JSON.parse(JSON.stringify(second)));
+  assert.equal(checked.ok, true, JSON.stringify(checked));
+  assert.deepEqual((checked as { hero: HeroV5 }).hero, second);
+  assert.equal(fitHeroSkills(second, B, 2).changed, false);
+  assert.ok(isV2(second.skills));
+  assert.equal(pointsSpentV2(savedBuildV2(second.skills, 0)!), 149);
+  assert.equal(pointsSpentV2(savedBuildV2(second.skills, 2)!), 2);
+
+  // É da classe: a outra classe da conta segue com duas, e a volta traz as três.
+  const away = ok(switchClass(second, "cacador", id)).hero;
+  assert.ok(isV2(away.skills));
+  assert.equal(buildSlotCount(away.skills), 2);
+  assert.equal((swapBuild(away, 2) as { error: string }).error, "vaga-fechada");
+  const home = ok(switchClass(away, "guerreiro", id)).hero;
+  assert.deepEqual(home.skills, second.skills);
+
+  // O documento que diz ter mais vagas do que existem é recusado.
+  const cheat = JSON.parse(JSON.stringify(second));
+  cheat.skills.buildSlots = 4;
+  assert.equal(checkHero(cheat).ok, false);
 });

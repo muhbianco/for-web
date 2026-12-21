@@ -67,6 +67,7 @@ import {
 import {
   type AnyHeroSkills,
   type SpendTargetV2,
+  addBuildSlotV2,
   evolveV2,
   fitSkillsToJobV2,
   freshHeroSkillsV2,
@@ -708,6 +709,19 @@ export function respecSkills(h: HeroV5, B: Balance = gameBalance) {
     { ...h, skills: r.skills, gold: h.gold - r.cost },
     { cost: r.cost },
   );
+}
+
+/**
+ * Mestre: abrir a terceira vaga de build da classe em uso (GDD §8, D149). Custa ouro uma vez e fica
+ * na classe para sempre; a vaga nova começa em branco na primeira troca. Cada classe compra a sua.
+ */
+export function buyBuildSlot(h: HeroV5, B: Balance = gameBalance) {
+  if (!isV2(h.skills)) return fail("build-antiga" as const);
+  const skills = addBuildSlotV2(h.skills);
+  if (!skills) return fail("vagas-no-teto" as const);
+  const cost = B.cfg.build.extraSlotGold;
+  if (cost > h.gold) return fail("sem-ouro" as const);
+  return done({ ...h, skills, gold: h.gold - cost }, { cost });
 }
 
 /** A ordem de vestir: a arma antes da mão secundária (o escudo confere com ela). */

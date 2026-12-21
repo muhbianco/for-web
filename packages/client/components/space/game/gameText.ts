@@ -1127,6 +1127,10 @@ export function errorText(code?: string, reason?: string): string {
       return t`Gaste os pontos de habilidade que ainda cabem na árvore antes de evoluir.`;
     case "tier-maximo":
       return t`Você já está no último tier.`;
+    case "vaga-fechada":
+      return t`Esta classe ainda não abriu a terceira vaga de build. O Mestre abre por ouro.`;
+    case "vagas-no-teto":
+      return t`Esta classe já tem as três vagas de build.`;
     case "ja-treinando":
     case "training":
       return t`Você já está treinando no Dojô.`;

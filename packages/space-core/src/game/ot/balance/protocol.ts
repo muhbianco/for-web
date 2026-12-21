@@ -117,7 +117,10 @@ export const RpgBuildSpendCmd = cmd(
     .object({ targets: z.array(buildTarget).min(1).max(BUILD_BATCH_MAX) })
     .strict(),
 );
-/** Troca de build salva (GDD §8): a vaga que passa a ser a ativa. Fora da corrida, sem custo. */
+/**
+ * Troca de build salva (GDD §8): a vaga que passa a ser a ativa. Fora da corrida, sem custo. A
+ * terceira vaga só vale na classe que a abriu no Mestre (o núcleo recusa com `vaga-fechada`).
+ */
 export const RpgBuildSwapCmd = cmd(
   "rpg.build.swap",
   z
@@ -203,7 +206,10 @@ export const RpgSkillAiCmd = cmd(
     .strict(),
 );
 
-/** Mestre da evolução (ao lado do NPC): evoluir de tier e as redistribuições (a 1ª de cada é grátis). */
+/**
+ * Mestre da evolução (ao lado do NPC): evoluir de tier, as redistribuições (a 1ª de cada é grátis)
+ * e abrir a terceira vaga de build da classe em uso, paga em ouro (D149).
+ */
 export const RpgMasterCmd = cmd(
   "rpg.master",
   z
@@ -213,6 +219,7 @@ export const RpgMasterCmd = cmd(
         "evoluir",
         "redistribuir-atributos",
         "redistribuir-skills",
+        "abrir-build",
       ]),
     })
     .strict(),

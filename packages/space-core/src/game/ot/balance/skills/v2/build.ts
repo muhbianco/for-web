@@ -67,8 +67,13 @@ export interface BuildV2 {
   goal?: BuildGoal;
 }
 
-/** Quantas builds a classe guarda (GDD §8): a ativa e a outra. Uma terceira vaga ainda não existe. */
-export const BUILD_SLOTS = 2;
+/**
+ * Quantas builds a classe pode guardar (GDD §8): as duas de graça e a terceira, que o Mestre abre por
+ * ouro (D149). `buildSlotCount` diz quantas a classe tem.
+ */
+export const BUILD_SLOTS = 3;
+/** As vagas que toda classe tem sem pagar: a ativa e a outra. */
+export const FREE_BUILD_SLOTS = 2;
 
 export interface HeroSkillsV2 extends BuildV2 {
   /** O que distingue da build antiga (`HeroSkills`), que não tem o campo. */
@@ -76,8 +81,13 @@ export interface HeroSkillsV2 extends BuildV2 {
   tier: Tier;
   /** Quantas redistribuições já fez (a 1ª é grátis). Vale para a classe, não por build. */
   resets: number;
-  /** A vaga da build ativa, de 0 a `BUILD_SLOTS` − 1 (sem o campo, a 0). */
+  /** A vaga da build ativa, de 0 à última que a classe tem (sem o campo, a 0). */
   active?: number;
+  /**
+   * Quantas vagas de build a classe tem (D149). Sem o campo, as `FREE_BUILD_SLOTS`; o Mestre grava
+   * aqui a que foi comprada. É da classe, como o tier: a redistribuição e a troca não mexem.
+   */
+  buildSlots?: number;
   /**
    * As builds guardadas, pelo número da vaga. A vaga da ativa e a que nunca foi usada ficam `null`
    * (a ativa mora nos campos de cima). Sem o campo, nenhuma guardada.
@@ -119,7 +129,11 @@ export type TreeErrorV2 =
   | "slot-repetido"
   | "slots-demais";
 
-export type SwapErrorV2 = "classe-sem-kit" | "vaga-invalida" | "vaga-ativa";
+export type SwapErrorV2 =
+  | "classe-sem-kit"
+  | "vaga-invalida"
+  | "vaga-fechada"
+  | "vaga-ativa";
 
 export type EvolveErrorV2 =
   | "classe-sem-kit"
@@ -305,22 +319,47 @@ function buildOf(b: BuildV2): BuildV2 {
   };
 }
 
-/** A vaga da build ativa (o documento sem o campo, ou com um número que não é vaga, está na 0). */
-export function activeBuildSlot(hs: HeroSkillsV2): number {
-  const a = hs.active ?? 0;
-  return Number.isInteger(a) && a >= 0 && a < BUILD_SLOTS ? a : 0;
+/** Quantas vagas de build a classe tem: as de graça e a que o Mestre abriu (D149). */
+export function buildSlotCount(hs: HeroSkillsV2): number {
+  const n = hs.buildSlots ?? FREE_BUILD_SLOTS;
+  return Number.isInteger(n) && n > FREE_BUILD_SLOTS
+    ? Math.min(n, BUILD_SLOTS)
+    : FREE_BUILD_SLOTS;
 }
 
-/** A build guardada numa vaga; `null` na vaga da ativa e na que nunca foi usada. */
+/**
+ * A vaga da build ativa (o documento sem o campo, ou com um número que não é vaga da classe, está
+ * na 0).
+ */
+export function activeBuildSlot(hs: HeroSkillsV2): number {
+  const a = hs.active ?? 0;
+  return Number.isInteger(a) && a >= 0 && a < buildSlotCount(hs) ? a : 0;
+}
+
+/**
+ * A build guardada numa vaga; `null` na vaga da ativa, na que nunca foi usada e na que a classe
+ * não tem.
+ */
 export function savedBuildV2(hs: HeroSkillsV2, slot: number): BuildV2 | null {
-  if (slot === activeBuildSlot(hs)) return null;
+  if (slot === activeBuildSlot(hs) || slot >= buildSlotCount(hs)) return null;
   return hs.saved?.[slot] ?? null;
+}
+
+/**
+ * Abre mais uma vaga de build na classe (D149). Quem cobra é o herói (`buyBuildSlot`); aqui só a
+ * regra: a vaga nova não guarda nada e começa em branco na primeira troca. `null` quando a classe
+ * já tem todas.
+ */
+export function addBuildSlotV2(hs: HeroSkillsV2): HeroSkillsV2 | null {
+  const n = buildSlotCount(hs);
+  return n >= BUILD_SLOTS ? null : { ...hs, buildSlots: n + 1 };
 }
 
 /**
  * Troca de build salva (GDD §8): a ativa vai para a vaga dela e a da vaga pedida vira a ativa. Não
  * custa nada e não gasta a redistribuição. A vaga que nunca foi usada começa em branco: as skills do
- * tier no rank 1, nada escolhido, os slots na ordem da ficha e a IA padrão.
+ * tier no rank 1, nada escolhido, os slots na ordem da ficha e a IA padrão. A terceira vaga só
+ * existe na classe que a abriu no Mestre (D149): antes disso a troca para ela é recusada.
  */
 export function swapBuildV2(
   cls: ClassId,
@@ -331,10 +370,12 @@ export function swapBuildV2(
   if (!kit) return { ok: false, error: "classe-sem-kit" };
   if (!Number.isInteger(to) || to < 0 || to >= BUILD_SLOTS)
     return { ok: false, error: "vaga-invalida" };
+  const count = buildSlotCount(hs);
+  if (to >= count) return { ok: false, error: "vaga-fechada" };
   const from = activeBuildSlot(hs);
   if (to === from) return { ok: false, error: "vaga-ativa" };
   const saved: (BuildV2 | null)[] = [];
-  for (let i = 0; i < BUILD_SLOTS; i++) saved.push(savedBuildV2(hs, i));
+  for (let i = 0; i < count; i++) saved.push(savedBuildV2(hs, i));
   saved[from] = buildOf(hs);
   const next = saved[to] ?? cleared(kit, { slots: [], ai: {} }, hs.tier);
   saved[to] = null;
@@ -577,12 +618,14 @@ export function fitSkillsToJobV2(
   if (tier !== hs.tier || !buildFits(kit, job, tier, hs, B))
     out = { ...out, ...cleared(kit, hs, tier), tier };
   // As builds guardadas seguem a mesma regra, cada uma por si: a que saiu das regras volta em branco
-  // (com os slots e a IA dela); as outras não mudam. As vagas ficam no formato certo.
+  // (com os slots e a IA dela); as outras não mudam. As vagas ficam no formato certo: uma por vaga
+  // que a classe tem (a guardada numa vaga que ela não tem sai).
   if (hs.saved !== undefined || hs.active !== undefined) {
     const active = activeBuildSlot(hs);
-    let touched = hs.active !== active || hs.saved?.length !== BUILD_SLOTS;
+    const count = buildSlotCount(hs);
+    let touched = hs.active !== active || hs.saved?.length !== count;
     const saved: (BuildV2 | null)[] = [];
-    for (let i = 0; i < BUILD_SLOTS; i++) {
+    for (let i = 0; i < count; i++) {
       const b = i === active ? null : (hs.saved?.[i] ?? null);
       if ((hs.saved?.[i] ?? null) !== b) touched = true;
       if (b && !buildFits(kit, job, tier, b, B)) {

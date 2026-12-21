@@ -24,6 +24,7 @@ import {
   bossMissing,
   bossRegions,
   buyAmmo,
+  buyBuildSlot,
   buyCommonItem,
   buyPotions,
   createHero,
@@ -390,7 +391,9 @@ export class LabServer implements TvLink {
             ? evolveTier(h)
             : d.action === "redistribuir-atributos"
               ? respecAttributes(h)
-              : respecSkills(h),
+              : d.action === "abrir-build"
+                ? buyBuildSlot(h)
+                : respecSkills(h),
         );
       case "rpg.hero.switch":
         return this.apply(re, switchClass(h, d.cls as ClassId, newUid));

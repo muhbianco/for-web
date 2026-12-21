@@ -406,6 +406,12 @@ export const BALANCE = {
     finalCost: 10,
     finalGate: 40,
     finalJob: 70,
+    /**
+     * A terceira vaga de build (GDD §8, D149): o ouro que o Mestre cobra para abrir, uma vez por
+     * classe. Preço fixo de propósito: é variedade de fim de jogo, não poder, e o ouro por hora do
+     * herói sozinho vai de uns 140 mil no nível 100 a uns 700 mil no 500 (`ouro-hora.mts`).
+     */
+    extraSlotGold: 1_000_000,
   },
 
   tiers: { t2Job: 20, t3Job: 40, t4Job: 70 },

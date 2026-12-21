@@ -1101,6 +1101,45 @@ const SCENARIOS: Scenario[] = [
     build: () => world(stateOf({ ...grow("padre", 22, 20), gold: 1200 })),
   },
   {
+    id: "ficha-tres-builds",
+    label: "Ficha (guerreiro 120 de escudo com a terceira vaga de build aberta)",
+    screen: "hero",
+    // D149: a classe que abriu a terceira vaga no Mestre troca entre três builds.
+    build: () => {
+      const h = warrior(120, 90, "bastiao-de-masmorra", 30);
+      return world(
+        stateOf({ ...h, skills: { ...h.skills, buildSlots: 3 } as typeof h.skills }),
+      );
+    },
+  },
+  {
+    id: "mestre-terceira-build",
+    label: "Mestre (guerreiro 120 com ouro para abrir a terceira vaga de build)",
+    screen: "npc",
+    npc: "mestre",
+    // D149: a terceira vaga custa 1 milhão, uma vez por classe.
+    build: () =>
+      world(
+        stateOf({
+          ...warrior(120, 90, "bastiao-de-masmorra", 30),
+          gold: 1_250_000,
+        }),
+      ),
+  },
+  {
+    id: "mestre-terceira-build-sem-ouro",
+    label: "Mestre (guerreiro 120 sem o ouro da terceira vaga de build)",
+    screen: "npc",
+    npc: "mestre",
+    build: () =>
+      world(
+        stateOf({
+          ...warrior(120, 90, "bastiao-de-masmorra", 30),
+          gold: 250_000,
+        }),
+      ),
+  },
+  {
     id: "dojo",
     label: "Dojô (treinando)",
     screen: "dojo",

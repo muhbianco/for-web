@@ -50,6 +50,7 @@ import {
   buildTracks,
   classResource,
   derivedOf,
+  gold,
   num,
   recommendedPlans,
   resourceName,
@@ -286,8 +287,15 @@ export function BuildPanel(props: {
       <Section aria-label={t`Builds salvas`}>
         <h3>{t`Builds salvas`}</h3>
         <Muted>
-          {t`Cada classe guarda duas builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres.`}
+          {saves().some((s) => s.locked)
+            ? t`Cada classe guarda duas builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres.`
+            : t`Esta classe guarda três builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres.`}
         </Muted>
+        <Show when={saves().some((s) => s.locked)}>
+          <Muted>
+            {t`O Mestre abre uma terceira vaga para esta classe por ${gold(B.cfg.build.extraSlotGold)} de ouro.`}
+          </Muted>
+        </Show>
         <Row>
           <For each={saves()}>
             {(s) => (
@@ -295,18 +303,22 @@ export function BuildPanel(props: {
                 type="button"
                 data-size="sm"
                 aria-pressed={s.active}
-                disabled={!s.active && (busy() || log().length > 0)}
+                disabled={
+                  !!s.locked || (!s.active && (busy() || log().length > 0))
+                }
                 onClick={() => {
-                  if (!s.active) swap(s.slot);
+                  if (!s.active && !s.locked) swap(s.slot);
                 }}
               >
                 {t`Build ${s.slot + 1}`}
                 {" · "}
-                {s.active
-                  ? t`em uso`
-                  : s.empty
-                    ? t`vazia`
-                    : t`${s.spent} pontos gastos`}
+                {s.locked
+                  ? t`🔒 fechada`
+                  : s.active
+                    ? t`em uso`
+                    : s.empty
+                      ? t`vazia`
+                      : t`${s.spent} pontos gastos`}
               </Btn>
             )}
           </For>

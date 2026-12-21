@@ -27,7 +27,12 @@ import { MATERIALS } from "./items/generate.ts";
 import { LEGENDARIES } from "./items/legendary.ts";
 import { PERKS } from "./items/perks.ts";
 import { skillPoints, skillPointsSpent } from "./skills/tree.ts";
-import { BUILD_SLOTS, isV2, pointsSpentV2 } from "./skills/v2/build.ts";
+import {
+  BUILD_SLOTS,
+  FREE_BUILD_SLOTS,
+  isV2,
+  pointsSpentV2,
+} from "./skills/v2/build.ts";
 import { BUILD_GOALS } from "./skills/v2/schema.ts";
 
 /**
@@ -156,7 +161,14 @@ const skillsV2 = z.object({
   tier,
   ...buildV2,
   resets: z.number().int().min(0),
-  // As duas builds salvas (GDD §8): a vaga da ativa e as guardadas, pelo número da vaga.
+  // As builds salvas (GDD §8): a vaga da ativa e as guardadas, pelo número da vaga. `buildSlots`:
+  // quantas vagas a classe tem quando abriu a terceira no Mestre (D149); sem o campo, as de graça.
+  buildSlots: z
+    .number()
+    .int()
+    .min(FREE_BUILD_SLOTS)
+    .max(BUILD_SLOTS)
+    .optional(),
   active: z
     .number()
     .int()

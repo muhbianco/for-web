@@ -921,6 +921,60 @@ test("builds salvas (D92): a troca vale fora da corrida, fica gravada e espera n
   assert.deepEqual(t.s.hero()!.hero.skills, two);
 });
 
+test("terceira vaga (D149): o Mestre abre por ouro, fica gravada, e a troca para ela só vale depois", async () => {
+  const t = setup();
+  await t.send("rpg.class", { cls: "guerreiro" });
+  edit(t, "U1", (h) => ({ ...h, job: 10, gold: 999_999 }));
+  await t.send("rpg.open");
+  // Antes de abrir, a terceira vaga é recusada.
+  const closed = await t.send("rpg.build.swap", { to: 2 });
+  assert.deepEqual(t.s.errors(closed), [
+    { code: "rpg_invalid", reason: "vaga-fechada" },
+  ]);
+  // Sem o ouro o Mestre recusa e nada muda; longe do Mestre também.
+  const poor = await t.send("rpg.master", { npc: "mestre-1", action: "abrir-build" });
+  assert.deepEqual(t.s.errors(poor), [
+    { code: "rpg_invalid", reason: "sem-ouro" },
+  ]);
+  assert.equal(t.s.hero()!.hero.gold, 999_999);
+  edit(t, "U1", (h) => ({ ...h, gold: 1_250_000 }));
+  t.clock.advance(3000);
+  await t.send("rpg.open");
+  const far = await t.send("rpg.master", { npc: "mestre-longe", action: "abrir-build" });
+  assert.deepEqual(t.s.errors(far), [{ code: "not_allowed", reason: "too_far" }]);
+  assert.equal(t.s.hero()!.hero.gold, 1_250_000);
+  const buy = await t.send("rpg.master", { npc: "mestre-1", action: "abrir-build" });
+  assert.deepEqual(t.s.errors(buy), []);
+  assert.equal(t.s.hero()!.hero.gold, 250_000);
+  const owned = t.s.hero()!.hero.skills;
+  assert.ok(isV2(owned));
+  assert.equal(owned.buildSlots, 3);
+  // Uma vez por classe.
+  edit(t, "U1", (h) => ({ ...h, gold: 2_000_000 }));
+  t.clock.advance(3000);
+  await t.send("rpg.open");
+  const twice = await t.send("rpg.master", { npc: "mestre-1", action: "abrir-build" });
+  assert.deepEqual(t.s.errors(twice), [
+    { code: "rpg_invalid", reason: "vagas-no-teto" },
+  ]);
+  assert.equal(t.s.hero()!.hero.gold, 2_000_000);
+  // A troca para a terceira vale, começa em branco e fica gravada.
+  t.clock.advance(3000);
+  const rank = { kind: "rank", skill: "golpe-provocador" };
+  await t.send("rpg.build.spend", { targets: [rank, rank] });
+  const swap = await t.send("rpg.build.swap", { to: 2 });
+  assert.deepEqual(t.s.errors(swap), []);
+  const three = t.s.hero()!.hero.skills;
+  assert.ok(isV2(three));
+  assert.equal(three.active, 2);
+  assert.equal(pointsSpentV2(three), 0);
+  assert.equal(pointsSpentV2(three.saved![0]!), 2);
+  const again = setup({ store: t.store, runStore: t.runStore });
+  await again.send("rpg.open");
+  assert.deepEqual(again.s.hero()!.hero.skills, three);
+  assert.equal(again.s.hero()!.hero.gold, 2_000_000);
+});
+
 test("build nova: a corrida do guerreiro diz o que cada skill pede de Fúria e leva a Fúria no quadro", async () => {
   const t = setup();
   await t.send("rpg.class", { cls: "guerreiro" });

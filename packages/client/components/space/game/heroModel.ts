@@ -37,6 +37,7 @@ import {
   balanceHero,
   BUILD_SLOTS,
   buildGoal,
+  buildSlotCount,
   cannotEquip,
   CLASSES,
   compileSkill,
@@ -963,7 +964,10 @@ export function buildBudget(h: NewBuildHero, skills = h.skills) {
   };
 }
 
-/** Uma vaga de build salva na tela: a ativa, a guardada (com os pontos gastos nela) ou a vazia. */
+/**
+ * Uma vaga de build salva na tela: a ativa, a guardada (com os pontos gastos nela), a vazia ou a
+ * fechada.
+ */
 export interface BuildSlotRow {
   slot: number;
   active: boolean;
@@ -971,13 +975,19 @@ export interface BuildSlotRow {
   empty: boolean;
   /** Os pontos gastos na build da vaga (0 na vazia). */
   spent: number;
+  /** A terceira vaga que a classe ainda não abriu no Mestre (D149): aparece, mas não troca. */
+  locked?: true;
 }
 
-/** As vagas de build da classe em uso (GDD §8): a ativa e a outra. */
+/**
+ * As vagas de build da classe em uso (GDD §8): as que ela tem e, por último, a que o Mestre ainda
+ * pode abrir (D149).
+ */
 export function buildSlots(h: NewBuildHero): BuildSlotRow[] {
   const active = activeBuildSlot(h.skills);
+  const count = buildSlotCount(h.skills);
   const rows: BuildSlotRow[] = [];
-  for (let slot = 0; slot < BUILD_SLOTS; slot++) {
+  for (let slot = 0; slot < count; slot++) {
     const saved = savedBuildV2(h.skills, slot);
     rows.push({
       slot,
@@ -991,7 +1001,32 @@ export function buildSlots(h: NewBuildHero): BuildSlotRow[] {
             : 0,
     });
   }
+  if (count < BUILD_SLOTS)
+    rows.push({
+      slot: count,
+      active: false,
+      empty: true,
+      spent: 0,
+      locked: true,
+    });
   return rows;
+}
+
+/**
+ * A terceira vaga de build no Mestre (D149): quantas a classe tem, o preço e o ouro que falta.
+ * `null` na classe que ainda está na build antiga (não tem builds salvas).
+ */
+export function buildSlotOffer(h: HeroV5) {
+  if (!isV2(h.skills)) return null;
+  const owned = buildSlotCount(h.skills);
+  const cost = B.cfg.build.extraSlotGold;
+  return {
+    owned,
+    max: BUILD_SLOTS,
+    open: owned < BUILD_SLOTS,
+    cost,
+    missing: Math.max(0, cost - h.gold),
+  };
 }
 
 /** Marca uma compra no rascunho (a mesma regra do servidor): o rascunho novo ou o motivo. */

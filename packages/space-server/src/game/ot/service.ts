@@ -38,6 +38,7 @@ import {
   discardItem,
   bossMissing,
   bossRegions,
+  buyBuildSlot,
   createVictoryXp,
   dismantleItem,
   dismantleItems,
@@ -869,7 +870,9 @@ export class RpgService {
                 ? evolveTier(d.hero)
                 : cmd.d.action === "redistribuir-atributos"
                   ? respecAttributes(d.hero)
-                  : respecSkills(d.hero),
+                  : cmd.d.action === "abrir-build"
+                    ? buyBuildSlot(d.hero)
+                    : respecSkills(d.hero),
             ),
           "rpg master",
           POWER,

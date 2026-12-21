@@ -28,6 +28,7 @@ import {
 } from "./gameUi";
 import {
   DERIVED_MAIN,
+  buildSlotOffer,
   derivedText,
   evolveCheck,
   gold,
@@ -40,8 +41,8 @@ import {
 /**
  * O Mestre da evolução (§6, §10, D25): a evolução com o que falta escrito (marco e pontos), o que
  * ela libera; as redistribuições com o preço antes (a 1ª de cada é grátis, depois 5.000); a
- * Proficiência recomendada, a guardada e a efetiva (§2); e o resumo da build com os % efetivos
- * contra o chefe do nível.
+ * terceira vaga de build da classe, paga em ouro (D149); a Proficiência recomendada, a guardada e
+ * a efetiva (§2); e o resumo da build com os % efetivos contra o chefe do nível.
  */
 export function MasterPanel(props: {
   link: GameLink;
@@ -54,6 +55,7 @@ export function MasterPanel(props: {
   const ev = createMemo(() => evolveCheck(h()));
   const newBuild = () => isV2(h().skills);
   const costs = () => respecCosts(h());
+  const slot = createMemo(() => buildSlotOffer(h()));
   const panel = createMemo(() => attributePanel(balanceHero(h())));
   const boss = () => panel().versus.find((v) => v.archetype === "chefe")!;
   const prof = () => panel().proficiency;
@@ -269,6 +271,41 @@ export function MasterPanel(props: {
         </Cards>
         <Muted>{t`Depois da 1ª, cada redistribuição custa 5.000 de ouro.`}</Muted>
       </Section>
+
+      <Show when={slot()}>
+        {(s) => (
+          <Section aria-label={t`Builds salvas`}>
+            <h3>{t`Builds salvas`}</h3>
+            <Panel>
+              <strong>{t`Terceira vaga de build`}</strong>
+              <Show
+                when={s().open}
+                fallback={
+                  <Free>
+                    {t`✓ ${CLASSES[h().cls].titles[1]} já guarda três builds.`}
+                  </Free>
+                }
+              >
+                <Muted>
+                  {t`${CLASSES[h().cls].titles[1]} passa a guardar três builds em vez de duas. A vaga nova começa em branco, com todos os pontos livres, e trocar de build continua sem custo. Paga uma vez e vale só para esta classe.`}
+                </Muted>
+                <Row>
+                  <Gold n={gold(s().cost)} />
+                  <Show when={s().missing > 0}>
+                    <Muted>{t`faltam ${gold(s().missing)}`}</Muted>
+                  </Show>
+                </Row>
+                <Confirm
+                  disabled={cmd.busy() || s().missing > 0}
+                  label={t`Abrir a terceira vaga`}
+                  confirm={t`Pagar ${gold(s().cost)}? Toque de novo`}
+                  onConfirm={() => void act("abrir-build")}
+                />
+              </Show>
+            </Panel>
+          </Section>
+        )}
+      </Show>
 
       <Section aria-label={t`Trocar de classe`}>
         <h3>{t`Trocar de classe`}</h3>

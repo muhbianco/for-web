@@ -514,6 +514,11 @@ msgstr ""
 msgid "{0} no cinto"
 msgstr ""
 
+#. placeholder {0}: CLASSES[h().cls].titles[1]
+#: components/space/game/MasterPanel.tsx
+msgid "{0} passa a guardar três builds em vez de duas. A vaga nova começa em branco, com todos os pontos livres, e trocar de build continua sem custo. Paga uma vez e vale só para esta classe."
+msgstr ""
+
 #. placeholder {0}: worn().length
 #. placeholder {1}: ilvl()
 #: components/space/game/ClassesDialog.tsx
@@ -1338,6 +1343,11 @@ msgstr ""
 msgid "⚠ {0}: {1}{target}"
 msgstr ""
 
+#. placeholder {0}: CLASSES[h().cls].titles[1]
+#: components/space/game/MasterPanel.tsx
+msgid "✓ {0} já guarda três builds."
+msgstr ""
+
 #: components/space/game/TvMenu.tsx
 msgid "✓ alguém tem na build ativa · • alguém tem no kit, fora da build ativa · ✗ ninguém do grupo tem"
 msgstr ""
@@ -1393,6 +1403,10 @@ msgstr ""
 #. placeholder {0}: i().content.tier
 #: components/space/game/SkillTip.tsx
 msgid "🔒 Abre no T{0}: evolua no Mestre da evolução."
+msgstr ""
+
+#: components/space/game/BuildPanel.tsx
+msgid "🔒 fechada"
 msgstr ""
 
 #. placeholder {0}: B.cfg.build.finalJob
@@ -1807,6 +1821,10 @@ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "Abrir a janela"
+msgstr ""
+
+#: components/space/game/MasterPanel.tsx
+msgid "Abrir a terceira vaga"
 msgstr ""
 
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsEditor.tsx
@@ -2850,6 +2868,7 @@ msgid "Builds recomendadas"
 msgstr ""
 
 #: components/space/game/BuildPanel.tsx
+#: components/space/game/MasterPanel.tsx
 msgid "Builds salvas"
 msgstr ""
 
@@ -5743,7 +5762,19 @@ msgid "Essência: você tem {0}"
 msgstr ""
 
 #: components/space/game/gameText.ts
+msgid "Esta classe ainda não abriu a terceira vaga de build. O Mestre abre por ouro."
+msgstr ""
+
+#: components/space/game/gameText.ts
 msgid "Esta classe ainda não foi liberada neste servidor."
+msgstr ""
+
+#: components/space/game/BuildPanel.tsx
+msgid "Esta classe guarda três builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
+msgstr ""
+
+#: components/space/game/gameText.ts
+msgid "Esta classe já tem as três vagas de build."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -5953,6 +5984,11 @@ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "Falta Essência (sai de desmontar lendário)."
+msgstr ""
+
+#. placeholder {0}: gold(s().missing)
+#: components/space/game/MasterPanel.tsx
+msgid "faltam {0}"
 msgstr ""
 
 #. placeholder {0}: gold(short())
@@ -8784,6 +8820,11 @@ msgstr ""
 msgid "O mesmo perk em mais de um item não soma: vale o maior."
 msgstr ""
 
+#. placeholder {0}: gold(B.cfg.build.extraSlotGold)
+#: components/space/game/BuildPanel.tsx
+msgid "O Mestre abre uma terceira vaga para esta classe por {0} de ouro."
+msgstr ""
+
 #: components/space/AudioCheck.tsx
 msgid "O microfone foi bloqueado. Libere o acesso nas permissões do navegador (ícone ao lado do endereço), do aplicativo do PC ou do Android e teste de novo. Você também pode entrar só ouvindo."
 msgstr ""
@@ -9260,6 +9301,7 @@ msgstr ""
 
 #. placeholder {0}: gold(costs().attrs)
 #. placeholder {0}: gold(costs().skills)
+#. placeholder {0}: gold(s().cost)
 #: components/space/game/MasterPanel.tsx
 msgid "Pagar {0}? Toque de novo"
 msgstr ""
@@ -12247,6 +12289,10 @@ msgstr "Pozwala tymczasowo uniemożliwić interakcje członkom niższej rangi"
 #: components/space/NewsPanel.tsx
 #: components/space/SpacePage.tsx
 msgid "Tentar de novo"
+msgstr ""
+
+#: components/space/game/MasterPanel.tsx
+msgid "Terceira vaga de build"
 msgstr ""
 
 #: components/space/game/BuildPanel.tsx
