@@ -64,6 +64,7 @@ import {
   legendaryOf,
   levelProgress,
   perkClass,
+  perkFork,
   perkKind,
   perkRangeText,
   PERKS,
@@ -407,15 +408,16 @@ export interface AutoPlan {
   changes: { slot: GearSlot; from?: OwnedItem; to: OwnedItem }[];
   /**
    * Trocas que só saem com confirmação, uma a uma (§9.8): o item de agora é +7 ou mais (`refino`),
-   * é um Lendário com perk que a luta de prova não mede (`perk`), ou a arma nova tira a mão
-   * secundária vestida (`empunhadura`, D117). `partner`: a mão secundária da mochila que foi
-   * medida junto com a arma e entra com ela (D119).
+   * é um Lendário com perk que a luta de prova não mede (`perk`), a arma nova tira a mão
+   * secundária vestida (`empunhadura`, D117), ou o item novo traz uma Terceira via que tomaria o
+   * lugar de uma opção de bifurcação escolhida (`via`, D148). `partner`: a mão secundária da
+   * mochila que foi medida junto com a arma e entra com ela (D119).
    */
   confirm: {
     slot: GearSlot;
     current: OwnedItem;
     candidate: OwnedItem;
-    why: "refino" | "perk" | "empunhadura";
+    why: "refino" | "perk" | "empunhadura" | "via";
     partner?: OwnedItem;
   }[];
   after: HeroV5;
@@ -698,27 +700,32 @@ export function skillPerkSources(
 }
 
 export interface WornRule {
-  /** O id do perk de Regra ou de Elo. */
+  /** O id do perk de Regra, de Elo ou da Terceira via. */
   id: string;
-  /** A Regra (na tela, "Aspecto", D146) ou o Elo (D147). */
-  kind: "regra" | "elo";
-  /** O nome da Regra ou do Elo. */
+  /** A Regra (na tela, "Aspecto", D146), o Elo (D147) ou a Terceira via (D148). */
+  kind: "regra" | "elo" | "via";
+  /** O nome da Regra, do Elo ou da Terceira via. */
   name: string;
   /** O que muda na classe. */
   text: string;
   /** O item que o carrega (o primeiro, se vier em mais de um: não soma). */
   item: string;
   /**
-   * Só no Elo que está vestido e parado: os nomes das skills que o disparam, quando nenhuma delas
-   * está num slot. Sem o campo, ele vale agora.
+   * Só no Elo e na Terceira via vestidos e parados: os nomes das skills de que precisam, quando
+   * nenhuma delas está num slot. Sem o campo, vale agora.
    */
   needs?: string[];
+  /**
+   * Só na Terceira via: a bifurcação que ela toma (a skill e qual das duas) e o que a opção C faz,
+   * sem o "no lugar da bifurcação" do texto inteiro. É o que a caixa da bifurcação mostra.
+   */
+  fork?: { skill: string; index: 0 | 1; text: string };
 }
 
 /**
- * As Regras (D146) e os Elos (D147) vestidos que valem para o herói: os da classe dele, uma vez
- * cada, as Regras primeiro. O de outra classe fica no item e não liga nada. O Elo só age com a
- * skill que o dispara num slot: fora dele, sai com `needs`.
+ * As Regras (D146), os Elos (D147) e as Terceiras vias (D148) vestidos que valem para o herói: os
+ * da classe dele, uma vez cada, as Regras primeiro. O de outra classe fica no item e não liga nada.
+ * O Elo e a Terceira via só agem com a skill deles num slot: fora dele, saem com `needs`.
  */
 export function wornRules(h: HeroV5): WornRule[] {
   const out: WornRule[] = [];
@@ -737,6 +744,7 @@ export function wornRules(h: HeroV5): WornRule[] {
         triggers.length > 0 &&
         !triggers.some((id) => h.skills.slots.includes(id));
       const kit = KITS_V2[h.cls];
+      const fork = perkFork(p);
       out.push({
         id: p.skill,
         kind,
@@ -750,13 +758,17 @@ export function wornRules(h: HeroV5): WornRule[] {
               ),
             }
           : {}),
+        ...(fork
+          ? { fork: { skill: fork.skill, index: fork.fork, text: fork.text } }
+          : {}),
       });
     }
   }
-  // As Regras antes dos Elos, cada grupo na ordem dos slots de equipamento.
+  // As Regras, depois os Elos, depois as Terceiras vias; cada grupo na ordem dos slots de equipamento.
   return [
     ...out.filter((x) => x.kind === "regra"),
     ...out.filter((x) => x.kind === "elo"),
+    ...out.filter((x) => x.kind === "via"),
   ];
 }
 

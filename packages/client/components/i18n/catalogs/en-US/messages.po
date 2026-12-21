@@ -1346,6 +1346,10 @@ msgstr ""
 msgid "✓ comprado"
 msgstr ""
 
+#: components/space/game/BuildPanel.tsx
+msgid "✓ em uso"
+msgstr ""
+
 #. placeholder {0}: overweightText()
 #: components/space/game/ArsenalView.tsx
 msgid "✓ pode usar · ◐ veste um peso acima, com {0} · ★ é o lendário com nome da classe."
@@ -3022,13 +3026,18 @@ msgstr ""
 
 #. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
 #: components/space/game/GearPanel.tsx
+msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também, e o Lendário cuja Terceira via troca uma opção de bifurcação que você escolheu. A arma entra na conta junto com a mão secundária da mochila que combina com ela."
+msgstr ""
+
+#. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
+#: components/space/game/GearPanel.tsx
 #~ msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também."
 #~ msgstr ""
 
 #. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
 #: components/space/game/GearPanel.tsx
-msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também. A arma entra na conta junto com a mão secundária da mochila que combina com ela."
-msgstr ""
+#~ msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também. A arma entra na conta junto com a mão secundária da mochila que combina com ela."
+#~ msgstr ""
 
 #: components/space/game/AttributesPanel.tsx
 msgid "Cada nível dá 5 pontos. Até o 50 cada ponto custa 1; do 51 ao 60 custa 2, do 61 ao 70 custa 3, e assim por diante."
@@ -6850,8 +6859,14 @@ msgstr "Jump to the beginning"
 #. placeholder {0}: range()
 #. placeholder {1}: need - 1
 #: components/space/game/SmithPanel.tsx
-msgid "Junte {need} armas Lendárias da mesma família e do mesmo nível de item. A base fica (afixos, nome e o 1º perk) e ganha de +{0} de poder no dano da arma, mais um 2º perk sorteado, que depois rola como o 1º. O refino é o maior das {need} menos 30% (+10 vira +7). As outras {1} somem."
+msgid "Junte {need} armas Lendárias da mesma família e do mesmo nível de item. A base fica (afixos, nome e o 1º perk) e ganha de +{0} de poder no dano da arma, mais um 2º perk sorteado, de um tipo diferente do 1º, que depois rola como o 1º. O refino é o maior das {need} menos 30% (+10 vira +7). As outras {1} somem."
 msgstr ""
+
+#. placeholder {0}: range()
+#. placeholder {1}: need - 1
+#: components/space/game/SmithPanel.tsx
+#~ msgid "Junte {need} armas Lendárias da mesma família e do mesmo nível de item. A base fica (afixos, nome e o 1º perk) e ganha de +{0} de poder no dano da arma, mais um 2º perk sorteado, que depois rola como o 1º. O refino é o maior das {need} menos 30% (+10 vira +7). As outras {1} somem."
+#~ msgstr ""
 
 #: components/modal/modals/ChannelToggleMature.tsx
 msgid "Keep as is"
@@ -7898,6 +7913,10 @@ msgstr "My Account"
 #: components/app/interface/settings/UserSettings.tsx
 msgid "My Bots"
 msgstr "My Bots"
+
+#: components/space/game/SmithPanel.tsx
+msgid "Na Arma Suprema, o perk que você rola sai sempre de um tipo diferente do outro: skill, Aspecto, Elo ou Terceira via."
+msgstr ""
 
 #: components/space/game/MerchantPanel.tsx
 #~ msgid "Na corrida vai a melhor que você tiver; gasta 1 por ataque básico."
@@ -9014,6 +9033,16 @@ msgstr ""
 
 #: components/instance/index.tsx
 msgid "Oops, something went wrong! {e}"
+msgstr ""
+
+#. placeholder {0}: v().item
+#: components/space/game/BuildPanel.tsx
+msgid "Opção do item {0}: vale no lugar da escolhida aqui."
+msgstr ""
+
+#. placeholder {0}: v().item
+#: components/space/game/BuildPanel.tsx
+msgid "Opção do item {0}. Parada: a skill não está num slot."
 msgstr ""
 
 #: components/modal/modals/Invite.tsx
@@ -10883,7 +10912,12 @@ msgstr ""
 
 #. placeholder {0}: className()
 #: components/space/game/SmithPanel.tsx
-msgid "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto ou o Elo da classe, que não têm tamanho. Os afixos não mudam: isso é o Reforjar."
+#~ msgid "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto ou o Elo da classe, que não têm tamanho. Os afixos não mudam: isso é o Reforjar."
+#~ msgstr ""
+
+#. placeholder {0}: className()
+#: components/space/game/SmithPanel.tsx
+msgid "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto, o Elo ou a Terceira via da classe, que não têm tamanho. Os afixos não mudam: isso é o Reforjar."
 msgstr ""
 
 #. placeholder {0}: className()
@@ -12129,7 +12163,7 @@ msgstr ""
 
 #. placeholder {0}: r.content.tier
 #. placeholder {1}: r.rank
-#. placeholder {2}: forkTags(r)
+#. placeholder {2}: forkTags(r, wornRules(props.hero))
 #: components/space/game/BuildPanel.tsx
 msgid "T{0} · Rank {1}{2}"
 msgstr ""
@@ -12213,6 +12247,10 @@ msgstr ""
 #: components/space/NewsPanel.tsx
 #: components/space/SpacePage.tsx
 msgid "Tentar de novo"
+msgstr ""
+
+#: components/space/game/BuildPanel.tsx
+msgid "Terceira via"
 msgstr ""
 
 #: components/space/SmartTv.tsx
@@ -12687,6 +12725,10 @@ msgstr ""
 msgid "Troca um afixo só, por outro sorteado entre os {0} que esta peça aceita e ainda não tem. Os outros afixos ficam. O preço dobra a cada troca na mesma peça."
 msgstr ""
 
+#: components/space/game/GearPanel.tsx
+msgid "troca uma bifurcação"
+msgstr ""
+
 #. placeholder {0}: a().changes.length
 #: components/space/game/GearPanel.tsx
 msgid "Trocado: {0} peças."
@@ -12710,6 +12752,10 @@ msgstr ""
 
 #: components/space/game/TvMenu.tsx
 msgid "Trocar a dungeon do grupo"
+msgstr ""
+
+#: components/space/game/GearPanel.tsx
+msgid "Trocar a opção da bifurcação? Toque de novo"
 msgstr ""
 
 #: components/space/game/GearPanel.tsx
@@ -13013,6 +13059,10 @@ msgstr ""
 
 #: components/app/interface/settings/user/voice/TextToSpeechOptions.tsx
 msgid "Uses your output volume."
+msgstr ""
+
+#: components/space/game/BuildPanel.tsx
+msgid "vale a Terceira via"
 msgstr ""
 
 #: components/space/game/skillText.ts

@@ -728,8 +728,13 @@ function PerkBox(props: {
     <Panel>
       <strong>{t`Perk lendário`}</strong>
       <Muted>
-        {t`Rolar troca o perk por um de ${className()} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto ou o Elo da classe, que não têm tamanho. Os afixos não mudam: isso é o Reforjar.`}
+        {t`Rolar troca o perk por um de ${className()} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou o Aspecto, o Elo ou a Terceira via da classe, que não têm tamanho. Os afixos não mudam: isso é o Reforjar.`}
       </Muted>
+      <Show when={isSupreme(props.item)}>
+        <Muted>
+          {t`Na Arma Suprema, o perk que você rola sai sempre de um tipo diferente do outro: skill, Aspecto, Elo ou Terceira via.`}
+        </Muted>
+      </Show>
       <For each={Array.from({ length: slots() }, (_, i) => i)}>
         {(i) => {
           const p = () => perks()[i];
@@ -892,7 +897,7 @@ function SupremeForge(props: {
     <Panel>
       <strong>{t`Arma Suprema`}</strong>
       <Muted>
-        {t`Junte ${need} armas Lendárias da mesma família e do mesmo nível de item. A base fica (afixos, nome e o 1º perk) e ganha de +${range()} de poder no dano da arma, mais um 2º perk sorteado, que depois rola como o 1º. O refino é o maior das ${need} menos 30% (+10 vira +7). As outras ${need - 1} somem.`}
+        {t`Junte ${need} armas Lendárias da mesma família e do mesmo nível de item. A base fica (afixos, nome e o 1º perk) e ganha de +${range()} de poder no dano da arma, mais um 2º perk sorteado, de um tipo diferente do 1º, que depois rola como o 1º. O refino é o maior das ${need} menos 30% (+10 vira +7). As outras ${need - 1} somem.`}
       </Muted>
       <Show
         when={groups().length > 0}

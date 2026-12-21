@@ -245,6 +245,11 @@ export type Effect =
       /** Na cura de um aliado: salta para mais N aliados, os de menos vida (Corrente). */
       jumps?: number;
       /**
+       * A fração da cura que chega em quem recebe o salto (Onda de Luz, D148). Sem o campo, inteira.
+       * Com o campo, o salto é só cura: não dá o recurso de classe (a Graça vem de quem a skill mirou).
+       */
+      jumpScale?: number;
+      /**
        * Cura que não leva a "Cura causada" de quem conjura. Nenhuma skill usa desde a D75 (a Imposição
        * de Mãos e a Última Resistência passaram a levar); fica para uma cura que precise ficar de fora.
        */
@@ -517,8 +522,15 @@ export type Effect =
   /**
    * Purga (Monge): apaga `pct` da dívida do Dano Adiado de quem lança. `healPct` do apagado vira
    * cura nele (Transmutar a Dor) e `burstPct` vira dano físico em todos os inimigos (Eco da Dor).
+   * `focusPct` vira dano físico só no alvo do monge (Dívida Alheia, D148).
    */
-  | { type: "purga"; pct: number; healPct?: number; burstPct?: number }
+  | {
+      type: "purga";
+      pct: number;
+      healPct?: number;
+      burstPct?: number;
+      focusPct?: number;
+    }
   /**
    * Interpor (Monge): por `durationMs`, os próximos `hits` golpes mirados num aliado que não é
    * tanque (o golpe básico, o Golpe Pesado, a Investida e a Marca; não o golpe em todos nem o dano

@@ -692,3 +692,64 @@ test("Elo vestido (D147): aparece depois da Regra; fora dos slots a skill que di
   // Nenhuma skill lista o Elo como perk dela, nem a que o dispara.
   assert.deepEqual(skillPerkSources(wear(others.slice(0, 4)), "meteoro"), []);
 });
+
+test("Terceira via vestida (D148): sai depois do Elo, com a bifurcação que toma; fora dos slots a skill, sai parada", () => {
+  const h = at("mago", 300, 120);
+  const piece = (slot: "anel" | "colar" | "elmo" | "botas", skill: string) => ({
+    ...generateItem(
+      slot === "elmo" || slot === "botas" ? { slot, weight: "leve" } : { slot },
+      300,
+      "lendario",
+      { next: () => 0.5 },
+    ),
+    uid: id(),
+    perks: [{ skill, value: 1, v: 2 as const }],
+  });
+  const others = h.skills.slots.filter((x) => x !== "meteoro");
+  const wear = (slots: string[]): HeroV5 => ({
+    ...h,
+    skills: { ...h.skills, slots },
+    equipment: {
+      ...h.equipment,
+      // A via vem antes na ordem dos itens e mesmo assim sai por último.
+      elmo: piece("elmo", "estrela-cadente"),
+      botas: piece("botas", "choque-termico"),
+      colar: piece("colar", "sintonia-curta"),
+      // A via de outra classe fica no item.
+      anel: piece("anel", "avalanche"),
+    } as HeroV5["equipment"],
+  });
+  const on = wornRules(wear([...others.slice(0, 3), "meteoro"]));
+  assert.deepEqual(
+    on.map((r) => [r.id, r.kind, r.name, r.needs]),
+    [
+      ["sintonia-curta", "regra", "Sintonia Curta", undefined],
+      ["choque-termico", "elo", "Choque Térmico", undefined],
+      ["estrela-cadente", "via", "Estrela Cadente", undefined],
+    ],
+  );
+  // A ficha diz o lugar; a caixa da bifurcação recebe só o que a opção C faz.
+  assert.match(
+    on[2]!.text,
+    /^no lugar da 2ª bifurcação de Meteoro, o Meteoro cai sem conjuração/,
+  );
+  assert.deepEqual(on[2]!.fork, {
+    skill: "meteoro",
+    index: 1,
+    text: "O Meteoro cai sem conjuração e com metade da recarga, com 60% do dano.",
+  });
+  assert.equal(on[0]!.fork, undefined);
+  assert.equal(on[1]!.fork, undefined);
+  // Sem o Meteoro num slot, a via e o Elo seguem na lista, parados.
+  const off = wornRules(wear(others.slice(0, 4)));
+  assert.deepEqual(
+    off.map((r) => [r.id, r.needs]),
+    [
+      ["sintonia-curta", undefined],
+      ["choque-termico", ["Meteoro"]],
+      ["estrela-cadente", ["Meteoro"]],
+    ],
+  );
+  // Nenhuma skill lista a via como perk dela.
+  assert.deepEqual(skillPerkSources(wear(others.slice(0, 4)), "meteoro"), []);
+});

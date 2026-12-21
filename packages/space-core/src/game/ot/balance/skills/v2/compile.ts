@@ -229,6 +229,11 @@ export interface SkillCompileOpts {
   nodeMods?: { mod: SkillMod; ups: number }[];
   /** Os perks de lendário desta skill (items/legendary.ts), já sem repetição. */
   extra?: SkillMod[];
+  /**
+   * A Terceira via (D148): os mods que entram no lugar da bifurcação `fork`, seja qual for a opção
+   * escolhida ali e o rank da skill. Duas na mesma bifurcação: vale a primeira.
+   */
+  vias?: { fork: number; mods: SkillMod[] }[];
 }
 
 export function compileSkillV2(
@@ -283,6 +288,11 @@ export function compileSkillV2(
 
   const rank = Math.max(1, Math.min(c.rankMax, Math.floor(pick.rank)));
   content.forks.forEach((f, i) => {
+    const via = opts.vias?.find((v) => v.fork === i);
+    if (via) {
+      for (const mod of via.mods) applySkillMod(acc, mod, 1);
+      return;
+    }
     const p = pick.forks?.[i];
     if (p !== "a" && p !== "b") return;
     if (rank < (c.forkRanks[i] ?? Infinity)) return;
@@ -597,6 +607,7 @@ export function compileBuildV2(
   let noShield = false;
   const talents: Talents = {};
   const skillMods = new Map<string, { mod: SkillMod; ups: number }[]>();
+  const vias = new Map<string, { fork: number; mods: SkillMod[] }[]>();
   let resource: ResourceInput | undefined;
   if (kit.resource) {
     // Só o que a luta lê: o nome e o texto são da tela.
@@ -701,6 +712,12 @@ export function compileBuildV2(
           skillMods.set(id, list);
         }
         break;
+      case "via":
+        vias.set(mod.skill, [
+          ...(vias.get(mod.skill) ?? []),
+          { fork: mod.fork, mods: mod.mods },
+        ]);
+        break;
       case "contraFamilia":
         talents.vsFamilies = {
           families: [
@@ -768,6 +785,7 @@ export function compileBuildV2(
         ...(hs.ai[id] ? { ai: hs.ai[id] } : {}),
         nodeMods: skillMods.get(id) ?? [],
         extra: extra[id] ?? [],
+        ...(vias.has(id) ? { vias: vias.get(id)! } : {}),
       },
       B,
     );
@@ -800,6 +818,7 @@ export function compileBuildV2(
             ...(swap.mods ?? []).map((mod) => ({ mod, ups: 1 })),
           ],
           extra: extra[swap.cast] ?? [],
+          ...(vias.has(swap.cast) ? { vias: vias.get(swap.cast)! } : {}),
         },
         B,
       ),
@@ -824,6 +843,7 @@ export function compileBuildV2(
       {
         nodeMods: skillMods.get(frost.cast) ?? [],
         extra: extra[frost.cast] ?? [],
+        ...(vias.has(frost.cast) ? { vias: vias.get(frost.cast)! } : {}),
       },
       B,
     );

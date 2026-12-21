@@ -18,6 +18,7 @@ import { referenceBuild } from "../sim/referenceBuild.ts";
 import { type AnyHeroSkills, buildGoal } from "../skills/v2/build.ts";
 import type { BuildGoal } from "../skills/v2/schema.ts";
 import { itemPerks } from "./legendary.ts";
+import { perkClass, perkFork } from "./perks.ts";
 
 /**
  * "Escolher o melhor sozinho" (spec §9.8, D112): compara itens pelo objetivo da build, com a mesma
@@ -48,6 +49,10 @@ import { itemPerks } from "./legendary.ts";
  * sozinha, espera o ok do jogador. E a arma que deixaria a mão secundária vazia é medida também com
  * a mão secundária da mochila que combina com ela: a espada sozinha perde da arma de duas mãos do
  * tanque, e a espada com o escudo ganha. Quando o par é o melhor, entram os dois.
+ *
+ * A Terceira via (D148): o Lendário cuja via tomaria o lugar de uma opção de bifurcação que o
+ * jogador escolheu também muda a build. A luta de prova enxerga a via (ela entra na nota), mas o
+ * item nunca entra sozinho: espera o ok, como a empunhadura.
  */
 
 /** Os slots que o automático mexe, na ordem (a arma primeiro: ela decide a mão secundária). */
@@ -353,15 +358,17 @@ export interface AutoEquipResult {
   changes: { slot: GearSlot; from: ItemInstance | null; to: ItemInstance }[];
   /**
    * Trocas melhores que só saem com o ok do jogador: o item de agora é +7 ou mais (`refino`), é
-   * um Lendário com perk que a luta de prova não mede (`perk`), ou a arma nova obriga a tirar a mão
-   * secundária vestida (`empunhadura`, D117). No máximo uma por espaço. `partner`: a mão
-   * secundária da mochila com que a arma foi medida e que entra junto com ela (D119).
+   * um Lendário com perk que a luta de prova não mede (`perk`), a arma nova obriga a tirar a mão
+   * secundária vestida (`empunhadura`, D117), ou o item novo traz uma Terceira via que tomaria o
+   * lugar de uma opção de bifurcação escolhida (`via`, D148). No máximo uma por espaço.
+   * `partner`: a mão secundária da mochila com que a arma foi medida e que entra junto com ela
+   * (D119).
    */
   needsConfirmation: {
     slot: GearSlot;
     current: ItemInstance;
     candidate: ItemInstance;
-    why: "refino" | "perk" | "empunhadura";
+    why: "refino" | "perk" | "empunhadura" | "via";
     partner?: OffhandItem;
   }[];
 }
@@ -443,8 +450,42 @@ interface Trial {
   score: number;
   /** A arma obrigaria a tirar a mão secundária vestida. */
   evicts: boolean;
+  /** O item traz uma Terceira via que tomaria o lugar de uma opção escolhida (D148). */
+  swaps: boolean;
   /** A mão secundária da mochila que entra junto (D119). */
   partner: OffhandItem | null;
+}
+
+/**
+ * D148: a Terceira via do item tomaria o lugar de uma opção de bifurcação que o jogador escolheu:
+ * a via é da classe do herói, a skill dela está num slot, há opção escolhida naquela bifurcação e
+ * nenhum item já vestido traz a mesma via. Sem opção escolhida ali a via só soma, e o item entra
+ * pela nota como qualquer outro.
+ */
+function swapsFork(
+  hero: BalanceHero,
+  skills: AnyHeroSkills,
+  eq: Equipment,
+  item: ItemInstance,
+): boolean {
+  const picks = (
+    skills as { forks?: Record<string, (string | null)[] | undefined> }
+  ).forks;
+  if (!picks) return false;
+  const vias = (it: ItemInstance | undefined) =>
+    (it ? itemPerks(it) : []).flatMap((p) => {
+      const v = perkClass(p) === hero.cls ? perkFork(p) : null;
+      return v ? [v] : [];
+    });
+  const worn = Object.values(eq).flatMap((it) =>
+    vias(it as ItemInstance | undefined),
+  );
+  return vias(item).some(
+    (v) =>
+      skills.slots.includes(v.skill) &&
+      !!picks[v.skill]?.[v.fork] &&
+      !worn.some((w) => w.skill === v.skill && w.fork === v.fork),
+  );
 }
 
 export function autoEquip(
@@ -507,6 +548,7 @@ export function autoEquip(
         eq: trialEq,
         score: scoreOf(trialEq),
         evicts,
+        swaps: swapsFork(hero, skills, eq, item),
         partner: null,
       });
     }
@@ -538,6 +580,9 @@ export function autoEquip(
             t.score = score;
             t.eq = pairEq;
             t.partner = off;
+            t.swaps =
+              swapsFork(hero, skills, eq, t.item) ||
+              swapsFork(hero, skills, eq, off);
           }
         }
     }
@@ -545,10 +590,15 @@ export function autoEquip(
     // D117: a arma que obrigaria a tirar a mão secundária vestida (a de duas mãos no lugar da
     // espada com escudo) muda a empunhadura, que é escolha da build: nunca entra sozinha.
     let rewield: Trial | null = null;
+    // D148: o item cuja Terceira via tomaria o lugar de uma opção escolhida muda a build: também
+    // não entra sozinho (num espaço vazio fica de fora, e o jogador veste se quiser).
+    let rerouted: Trial | null = null;
     for (const t of trials) {
       if (t.score <= 1 + 1e-9) continue;
       if (t.evicts && current && !opts.rewield) {
         if (!rewield || t.score > rewield.score) rewield = t;
+      } else if (t.swaps) {
+        if (!rerouted || t.score > rerouted.score) rerouted = t;
       } else if (!best || t.score > best.score) best = t;
     }
     // Entra sozinha a melhor que mantém a empunhadura (abaixo); a outra espera o ok do jogador.
@@ -563,6 +613,18 @@ export function autoEquip(
         candidate: asked.item,
         why: "empunhadura",
         ...(asked.partner ? { partner: asked.partner } : {}),
+      });
+    const askedVia =
+      !asked && rerouted && current && (!best || rerouted.score > best.score)
+        ? rerouted
+        : null;
+    if (askedVia && current)
+      needsConfirmation.push({
+        slot,
+        current,
+        candidate: askedVia.item,
+        why: "via",
+        ...(askedVia.partner ? { partner: askedVia.partner } : {}),
       });
     if (!best) continue;
     if (current) {
@@ -586,7 +648,7 @@ export function autoEquip(
             ? ("perk" as const)
             : null;
       if (why) {
-        if (!asked)
+        if (!asked && !askedVia)
           needsConfirmation.push({
             slot,
             current,

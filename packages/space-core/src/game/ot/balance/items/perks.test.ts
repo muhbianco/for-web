@@ -41,6 +41,7 @@ import {
   JOB_XP_PERK,
   PERKS,
   perkClass,
+  perkFork,
   perkKind,
   perkMods,
   perkPool,
@@ -154,7 +155,7 @@ test("toda skill de todo kit tem perk, com faixa válida e texto, e ele muda a s
   // da Coroa.
   assert.equal(total, 8 * CLASS_IDS.length);
   // Mais a Regra (D146) e o Elo (D147) de cada classe, e o da Coroa.
-  assert.equal(Object.keys(PERKS).length, total + 2 * CLASS_IDS.length + 1);
+  assert.equal(Object.keys(PERKS).length, total + 3 * CLASS_IDS.length + 1);
   assert.equal(perkClass({ skill: JOB_XP_PERK, value: 0.05 }), null);
 });
 
@@ -318,13 +319,19 @@ test("o perk rolado antes da D90 vale pela posição na faixa de antes; o novo, 
   }
 });
 
-test("a rolagem cai numa das 8 skills do kit, na Regra ou no Elo da classe (menos os excluídos), no passo da faixa, já na escala nova", () => {
+test("a rolagem cai numa das 8 skills do kit, na Regra, no Elo ou na Terceira via da classe (menos os excluídos), no passo da faixa, já na escala nova", () => {
   const r = rng(3);
   for (const cls of CLASS_IDS) {
     const skills = KITS_V2[cls]!.skills.map((s) => s.id);
-    // D146 e D147: a Regra e o Elo da classe rolam junto, com a mesma chance de cada skill.
-    const ids = [...skills, ...rulePerks(cls), ...rulePerks(cls, "elo")];
-    assert.equal(ids.length, 10, cls);
+    // D146, D147 e D148: a Regra, o Elo e a Terceira via da classe rolam junto, com a mesma chance
+    // de cada skill.
+    const ids = [
+      ...skills,
+      ...rulePerks(cls),
+      ...rulePerks(cls, "elo"),
+      ...rulePerks(cls, "via"),
+    ];
+    assert.equal(ids.length, 11, cls);
     assert.deepEqual(perkPool(cls), ids);
     const seen = new Set<string>();
     for (let i = 0; i < 800; i++) {
@@ -1002,4 +1009,260 @@ test("D147: o Elo vestido chega ao lutador da classe dona e aparece no tooltip c
       cls: "assassino",
     },
   ]);
+});
+
+// ---------------------------------------------------------------- D148: a Terceira via
+
+const VIAS: Record<ClassId, { id: string; skill: string }> = {
+  guerreiro: { id: "avalanche", skill: "golpe-esmagador" },
+  paladino: { id: "arco-de-luz", skill: "golpe-sagrado" },
+  padre: { id: "onda-de-luz", skill: "curar" },
+  druida: { id: "estacao-das-chuvas", skill: "rejuvenescer" },
+  mago: { id: "estrela-cadente", skill: "meteoro" },
+  cacador: { id: "pulso-firme", skill: "tiro-carregado" },
+  assassino: { id: "beijo-da-vibora", skill: "lamina-envenenada" },
+  monge: { id: "divida-alheia", skill: "purgar-tormento" },
+  alquimista: { id: "acido-vivo", skill: "frasco-de-acido" },
+};
+/** A skill da via compilada na build, no rank e nas bifurcações dados, com a via vestida ou não. */
+const viaSkill = (
+  cls: ClassId,
+  forks: (ForkPick | null)[],
+  on: boolean,
+  rank = 10,
+): SkillDef => {
+  const { id, skill } = VIAS[cls];
+  const base = allSkills(cls, [skill]);
+  const hs: HeroSkillsV2 = {
+    ...base,
+    ranks: { ...base.ranks, [skill]: rank },
+    forks: { [skill]: forks },
+  };
+  return skillOf(
+    compileBuildV2(
+      KITS_V2[cls]!,
+      hs,
+      { hands: 1, aps: 1 },
+      B,
+      {},
+      on ? perkTalents(perkOf(id, 1), cls) : [],
+    ),
+    skill,
+  );
+};
+
+test("D148: cada classe tem uma Terceira via, sem tamanho, que só vale para ela e diz a bifurcação que toma", () => {
+  for (const cls of CLASS_IDS) {
+    const { id, skill } = VIAS[cls];
+    assert.deepEqual(rulePerks(cls, "via"), [id], cls);
+    const p = perkOf(id, 1);
+    assert.equal(perkKind(p), "via");
+    assert.equal(perkClass(p), cls);
+    assert.deepEqual(perkTriggers(p), [skill]);
+    const content = kitSkill(cls, skill);
+    const fork = perkFork(p);
+    assert.ok(fork, id);
+    assert.equal(fork.skill, skill);
+    assert.equal(fork.fork, 1);
+    assert.match(fork.text, /^[A-ZÀ-Ú0-9]/);
+    assert.equal(PERKS[id]!.min, 1);
+    assert.equal(PERKS[id]!.max, 1);
+    assert.equal(perkRangeText(id), null);
+    const text = perkText(p)!;
+    assert.ok(text.startsWith("Terceira via · "), text);
+    assert.ok(text.includes(`no lugar da 2ª bifurcação de ${content.name}, `), text);
+    // De outra classe, nada; e os outros tipos não têm bifurcação.
+    const other = CLASS_IDS.find((c) => c !== cls)!;
+    assert.deepEqual(perkTalents(p, other), []);
+    assert.equal(perkFork(perkOf(rulePerks(cls)[0]!, 1)), null);
+    assert.equal(perkFork(perkOf(rulePerks(cls, "elo")[0]!, 1)), null);
+    assert.equal(perkFork(perkOf(skill, PERKS[skill]!.max)), null);
+    assert.equal(perkPool(cls).length, 11, cls);
+  }
+});
+
+test("D148: a Terceira via entra no lugar da 2ª bifurcação, seja qual for a escolhida ali, e a 1ª segue valendo", () => {
+  for (const cls of CLASS_IDS) {
+    const { id } = VIAS[cls];
+    for (const first of [null, "a", "b"] as const) {
+      const c = viaSkill(cls, [first, null], true);
+      // A, B ou nada na 2ª: com a via, a skill é a mesma.
+      assert.deepEqual(viaSkill(cls, [first, "a"], true), c, `${id} ${first}a`);
+      assert.deepEqual(viaSkill(cls, [first, "b"], true), c, `${id} ${first}b`);
+      // E não é a A nem a B, nem a skill sem a 2ª bifurcação.
+      for (const second of [null, "a", "b"] as const)
+        assert.notDeepEqual(
+          viaSkill(cls, [first, second], false),
+          c,
+          `${id} ${first}${second}`,
+        );
+    }
+    // A 1ª bifurcação continua do jogador: A e B dão skills diferentes por baixo da via.
+    assert.notDeepEqual(
+      viaSkill(cls, ["a", null], true),
+      viaSkill(cls, ["b", null], true),
+      id,
+    );
+  }
+});
+
+test("D148: a via vale com a bifurcação ainda fechada, e não faz nada com a skill fora dos slots", () => {
+  for (const cls of CLASS_IDS) {
+    const { id, skill } = VIAS[cls];
+    // Rank 5: a 2ª bifurcação abre no 8.
+    assert.ok(B.cfg.build.forkRanks[1]! > 5);
+    assert.notDeepEqual(
+      viaSkill(cls, [null, null], true, 5),
+      viaSkill(cls, [null, null], false, 5),
+      id,
+    );
+    const others = KITS_V2[cls]!.skills
+      .map((sk) => sk.id)
+      .filter((x) => x !== skill)
+      .slice(0, 4);
+    assert.deepEqual(withRules(cls, others, [id]), withRules(cls, others, []), id);
+  }
+});
+
+test("D148: o que cada Terceira via põe na skill", () => {
+  const on = (cls: ClassId) => viaSkill(cls, [null, null], true);
+  const off = (cls: ClassId) => viaSkill(cls, [null, null], false);
+  // Guerreiro: cada Golpe Esmagador da luta deixa o seguinte 4% mais forte, até 20%.
+  assert.deepEqual(on("guerreiro").hooks, [
+    ...(off("guerreiro").hooks ?? []),
+    { on: "bonus", when: "repetido", value: 0.04, max: 5 },
+  ]);
+  // Paladino: o golpe pega mais um inimigo, inteiro.
+  assert.equal(effect(on("paladino"), "dano").jumps, 1);
+  assert.equal(effect(off("paladino"), "dano").jumps, undefined);
+  // Monge: o apagado vira dano no alvo.
+  assert.equal(effect(on("monge"), "purga").focusPct, 1);
+  assert.equal(effect(off("monge"), "purga").focusPct, undefined);
+  // Padre: um salto, com um terço da cura.
+  const cura = effect(on("padre"), "cura");
+  assert.equal(cura.jumps, 1);
+  near(cura.jumpScale!, 1 / 3, "onda-de-luz");
+  near(cura.coefMatk!, effect(off("padre"), "cura").coefMatk!, "a cura em quem foi mirado não muda");
+  // Druida: o mesmo total em 60% do tempo.
+  const [h1, h0] = [effect(on("druida"), "hot"), effect(off("druida"), "hot")];
+  near(h1.durationMs, h0.durationMs * 0.6, "estacao: tempo");
+  near(
+    h1.coefMatkPerSec! * h1.durationMs,
+    h0.coefMatkPerSec! * h0.durationMs,
+    "estacao: total",
+  );
+  // Alquimista: um ácido de 10 s a mais, físico; o resto do frasco fica.
+  const dots = (s: SkillDef) => s.effects.filter((e) => e.type === "dot");
+  assert.equal(dots(off("alquimista")).length, 0);
+  const acid = effect(on("alquimista"), "dot");
+  assert.equal(acid.durationMs, 10_000);
+  assert.equal(acid.element, "fisico");
+  // 8% do ATQ por segundo no rank 1; cresce com o rank na mesma razão do golpe (120% ATQ no rank 1),
+  // como as opções da árvore.
+  near(
+    acid.coefPerSec / effect(on("alquimista"), "dano").parts[0]!.coef,
+    0.08 / 1.2,
+    "acido: cresce com o rank como o golpe",
+  );
+  near(
+    effect(on("alquimista"), "dano").parts[0]!.coef,
+    effect(off("alquimista"), "dano").parts[0]!.coef,
+    "o golpe do frasco não muda",
+  );
+  // Mago: sem conjuração, metade da recarga, 60% do dano.
+  assert.ok(!on("mago").castMs);
+  assert.ok(off("mago").castMs! > 0);
+  near(on("mago").cooldownMs, off("mago").cooldownMs / 2, "estrela: recarga");
+  near(
+    effect(on("mago"), "dano").parts[0]!.coef,
+    effect(off("mago"), "dano").parts[0]!.coef * 0.6,
+    "estrela: dano",
+  );
+  // Caçador: o crítico devolve 10 de Foco.
+  assert.deepEqual(on("cacador").hooks, [
+    ...(off("cacador").hooks ?? []),
+    { on: "critico", resource: 10 },
+  ]);
+  // Assassino: 3% do veneno da Lâmina vira cura.
+  assert.equal(effect(on("assassino"), "dot").leech, 0.03);
+  assert.equal(effect(off("assassino"), "dot").leech, undefined);
+});
+
+test("D148: a via vestida chega ao lutador da classe dona, junto do Aspecto e do Elo, e aparece no tooltip", () => {
+  const item = (slot: string, perks: ItemPerk[]): ItemInstance =>
+    ({ slot, ilvl: 300, rarity: "lendario", refine: 0, affixes: [], perks }) as never;
+  const hero = R.referenceBalanceHero("guerreiro", 300);
+  const plan = KITS_V2.guerreiro!.plans.find((p) => p.id === "berserker-solo")!;
+  const hs = planBuild("guerreiro", B.jobForLevel(300), plan, B);
+  assert.ok(hs.slots.includes("golpe-esmagador"));
+  const worn = {
+    ...hero,
+    equipment: {
+      ...hero.equipment,
+      // Um perk por item (o 2º só na Arma Suprema): cada tipo no seu.
+      anel: item("anel", [perkOf("avalanche", 1)]),
+      colar: item("colar", [perkOf(rulePerks("guerreiro")[0]!, 1)]),
+      botas: {
+        ...(hero.equipment.botas as ItemInstance),
+        rarity: "lendario",
+        perks: [perkOf(rulePerks("guerreiro", "elo")[0]!, 1)],
+      },
+    } as Equipment,
+  };
+  assert.equal(
+    legendaryTalents(worn.equipment, "guerreiro").length,
+    ["avalanche", rulePerks("guerreiro")[0]!, rulePerks("guerreiro", "elo")[0]!]
+      .map((skill) => perkTalents(perkOf(skill, 1), "guerreiro").length)
+      .reduce((a, b) => a + b, 0),
+  );
+  assert.ok(legendaryTalents(worn.equipment, "guerreiro").some((m) => m.kind === "via"));
+  assert.deepEqual(legendaryTalents(worn.equipment, "monge"), []);
+  assert.deepEqual(legendaryMods(worn.equipment), {});
+  const ramp = (s: SkillDef | null) =>
+    (s?.hooks ?? []).find((k) => k.on === "bonus" && k.when === "repetido");
+  // O plano escolhe o Executar na 2ª bifurcação: com a via, ele sai e entra a Avalanche.
+  const executar = (s: SkillDef | null) =>
+    (s?.hooks ?? []).some((k) => k.on === "bonus" && k.when === "alvoAbaixo");
+  const withVia = heroSkillDef(worn, hs, "golpe-esmagador", B, true);
+  const without = heroSkillDef(worn, hs, "golpe-esmagador", B, false);
+  assert.deepEqual(ramp(withVia), { on: "bonus", when: "repetido", value: 0.04, max: 5 });
+  assert.equal(executar(withVia), false);
+  assert.equal(ramp(without), undefined);
+  assert.equal(executar(without), true);
+  const f = heroFighter(worn, hs, {}, B, R);
+  assert.ok(ramp(skillOf(f, "golpe-esmagador")));
+  // A via do guerreiro num paladino fica no item e não liga nada.
+  const pal = R.referenceBalanceHero("paladino", 300);
+  const palHs = planBuild("paladino", B.jobForLevel(300), KITS_V2.paladino!.plans[0]!, B);
+  const palWorn = { ...pal, equipment: { ...pal.equipment, anel: worn.equipment.anel } as Equipment };
+  assert.deepEqual(
+    heroFighter(palWorn, palHs, {}, B, R).skills,
+    heroFighter(pal, palHs, {}, B, R).skills,
+  );
+  assert.deepEqual(itemTooltip(worn.equipment.anel as ItemInstance).perks, [
+    {
+      text: "Terceira via · Avalanche: no lugar da 2ª bifurcação de Golpe Esmagador, cada Golpe Esmagador da luta deixa o seguinte 4% mais forte, até 20%.",
+      cls: "guerreiro",
+    },
+  ]);
+});
+
+test("D148: o sorteio foge dos tipos pedidos (a regra da Arma Suprema) e, sem saída, volta ao que há", () => {
+  const r = rng(11);
+  for (const cls of CLASS_IDS) {
+    // O outro perk é de número: o que rola é o Aspecto, o Elo ou a Terceira via, os três saem.
+    const special = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      const p = rollPerk(cls, [], r, ["numero"]);
+      assert.notEqual(perkKind(p), "numero");
+      special.add(p.skill);
+    }
+    assert.equal(special.size, 3, cls);
+    // O outro é a Terceira via: sai número, Aspecto ou Elo, nunca outra via.
+    for (let i = 0; i < 200; i++)
+      assert.notEqual(perkKind(rollPerk(cls, [VIAS[cls].id], r, ["via"])), "via");
+    // Sem nenhum tipo livre, o sorteio não trava: sai do que não foi excluído.
+    const p = rollPerk(cls, [VIAS[cls].id], r, ["numero", "regra", "elo", "via"]);
+    assert.notEqual(p.skill, VIAS[cls].id);
+  }
 });

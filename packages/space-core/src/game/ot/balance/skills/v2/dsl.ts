@@ -169,6 +169,12 @@ export const nasSkills = (skills: string[], mods: SkillMod[]): TalentMod => ({
   skills,
   mods,
 });
+/** A Terceira via (D148): estes mods no lugar da bifurcação `fork` (0 = I, 1 = II) da skill. */
+export const terceiraVia = (
+  skill: string,
+  fork: 0 | 1,
+  mods: SkillMod[],
+): TalentMod => ({ kind: "via", skill, fork, mods });
 export const alcance = (reach: number): TalentMod => ({
   kind: "alcance",
   reach,

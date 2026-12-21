@@ -1,20 +1,23 @@
 import type { Effect, SkillHook } from "../combat/types.ts";
 import type { ClassId } from "../content.ts";
-import { efeito, fis, fixo, gancho, valor } from "../skills/dsl.ts";
+import { efeito, fis, fixo, gancho, potencia, valor } from "../skills/dsl.ts";
 import { SKILLS_BY_CLASS } from "../skills/index.ts";
 import {
+  ajusta,
   corte,
   depois,
   entreSalas,
   escala,
   estado,
   ganho,
+  naSkill,
   nasSkills,
   porPonto,
   principal,
   sequencia,
   somaNaSkill,
   talento,
+  terceiraVia,
   teto,
 } from "../skills/v2/dsl.ts";
 import { KITS_V2 } from "../skills/v2/index.ts";
@@ -49,13 +52,19 @@ import type { RandomSource } from "./generate.ts";
  * dispara (`skills`) passa a fazer também um pedaço da outra, com o número que o texto diz (entra
  * depois do rank), ou sai como a outra de tempos em tempos. Como a Regra, não tem tamanho e vale só
  * para a classe dona; como o perk de skill, só vale com a skill que dispara num slot. A outra skill
- * não precisa de slot. Nenhum repete uma bifurcação que a skill já tem. A Terceira via entra depois.
+ * não precisa de slot. Nenhum repete uma bifurcação que a skill já tem.
+ *
+ * A Terceira via (D148, 20/12/2026): o terceiro tipo, um por classe. É a opção C de uma bifurcação,
+ * que não existe na árvore: com o item vestido e a skill num slot, ela entra no lugar da opção
+ * escolhida ali (aberta ou não). É troca, não soma: quem veste abre mão da A e da B. Como os outros
+ * dois, não tem tamanho e vale só para a classe dona. Fica numa skill que não é a do Elo da classe,
+ * menos no Mago, em que o Meteoro é a skill dos três planos.
  */
 
 /**
  * Um perk no item: a skill e o tamanho que saiu. `v: 2` marca o valor já na faixa de hoje; sem a
  * marca, o valor foi rolado antes da D90 e vale pela posição dele na faixa de antes (`legacy`).
- * No perk de Regra e no de Elo, `skill` é o id do perk e `value` é sempre 1.
+ * No perk de Regra, no de Elo e na Terceira via, `skill` é o id do perk e `value` é sempre 1.
  */
 export interface ItemPerk {
   skill: string;
@@ -64,10 +73,10 @@ export interface ItemPerk {
 }
 
 /**
- * O tipo do perk: o número numa skill (os 72 de sempre), a Regra da classe (D146) ou o Elo entre
- * duas skills dela (D147).
+ * O tipo do perk: o número numa skill (os 72 de sempre), a Regra da classe (D146), o Elo entre
+ * duas skills dela (D147) ou a Terceira via de uma bifurcação (D148).
  */
-export type PerkKind = "numero" | "regra" | "elo";
+export type PerkKind = "numero" | "regra" | "elo" | "via";
 
 /** O perk da Coroa do Mentor (+XP de job): não é skill, e a rolagem nunca cai nele. */
 export const JOB_XP_PERK = "xp-de-job";
@@ -85,15 +94,20 @@ export interface PerkTemplate {
    */
   legacy?: readonly [number, number];
   /**
-   * O perk de Regra (D146) e o de Elo (D147): a classe dona, o nome dele e o que liga. No Elo,
-   * `kind` é "elo" e `skills` são as skills que disparam: fora dos slots, o perk não faz nada.
+   * O perk de Regra (D146), o de Elo (D147) e a Terceira via (D148): a classe dona, o nome dele e
+   * o que liga. No Elo, `kind` é "elo" e `skills` são as skills que disparam: fora dos slots, o
+   * perk não faz nada. Na Terceira via, `kind` é "via", `skills` é a skill da bifurcação e `fork`
+   * diz qual das duas (0 = I, 1 = II).
    */
   rule?: {
     cls: ClassId;
     name: string;
     talents: readonly TalentMod[];
-    kind?: "elo";
+    kind?: "elo" | "via";
     skills?: readonly string[];
+    fork?: 0 | 1;
+    /** Na Terceira via: o que a opção C faz, sem o "no lugar da bifurcação" (a caixa da bifurcação). */
+    effect?: string;
   };
 }
 
@@ -189,6 +203,38 @@ const elo = (
   mods: () => [],
   rule: { cls, name, talents, kind: "elo", skills },
 });
+
+/**
+ * Uma Terceira via: a opção C da bifurcação `fork` (0 = I, 1 = II) da skill. Os mods entram como os
+ * de uma opção da árvore (antes do rank), no lugar da que estiver escolhida ali. Sem tamanho.
+ */
+const via = (
+  cls: ClassId,
+  name: string,
+  skill: string,
+  fork: 0 | 1,
+  text: string,
+  mods: SkillMod[],
+): PerkTemplate => {
+  const of = KITS_V2[cls]?.skills.find((x) => x.id === skill)?.name ?? skill;
+  return {
+    min: 1,
+    max: 1,
+    step: 1,
+    text: () =>
+      `Terceira via · ${name}: no lugar da ${fork === 0 ? "1ª" : "2ª"} bifurcação de ${of}, ${text}`,
+    mods: () => [],
+    rule: {
+      cls,
+      name,
+      talents: [terceiraVia(skill, fork, mods)],
+      kind: "via",
+      skills: [skill],
+      fork,
+      effect: text,
+    },
+  };
+};
 
 /** A skill passa a fazer também estes efeitos e ganchos, com o número que dizem (depois do rank). */
 const tambem = (
@@ -607,6 +653,103 @@ export const PERKS: Record<string, PerkTemplate> = {
     [tambem("estripar", { effects: [{ type: "catalisar", pct: 0.06 }] })],
   ),
 
+  // ---------------------------------------------------------------- as Terceiras vias (D148)
+  // No lugar do Executar ou do Golpe Contínuo: o golpe que cresce na luta longa.
+  avalanche: via(
+    "guerreiro",
+    "Avalanche",
+    "golpe-esmagador",
+    1,
+    "cada Golpe Esmagador da luta deixa o seguinte 4% mais forte, até 20%.",
+    [fixo({ hooks: [{ on: "bonus", when: "repetido", value: 0.04, max: 5 }] })],
+  ),
+  // No lugar da Sentença ou do Golpe de Escudo: o golpe do tanque pega a sala.
+  "arco-de-luz": via(
+    "paladino",
+    "Arco de Luz",
+    "golpe-sagrado",
+    1,
+    "o golpe acerta também mais um inimigo.",
+    [valor(0, "jumps", 1)],
+  ),
+  // No lugar do Eco da Dor ou da Calma: a dívida apagada vai inteira para um alvo só.
+  "divida-alheia": via(
+    "monge",
+    "Dívida Alheia",
+    "purgar-tormento",
+    1,
+    "100% do que a purga apagou vira dano no alvo do monge.",
+    [valor(0, "focusPct", 1)],
+  ),
+  // No lugar da Luz Remanescente ou da Prece: a cura de um vira cura de dois.
+  "onda-de-luz": via(
+    "padre",
+    "Onda de Luz",
+    "curar",
+    1,
+    "a cura salta para mais um aliado, o de menos vida, com um terço da força.",
+    [ajusta(0, { jumps: 1, jumpScale: 1 / 3 })],
+  ),
+  // No lugar da Seiva Purificadora ou do Semear: a mesma cura, mais depressa.
+  "estacao-das-chuvas": via(
+    "druida",
+    "Estação das Chuvas",
+    "rejuvenescer",
+    1,
+    "a cura contínua entrega o mesmo total em 60% do tempo.",
+    [
+      escala([0], "durationMs", -0.4, "hot"),
+      escala([0], "coefMatkPerSec", 1 / 0.6 - 1, "hot"),
+    ],
+  ),
+  // No lugar da Corrosão ou do Derreter: o frasco deixa dano contínuo dele mesmo.
+  "acido-vivo": via(
+    "alquimista",
+    "Ácido Vivo",
+    "frasco-de-acido",
+    1,
+    "o frasco deixa no alvo um ácido de 8% ATQ por segundo, por 10 s.",
+    [
+      fixo({
+        effects: [
+          {
+            type: "dot",
+            element: "fisico",
+            coefPerSec: 0.08,
+            durationMs: 10000,
+          },
+        ],
+      }),
+    ],
+  ),
+  // No lugar da Cratera ou do Impacto Certo: meteoros menores, sem conjuração, duas vezes mais.
+  "estrela-cadente": via(
+    "mago",
+    "Estrela Cadente",
+    "meteoro",
+    1,
+    "o Meteoro cai sem conjuração e com metade da recarga, com 60% do dano.",
+    [naSkill({ castMs: 0, cooldownMs: 15000 }), potencia([0], -0.4)],
+  ),
+  // No lugar do Atravessar ou do Tiro na Ferida: o crítico devolve Foco.
+  "pulso-firme": via(
+    "cacador",
+    "Pulso Firme",
+    "tiro-carregado",
+    1,
+    "o tiro que sai crítico devolve 10 de Foco.",
+    [fixo({ hooks: [{ on: "critico", resource: 10 }] })],
+  ),
+  // No lugar da Necrose ou da Lâmina Dupla: o veneno que sustenta. É o fôlego que a classe não tem.
+  "beijo-da-vibora": via(
+    "assassino",
+    "Beijo da Víbora",
+    "lamina-envenenada",
+    1,
+    "3% do dano do veneno da Lâmina cura o aliado com menos vida.",
+    [ajusta(1, { leech: 0.03 })],
+  ),
+
   // ---------------------------------------------------------------- fora das skills
   [JOB_XP_PERK]: perk(
     0.05,
@@ -651,15 +794,40 @@ export function perkClass(p: ItemPerk): ClassId | null {
   return null;
 }
 
-/** O tipo do perk: a Regra da classe (D146), o Elo (D147) ou o número numa skill. */
-export function perkKind(p: ItemPerk): PerkKind {
-  const rule = PERKS[p.skill]?.rule;
+const kindOf = (id: string): PerkKind => {
+  const rule = PERKS[id]?.rule;
   return rule ? (rule.kind ?? "regra") : "numero";
+};
+
+/** O tipo do perk: a Regra da classe (D146), o Elo (D147), a Terceira via (D148) ou o número numa skill. */
+export function perkKind(p: ItemPerk): PerkKind {
+  return kindOf(p.skill);
 }
 
-/** As skills que disparam o perk de Elo (fora dos slots ele não faz nada); nos outros tipos, nada. */
+/**
+ * As skills de que o perk de Elo e a Terceira via precisam num slot (fora dos slots não fazem
+ * nada); nos outros tipos, nada.
+ */
 export function perkTriggers(p: ItemPerk): readonly string[] {
   return PERKS[p.skill]?.rule?.skills ?? [];
+}
+
+/**
+ * A bifurcação que a Terceira via toma: a skill, qual das duas (0 = I, 1 = II) e o que a opção C
+ * faz, como frase solta (o texto do perk sem o "no lugar da bifurcação").
+ */
+export function perkFork(
+  p: ItemPerk,
+): { skill: string; fork: 0 | 1; text: string } | null {
+  const rule = PERKS[p.skill]?.rule;
+  const skill = rule?.skills?.[0];
+  if (rule?.kind !== "via" || skill === undefined) return null;
+  const text = rule.effect ?? "";
+  return {
+    skill,
+    fork: rule.fork ?? 1,
+    text: text.charAt(0).toUpperCase() + text.slice(1),
+  };
 }
 
 /** O efeito do perk na skill, para a compilação da build nova. */
@@ -668,13 +836,13 @@ export function perkMods(p: ItemPerk): SkillMod[] {
   return t ? t.mods(perkValue(p)) : [];
 }
 
-/** O que o perk de Regra ou de Elo liga, para um herói da classe `cls`; de outra, nada. */
+/** O que o perk de Regra, o de Elo ou a Terceira via liga, para um herói da classe `cls`; de outra, nada. */
 export function perkTalents(p: ItemPerk, cls: ClassId): readonly TalentMod[] {
   const rule = PERKS[p.skill]?.rule;
   return rule && rule.cls === cls ? rule.talents : [];
 }
 
-/** Os perks de Regra de uma classe (hoje, um); com `kind` "elo", os de Elo (hoje, um). */
+/** Os perks de Regra de uma classe (hoje, um); com `kind`, os de Elo ou as Terceiras vias (um de cada). */
 export function rulePerks(
   cls: ClassId,
   kind: Exclude<PerkKind, "numero"> = "regra",
@@ -693,8 +861,8 @@ export function perkRangeText(skill: string): string | null {
 }
 
 /**
- * Os perks que um lendário da classe pode ter: os das skills do kit dela, a Regra dela (D146) e o
- * Elo dela (D147), todos com a mesma chance.
+ * Os perks que um lendário da classe pode ter: os das skills do kit dela, a Regra dela (D146), o
+ * Elo dela (D147) e a Terceira via dela (D148), todos com a mesma chance.
  */
 export function perkPool(cls: ClassId): string[] {
   const ids = (KITS_V2[cls]?.skills ?? SKILLS_BY_CLASS[cls]).map((s) => s.id);
@@ -702,22 +870,28 @@ export function perkPool(cls: ClassId): string[] {
     ...ids.filter((id) => Object.hasOwn(PERKS, id)),
     ...rulePerks(cls),
     ...rulePerks(cls, "elo"),
+    ...rulePerks(cls, "via"),
   ];
 }
 
 /**
- * Rola um perk para a classe: uma das skills dela, a Regra ou o Elo (menos os de `exclude`, os que
- * o item já tem), com o tamanho em passos de `step` entre `min` e `max`, todos com a mesma chance. A
- * Regra e o Elo não têm tamanho.
+ * Rola um perk para a classe: uma das skills dela, a Regra, o Elo ou a Terceira via (menos os de
+ * `exclude`, os que o item já tem), com o tamanho em passos de `step` entre `min` e `max`, todos
+ * com a mesma chance. A Regra, o Elo e a Terceira via não têm tamanho.
+ *
+ * `avoid`: os tipos que não podem sair. É a regra da Arma Suprema (D148): os dois perks dela são
+ * de tipos diferentes, e o que rola foge do tipo do outro.
  */
 export function rollPerk(
   cls: ClassId,
   exclude: readonly string[],
   rng: RandomSource,
+  avoid: readonly PerkKind[] = [],
 ): ItemPerk {
   const all = perkPool(cls);
-  const pool = all.filter((id) => !exclude.includes(id));
-  const list = pool.length > 0 ? pool : all;
+  const free = all.filter((id) => !exclude.includes(id));
+  const pool = free.filter((id) => !avoid.includes(kindOf(id)));
+  const list = pool.length > 0 ? pool : free.length > 0 ? free : all;
   const skill =
     list[Math.min(list.length - 1, Math.floor(rng.next() * list.length))]!;
   const t = PERKS[skill]!;

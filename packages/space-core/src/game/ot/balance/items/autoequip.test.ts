@@ -502,3 +502,77 @@ test("auto-equipar: por espaço só entram os de maior nível de item (o teto do
     "olhou mais candidatos que o teto",
   );
 });
+
+test("auto-equipar: o item cuja Terceira via tomaria o lugar de uma opção escolhida só entra com confirmação (D148)", () => {
+  const top = (cls: Parameters<typeof referenceBuild>[0], plan: string, lvl = 300) =>
+    referenceBuild(cls, lvl, { plan }, B, R, {});
+  const picks = (b: ReturnType<typeof top>) =>
+    (b.skills as { forks: Record<string, (string | null)[] | undefined> }).forks;
+  const legendary = (it: ItemInstance, skill: string): ItemInstance =>
+    ({ ...it, rarity: "lendario", perks: [{ skill, value: 1, v: 2 }] }) as ItemInstance;
+  const stronger = (it: ItemInstance): ItemInstance =>
+    ({ ...it, affixes: [{ id: "FOR", value: 30 }] }) as ItemInstance;
+
+  // O Berserker do topo escolheu o Executar na 2ª bifurcação do Golpe Esmagador.
+  const b = top("guerreiro", "berserker-solo");
+  assert.ok(b.skills.slots.includes("golpe-esmagador"));
+  assert.equal(picks(b)["golpe-esmagador"]?.[1], "a");
+  const ring = { ...b.hero.equipment.anel!, affixes: [] } as ItemInstance;
+  const start = wear(b.hero, "anel", ring);
+  const avalanche = legendary(ring, "avalanche");
+  // A luta de prova enxerga a via: a nota muda com ela.
+  const base = goalMeasures(start, b.skills, "dano", proof);
+  const score = goalScore(
+    "dano",
+    goalMeasures(wear(b.hero, "anel", avalanche), b.skills, "dano", proof),
+    base,
+  );
+  assert.ok(score > 1.001, String(score));
+  // Mesmo melhor na nota, o item não entra sozinho: ele trocaria a opção que o jogador escolheu.
+  const held = autoEquip(start, b.skills, [avalanche]);
+  assert.equal(held.changes.length, 0);
+  assert.equal(held.equipment.anel, ring);
+  assert.deepEqual(
+    held.needsConfirmation.map((x) => [x.slot, x.why, x.candidate === avalanche]),
+    [["anel", "via", true]],
+  );
+  // Com outro item melhor na mochila que não mexe na build, entra esse, e a via segue esperando
+  // só se ainda for a melhor nota.
+  const plain = stronger(ring);
+  const both = autoEquip(start, b.skills, [avalanche, plain]);
+  assert.equal(both.equipment.anel, plain);
+  assert.ok(both.needsConfirmation.every((x) => x.why !== "via" || x.candidate === avalanche));
+
+  // A mesma via já vestida noutro item: o anel novo não troca nada na build e entra sozinho.
+  const worn = wear(start, "colar", legendary(b.hero.equipment.colar!, "avalanche"));
+  const again = stronger(avalanche);
+  const kept = autoEquip(worn, b.skills, [again]);
+  assert.equal(kept.equipment.anel, again);
+  assert.equal(kept.needsConfirmation.length, 0);
+
+  // A via de outra classe não vale no herói: o item entra pela nota, sem pergunta.
+  const foreign = stronger(legendary(ring, "arco-de-luz"));
+  const other = autoEquip(start, b.skills, [foreign]);
+  assert.equal(other.equipment.anel, foreign);
+  assert.equal(other.needsConfirmation.length, 0);
+
+  // Sem opção escolhida ali (a bifurcação ainda fechada), a via só soma: entra sozinha.
+  const early = top("guerreiro", "berserker-solo", 150);
+  assert.ok(early.skills.slots.includes("golpe-esmagador"));
+  assert.equal(picks(early)["golpe-esmagador"]?.[1] ?? null, null);
+  const ring150 = { ...early.hero.equipment.anel!, affixes: [] } as ItemInstance;
+  const via150 = legendary(ring150, "avalanche");
+  const free = autoEquip(wear(early.hero, "anel", ring150), early.skills, [via150]);
+  assert.equal(free.equipment.anel, via150);
+  assert.equal(free.needsConfirmation.length, 0);
+
+  // A via que piora a nota nem é oferecida: o Piromante perderia a Cratera pela Estrela Cadente.
+  const p = top("mago", "piromante");
+  assert.equal(picks(p).meteoro?.[1], "a");
+  const pring = { ...p.hero.equipment.anel!, affixes: [] } as ItemInstance;
+  const none = autoEquip(wear(p.hero, "anel", pring), p.skills, [
+    legendary(pring, "estrela-cadente"),
+  ]);
+  assert.equal(none.changes.length, 0);
+  assert.equal(none.needsConfirmation.length, 0);
+});

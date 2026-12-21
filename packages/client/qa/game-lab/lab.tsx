@@ -211,6 +211,7 @@ const partyAssassin = () =>
 /**
  * D146: um colar Lendário com a Regra do guerreiro e um anel Lendário com a Regra do monge (a de
  * outra classe fica no item e não liga nada). D147: os mesmos dois itens com outros perks (o Elo).
+ * D148: idem, com a Terceira via.
  */
 const withRule = (
   h: ReturnType<typeof warrior>,
@@ -234,6 +235,24 @@ const withRule = (
       anel: jewel("anel", ring),
     } as typeof h.equipment,
   };
+};
+/**
+ * D148: o Berserker do topo com um anel Lendário de Terceira via na mochila, igual ao que ele veste
+ * no resto. O "escolher o melhor sozinho" não troca a opção de bifurcação que o jogador escolheu:
+ * mostra a troca para confirmar.
+ */
+const viaInBag = () => {
+  const h = warrior(300, 150, "berserker-solo");
+  const worn =
+    h.equipment.anel ??
+    generateItem({ slot: "anel" }, h.level, "epico", seeded(31));
+  const ring = {
+    ...worn,
+    rarity: "lendario" as const,
+    perks: [{ skill: "avalanche", value: 1, v: 2 as const }],
+    uid: newUid(),
+  };
+  return { ...h, bag: [...h.bag, ring] };
 };
 /**
  * D117: o tanque de espada e escudo de 10 níveis atrás, com um martelo de duas mãos do nível dele na
@@ -497,6 +516,56 @@ const SCENARIOS: Scenario[] = [
       ),
   },
   {
+    id: "ficha-via",
+    label: "Ficha (guerreiro 300 de duas mãos com o Aspecto e a Terceira via vestidos)",
+    screen: "hero",
+    // D148: o anel carrega a Terceira via do guerreiro; o Golpe Esmagador está num slot, então a
+    // opção C vale no lugar da 2ª bifurcação dele (abrir a skill para ver a caixa da bifurcação).
+    build: () =>
+      world(
+        stateOf(
+          withRule(
+            warrior(300, 150, "berserker-solo"),
+            "sangue-quente",
+            "avalanche",
+          ),
+        ),
+      ),
+  },
+  {
+    id: "ficha-via-parada",
+    label: "Ficha (guerreiro 120 de escudo: a Terceira via vestida sem a skill num slot)",
+    screen: "hero",
+    // D148: o Bastião não leva o Golpe Esmagador nos slots: a via aparece parada, com o motivo.
+    build: () =>
+      world(
+        stateOf(
+          withRule(
+            warrior(120, 90, "bastiao-de-masmorra", 30),
+            "sangue-quente",
+            "avalanche",
+          ),
+        ),
+      ),
+  },
+  {
+    id: "ferreiro-via",
+    label: "Ferreiro (perk de Terceira via: sem tamanho; o de outra classe)",
+    screen: "npc",
+    npc: "ferreiro",
+    build: () =>
+      world(
+        stateOf({
+          ...withRule(
+            warrior(120, 90, "bastiao-de-masmorra", 30),
+            "avalanche",
+            "arco-de-luz",
+          ),
+          essence: 25,
+        }),
+      ),
+  },
+  {
     id: "ficha-berserker",
     label: "Ficha (guerreiro 300 de duas mãos: build nova cheia)",
     screen: "hero",
@@ -507,6 +576,13 @@ const SCENARIOS: Scenario[] = [
     label: "Ficha (guerreiro 20: build nova sem nenhum ponto gasto)",
     screen: "hero",
     build: () => world(stateOf(warrior(20, 12, "bastiao-de-masmorra", 9999))),
+  },
+  {
+    id: "ficha-via-na-mochila",
+    label:
+      "Ficha (guerreiro 300 de duas mãos, anel de Terceira via na mochila: o equipar sozinho pede o ok)",
+    screen: "hero",
+    build: () => world(stateOf(viaInBag())),
   },
   {
     id: "ficha-escudo-martelo",

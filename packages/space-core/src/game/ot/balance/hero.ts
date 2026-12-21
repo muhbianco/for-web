@@ -29,7 +29,7 @@ import {
   upgradeAffixesToD64,
 } from "./items/generate.ts";
 import { itemPerks } from "./items/legendary.ts";
-import { rollPerk } from "./items/perks.ts";
+import { perkKind, rollPerk } from "./items/perks.ts";
 import {
   rollSupremePower,
   supremeRecipeError,
@@ -1084,6 +1084,9 @@ export function reenchantItem(
  * Rola o perk `slot` (0 ou 1) de um lendário (27/11/2026, pedido do dono): uma skill da classe do herói
  * (menos a do outro perk do item) com o tamanho na faixa dela. Custa Essência; vale vestido ou na
  * mochila. Os afixos não mudam (isso é o Reforjar).
+ *
+ * Na Arma Suprema (D148) os dois perks são de tipos diferentes: o que rola foge do tipo do outro.
+ * A que já tinha dois do mesmo tipo segue valendo como está; a regra entra no perk trocado.
  */
 export function rerollPerk(
   h: HeroV5,
@@ -1100,8 +1103,13 @@ export function rerollPerk(
     return fail("perk-invalido" as const);
   const cost = B.cfg.legendaryPerks.rerollEssence;
   if (h.essence < cost) return fail("sem-essencia" as const);
-  const others = perks.filter((_, i) => i !== slot).map((p) => p.skill);
-  const perk = rollPerk(h.cls, others, rng);
+  const others = perks.filter((_, i) => i !== slot);
+  const perk = rollPerk(
+    h.cls,
+    others.map((p) => p.skill),
+    rng,
+    others.map(perkKind),
+  );
   const next = [...perks];
   next[slot] = perk;
   return done(
@@ -1116,8 +1124,8 @@ export function rerollPerk(
 /**
  * D68 Forjar a Arma Suprema (27/11/2026; items/supreme.ts): a base (vestida ou na mochila) e as outras
  * `supreme.inputs − 1` lendárias da mesma família e iL, na mochila. A base fica com afixos, nome e o
- * 1º perk; o refino é o maior das armas da forja menos 30%; ganha o poder sorteado e o 2º perk (numa
- * skill diferente do 1º). As outras somem. A arma guarda quantas a forja consumiu (D111).
+ * 1º perk; o refino é o maior das armas da forja menos 30%; ganha o poder sorteado e o 2º perk (de
+ * um tipo diferente do 1º, D148). As outras somem. A arma guarda quantas a forja consumiu (D111).
  * Sem custo além das armas. Tudo ou nada.
  */
 export function forgeSupreme(
@@ -1141,10 +1149,18 @@ export function forgeSupreme(
   if (err) return fail(err);
   if (base.slot !== "arma") return fail("suprema-nao-lendaria" as const);
   const power = rollSupremePower(rng, B);
-  // O 1º perk da base fica; os que faltam até o teto da Suprema saem sorteados (skills diferentes).
+  // O 1º perk da base fica; os que faltam até o teto da Suprema saem sorteados, cada um de um tipo
+  // que a arma ainda não tem (D148).
   const perks = itemPerks(base).slice(0, 1);
   while (perks.length < B.cfg.supreme.maxPerks)
-    perks.push(rollPerk(h.cls, perks.map((p) => p.skill), rng));
+    perks.push(
+      rollPerk(
+        h.cls,
+        perks.map((p) => p.skill),
+        rng,
+        perks.map(perkKind),
+      ),
+    );
   const gone = new Set(uids);
   const refine = supremeRefine([base, ...others], B);
   const next: OwnedItem = {

@@ -42,6 +42,7 @@ import {
   type BuildSkillRow,
   type BuildTrackRow,
   type NewBuildHero,
+  type WornRule,
   buildBudget,
   buildCost,
   buildRows,
@@ -240,7 +241,13 @@ export function BuildPanel(props: {
                   return (
                     <span data-rule="" data-idle={r.needs ? "" : undefined}>
                       <b>
-                        ★ {r.kind === "elo" ? t`Elo` : t`Aspecto`} · {r.name}:
+                        ★{" "}
+                        {r.kind === "elo"
+                          ? t`Elo`
+                          : r.kind === "via"
+                            ? t`Terceira via`
+                            : t`Aspecto`}{" "}
+                        · {r.name}:
                       </b>{" "}
                       {r.text} <Muted>({r.item})</Muted>
                       <Show when={r.needs}>
@@ -389,7 +396,7 @@ export function BuildPanel(props: {
                       </span>
                       <small>
                         {r.learned
-                          ? t`T${r.content.tier} · Rank ${r.rank}${forkTags(r)}`
+                          ? t`T${r.content.tier} · Rank ${r.rank}${forkTags(r, wornRules(props.hero))}`
                           : t`🔒 abre no T${r.content.tier} (job ${tierJob(r.content.tier)})`}
                       </small>
                     </SkillBtn>
@@ -515,10 +522,17 @@ export function BuildPanel(props: {
   );
 }
 
-/** " · Quebra-Guarda · Golpe Brutal": as opções de bifurcação já escolhidas, para a lista. */
-const forkTags = (r: BuildSkillRow): string =>
+/**
+ * " · Quebra-Guarda · Golpe Brutal": as opções de bifurcação já escolhidas, para a lista. Onde a
+ * Terceira via vestida vale (D148), sai o nome dela com a estrela, no lugar da opção escolhida.
+ */
+const forkTags = (r: BuildSkillRow, worn: WornRule[]): string =>
   r.picks
     .flatMap((p, i) => {
+      const via = worn.find(
+        (w) => !w.needs && w.fork?.skill === r.content.id && w.fork.index === i,
+      );
+      if (via) return [` · ★ ${via.name}`];
       const fork = r.content.forks[i];
       return p && fork ? [` · ${fork[p].name}`] : [];
     })
@@ -656,6 +670,11 @@ function Detail(props: {
               <ForkBox
                 index={i}
                 row={props.row}
+                via={wornRules(props.hero).find(
+                  (r) =>
+                    r.fork?.skill === props.row.content.id &&
+                    r.fork.index === i,
+                )}
                 staged={!!props.row.picks[i] && !props.old.picks[i]}
                 locked={props.locked}
                 refusal={props.refusal}
@@ -702,10 +721,14 @@ function Detail(props: {
   );
 }
 
-/** Uma bifurcação: A ou B, uma só; a outra some da build até a redistribuição. */
+/**
+ * Uma bifurcação: A ou B, uma só; a outra some da build até a redistribuição. Com a Terceira via
+ * dela vestida (D148), a opção C do item aparece embaixo e é a que vale: A e B ficam apagadas.
+ */
 function ForkBox(props: {
   index: 0 | 1;
   row: BuildSkillRow;
+  via?: WornRule;
   staged: boolean;
   locked: boolean;
   refusal: (t: SpendTargetV2) => TreeErrorV2 | null;
@@ -717,6 +740,8 @@ function ForkBox(props: {
   const fork = () => props.row.content.forks[props.index];
   const picked = () => props.row.picks[props.index] ?? null;
   const open = () => props.row.rank >= need();
+  // A Terceira via só toma o lugar com a skill num slot: parada, a bifurcação segue como está.
+  const taken = () => !!props.via && !props.via.needs;
   const target = (pick: ForkPick): SpendTargetV2 => ({
     kind: "bifurcacao",
     skill: props.row.content.id,
@@ -733,18 +758,22 @@ function ForkBox(props: {
           {props.index === 0 ? t`Bifurcação I` : t`Bifurcação II`}
         </strong>
         <Muted>
-          {picked()
-            ? t`escolhida`
-            : open()
-              ? t`escolha uma (${c.forkCost} pontos)`
-              : t`🔒 abre no rank ${need()}`}
+          {taken()
+            ? t`vale a Terceira via`
+            : picked()
+              ? t`escolhida`
+              : open()
+                ? t`escolha uma (${c.forkCost} pontos)`
+                : t`🔒 abre no rank ${need()}`}
         </Muted>
       </ForkHead>
       <For each={["a", "b"] as const}>
         {(pick) => (
           <Option
-            data-picked={picked() === pick ? "" : undefined}
-            data-out={picked() && picked() !== pick ? "" : undefined}
+            data-picked={!taken() && picked() === pick ? "" : undefined}
+            data-out={
+              taken() || (picked() && picked() !== pick) ? "" : undefined
+            }
           >
             <div>
               <strong>{fork()[pick].name}</strong>
@@ -774,6 +803,25 @@ function ForkBox(props: {
           </Option>
         )}
       </For>
+      <Show when={props.via}>
+        {(v) => (
+          <Option
+            data-picked={v().needs ? undefined : ""}
+            data-via={v().needs ? "idle" : ""}
+          >
+            <div>
+              <strong>★ {v().name}</strong>
+              <small>{v().fork?.text}</small>
+              <small>
+                {v().needs
+                  ? t`Opção do item ${v().item}. Parada: a skill não está num slot.`
+                  : t`Opção do item ${v().item}: vale no lugar da escolhida aqui.`}
+              </small>
+            </div>
+            <Pips>{v().needs ? "—" : t`✓ em uso`}</Pips>
+          </Option>
+        )}
+      </Show>
     </Fork>
   );
 }
@@ -1048,6 +1096,7 @@ const Option = styled("div", {
       background: "var(--md-sys-color-primary-container)",
     },
     "&[data-out]": { opacity: 0.45 },
+    "&[data-via='idle']": { opacity: 0.6 },
   },
 });
 const Tracks = styled("div", {

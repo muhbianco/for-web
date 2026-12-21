@@ -129,7 +129,7 @@ test("o Lendário que cai é qualquer item do jogo, com o perk da classe de quem
   for (const cls of CLASS_IDS) {
     // As 8 skills do kit da classe (D90: o perk é escrito contra a build nova) e a Regra dela (D146).
     const own = new Set(perkPool(cls));
-    assert.equal(own.size, 10, cls);
+    assert.equal(own.size, 11, cls);
     let crown = 0;
     let named = 0;
     let other = 0;

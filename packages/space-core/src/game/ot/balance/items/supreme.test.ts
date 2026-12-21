@@ -12,6 +12,7 @@ import { checkHero } from "../heroSchema.ts";
 import { buyBackPrice } from "../npcs/merchant.ts";
 import { generateItem } from "./generate.ts";
 import { itemPerks } from "./legendary.ts";
+import { perkKind } from "./perks.ts";
 import { dismantle } from "./smith.ts";
 import { RpgSmithSupremeCmd } from "../protocol.ts";
 import { isSupreme, rollSupremePower, supremeRecipeError, supremeWorth } from "./supreme.ts";
@@ -166,4 +167,56 @@ test("Suprema: desmontar e vender valem as lendárias que a forja consumiu (3; a
   assert.equal(itemPerks({ ...s, perks: two }).length, 1);
   assert.equal(itemPerks({ ...sup, perks: two }).length, 2);
   assert.equal(B.cfg.legendaryPerks.maxPerks, 1);
+});
+
+test("D148: na Suprema os dois perks são de tipos diferentes, na forja e na troca do Ferreiro", () => {
+  const kinds = (it: OwnedItem) => itemPerks(it).map(perkKind);
+  const forge = (first: string, seed: number) => {
+    const three = [1, 2, 3].map((s) => sword(200, s));
+    const base = { ...three[0]!, perks: [{ skill: first, value: 1, v: 2 }] } as OwnedItem;
+    const h = hero([base, ...three.slice(1)]);
+    const r = ok(forgeSupreme(h, base.uid, three.slice(1).map((x) => x.uid), rng(seed)));
+    return { hero: r.hero, uid: base.uid, item: r.hero.bag.find((x) => x.uid === base.uid)! };
+  };
+  for (let seed = 1; seed <= 40; seed++) {
+    // O 1º é de número: o 2º é o Aspecto, o Elo ou a Terceira via.
+    const a = forge("grito-de-guerra", seed);
+    assert.equal(kinds(a.item)[0], "numero");
+    assert.notEqual(kinds(a.item)[1], "numero", String(seed));
+    // O 1º é a Terceira via: o 2º é de outro tipo.
+    const b = forge("avalanche", seed);
+    assert.deepEqual(kinds(b.item)[0], "via");
+    assert.notEqual(kinds(b.item)[1], "via", String(seed));
+    // Trocar um dos dois no Ferreiro: o novo foge do tipo do que ficou.
+    for (const slot of [0, 1]) {
+      const rolled = ok(rerollPerk({ ...a.hero, essence: 1 }, a.uid, slot, rng(seed * 7 + slot)));
+      const k = kinds(rolled.hero.bag.find((x) => x.uid === a.uid)!);
+      assert.notEqual(k[0], k[1], `${seed} ${slot}: ${k.join(" ")}`);
+    }
+  }
+  // A Suprema de antes, com dois perks de número, segue valendo como está; a regra entra no perk trocado.
+  const old = forge("grito-de-guerra", 1);
+  const legacy = {
+    ...old.item,
+    perks: [
+      { skill: "grito-de-guerra", value: 0.8, v: 2 },
+      { skill: "golpe-esmagador", value: 0.1, v: 2 },
+    ],
+  } as OwnedItem;
+  const h = { ...old.hero, bag: [legacy], essence: 5 };
+  assert.ok(checkHero(h).ok);
+  for (let seed = 1; seed <= 20; seed++) {
+    const rolled = ok(rerollPerk(h, legacy.uid, 1, rng(seed)));
+    const k = kinds(rolled.hero.bag[0]!);
+    assert.equal(k[0], "numero");
+    assert.notEqual(k[1], "numero", String(seed));
+  }
+  // No lendário comum, de um perk só, não há outro tipo para fugir: sai qualquer um.
+  const one = { ...sword(200, 5), perks: [{ skill: "grito-de-guerra", value: 0.8, v: 2 }] } as OwnedItem;
+  const seen = new Set<string>();
+  for (let seed = 1; seed <= 120; seed++) {
+    const rolled = ok(rerollPerk({ ...hero([one]), essence: 1 }, one.uid, 0, rng(seed)));
+    seen.add(kinds(rolled.hero.bag[0]!)[0]!);
+  }
+  assert.ok(seen.has("numero") && seen.size >= 3, [...seen].join(","));
 });

@@ -4836,6 +4836,8 @@ export function fight(
       case "cura": {
         const src = eff.target === "proprio" ? null : h;
         let list = healTargets(eff.target, h, ally);
+        // Quem recebe a cura inteira; os que vêm depois são os do salto.
+        const direct = list.length;
         // Corrente: a cura de um aliado salta para os de menos vida.
         if (eff.jumps && eff.target === "aliado")
           list = [
@@ -4851,7 +4853,7 @@ export function fight(
         const hg = h.input.resource?.gain.find((g) => g.on === "cura");
         let gained = false;
         let cast = 0;
-        for (const q of list) {
+        for (const [qi, q] of list.entries()) {
           let amount = 0;
           if (eff.coefMatk)
             amount +=
@@ -4862,6 +4864,9 @@ export function fight(
             amount += eff.pctCasterMaxHp * maxHp(h) * (eff.noBonus ? 1 : hb);
           amount *= (1 + skillBonus(h, s, null, q)) * channelMult(h, s);
           if (s.resourceSpend) amount *= h.spendPoints;
+          // Onda de Luz: o salto leva só uma parte da cura, e não dá o recurso de classe.
+          const splash = qi >= direct && eff.jumpScale !== undefined;
+          if (splash) amount *= eff.jumpScale!;
           // A skill que saiu com o recurso cheio vale mais; o Flagelo cobra das curas diretas.
           if (h.empower > 0) amount *= 1 + h.empower;
           if (tl?.scourge) amount *= 1 - tl.scourge.healCut;
@@ -4869,9 +4874,11 @@ export function fight(
           // Triagem: a cura direta em quem vai levar o golpe anunciado vale mais.
           if (tl?.triage && src && eff.target === "aliado" && announced(q) > 0)
             amount *= 1 + tl.triage.bonus;
-          cast = amount;
+          // O que repete (Fluxo de Graça) é a cura inteira, não a parte do salto.
+          if (!splash) cast = amount;
           // Fé Recompensada: curar alguém com a vida baixa dá o recurso.
-          if (hr && q.alive && ratio(q) < hr.below) gainRes(h, hr.value);
+          if (hr && !splash && q.alive && ratio(q) < hr.below)
+            gainRes(h, hr.value);
           const low =
             tl?.rescueShield !== undefined &&
             q.alive &&
@@ -4879,7 +4886,7 @@ export function fight(
           const before = q.hp;
           const over = heal(q, amount, src);
           const landed = Math.max(0, q.hp - before);
-          if (hg && !gained && src && landed + over > 0) {
+          if (hg && !gained && !splash && src && landed + over > 0) {
             if (hg.over === undefined || over < hg.over * (landed + over)) {
               gained = true;
               gainRes(h, hg.value);
@@ -5243,6 +5250,11 @@ export function fight(
         if (eff.healPct) heal(h, cut * eff.healPct, null);
         if (eff.burstPct)
           for (const x of aliveEnemies()) deal(h, x, cut * eff.burstPct);
+        // Dívida Alheia: o apagado cai no alvo do monge.
+        if (eff.focusPct) {
+          const x = e && e.alive ? e : focus(h);
+          if (x && x.alive) deal(h, x, cut * eff.focusPct);
+        }
         return;
       }
       case "interpor": {

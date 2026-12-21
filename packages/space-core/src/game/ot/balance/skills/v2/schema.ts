@@ -296,6 +296,11 @@ export type TalentMod =
     }
   | { kind: "contraFamilia"; families: Family[]; value: number }
   | { kind: "skill"; skills: string[]; mods: SkillMod[] }
+  /**
+   * A Terceira via (D148): a opção C da bifurcação `fork` (0 = I, 1 = II) da skill, que não existe
+   * na árvore. Entra no lugar da opção escolhida ali, aberta ou não, com a skill num slot.
+   */
+  | { kind: "via"; skill: string; fork: 0 | 1; mods: SkillMod[] }
   | { kind: "alcance"; reach: number }
   | { kind: "semEscudo" }
   | {
