@@ -293,8 +293,9 @@ export type Effect =
        */
       follow?: boolean;
       /**
-       * O escudo não entra no lugar de um maior que ainda vale: o alvo fica com o que tem (o escudo
-       * pequeno dos perks de Elo, D147). Sem o campo, o escudo novo troca o que havia.
+       * Desde a D154 nenhum escudo de skill entra no lugar de um maior que ainda vale: o alvo fica
+       * com o que tem; igual ou maior troca e renova o tempo. Com o campo (o escudo pequeno dos
+       * perks de Elo, D147) o igual também não entra.
        */
       keep?: boolean;
     }

@@ -38,6 +38,7 @@ const shield = (
   pctMaxHp: number,
   cooldownMs: number,
   keep: boolean,
+  durationMs = 30_000,
 ): SkillDef => ({
   id,
   name: id,
@@ -49,7 +50,7 @@ const shield = (
       type: "escudo",
       target: "proprio",
       pctMaxHp,
-      durationMs: 30_000,
+      durationMs,
       ...(keep ? { keep: true } : {}),
     },
   ],
@@ -84,7 +85,7 @@ const near = (actual: number, expected: number, what: string) =>
     `${what}: ${actual} contra ${expected}`,
   );
 
-test("D147: o escudo com `keep` não entra no lugar de um maior que ainda vale; sem o campo, troca", () => {
+test("D147 e D154: nenhum escudo de skill entra no lugar de um maior que ainda vale", () => {
   // Um escudo grande na abertura e um pequeno a cada 2 s: o golpe do segundo 8 acha o grande.
   near(
     absorbedBy([
@@ -94,14 +95,35 @@ test("D147: o escudo com `keep` não entra no lugar de um maior que ainda vale; 
     0.3,
     "com keep, o grande fica",
   );
-  // Como sempre foi: o escudo novo troca o que havia, e o golpe acha só o pequeno.
+  // D154: sem o campo também. Até o motor 53 o pequeno trocava o grande, e o golpe achava 5%.
   near(
     absorbedBy([
       shield("grande", 0.3, 60_000, false),
       shield("pequeno", 0.05, 2000, false),
     ]),
+    0.3,
+    "sem keep, o grande também fica",
+  );
+  // O maior entra sobre o menor, com ou sem o campo.
+  near(
+    absorbedBy([
+      shield("pequeno", 0.05, 60_000, false),
+      shield("grande", 0.3, 60_000, false),
+    ]),
+    0.3,
+    "o maior sem keep entra sobre o menor",
+  );
+  // O igual: um escudo de 6 s lançado de novo aos 5,5 s. Sem o campo ele troca e renova o tempo, e o
+  // golpe acha o escudo; o de Elo não entra sobre um igual, o primeiro vence aos 6 s e o golpe passa.
+  near(
+    absorbedBy([shield("igual", 0.05, 5500, false, 6000)]),
     0.05,
-    "sem keep, o pequeno troca o grande",
+    "o igual sem keep renova o tempo",
+  );
+  assert.equal(
+    absorbedBy([shield("igual", 0.05, 5500, true, 6000)]),
+    0,
+    "o igual com keep não renova",
   );
   // O `keep` só segura contra um maior: sem escudo nenhum ele entra, e sobre um menor também.
   near(absorbedBy([shield("pequeno", 0.05, 2000, true)]), 0.05, "sozinho");

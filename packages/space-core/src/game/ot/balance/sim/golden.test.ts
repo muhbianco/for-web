@@ -101,11 +101,16 @@ import {
  * tiros e skills de cada herói são os mesmos); mudam os dois hashes porque eles guardam também a mana
  * que sobrou e as poções de mana bebidas. Com `classCost.cacador: 0.89` a bateria dá os dois hashes
  * do 52 (`de0a01f205c75551` e `aeb586e0326cf47a`).
+ *
+ * 54 (D154): o escudo maior fica. Um escudo de skill menor que o que o alvo ainda tem não entra no
+ * lugar dele. Mudam os dois hashes porque a bateria joga grupos em que dois escudos de skill caem no
+ * mesmo herói. Com a regra de antes (o escudo de skill sempre troca) a bateria dá os dois hashes do 53
+ * (`6478f6abc2bef984` e `db56db3a7faa4206`).
  */
 const GOLDEN = {
-  engine: 53,
-  runs: "6478f6abc2bef984",
-  frames: "db56db3a7faa4206",
+  engine: 54,
+  runs: "588dc74ea04f68eb",
+  frames: "0cc38670ae0c80b7",
 };
 
 const num = (x: number): number => Number(x.toPrecision(10));

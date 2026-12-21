@@ -163,8 +163,13 @@ import { killXp, xpSealOf } from "./rewards.ts";
  * 53 (19/12/2026, D143, o dono: "sim, vamos para a mana do caçador"): o custo de mana das skills do
  * caçador desce de ×0,89 para ×0,65 (`mana.classCost`). Com poção no cinto a luta sai igual; muda
  * quanta mana ele gasta e quantas poções bebe, e por isso os quadros da tela. Nenhuma tabela regerada.
+ *
+ * 54 (21/12/2026, D154, o dono: "Sim, medindo antes"): o escudo maior fica. Um escudo de skill menor
+ * que o que o alvo ainda tem não entra no lugar dele (antes trocava, e o alvo perdia proteção); igual
+ * ou maior troca e renova o tempo. Os escudos que não vêm de skill de escudo já eram assim. Nenhuma
+ * tabela regerada.
  */
-export const ENGINE_VERSION = 53;
+export const ENGINE_VERSION = 54;
 
 /** "travada" só se a trava técnica do simulador disparar (defeito; não é regra de jogo). */
 export type RunOutcome = "vitoria" | "derrota" | "travada";
