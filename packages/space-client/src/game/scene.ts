@@ -40,6 +40,9 @@ import {
   type Plan,
   planSecond,
   planTimeline,
+  type Telegraph,
+  nextTelegraphs,
+  shownTelegraph,
   roomCleared,
   SCENE_H,
   SCENE_W,
@@ -223,6 +226,20 @@ const easeOut = (k: number) => 1 - (1 - k) * (1 - k);
 const clamp01 = (k: number) => Math.max(0, Math.min(1, k));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
+/** O preparo do chefe na cena (D157): a cor do aviso, nele e em quem vai levar o golpe. */
+const TELEGRAPH_COLOR = 0xffa63d;
+/**
+ * Quanto um preparo espera além do tempo dele: o golpe chega com o segundo seguinte, e o chefe
+ * atordoado atrasa o relógio dele. Passou disso (a corrida parou de mandar quadros), o sinal sai.
+ */
+const TELEGRAPH_GRACE_MS = 1500;
+
+/** O tom do chefe que prepara: do branco (k = 0) à cor do aviso clareada (k = 1). */
+function warnTint(k: number): number {
+  const mix = (c: number) => Math.round(255 - (255 - c) * k);
+  return (mix(0xff) << 16) | (mix(0xbf) << 8) | mix(0x7a);
+}
+
 export class DungeonScene {
   /** Quadros desenhados por todas as cenas da página (o laboratório de voz mede por aqui). */
   static drawn = 0;
@@ -238,6 +255,9 @@ export class DungeonScene {
   private readonly aura = new Container();
   private lingers = new Map<string, Linger>();
   private classFx = new Map<string, ClassFx>();
+  /** Os preparos de chefe em curso (D157) e o segundo do quadro de onde vieram. */
+  private telegraphs: readonly Telegraph[] = [];
+  private telegraphS = -1;
   private readonly fade = new Graphics();
   private readonly ui = new Container();
   private readonly bars = new Graphics();
@@ -457,6 +477,8 @@ export class DungeonScene {
     this.frame = null;
     this.shownSt = -1;
     this.ended = null;
+    this.telegraphs = [];
+    this.telegraphS = -1;
     this.gears = run.members.map((m) => heroGear(m.gear.weapon, m.gear.shield));
     const homes = heroSpots(this.gears);
     this.clearClassFx();
@@ -544,6 +566,7 @@ export class DungeonScene {
     this.clearFx();
     this.clearLingers();
     this.clearClassFx();
+    this.telegraphs = [];
     for (const u of this.monsters) this.dropUnit(u);
     this.floor.texture = this.tex(`sala|${run.dungeon}|${st}`, () => roomCanvas(run.dungeon, st));
     const list = roomFoes(run.dungeon, run.members.length)[st] ?? [];
@@ -630,6 +653,7 @@ export class DungeonScene {
     this.frame = frame;
     this.syncLingers();
     this.syncClassFx();
+    this.syncTelegraph(frame);
     const cast = { gears: this.gears, classes: this.run!.members.map((m) => m.cls), foes: this.foes, delay };
     const plan = line ? planTimeline({ ...cast, events: line }) : planSecond({ ...cast, events: frame.e });
     if (this.reduced) {
@@ -680,6 +704,7 @@ export class DungeonScene {
     this.frame = frame;
     this.syncLingers();
     this.syncClassFx(true);
+    this.syncTelegraph(frame);
     if (reset) {
       // Chegou no meio: quem já caiu caiu antes, noutra sala ou nesta; fica fora da cena.
       frame.h.forEach((hp, i) => {
@@ -1126,6 +1151,67 @@ export class DungeonScene {
     }
   }
 
+  /**
+   * Os preparos do chefe pelos eventos do segundo (D157): o aviso acende, o golpe e a Postura quebrada
+   * apagam. Um segundo que faltou (a fila encheu, a aba voltou, a corrida recomeçou) zera a conta: o
+   * que se preparava pode já ter caído.
+   */
+  private syncTelegraph(frame: RunFrame) {
+    const cur = frame.s === this.telegraphS + 1 ? this.telegraphs : [];
+    this.telegraphS = frame.s;
+    this.telegraphs = nextTelegraphs(frame.e, cur, performance.now());
+  }
+
+  /** O preparo que vale agora: o que cai primeiro. Sai o que passou do tempo e o do chefe que caiu. */
+  private telegraphNow(now: number): Telegraph | null {
+    if (this.telegraphs.length === 0) return null;
+    const live = this.ended
+      ? []
+      : this.telegraphs.filter((t) => {
+          const u = this.unit(t.who);
+          return now <= t.t0 + t.ms + TELEGRAPH_GRACE_MS && !!u && u.alive && !u.dying && !u.gone;
+        });
+    if (live.length !== this.telegraphs.length) this.telegraphs = live;
+    return shownTelegraph(live, now, TELEGRAPH_GRACE_MS);
+  }
+
+  /**
+   * O preparo do chefe, nele mesmo (D157), no desenho das barras (na escala da tela). No chefe: a placa
+   * de aviso (o mesmo "⚠" da faixa) ao lado da cabeça, do lado do grupo, e a barra do preparo enchendo
+   * aos pés. Em quem vai levar o golpe (o alvo; todos, no que cai no grupo inteiro): uma seta acima do
+   * nome e um traço aos pés (o herói do alto da sala fica com o nome atrás do cartão da tela; os pés,
+   * não). A barra enche até o segundo em que o golpe chega. Com "reduzir movimento" nada balança, e a
+   * barra anda a cada segundo que chega.
+   */
+  private drawTelegraph(t: Telegraph, u: Unit, now: number, sx: number, by: number, bw: number, feet: number, s: number) {
+    const mine = u.ref === t.who;
+    if (!mine && !(u.hero && (t.area || u.ref === t.target))) return;
+    const dark = 0x0b0b0f;
+    const bob = this.reduced ? 0 : Math.round(Math.sin(now / 140));
+    if (!mine) {
+      // Acima do nome (o nome assenta em `by - 1` e tem a altura da letra): a ponta para baixo.
+      const tip = by - 3 - Math.ceil(this.fontPx * 1.3) + bob;
+      const rows = [9, 7, 5, 3, 1];
+      rows.forEach((w, i) => this.bars.rect(sx - (w - 1) / 2 - 1, tip - 11 + i * 2, w + 2, 4).fill({ color: dark }));
+      rows.forEach((w, i) => this.bars.rect(sx - (w - 1) / 2, tip - 10 + i * 2, w, 2).fill({ color: TELEGRAPH_COLOR }));
+      this.bars.rect(sx - bw / 2 - 1, feet + 1, bw + 2, 4).fill({ color: dark });
+      this.bars.rect(sx - bw / 2, feet + 2, bw, 2).fill({ color: TELEGRAPH_COLOR });
+      return;
+    }
+    // A placa: um triângulo de 15 por 14 com o "!" escuro, à esquerda da cabeça (o nome e os números
+    // do dano ficam em cima dela; os botões da tela, mais acima).
+    const cx = Math.round(sx - (u.size * s) / 2 - 10);
+    const top = Math.round(feet - u.size * s) + 2 + bob;
+    for (let i = 0; i < 7; i++) this.bars.rect(cx - i - 2, top + i * 2 - 1, i * 2 + 5, 4).fill({ color: dark });
+    for (let i = 0; i < 7; i++) this.bars.rect(cx - i - 1, top + i * 2, i * 2 + 3, 2).fill({ color: TELEGRAPH_COLOR });
+    this.bars.rect(cx - 1, top + 4, 3, 5).fill({ color: dark });
+    this.bars.rect(cx - 1, top + 10, 3, 2).fill({ color: dark });
+    const k = clamp01((now - t.t0) / (Math.ceil(t.ms / 1000) * 1000));
+    const fw = Math.round(Math.max(bw, u.size * s * 0.7));
+    this.bars.rect(sx - fw / 2 - 1, feet + 1, fw + 2, 5).fill({ color: dark });
+    this.bars.rect(sx - fw / 2, feet + 2, Math.round(fw * k), 3).fill({ color: TELEGRAPH_COLOR });
+  }
+
   /** Um estandarte ainda descendo: a cena segue desenhando até ele assentar. */
   private planting(now: number): boolean {
     for (const c of this.classFx.values()) if (c.sign.kind === "estandarte" && now - c.t0 < PLANT_MS) return true;
@@ -1536,7 +1622,8 @@ export class DungeonScene {
       this.releaseFloater(f);
       return false;
     });
-    return !!this.plan || !!this.trans || moving || this.fx.length > 0 || (!this.reduced && (this.floaters.length > 0 || this.planting(now)));
+    // O preparo do chefe (D157) segura a cena acordada enquanto dura: é o sinal que não pode travar.
+    return !!this.plan || !!this.trans || moving || this.fx.length > 0 || (!this.reduced && (this.floaters.length > 0 || this.planting(now) || this.telegraphs.length > 0));
   }
 
   /** Posições na cena e, por cima (na escala da tela), nomes, barras e números. */
@@ -1546,6 +1633,7 @@ export class DungeonScene {
     const oy = this.root.position.y;
     this.bars.clear();
     this.drawLingers(now);
+    const tg = this.telegraphNow(now);
     for (const u of this.all()) {
       const visible = !u.gone;
       u.sprite.visible = visible;
@@ -1561,7 +1649,9 @@ export class DungeonScene {
       if (u.alive) {
         if (u.hero && u.walk) u.sprite.texture = u.frames[1 + (Math.floor((now - u.walk.t0) / STEP_MS) % 2 ? 1 : 0)]!;
         else if (u.hero && this.ended !== "vitoria") u.sprite.texture = u.frames[0]!;
-        u.sprite.tint = u.flashUntil > now ? 0xff8f8f : 0xffffff;
+        // O chefe que prepara pulsa na cor do aviso (D157); o golpe que ele leva pisca por cima.
+        const prep = tg !== null && tg.who === u.ref;
+        u.sprite.tint = u.flashUntil > now ? 0xff8f8f : prep ? warnTint(this.reduced ? 1 : 0.5 + 0.5 * Math.sin(now / 90)) : 0xffffff;
       }
       if (u.dying) {
         const k = clamp01((now - u.dying) / DIE_MS);
@@ -1582,6 +1672,7 @@ export class DungeonScene {
       this.bars.rect(sx - bw / 2 - 1, by - 1, bw + 2, 5).fill({ color: 0x0b0b0f });
       this.bars.rect(sx - bw / 2, by, Math.round(bw * frac), 3).fill({ color });
       this.drawStatuses(u, sx, by, bw, frac);
+      if (tg) this.drawTelegraph(tg, u, now, sx, by, bw, Math.round(oy + y * s), s);
     }
     this.drawClassFx(now);
     for (const f of this.floaters) {

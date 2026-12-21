@@ -27,6 +27,7 @@ import {
   heroSpots,
   isRanged,
   monsterSpots,
+  nextTelegraphs,
   ORDER_MS,
   planSecond,
   planTimeline,
@@ -35,6 +36,7 @@ import {
   ROOMS,
   roomCleared,
   roomFoes,
+  shownTelegraph,
   SECOND_MS,
   TILE,
 } from "./script.ts";
@@ -130,6 +132,91 @@ test("invocados que chegam no meio da sala não mexem no lugar de quem já está
       assert.equal(new Set(after.map((s) => `${s.x},${s.y}`)).size, after.length, `${d.id} +${extra}: dois no mesmo lugar`);
     }
   }
+});
+
+test("D157: o preparo do chefe acende no aviso e apaga no golpe, na quebra e na sala nova", () => {
+  const boss = FOE_BASE;
+  const ev = (k: string, rest: Record<string, unknown> = {}): { k: string } => ({ k, ...rest });
+  const aviso = (s: string, tenths: number, b?: number, a = boss) => ev("aviso", { a, s, in: tenths, ...(b === undefined ? {} : { b }) });
+  const none = nextTelegraphs([ev("golpe", { a: 0, b: boss, v: 10 })], [], 0);
+  assert.equal(none.length, 0);
+  const one = nextTelegraphs([aviso("golpe-pesado", 15, 1)], none, 1000);
+  assert.deepEqual(one, [{ who: boss, s: "golpe-pesado", target: 1, area: false, t0: 1000, ms: 1500 }]);
+  // Nada novo no segundo: a mesma lista (a cena não recomeça a contagem).
+  assert.equal(nextTelegraphs([ev("golpe", { a: 0, b: boss, v: 10 })], one, 2000), one);
+  assert.equal(nextTelegraphs([], one, 2000), one);
+  // O golpe apaga o dele; outra mecânica, ou a de outro chefe, não mexe.
+  assert.equal(nextTelegraphs([ev("mecanica", { a: boss, s: "golpe-pesado", b: 1 })], one, 3000).length, 0);
+  assert.equal(nextTelegraphs([ev("mecanica", { a: boss, s: "sangramento" })], one, 3000), one);
+  assert.equal(nextTelegraphs([ev("mecanica", { a: boss + 1, s: "golpe-pesado" })], one, 3000), one);
+  // A troca de fase não apaga (os golpes só chegam mais cedo); a sala nova apaga.
+  assert.equal(nextTelegraphs([ev("mecanica", { a: boss, s: "fase" })], one, 3000), one);
+  assert.equal(nextTelegraphs([ev("sala")], one, 3000).length, 0);
+  // Dois preparos ao mesmo tempo: a Conjuração (4 s, no grupo todo) e o Golpe Pesado (1,5 s, num alvo).
+  const two = nextTelegraphs([aviso("conjuracao", 40)], one, 1200);
+  assert.equal(two.length, 2);
+  assert.deepEqual(two[1], { who: boss, s: "conjuracao", area: true, t0: 1200, ms: 4000 });
+  // A cena mostra o que cai primeiro; caído ele, o outro; passado o tempo e a folga, nenhum.
+  assert.equal(shownTelegraph(two, 1300, 1500)!.s, "golpe-pesado");
+  const after = nextTelegraphs([ev("mecanica", { a: boss, s: "golpe-pesado", b: 1 })], two, 3000);
+  assert.equal(shownTelegraph(after, 3000, 1500)!.s, "conjuracao");
+  assert.equal(shownTelegraph(two, 4100, 1500)!.s, "conjuracao");
+  assert.equal(shownTelegraph(two, 6701, 1500), null);
+  // A Postura quebrada apaga todos os daquele chefe, e só os dele; o que a luta avisa de novo no mesmo
+  // segundo fica.
+  const other = nextTelegraphs([aviso("talho", 15, undefined, boss + 1)], two, 1400);
+  assert.deepEqual(nextTelegraphs([ev("mecanica", { a: boss, s: "quebra" })], other, 2000).map((t) => t.who), [boss + 1]);
+  const again = nextTelegraphs([ev("mecanica", { a: boss, s: "quebra" }), aviso("sangramento", 12)], two, 2000);
+  assert.deepEqual(again.map((t) => t.s), ["sangramento"]);
+  assert.equal(again[0]!.area, false);
+  // O aviso repetido da mesma mecânica recomeça o dele, sem duplicar.
+  const twice = nextTelegraphs([aviso("golpe-pesado", 15, 2)], one, 5000);
+  assert.deepEqual(twice, [{ who: boss, s: "golpe-pesado", target: 2, area: false, t0: 5000, ms: 1500 }]);
+  // O Pulso e o Talho caem em todos. Aviso de herói não existe: se vier, a cena não põe sinal nele.
+  assert.equal(nextTelegraphs([aviso("pulso", 15)], [], 0)[0]!.area, true);
+  assert.equal(nextTelegraphs([aviso("talho", 15)], [], 0)[0]!.area, true);
+  assert.equal(nextTelegraphs([aviso("golpe-pesado", 15, 0, 0)], [], 0).length, 0);
+});
+
+test("D157: em corridas inteiras, todo aviso do chefe vira preparo e sai com o golpe, sem ficar para trás", () => {
+  let warned = 0;
+  let landed = 0;
+  let most = 0;
+  for (const level of [70, 100]) {
+    const party = (["guerreiro", "padre", "mago", "cacador"] as ClassId[]).map((c) => hero(c, level));
+    for (let seed = 1; seed <= 3; seed++) {
+      let s = seed;
+      const random = { next: () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296) };
+      const r = simulateRun(dungeonById("masmorra-40")!, party.map((h) => heroRunFighter(h)), { mode: "aleatorio", random, record: true });
+      let cur: ReturnType<typeof nextTelegraphs> = [];
+      r.frames!.forEach((f, i) => {
+        // Um quadro por segundo: o relógio da cena anda 1000 ms a cada um.
+        const now = i * 1000;
+        const next = nextTelegraphs(f.e, cur, now);
+        const avisos = f.e.filter((e) => e.k === "aviso") as { a: number; s: string; b?: number }[];
+        warned += avisos.length;
+        for (const a of avisos) {
+          const t = next.find((x) => x.who === a.a && x.s === a.s);
+          assert.ok(t, `aviso de ${a.s} sem preparo`);
+          assert.ok(t.who - FOE_BASE < f.x.length, `chefe ${t.who}`);
+          assert.equal(t.target, a.b);
+          if (t.target !== undefined) assert.ok(t.target < party.length);
+        }
+        for (const t of cur) {
+          if (next.includes(t)) continue;
+          landed++;
+          // Saiu com o golpe: no segundo em que a barra enche, nunca depois da folga da cena.
+          assert.ok(now - t.t0 <= Math.ceil(t.ms / 1000) * 1000, `${t.s} saiu ${now - t.t0} ms depois do aviso de ${t.ms} ms`);
+        }
+        for (const t of next) assert.ok(now - t.t0 <= t.ms + 1500, `${t.s} ficou para trás`);
+        most = Math.max(most, next.length);
+        cur = next;
+      });
+    }
+  }
+  assert.ok(warned >= 10, `só ${warned} avisos nas corridas de teste`);
+  assert.ok(landed >= 10, `só ${landed} golpes avisados caíram`);
+  assert.ok(most >= 2, "nenhum segundo com dois preparos ao mesmo tempo");
 });
 
 test("cada segundo de corridas inteiras vira um roteiro de ~0,8 s, sem perder dano nem cura", () => {

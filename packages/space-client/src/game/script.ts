@@ -321,6 +321,62 @@ function skillElement(cls: ClassId | undefined, skill: string): Element {
 /** As mecânicas que caem em todos de uma vez (§12.3; a Conjuração desde a Fase 4). */
 const AREA = new Set(["pulso", "cataclismo", "fase-final", "conjuracao"]);
 
+/** As mecânicas avisadas que caem no grupo inteiro: a cena marca todos os heróis de pé. */
+const WARNED_AREA = new Set(["pulso", "talho", "conjuracao"]);
+
+/**
+ * Um preparo de chefe que a cena mostra nele (D157): quem prepara, a mecânica, em quem ele mira (só
+ * nas que vão num alvo), se cai em todos, a hora em que o aviso chegou (o relógio da cena, em ms) e
+ * quanto faltava para o golpe.
+ */
+export interface Telegraph {
+  who: number;
+  s: string;
+  target?: number;
+  area: boolean;
+  t0: number;
+  ms: number;
+}
+
+/**
+ * Os preparos depois dos eventos de um segundo. `cur`: os que a cena tinha; volta a mesma lista quando
+ * nada mudou. O aviso acende um preparo (um por chefe e mecânica; o aviso repetido recomeça o dele); o
+ * golpe apaga o dele; a Postura quebrada apaga todos os daquele chefe (o golpe anunciado não sai, e o
+ * que continua valendo a luta avisa de novo); a sala nova apaga tudo. A troca de fase não apaga nada:
+ * os golpes só chegam mais cedo.
+ */
+export function nextTelegraphs(events: readonly { k: string }[], cur: readonly Telegraph[], now: number): readonly Telegraph[] {
+  let list = cur;
+  for (const raw of events) {
+    const e = raw as { k: string; a?: number; b?: number; s?: string; in?: number };
+    if (e.k === "sala") {
+      if (list.length > 0) list = [];
+    } else if (e.k === "aviso") {
+      if (e.a === undefined || e.a < FOE_BASE || !e.s || !e.in) continue;
+      const t: Telegraph = { who: e.a, s: e.s, ...(e.b === undefined ? {} : { target: e.b }), area: WARNED_AREA.has(e.s), t0: now, ms: e.in * 100 };
+      list = [...list.filter((x) => x.who !== t.who || x.s !== t.s), t];
+    } else if (e.k === "mecanica" && e.a !== undefined && list.length > 0) {
+      const left = list.filter((x) => x.who !== e.a || (e.s !== "quebra" && x.s !== e.s));
+      if (left.length !== list.length) list = left;
+    }
+  }
+  return list;
+}
+
+/**
+ * O preparo que a cena mostra agora: o que cai primeiro. `grace`: quanto um preparo espera além do
+ * tempo dele (o golpe chega com o segundo seguinte, e o chefe atordoado atrasa o relógio dele); passou
+ * disso, sai da conta.
+ */
+export function shownTelegraph(list: readonly Telegraph[], now: number, grace: number): Telegraph | null {
+  let best: Telegraph | null = null;
+  for (const t of list) {
+    if (now > t.t0 + t.ms + grace) continue;
+    if (!best || t.t0 + t.ms < best.t0 + best.ms) best = t;
+  }
+  return best;
+}
+
 /** A janela em que a luta de um segundo passa quando vem em ordem; o resto do segundo é folga de rede. */
 export const ORDER_MS = 850;
 /** O corpo cai um instante depois do golpe que matou. */
