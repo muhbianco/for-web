@@ -27,8 +27,9 @@ import { styled } from "styled-system/jsx";
 
 import { Symbol } from "@revolt/ui/components/utils/Symbol";
 
+import { ClassEmblem } from "./ClassEmblem";
 import { ItemTip } from "./ItemTip";
-import { Arrow, CLASS_ICON, FLASK_SIZE, Flask, RunHud } from "./RunHud";
+import { Arrow, FLASK_SIZE, Flask, RunHud } from "./RunHud";
 import { RunScene } from "./RunScene";
 import type { VoiceLoad } from "./sceneYield";
 import { StatusIcons } from "./StatusIcons";
@@ -286,7 +287,7 @@ export default function RunPanel(props: {
             title={`${m.name} · ${CLASSES[m.cls].titles[1]}`}
           >
             <span>
-              <Symbol size={14}>{CLASS_ICON[m.cls]}</Symbol> {m.name}
+              <ClassEmblem cls={m.cls} /> {m.name}
             </span>
             <small>
               {t`Nv ${m.level}`}
@@ -538,7 +539,7 @@ export default function RunPanel(props: {
           <Frames>
             <Portrait data-dead={focusDead() ? "" : undefined}>
               <Avatar aria-hidden="true">
-                <Symbol size={22}>{CLASS_ICON[focusMember().cls]}</Symbol>
+                <ClassEmblem cls={focusMember().cls} size={32} />
                 <LevelBadge>{focusMember().level}</LevelBadge>
               </Avatar>
               <div>
@@ -1390,7 +1391,7 @@ export function RunStage(props: {
                 {(m) => (
                   <Mate title={`${m.name} · ${CLASSES[m.cls].titles[1]}`}>
                     <span>
-                      <Symbol size={14}>{CLASS_ICON[m.cls]}</Symbol> {m.name}
+                      <ClassEmblem cls={m.cls} /> {m.name}
                     </span>
                     <small>{t`Nv ${m.level}`}</small>
                   </Mate>

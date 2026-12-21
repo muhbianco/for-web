@@ -1,4 +1,9 @@
-import type { FrameStatus } from "@muchat/space-core/game/ot/balance";
+import {
+  type ClassId,
+  type FrameStatus,
+  KITS_V2,
+  type RunFrame,
+} from "@muchat/space-core/game/ot/balance";
 
 /**
  * Os efeitos de skill na cena da corrida (fase 1, 26/11/2026, pedido do dono: "um efeito para cada
@@ -133,5 +138,56 @@ export function lingersOf(
     seen.add(key);
     out.push(fx);
   }
+  return out;
+}
+
+// ---- assinaturas de classe (peça 70, D150) ---------------------------------------
+
+/**
+ * O que só uma classe faz na cena, lido do estado da luta e nunca inventado pela tela. Do guerreiro:
+ * o estandarte fincado enquanto o Estandarte de Guerra dele vale no grupo, e a chama da Fúria
+ * enquanto ele está Enfurecido (o limiar é o do kit).
+ */
+export interface ClassSign {
+  kind: "estandarte" | "furia";
+  /** O herói (o índice no grupo). */
+  ref: number;
+  /** De 0 a 1: a Fúria acima do limiar (1 com a barra cheia); no estandarte, sempre 1. */
+  k: number;
+}
+
+const BANNER_SKILL = "estandarte-de-guerra";
+const RAGE_STATE = "enfurecido";
+
+export function classSigns(
+  classes: readonly ClassId[],
+  frame: Pick<RunFrame, "h" | "r" | "u"> | null | undefined,
+): ClassSign[] {
+  if (!frame) return [];
+  const out: ClassSign[] = [];
+  const res = KITS_V2.guerreiro?.resource;
+  const rage = res?.states?.find((s) => s.id === RAGE_STATE);
+  classes.forEach((cls, i) => {
+    if (cls !== "guerreiro" || (frame.h[i] ?? 0) <= 0) return;
+    const r = frame.r?.[i] ?? -1;
+    if (res && rage && r >= rage.min) {
+      const span = Math.max(1, res.max - rage.min);
+      out.push({
+        kind: "furia",
+        ref: i,
+        k: Math.max(0, Math.min(1, (r - rage.min) / span)),
+      });
+    }
+    // O buff do grupo diz de quem é (`a`); sozinho, o do próprio guerreiro vem sem autor.
+    const planted = (frame.u?.h ?? []).some((list, j) =>
+      list.some(
+        (st) =>
+          st.k === "buff" &&
+          st.s === BANNER_SKILL &&
+          (st.a === i || (st.a === undefined && j === i)),
+      ),
+    );
+    if (planted) out.push({ kind: "estandarte", ref: i, k: 1 });
+  });
   return out;
 }

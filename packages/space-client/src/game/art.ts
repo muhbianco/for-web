@@ -1,5 +1,5 @@
 import type { AvatarGear } from "@muchat/space-core";
-import { dungeonById } from "@muchat/space-core/game/ot/balance";
+import { type ClassId, classTones, dungeonById } from "@muchat/space-core/game/ot/balance";
 
 import { artCanvas as canvas, type Ctx, drawEquipped, outline, px } from "../render/heroArt.ts";
 import { OUTLINE, shade } from "../render/pixel.ts";
@@ -37,17 +37,122 @@ function hash(s: string): number {
  * Quadros do herói na cena: [parado, passo A, passo B] para a direita e [parado] de frente, com o
  * avatar equipado do mapa (heroArt.drawEquipped: armadura, arma e escudo pelo material).
  */
-export function equippedFrames(pal: number, gear: AvatarGear): HTMLCanvasElement[] {
+export function equippedFrames(pal: number, gear: AvatarGear, cls?: ClassId): HTMLCanvasElement[] {
   const out: HTMLCanvasElement[] = [];
   for (let f = 0; f < 3; f++) {
     const { c, ctx } = canvas(TILE, TILE);
     drawEquipped(ctx, "right", f, palette(pal), gear);
+    if (cls) classPiece(c, ctx, cls, "right");
     out.push(c);
   }
   const { c, ctx } = canvas(TILE, TILE);
   drawEquipped(ctx, "down", 0, palette(pal), gear);
+  if (cls) classPiece(c, ctx, cls, "down");
   out.push(c);
   return out;
+}
+
+// ---- identidade das classes (peça 70, D150) ----------------------------------------
+
+/** Um pixel da peça: onde fica e qual dos quatro tons da classe (0 luz, 1 base, 2 sombra, 3 escuro). */
+type Dot = readonly [x: number, y: number, tone: 0 | 1 | 2 | 3];
+
+/**
+ * A peça de roupa de cada classe, por cima do avatar equipado (o boneco e o equipamento continuam
+ * os da pessoa): poucos pixels, na cor da classe, que mudam a silhueta. Do guerreiro, a crista do
+ * elmo, que corre da testa à nuca, e as duas ombreiras. Classe sem peça fica como o avatar.
+ */
+const CLASS_PIECE: Partial<Record<ClassId, { right: readonly Dot[]; down: readonly Dot[] }>> = {
+  guerreiro: {
+    right: [
+      [5, 0, 0], [6, 0, 0], [7, 0, 1], [8, 0, 1], [9, 0, 2], [4, 1, 1], [4, 2, 2],
+      [4, 7, 0], [5, 7, 1], [4, 8, 2],
+      [10, 7, 0], [11, 7, 1], [11, 8, 2],
+    ],
+    down: [
+      [7, 0, 0], [8, 0, 1], [7, 1, 1], [8, 1, 2],
+      [4, 7, 0], [5, 7, 1], [4, 8, 2],
+      [10, 7, 0], [11, 7, 1], [11, 8, 2],
+    ],
+  },
+};
+
+/** Pinta a peça da classe e fecha o contorno só onde ela sai da silhueta (o resto do boneco não muda). */
+function classPiece(c: HTMLCanvasElement, ctx: Ctx, cls: ClassId, dir: "right" | "down") {
+  const dots = CLASS_PIECE[cls]?.[dir];
+  if (!dots) return;
+  const tones = classTones(cls);
+  for (const [x, y, t] of dots) px(ctx, x, y, 1, 1, tones[t]);
+  const img = ctx.getImageData(0, 0, c.width, c.height);
+  const empty = (x: number, y: number) => x >= 0 && y >= 0 && x < c.width && y < c.height && img.data[(y * c.width + x) * 4 + 3] === 0;
+  for (const [x, y] of dots)
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const)
+      if (empty(x + dx, y + dy)) px(ctx, x + dx, y + dy, 1, 1, OUTLINE);
+}
+
+/**
+ * O estandarte fincado do guerreiro: o mastro no chão e o pano na cor da classe, com a faixa clara e
+ * o corte em rabo de andorinha. Dois quadros (o pano balança).
+ */
+export function bannerCanvases(cls: ClassId): HTMLCanvasElement[] {
+  const [light, base, shadow] = classTones(cls);
+  return [0, 1].map((wave) => {
+    const { c, ctx } = canvas(12, 21);
+    px(ctx, 1, 2, 1, 17, "#9c6a37");
+    px(ctx, 1, 12, 1, 7, "#6c4522");
+    px(ctx, 1, 1, 1, 1, "#f0c23c");
+    px(ctx, 0, 19, 3, 1, "#3a2f24");
+    for (let x = 2; x <= 9; x++) {
+      // A metade de fora do pano desce 1 px no segundo quadro.
+      const dy = wave && x >= 6 ? 1 : 0;
+      for (let y = 2; y <= 8; y++) {
+        // O rabo de andorinha: um V aberto na ponta.
+        if ((x === 9 && y >= 4 && y <= 6) || (x === 8 && y === 5)) continue;
+        const tone = y === 2 || x === 2 ? light : y === 8 || x === 9 ? shadow : base;
+        px(ctx, x, y + dy, 1, 1, y === 5 && x >= 3 && x <= 7 ? "#f3e6c4" : tone);
+      }
+    }
+    outline(c);
+    return c;
+  });
+}
+
+/** Quanto a chama da Fúria passa do boneco para os lados e para cima (px de arte). */
+export const RAGE_PAD = 1;
+export const RAGE_TOP = 5;
+
+/**
+ * A chama da Fúria: a silhueta do herói engordada em 1 px, com línguas de fogo subindo, em branco
+ * (a cor entra pelo `tint`). Fica atrás do boneco, então só a borda aparece. Dois quadros.
+ */
+export function rageCanvases(standing: HTMLCanvasElement): HTMLCanvasElement[] {
+  const w = standing.width;
+  const h = standing.height;
+  const src = standing.getContext("2d")!.getImageData(0, 0, w, h);
+  const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && src.data[(y * w + x) * 4 + 3]! > 0;
+  const W = w + RAGE_PAD * 2;
+  const H = h + RAGE_TOP + RAGE_PAD;
+  return [0, 1].map((phase) => {
+    const { c, ctx } = canvas(W, H);
+    const top: number[] = new Array(W).fill(H);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const sx = x - RAGE_PAD;
+        const sy = y - RAGE_TOP;
+        let near = false;
+        for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1 && !near; dx++) if (solid(sx + dx, sy + dy)) near = true;
+        if (!near) continue;
+        px(ctx, x, y, 1, 1, "#ffffff");
+        if (y < top[x]!) top[x] = y;
+      }
+    // As línguas: uma coluna sim, duas não, e trocam de lugar de um quadro para o outro.
+    for (let x = 0; x < W; x++) {
+      if (top[x] === H) continue;
+      const up = (x + phase * 2) % 3 === 0 ? 3 : (x + phase * 2) % 3 === 1 ? 1 : 0;
+      if (up) px(ctx, x, Math.max(0, top[x]! - up), 1, up, "#ffffff");
+    }
+    return c;
+  });
 }
 
 /** O herói caído: deitado no chão (a cabeça para a direita), apagado. */

@@ -352,6 +352,49 @@ test("rarity and comparison colors pass 4.5:1 on every game background", async (
   assert.equal(new Set(Object.values(RARITY).map((r) => r.frame)).size, 5);
 });
 
+// ------------------------------------------------------------ a identidade das classes (D150)
+
+test("identidade visual (D150): a cor de cada classe passa 4,5:1 nos fundos do jogo", async () => {
+  const { CLASS_COLOR, CLASS_IDS } =
+    await import("@muchat/space-core/game/ot/balance");
+  const { GAME_BG, contrast } = await import("./gameTheme.ts");
+  for (const cls of CLASS_IDS)
+    for (const bg of GAME_BG)
+      assert.ok(
+        contrast(CLASS_COLOR[cls], bg) >= 4.5,
+        `${cls} em ${bg}: ${contrast(CLASS_COLOR[cls], bg).toFixed(2)}`,
+      );
+});
+
+test("identidade visual (D150): o brasão do guerreiro é 16×16, na cor dele e com contorno", async () => {
+  const { CLASS_IDS, classTones } =
+    await import("@muchat/space-core/game/ot/balance");
+  const { EMBLEM, classEmblemPixels } = await import("./pixelArt.ts");
+  const px = classEmblemPixels("guerreiro")!;
+  assert.equal(px.length, EMBLEM * EMBLEM);
+  const tones = classTones("guerreiro");
+  // O pano é a maior parte do desenho e é da cor da classe.
+  const own = px.filter((p) => p && tones.includes(p)).length;
+  const filled = px.filter((p) => p && p !== OUTLINE).length;
+  assert.ok(filled >= 90, `corpo: ${filled}`);
+  assert.ok(own / filled > 0.6, `cor da classe: ${own} de ${filled}`);
+  assert.ok(px.includes(OUTLINE));
+  // A borda da grade fica livre: o contorno nunca é cortado.
+  for (let i = 0; i < EMBLEM; i++)
+    for (const cell of [
+      px[i],
+      px[(EMBLEM - 1) * EMBLEM + i],
+      px[i * EMBLEM],
+      px[i * EMBLEM + EMBLEM - 1],
+    ])
+      assert.ok(!cell || cell === OUTLINE);
+  // Quem ainda não tem brasão devolve null (a tela mostra o ícone de antes); nenhum desenho torto.
+  for (const cls of CLASS_IDS) {
+    const g = classEmblemPixels(cls);
+    assert.ok(g === null || g.length === EMBLEM * EMBLEM, cls);
+  }
+});
+
 // ------------------------------------------------------------ a build nova (Fase 3 do rework)
 
 test("build nova: o guerreiro tem a tela nova, com as 8 skills e as 3 trilhas", () => {

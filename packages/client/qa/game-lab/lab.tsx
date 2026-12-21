@@ -45,6 +45,7 @@ import TrainingChip from "../../components/space/game/TrainingChip";
 import TrainingDialog from "../../components/space/game/TrainingDialog";
 import TvMenu from "../../components/space/game/TvMenu";
 import { myLobby } from "../../components/space/game/partyUi";
+import { IdentityBoard } from "./identity";
 import { type LabWorld, LabServer, emptyChest } from "./labServer";
 import {
   CLEARED_REGION1,
@@ -85,7 +86,8 @@ type Screen =
   | "news"
   | "arsenal"
   | "bau"
-  | "classes";
+  | "classes"
+  | "identidade";
 
 /** O quadro de avisos sem o space-server: só o que o painel lê da vista. */
 const NEWS: NewsWire = {
@@ -1468,6 +1470,23 @@ const SCENARIOS: Scenario[] = [
     run: { dungeon: "masmorra-40", seek: 12 },
   },
   {
+    id: "corrida-guerreiro-estandarte",
+    label: "Corrida de guerreiro (estandarte fincado e Enfurecido na cena)",
+    screen: "run",
+    // O Bastião hasteia o Estandarte de Guerra e passa quase a luta toda Enfurecido.
+    build: () =>
+      world(stateOf(warrior(45, 40, "bastiao-de-masmorra")), {
+        lobbies: { x: partyWarrior() },
+      }),
+    run: { dungeon: "masmorra-40", seek: 12 },
+  },
+  {
+    id: "identidade-guerreiro",
+    label: "Identidade visual: Guerreiro (cores, brasão, cena)",
+    screen: "identidade",
+    build: () => world(stateOf(warrior(45, 40, "bastiao-de-masmorra"))),
+  },
+  {
     id: "corrida-paladino",
     label: "Corrida de paladino (build nova, Fé e Julgado)",
     screen: "run",
@@ -2106,6 +2125,9 @@ function Lab() {
                   onClose={() => setOpen(false)}
                 />
               </Suspense>
+            </Match>
+            <Match when={screen() === "identidade"}>
+              <IdentityBoard cls={w().rpg.hero?.hero.cls ?? "guerreiro"} />
             </Match>
             <Match when={screen() === "stage" ? mine() : null}>
               {(l) => (

@@ -5,7 +5,18 @@ import { Application, Container, Graphics, Sprite, Text, Texture } from "pixi.js
 import { RENDERER_DESTROY } from "../render/renderer.ts";
 import { STATUS_COLOR, statusGood, statusTone } from "../status.ts";
 import { type FxArt, fxCanvas, gearKey } from "../render/heroArt.ts";
-import { corpseCanvas, equippedFrames, fallenCanvas, monsterCanvas, monsterSize, roomCanvas } from "./art.ts";
+import {
+  RAGE_PAD,
+  RAGE_TOP,
+  bannerCanvases,
+  corpseCanvas,
+  equippedFrames,
+  fallenCanvas,
+  monsterCanvas,
+  monsterSize,
+  rageCanvases,
+  roomCanvas,
+} from "./art.ts";
 import {
   afterHit,
   type Cue,
@@ -38,7 +49,7 @@ import {
   RAIN_MS,
   SPIN_MS,
 } from "./script.ts";
-import { type LingerFx, castFx, lingersOf } from "./skillFx.ts";
+import { type ClassSign, type LingerFx, castFx, classSigns, lingersOf } from "./skillFx.ts";
 
 /**
  * A dungeon vista de cima na tela da aventura (docs/espaco/jogo/ot, etapa O10). Uma Application
@@ -154,6 +165,17 @@ interface Linger {
   ref: number;
   fx: LingerFx;
 }
+/** Uma assinatura de classe na cena (peça 70): o estandarte fincado, a chama da Fúria. */
+interface ClassFx {
+  s: Sprite;
+  sign: ClassSign;
+  frames: Texture[];
+  /** Quando foi fincado (o estandarte desce ao aparecer); anda junto enquanto o herói caminha. */
+  t0: number;
+}
+/** A cor da chama da Fúria (a mesma da barra de Fúria do HUD). */
+const RAGE_COLOR = 0xff7a2e;
+const PLANT_MS = 220;
 interface Fx {
   s: Sprite;
   kind: FxKind;
@@ -192,6 +214,7 @@ export class DungeonScene {
   /** Efeitos que duram por cima das unidades (nuvem, gelo, bolha). */
   private readonly aura = new Container();
   private lingers = new Map<string, Linger>();
+  private classFx = new Map<string, ClassFx>();
   private readonly fade = new Graphics();
   private readonly ui = new Container();
   private readonly bars = new Graphics();
@@ -413,16 +436,17 @@ export class DungeonScene {
     this.ended = null;
     this.gears = run.members.map((m) => heroGear(m.gear.weapon, m.gear.shield));
     const homes = heroSpots(this.gears);
+    this.clearClassFx();
     this.heroes = run.members.map((m, i) => {
-      const look = this.heroLook(m.palette, m.gear);
+      const look = this.heroLook(m.palette, m.gear, m.cls);
       return this.makeUnit(i, true, m.userId === this.me, false, look.frames, TILE, m.name, homes[i]!, m.healthMax, look.fallen);
     });
   }
 
-  private heroLook(pal: number, gear: AvatarGear): { frames: Texture[]; fallen: Texture } {
-    const key = `heroi|${pal}|${gearKey(gear)}`;
+  private heroLook(pal: number, gear: AvatarGear, cls: ClassId): { frames: Texture[]; fallen: Texture } {
+    const key = `heroi|${cls}|${pal}|${gearKey(gear)}`;
     let canvases: HTMLCanvasElement[] | null = null;
-    const draw = () => (canvases ??= equippedFrames(pal, gear));
+    const draw = () => (canvases ??= equippedFrames(pal, gear, cls));
     const frames = [0, 1, 2, 3].map((f) => this.tex(`${key}|${f}`, () => draw()[f]!));
     const fallen = this.tex(`${key}|caido`, () => fallenCanvas(draw()[0]!));
     return { frames, fallen };
@@ -437,7 +461,7 @@ export class DungeonScene {
     run.members.forEach((m, i) => {
       const h = this.heroes[i];
       if (!h || prev.members[i]?.palette === m.palette) return;
-      const look = this.heroLook(m.palette, m.gear);
+      const look = this.heroLook(m.palette, m.gear, m.cls);
       const was = h.sprite.texture;
       const f = h.frames.indexOf(was);
       h.frames = look.frames;
@@ -445,6 +469,9 @@ export class DungeonScene {
       h.sprite.texture = f >= 0 ? look.frames[f]! : h.alive ? look.frames[0]! : look.fallen;
     });
     this.run = run;
+    // A chama da Fúria é a silhueta do boneco: com a paleta nova, nasce de novo.
+    this.clearClassFx();
+    this.syncClassFx(true);
     this.requestRender();
   }
 
@@ -493,6 +520,7 @@ export class DungeonScene {
     // Efeitos da sala que sai (inclusive o saco de loot surgindo) não sobrevivem aos monstros dela.
     this.clearFx();
     this.clearLingers();
+    this.clearClassFx();
     for (const u of this.monsters) this.dropUnit(u);
     this.floor.texture = this.tex(`sala|${run.dungeon}|${st}`, () => roomCanvas(run.dungeon, st));
     const list = roomFoes(run.dungeon, run.members.length)[st] ?? [];
@@ -578,6 +606,7 @@ export class DungeonScene {
     if (frame.st === this.shownSt) this.growRoom(frame.x.length);
     this.frame = frame;
     this.syncLingers();
+    this.syncClassFx();
     const cast = { gears: this.gears, classes: this.run!.members.map((m) => m.cls), foes: this.foes, delay };
     const plan = line ? planTimeline({ ...cast, events: line }) : planSecond({ ...cast, events: frame.e });
     if (this.reduced) {
@@ -627,6 +656,7 @@ export class DungeonScene {
     if (frame.st === this.shownSt) this.growRoom(frame.x.length);
     this.frame = frame;
     this.syncLingers();
+    this.syncClassFx(true);
     if (reset) {
       // Chegou no meio: quem já caiu caiu antes, noutra sala ou nesta; fica fora da cena.
       frame.h.forEach((hp, i) => {
@@ -980,6 +1010,88 @@ export class DungeonScene {
     this.lingers.clear();
   }
 
+  /**
+   * As assinaturas de classe, pelo quadro (peça 70): nascem e somem junto com o estado do jogo. Ficam
+   * na camada das unidades, para o estandarte e a chama entrarem na ordem de profundidade.
+   */
+  private syncClassFx(instant = false) {
+    const run = this.run;
+    const signs = run ? classSigns(run.members.map((m) => m.cls), this.frame) : [];
+    const want = new Map<string, ClassSign>(signs.map((s) => [`${s.kind}|${s.ref}`, s]));
+    for (const [key, c] of this.classFx)
+      if (!want.has(key)) {
+        c.s.destroy();
+        this.classFx.delete(key);
+      }
+    for (const [key, sign] of want) {
+      const cur = this.classFx.get(key);
+      if (cur) {
+        cur.sign = sign;
+        continue;
+      }
+      const m = run!.members[sign.ref];
+      if (!m) continue;
+      const frames =
+        sign.kind === "estandarte"
+          ? [0, 1].map((f) => this.tex(`estandarte|${m.cls}|${f}`, () => bannerCanvases(m.cls)[f]!))
+          : [0, 1].map((f) =>
+              this.tex(`furia|${m.cls}|${m.palette}|${gearKey(m.gear)}|${f}`, () => rageCanvases(equippedFrames(m.palette, m.gear, m.cls)[0]!)[f]!),
+            );
+      const s = new Sprite(frames[0]!);
+      if (sign.kind === "furia") {
+        s.anchor.set(0.5, (TILE + RAGE_TOP) / (TILE + RAGE_TOP + RAGE_PAD));
+        s.tint = RAGE_COLOR;
+      } else s.anchor.set(0.5, 20 / 21);
+      s.visible = false;
+      this.units.addChild(s);
+      // Chegando no meio da corrida o estandarte já está fincado: não desce de novo.
+      this.classFx.set(key, { s, sign, frames, t0: instant ? 1 : performance.now() });
+    }
+  }
+
+  /** Um estandarte ainda descendo: a cena segue desenhando até ele assentar. */
+  private planting(now: number): boolean {
+    for (const c of this.classFx.values()) if (c.sign.kind === "estandarte" && now - c.t0 < PLANT_MS) return true;
+    return false;
+  }
+
+  private clearClassFx() {
+    for (const c of this.classFx.values()) c.s.destroy();
+    this.classFx.clear();
+  }
+
+  /** Onde cada assinatura fica: a chama segue o boneco (até no avanço do golpe); o estandarte fica no lugar dele. */
+  private drawClassFx(now: number) {
+    for (const c of this.classFx.values()) {
+      const u = this.heroes[c.sign.ref];
+      if (!u || !u.alive || u.gone || u.dying) {
+        c.s.visible = false;
+        continue;
+      }
+      if (c.sign.kind === "furia") {
+        c.s.visible = true;
+        c.s.texture = c.frames[this.reduced ? 0 : Math.floor(now / 160) % 2]!;
+        c.s.position.set(u.sprite.position.x, u.sprite.position.y + RAGE_PAD);
+        c.s.zIndex = u.sprite.zIndex - 0.01;
+        const pulse = this.reduced ? 1 : 0.8 + 0.2 * Math.sin(now / 180 + c.sign.ref);
+        c.s.alpha = (0.5 + 0.4 * c.sign.k) * pulse;
+        continue;
+      }
+      // O estandarte espera o guerreiro chegar ao lugar dele na sala.
+      if (u.walk) {
+        c.s.visible = false;
+        c.t0 = now;
+        continue;
+      }
+      const k = this.reduced ? 1 : clamp01((now - c.t0) / PLANT_MS);
+      c.s.visible = true;
+      c.s.texture = c.frames[this.reduced ? 0 : Math.floor(now / 420) % 2]!;
+      c.s.position.set(Math.round(u.home.x - 12), Math.round(u.home.y - 1 - (1 - easeOut(k)) * 8));
+      c.s.zIndex = u.home.y - 1.5;
+      c.s.alpha = 0.4 + 0.6 * k;
+    }
+  }
+
   /** Onde cada efeito que dura fica, acompanhando a unidade (e um leve pulsar com movimento). */
   private drawLingers(now: number) {
     for (const l of this.lingers.values()) {
@@ -1229,7 +1341,7 @@ export class DungeonScene {
       this.releaseFloater(f);
       return false;
     });
-    return !!this.plan || !!this.trans || moving || this.fx.length > 0 || (!this.reduced && this.floaters.length > 0);
+    return !!this.plan || !!this.trans || moving || this.fx.length > 0 || (!this.reduced && (this.floaters.length > 0 || this.planting(now)));
   }
 
   /** Posições na cena e, por cima (na escala da tela), nomes, barras e números. */
@@ -1276,6 +1388,7 @@ export class DungeonScene {
       this.bars.rect(sx - bw / 2, by, Math.round(bw * frac), 3).fill({ color });
       this.drawStatuses(u, sx, by, bw, frac);
     }
+    this.drawClassFx(now);
     for (const f of this.floaters) {
       const k = this.reduced ? 0 : clamp01((now - f.t0) / FLOAT_MS);
       // A faixa em pixels da tela: a largura de um número de três algarismos e a altura de uma linha.
@@ -1374,6 +1487,7 @@ export class DungeonScene {
     this.owned.length = 0;
     this.textures.clear();
     this.lingers.clear();
+    this.classFx.clear();
     this.heroes = [];
     this.monsters = [];
     this.host = null;

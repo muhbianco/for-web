@@ -7,6 +7,7 @@ import { styled } from "styled-system/jsx";
 import { CLASSES } from "@muchat/space-core/game/ot/balance";
 import { AttributesPanel } from "./AttributesPanel";
 import { BuildPanel } from "./BuildPanel";
+import { ClassEmblem } from "./ClassEmblem";
 import { ClassPicker } from "./ClassPicker";
 import { GearPanel } from "./GearPanel";
 import { SkillsPanel } from "./SkillsPanel";
@@ -61,7 +62,8 @@ export default function HeroSheet(props: {
         <Show when={bars()}>
           {(b) => (
             <>
-              {b().title} · {roleName(CLASSES[hero()!.cls].role)} · T{b().tier}
+              <ClassEmblem cls={hero()!.cls} emblemOnly /> {b().title} ·{" "}
+              {roleName(CLASSES[hero()!.cls].role)} · T{b().tier}
             </>
           )}
         </Show>

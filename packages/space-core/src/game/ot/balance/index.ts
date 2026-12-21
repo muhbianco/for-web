@@ -5,6 +5,7 @@ export * from "./ammo.ts";
 export * from "./anchors.ts";
 export * from "./attributes.ts";
 export * from "./capabilities.ts";
+export * from "./classLook.ts";
 export * from "./combat/fight.ts";
 export * from "./combat/types.ts";
 export * from "./config.ts";

@@ -16,6 +16,7 @@ import {
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
+import { ClassEmblem } from "./ClassEmblem";
 import {
   classBlurb,
   roleName,
@@ -153,7 +154,10 @@ export default function ClassesDialog(props: {
                         }}
                       >
                         <Head>
-                          <strong>{titleOf(cls, mine())}</strong>
+                          <strong>
+                            <ClassEmblem cls={cls} emblemOnly />{" "}
+                            {titleOf(cls, mine())}
+                          </strong>
                           <Show when={cls === h().cls}>
                             <Badge data-kind="on">{t`Em uso`}</Badge>
                           </Show>
@@ -252,6 +256,7 @@ function Detail(props: {
   return (
     <Box id="rpg-classes-detail" aria-live="polite">
       <strong>
+        <ClassEmblem cls={props.cls} size={32} emblemOnly />{" "}
         {titleOf(props.cls, props.mine)} · {roleName(c().role)}
       </strong>
       <Show

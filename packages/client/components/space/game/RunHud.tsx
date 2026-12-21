@@ -3,7 +3,6 @@ import { For, Show } from "solid-js";
 import { useLingui } from "@lingui/solid/macro";
 import type { RunState } from "@muchat/space-client";
 import {
-  type ClassId,
   type ClassKit,
   type HeroV5,
   type PotionSize,
@@ -576,19 +575,6 @@ export function Flask(props: {
 }
 
 // ------------------------------------------------------------ habilidades
-
-/** O ícone da classe (retratos). */
-export const CLASS_ICON: Record<ClassId, string> = {
-  guerreiro: "swords",
-  paladino: "shield",
-  padre: "church",
-  druida: "eco",
-  mago: "wand_stars",
-  cacador: "my_location",
-  assassino: "skull",
-  monge: "sports_martial_arts",
-  alquimista: "science",
-};
 
 /**
  * As 4 habilidades na ordem de prioridade: disponível (acesa), em recarga (a cortina desce com os

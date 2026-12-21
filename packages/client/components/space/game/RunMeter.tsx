@@ -2,13 +2,13 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 
 import { useLingui } from "@lingui/solid/macro";
 import type { RunState } from "@muchat/space-client";
-import { type ClassId, skillInfoOf } from "@muchat/space-core/game/ot/balance";
+import { CLASS_COLOR, skillInfoOf } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
 import { Symbol } from "@revolt/ui/components/utils/Symbol";
 
+import { ClassEmblem } from "./ClassEmblem";
 import GainTab from "./GainTab";
-import { CLASS_ICON } from "./RunHud";
 import { AGGRO_SWITCH_PCT, type AggroLevel, aggroFill, aggroViews } from "./aggro";
 import { weaponSourceName } from "./gameText";
 import { gameFrame } from "./gameTheme";
@@ -26,19 +26,6 @@ const AGGRO_COLOR: Record<AggroLevel, string> = {
   seguro: "#6ee07a",
   alerta: "#f3c04b",
   perigo: "#ff5c5c",
-};
-
-/** As cores das classes nas barras do medidor (com o nome escrito: a cor nunca é o único sinal). */
-export const CLASS_COLOR: Record<ClassId, string> = {
-  guerreiro: "#c79c6e",
-  paladino: "#f58cba",
-  padre: "#e8e8e8",
-  druida: "#ff9a3c",
-  mago: "#69ccf0",
-  cacador: "#abd473",
-  assassino: "#fff27a",
-  monge: "#3fe0a8",
-  alquimista: "#b48cf2",
 };
 
 /**
@@ -208,9 +195,9 @@ export default function RunMeter(props: {
                         when={v.target >= 0}
                         fallback={<small>{t`sem alvo`}</small>}
                       >
-                        <Symbol size={14}>
-                          {CLASS_ICON[props.state.run.members[v.target]!.cls]}
-                        </Symbol>
+                        <ClassEmblem
+                          cls={props.state.run.members[v.target]!.cls}
+                        />
                         {heroName(v.target)}
                       </Show>
                       <Show when={v.rival}>
@@ -266,7 +253,7 @@ export default function RunMeter(props: {
               >
                 <Fill style={{ width: `${Math.round(r.frac * 100)}%` }} />
                 <span data-name="">
-                  <Symbol size={14}>{CLASS_ICON[r.mem.cls]}</Symbol>
+                  <ClassEmblem cls={r.mem.cls} />
                   {r.mem.name}
                 </span>
                 <span data-num="">

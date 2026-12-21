@@ -11,7 +11,7 @@ import { styled } from "styled-system/jsx";
 
 import { Symbol } from "@revolt/ui/components/utils/Symbol";
 
-import { CLASS_ICON } from "./RunHud";
+import { ClassEmblem } from "./ClassEmblem";
 import { kindName } from "./gameText";
 import { type GameLink, Muted, Notice, Tabs, useCommands } from "./gameUi";
 import { dungeonName } from "./partyUi";
@@ -107,7 +107,7 @@ export default function RankView(props: {
                             title={t`${m.name}: ${CLASSES[m.cls].titles[0]}, nível ${m.level}`}
                             data-me={m.user_id === props.myId ? "" : undefined}
                           >
-                            <Symbol size={14}>{CLASS_ICON[m.cls]}</Symbol>
+                            <ClassEmblem cls={m.cls} />
                             <span>{m.name}</span>
                             <small>{t`Nv ${m.level}`}</small>
                           </Member>

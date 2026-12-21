@@ -11,7 +11,7 @@ import { styled } from "styled-system/jsx";
 
 import { Symbol } from "@revolt/ui/components/utils/Symbol";
 
-import { CLASS_ICON } from "./RunHud";
+import { ClassEmblem } from "./ClassEmblem";
 import { ammoWarnText } from "./gameText";
 import { gameChip } from "./gameTheme";
 import { type GameLink, useCommands } from "./gameUi";
@@ -172,7 +172,7 @@ export default function PartyDock(props: {
                 data-dead={hpFrac(m.user_id) === 0 ? "" : undefined}
               >
                 <span data-who="">
-                  <Symbol size={13}>{CLASS_ICON[m.cls]}</Symbol>
+                  <ClassEmblem cls={m.cls} />
                   <span>{m.name}</span>
                   <small>{t`Nv ${m.level}`}</small>
                   <Show when={m.user_id === l().leader}>

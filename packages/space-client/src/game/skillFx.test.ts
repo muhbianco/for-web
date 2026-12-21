@@ -4,7 +4,13 @@ import { test } from "node:test";
 import { SKILLS_BY_CLASS } from "@muchat/space-core/game/ot/balance";
 
 import { type Cue, heroGear, planSecond, RAIN_MS } from "./script.ts";
-import { CAST_FX, FX_COLOR, lingerFor, lingersOf } from "./skillFx.ts";
+import {
+  CAST_FX,
+  FX_COLOR,
+  classSigns,
+  lingerFor,
+  lingersOf,
+} from "./skillFx.ts";
 
 const FOE = 100;
 const plan = (
@@ -183,5 +189,76 @@ test("o que dura: nuvem verde no veneno da Nuvem Tóxica, círculo dourado da Co
       { s: "nevasca", k: "debuff" },
     ]).length,
     1,
+  );
+});
+
+// ---- assinaturas de classe (peça 70, D150) ---------------------------------------
+
+const banner = (a?: number) => ({
+  s: "estandarte-de-guerra",
+  k: "buff" as const,
+  st: "dano",
+  t: 12,
+  ...(a === undefined ? {} : { a }),
+});
+
+test("assinatura do guerreiro: a chama da Fúria só com ele Enfurecido, e cresce com a barra", () => {
+  const cls = ["guerreiro", "padre"] as const;
+  const at = (r: number) =>
+    classSigns(cls, { h: [100, 100], r: [r, -1] }).filter(
+      (s) => s.kind === "furia",
+    );
+  assert.deepEqual(at(49), []);
+  assert.deepEqual(at(50), [{ kind: "furia", ref: 0, k: 0 }]);
+  assert.deepEqual(at(75), [{ kind: "furia", ref: 0, k: 0.5 }]);
+  assert.deepEqual(at(100), [{ kind: "furia", ref: 0, k: 1 }]);
+  // Caído não tem chama; sem o recurso no quadro também não.
+  assert.deepEqual(classSigns(cls, { h: [0, 100], r: [80, -1] }), []);
+  assert.deepEqual(classSigns(cls, { h: [100, 100] }), []);
+  assert.deepEqual(classSigns(cls, null), []);
+});
+
+test("assinatura do guerreiro: o recurso cheio de outra classe não acende a chama", () => {
+  assert.deepEqual(
+    classSigns(["monge", "mago"], { h: [100, 100], r: [100, 100] }),
+    [],
+  );
+});
+
+test("assinatura do guerreiro: o estandarte fica fincado enquanto o buff dele vale no grupo", () => {
+  const cls = ["padre", "guerreiro", "guerreiro"] as const;
+  const h = [100, 100, 100];
+  // O buff do grupo diz de quem é: só o guerreiro que soltou finca.
+  assert.deepEqual(
+    classSigns(cls, {
+      h,
+      u: { h: [[banner(1)], [banner(1)], [banner(1)]], x: [] },
+    }),
+    [{ kind: "estandarte", ref: 1, k: 1 }],
+  );
+  // Sem o buff, sem estandarte; outro buff do mesmo guerreiro não conta.
+  assert.deepEqual(classSigns(cls, { h, u: { h: [[], [], []], x: [] } }), []);
+  assert.deepEqual(
+    classSigns(cls, {
+      h,
+      u: {
+        h: [[{ ...banner(1), s: "grito-de-guerra" }], [], []],
+        x: [],
+      },
+    }),
+    [],
+  );
+  // Sozinho, o buff vem sem autor na lista do próprio guerreiro.
+  assert.deepEqual(
+    classSigns(["guerreiro"], { h: [100], u: { h: [[banner()]], x: [] } }),
+    [{ kind: "estandarte", ref: 0, k: 1 }],
+  );
+  // O guerreiro caiu: o estandarte sai com ele.
+  assert.deepEqual(
+    classSigns(cls, {
+      h: [100, 0, 100],
+      u: { h: [[banner(1)], [], [banner(1)]], x: [] },
+    }),
+    [],
   );
 });

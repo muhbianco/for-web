@@ -1,4 +1,9 @@
-import type { ItemVisual, Material } from "@muchat/space-core/game/ot/balance";
+import {
+  type ClassId,
+  type ItemVisual,
+  type Material,
+  classTones,
+} from "@muchat/space-core/game/ot/balance";
 
 /**
  * Ícones dos itens em pixel art 32×32 (spec §9.7), desenhados em código a partir do descritor do
@@ -546,5 +551,74 @@ export function iconPixels(
       const tone = right && below ? 3 : right || below ? 2 : lit ? 0 : 1;
       out[y * ICON + x] = tones[tone];
     }
+  return out;
+}
+
+// ---- brasões das classes (peça 70, D150) -----------------------------------------
+
+/** O lado do brasão: 16 px, para continuar legível no tamanho de um ícone de linha. */
+export const EMBLEM = 16;
+
+/** O que não é a cor da classe: o pano claro, o ouro, a madeira e a madeira na sombra. */
+const EMBLEM_FIXED: Record<string, string> = {
+  c: "#f3e6c4",
+  g: "#f0c23c",
+  p: "#c79a5b",
+  q: "#7a5230",
+};
+
+/**
+ * O desenho de cada brasão, linha a linha: `.` vazio; `L`, `B`, `S` e `D` são os quatro tons da
+ * classe (luz, base, sombra, escuro); as minúsculas, os tons fixos de cima. O do guerreiro é o
+ * estandarte de guerra, o mesmo que ele finca na cena. Classe sem desenho ainda não tem brasão.
+ */
+const EMBLEM_ROWS: Partial<Record<ClassId, readonly string[]>> = {
+  guerreiro: [
+    "................",
+    "..g.............",
+    "..pLLLLLLLLLLL..",
+    "..pLBBBBBBBBBS..",
+    "..pLBBBBBBBBS...",
+    "..pLccccccBS....",
+    "..pLccccccBS....",
+    "..pLBBBBBBBBS...",
+    "..pLBBBBBBBBBS..",
+    "..pSSSSSSSSSSS..",
+    "..q.............",
+    "..q.............",
+    "..q.............",
+    "..q.............",
+    ".qqq............",
+    "................",
+  ],
+};
+
+/**
+ * A grade 16×16 do brasão da classe (cada célula uma cor ou null), com o mesmo contorno calculado
+ * dos ícones de item; null para a classe que ainda não tem brasão.
+ */
+export function classEmblemPixels(cls: ClassId): (string | null)[] | null {
+  const rows = EMBLEM_ROWS[cls];
+  if (!rows) return null;
+  const tones = classTones(cls);
+  const tone: Record<string, string> = {
+    ...EMBLEM_FIXED,
+    L: tones[0],
+    B: tones[1],
+    S: tones[2],
+    D: tones[3],
+  };
+  const at = (x: number, y: number) =>
+    x < 0 || y < 0 || x >= EMBLEM || y >= EMBLEM
+      ? null
+      : (tone[rows[y]![x]!] ?? null);
+  const out: (string | null)[] = new Array(EMBLEM * EMBLEM).fill(null);
+  for (let y = 0; y < EMBLEM; y++)
+    for (let x = 0; x < EMBLEM; x++)
+      out[y * EMBLEM + x] =
+        at(x, y) ??
+        (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)
+          ? OUTLINE
+          : null);
   return out;
 }
