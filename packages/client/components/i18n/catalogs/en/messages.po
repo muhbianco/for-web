@@ -2863,6 +2863,17 @@ msgstr "Bug Tracker"
 msgid "Build {0}"
 msgstr "Build {0}"
 
+#. placeholder {0}: g.pieces
+#: components/space/game/BuildPanel.tsx
+msgid "Build {n}: guarda {0} peças, e nenhuma troca ao entrar."
+msgstr "Build {n}: guarda {0} peças, e nenhuma troca ao entrar."
+
+#. placeholder {0}: g.pieces
+#. placeholder {1}: g.changed
+#: components/space/game/BuildPanel.tsx
+msgid "Build {n}: guarda {0} peças. Trocam ao entrar: {1}."
+msgstr "Build {n}: guarda {0} peças. Trocam ao entrar: {1}."
+
 #: components/space/game/BuildPanel.tsx
 #~ msgid "Builds recomendadas"
 #~ msgstr "Builds recomendadas"
@@ -2977,8 +2988,12 @@ msgid "Cada classe é um herói seu: job, proficiência, atributos, habilidades 
 msgstr "Cada classe é um herói seu: job, proficiência, atributos, habilidades e o equipamento vestido são dela. O nível, o ouro, a mochila, o cofre e as poções são da conta. Trocar não desveste nada."
 
 #: components/space/game/BuildPanel.tsx
-msgid "Cada classe guarda duas builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
-msgstr "Cada classe guarda duas builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
+#~ msgid "Cada classe guarda duas builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
+#~ msgstr "Cada classe guarda duas builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
+
+#: components/space/game/BuildPanel.tsx
+msgid "Cada classe guarda duas builds: os pontos, os slots, a IA e o equipamento que você vestia nela. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres e o equipamento que você estiver vestindo."
+msgstr "Cada classe guarda duas builds: os pontos, os slots, a IA e o equipamento que você vestia nela. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres e o equipamento que você estiver vestindo."
 
 #. placeholder {0}: overweightText()
 #: components/space/game/ArsenalView.tsx
@@ -5769,8 +5784,12 @@ msgid "Esta classe ainda não foi liberada neste servidor."
 msgstr "Esta classe ainda não foi liberada neste servidor."
 
 #: components/space/game/BuildPanel.tsx
-msgid "Esta classe guarda três builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
-msgstr "Esta classe guarda três builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
+#~ msgid "Esta classe guarda três builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
+#~ msgstr "Esta classe guarda três builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
+
+#: components/space/game/BuildPanel.tsx
+msgid "Esta classe guarda três builds: os pontos, os slots, a IA e o equipamento que você vestia nela. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres e o equipamento que você estiver vestindo."
+msgstr "Esta classe guarda três builds: os pontos, os slots, a IA e o equipamento que você vestia nela. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres e o equipamento que você estiver vestindo."
 
 #: components/space/game/gameText.ts
 msgid "Esta classe já tem as três vagas de build."
@@ -6441,6 +6460,11 @@ msgstr "Guarda para quando o chefe chama lacaios."
 #: components/space/game/gameText.ts
 msgid "Guarda para quando o chefe prepara o golpe."
 msgstr "Guarda para quando o chefe prepara o golpe."
+
+#. placeholder {0}: g.missing
+#: components/space/game/BuildPanel.tsx
+msgid "Guardadas que não estão mais com você: {0} (nesses slots fica o que você veste)."
+msgstr "Guardadas que não estão mais com você: {0} (nesses slots fica o que você veste)."
 
 #: components/space/game/GearPanel.tsx
 msgid "Guardado na mochila."

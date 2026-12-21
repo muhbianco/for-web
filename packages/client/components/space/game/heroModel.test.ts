@@ -12,7 +12,9 @@ import {
   KITS_V2,
   planFor,
   planPurchases,
+  swapBuild,
   swapBuildV2,
+  unequipItem,
 } from "@muchat/space-core/game/ot/balance";
 
 import {
@@ -501,6 +503,34 @@ test("builds salvas: a tela mostra a vaga em uso, a guardada com os pontos dela 
   ]);
   // Na vaga nova todos os pontos do job estão livres de novo.
   assert.equal(buildBudget(two).free, 29);
+});
+
+test("builds salvas (D156): a vaga guardada diz o que a troca faz com o equipamento", () => {
+  const h = newBuildHero(at("guerreiro", 60, 30))!;
+  const pieces = Object.keys(h.equipment).length;
+  assert.ok(pieces >= 5);
+  // Sai da build 1 vestido: ela guarda o que ele veste, e voltar não troca nada.
+  const two = swapBuild(h, 1);
+  assert.ok(two.ok);
+  const rows = buildSlots(newBuildHero(two.hero)!);
+  assert.deepEqual(rows[0]!.gear, { pieces, changed: 0, missing: 0 });
+  // A build em uso não guarda: o equipamento dela é o que o herói veste.
+  assert.equal(rows[1]!.gear, undefined);
+  // Sem a arma no corpo (foi para a mochila), voltar à build 1 veste a arma: uma peça troca.
+  const bare = unequipItem(two.hero, "arma");
+  assert.ok(bare.ok);
+  assert.deepEqual(buildSlots(newBuildHero(bare.hero)!)[0]!.gear, {
+    pieces,
+    changed: 1,
+    missing: 0,
+  });
+  // A arma vendida: a build ainda a guarda, mas ela não está mais com o herói.
+  const sold = { ...bare.hero, bag: [] };
+  assert.deepEqual(buildSlots(newBuildHero(sold)!)[0]!.gear, {
+    pieces,
+    changed: 0,
+    missing: 1,
+  });
 });
 
 test("terceira vaga (D149): o Mestre mostra o preço e o que falta, e a vaga aberta entra na lista", () => {

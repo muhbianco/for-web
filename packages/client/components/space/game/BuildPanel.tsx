@@ -273,8 +273,8 @@ export function BuildPanel(props: {
         <h3>{t`Builds salvas`}</h3>
         <Muted>
           {saves().some((s) => s.locked)
-            ? t`Cada classe guarda duas builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres.`
-            : t`Esta classe guarda três builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres.`}
+            ? t`Cada classe guarda duas builds: os pontos, os slots, a IA e o equipamento que você vestia nela. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres e o equipamento que você estiver vestindo.`
+            : t`Esta classe guarda três builds: os pontos, os slots, a IA e o equipamento que você vestia nela. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres e o equipamento que você estiver vestindo.`}
         </Muted>
         <Show when={saves().some((s) => s.locked)}>
           <Muted>
@@ -308,6 +308,24 @@ export function BuildPanel(props: {
             )}
           </For>
         </Row>
+        <For each={saves().filter((s) => s.gear)}>
+          {(s) => {
+            // D156: o que a troca faz com o equipamento, antes de trocar.
+            const g = s.gear!;
+            const n = s.slot + 1;
+            return (
+              <Muted data-build-gear={s.slot}>
+                {g.changed === 0
+                  ? t`Build ${n}: guarda ${g.pieces} peças, e nenhuma troca ao entrar.`
+                  : t`Build ${n}: guarda ${g.pieces} peças. Trocam ao entrar: ${g.changed}.`}
+                <Show when={g.missing > 0}>
+                  {" "}
+                  {t`Guardadas que não estão mais com você: ${g.missing} (nesses slots fica o que você veste).`}
+                </Show>
+              </Muted>
+            );
+          }}
+        </For>
         <Show when={log().length > 0}>
           <Muted>
             {t`Confirme ou desfaça os pontos marcados antes de trocar de build.`}

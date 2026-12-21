@@ -76,6 +76,7 @@ import {
   potionPrice,
   previewSkillV2,
   savedBuildV2,
+  savedGearPreview,
   skillManaCostFor,
   skillPoints,
   skillPointsSpent,
@@ -972,6 +973,12 @@ export interface BuildSlotRow {
   spent: number;
   /** A terceira vaga que a classe ainda não abriu no Mestre (D149): aparece, mas não troca. */
   locked?: true;
+  /**
+   * O equipamento que a build guardada veste ao entrar (D156): quantas peças ela guarda, em quantos
+   * slots a peça muda e quantas das guardadas não estão mais com o herói. Sem o campo, a vaga não
+   * guarda equipamento (a em uso, a vazia e a build guardada antes da D156).
+   */
+  gear?: { pieces: number; changed: number; missing: number };
 }
 
 /**
@@ -984,6 +991,7 @@ export function buildSlots(h: NewBuildHero): BuildSlotRow[] {
   const rows: BuildSlotRow[] = [];
   for (let slot = 0; slot < count; slot++) {
     const saved = savedBuildV2(h.skills, slot);
+    const gear = savedGearPreview(h, slot);
     rows.push({
       slot,
       active: slot === active,
@@ -994,6 +1002,7 @@ export function buildSlots(h: NewBuildHero): BuildSlotRow[] {
           : saved
             ? pointsSpentV2(saved)
             : 0,
+      ...(gear ? { gear } : {}),
     });
   }
   if (count < BUILD_SLOTS)

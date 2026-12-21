@@ -65,6 +65,13 @@ export interface BuildV2 {
    * não mexe nele.
    */
   goal?: BuildGoal;
+  /**
+   * O que o herói vestia quando a build foi guardada (D156): o `uid` da peça de cada slot. Só nas
+   * builds guardadas; o da build em uso é o que o herói veste. São referências, não as peças: a
+   * peça segue na mochila ou no corpo, e a que não está mais com o herói (vendida, no cofre, noutra
+   * classe) só não é vestida na volta.
+   */
+  gear?: Record<string, string>;
 }
 
 /**
@@ -316,6 +323,7 @@ function buildOf(b: BuildV2): BuildV2 {
     ai,
     ...(b.burstFree ? { burstFree: true } : {}),
     ...(b.goal ? { goal: b.goal } : {}),
+    ...(b.gear ? { gear: { ...b.gear } } : {}),
   };
 }
 
@@ -380,10 +388,12 @@ export function swapBuildV2(
   const next = saved[to] ?? cleared(kit, { slots: [], ai: {} }, hs.tier);
   saved[to] = null;
   // A regra das explosões e o objetivo são da build: os da que sai não podem sobrar na que entra.
-  const { burstFree: _leaving, goal: _goal, ...rest } = hs;
+  // O equipamento guardado (D156) nunca fica na build em uso: quem veste é o herói (`swapBuild`).
+  const { burstFree: _leaving, goal: _goal, gear: _gear, ...rest } = hs;
+  const { gear: _worn, ...entering } = buildOf(next);
   return {
     ok: true,
-    skills: { ...rest, ...buildOf(next), active: to, saved },
+    skills: { ...rest, ...entering, active: to, saved },
   };
 }
 
@@ -562,7 +572,7 @@ export function evolveV2(
 /** A build zerada no tier: todas as skills do tier no rank 1, nada escolhido, os slots que valem. */
 function cleared(
   kit: ClassKit,
-  b: Pick<BuildV2, "slots" | "ai" | "burstFree" | "goal">,
+  b: Pick<BuildV2, "slots" | "ai" | "burstFree" | "goal" | "gear">,
   tier: Tier,
 ): BuildV2 {
   const allowed = learnableSkillsV2(kit, tier).map((s) => s.id);
@@ -582,6 +592,8 @@ function cleared(
     ai,
     ...(b.burstFree ? { burstFree: true } : {}),
     ...(b.goal ? { goal: b.goal } : {}),
+    // A build guardada que volta em branco segue com o equipamento dela (D156).
+    ...(b.gear ? { gear: { ...b.gear } } : {}),
   };
 }
 

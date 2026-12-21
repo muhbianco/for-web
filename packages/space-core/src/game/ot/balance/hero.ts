@@ -67,12 +67,14 @@ import {
 import {
   type AnyHeroSkills,
   type SpendTargetV2,
+  activeBuildSlot,
   addBuildSlotV2,
   evolveV2,
   fitSkillsToJobV2,
   freshHeroSkillsV2,
   isV2,
   resetSkillsV2,
+  savedBuildV2,
   setSlotsV2,
   swapBuildV2,
   spendV2,
@@ -523,14 +525,117 @@ export function setSkillSlots(h: HeroV5, slots: string[]) {
   return r.ok ? done({ ...h, skills: r.skills }) : fail(r.error);
 }
 
+/** O que o herói veste, como a build guarda (D156): o `uid` da peça de cada slot. */
+export function gearRefs(
+  equipment: HeroV5["equipment"],
+): Record<string, string> {
+  const worn = equipment as Record<string, OwnedItem | undefined>;
+  const out: Record<string, string> = {};
+  for (const slot of WEAR_ORDER) {
+    const it = worn[slot];
+    if (it) out[slot] = it.uid;
+  }
+  return out;
+}
+
+/**
+ * Veste o que uma build guardou (D156), peça por peça na ordem de vestir: a guardada, se ainda está
+ * com o herói (na mochila ou no corpo) e ele pode vestir; senão fica a que ele vestia naquele slot,
+ * se ainda couber (o escudo não fica com a arma de 2 mãos). O que sai vai para a mochila. `changed`:
+ * em quantos slots a peça mudou; `missing`: quantas peças guardadas não estão mais com o herói.
+ */
+function wearSaved(
+  h: HeroV5,
+  refs: Record<string, string>,
+  B: Balance,
+): { hero: HeroV5; changed: number; missing: number } {
+  const cur = h.equipment as Record<string, OwnedItem | undefined>;
+  const have = new Map<string, OwnedItem>();
+  for (const it of h.bag) have.set(it.uid, it);
+  for (const it of Object.values(cur)) if (it) have.set(it.uid, it);
+  const out: Record<string, OwnedItem> = {};
+  // O requisito de nível vale para vestir, não para continuar vestido (como em `fitWornGear`).
+  const fits = (it: OwnedItem, slot: GearSlot, staying: boolean): boolean => {
+    if (it.slot !== slot) return false;
+    const probe = { ...h, equipment: out as OwnedEquipment };
+    const err = cannotEquip(balanceHero(probe), it, B);
+    return !err || (staying && err === "nivel-baixo");
+  };
+  let missing = 0;
+  let changed = 0;
+  for (const slot of WEAR_ORDER) {
+    const uid = refs[slot];
+    const saved = uid ? have.get(uid) : undefined;
+    if (uid && !saved) missing++;
+    const now = cur[slot];
+    const next =
+      saved && fits(saved, slot, saved === now)
+        ? saved
+        : now && fits(now, slot, true)
+          ? now
+          : undefined;
+    if (next) out[slot] = next;
+    if (next?.uid !== now?.uid) changed++;
+  }
+  if (changed === 0) return { hero: h, changed, missing };
+  const on = new Set(Object.values(out).map((it) => it.uid));
+  const off = Object.values(cur).filter(
+    (it): it is OwnedItem => !!it && !on.has(it.uid),
+  );
+  return {
+    hero: {
+      ...h,
+      equipment: out as OwnedEquipment,
+      bag: [...h.bag.filter((it) => !on.has(it.uid)), ...off],
+    },
+    changed,
+    missing,
+  };
+}
+
+/**
+ * O que a troca para a build da vaga `slot` faria com o equipamento (D156): quantas peças ela guarda,
+ * em quantos slots a peça muda e quantas das guardadas não estão mais com o herói. `null` na vaga que
+ * não guarda equipamento (a ativa, a vazia e a build guardada antes da D156).
+ */
+export function savedGearPreview(
+  h: HeroV5,
+  slot: number,
+  B: Balance = gameBalance,
+): { pieces: number; changed: number; missing: number } | null {
+  if (!isV2(h.skills)) return null;
+  const refs = savedBuildV2(h.skills, slot)?.gear;
+  if (!refs) return null;
+  const w = wearSaved(h, refs, B);
+  return {
+    pieces: Object.keys(refs).length,
+    changed: w.changed,
+    missing: w.missing,
+  };
+}
+
 /**
  * Troca de build salva (GDD §8): a ativa fica guardada na vaga dela e a da outra vaga vira a ativa.
  * Sem custo, fora da corrida (quem confere a corrida é o servidor). Só na classe que já tem a build nova.
+ *
+ * D156: a build leva o equipamento. A que sai guarda o que o herói veste (o `uid` de cada peça); a que
+ * entra veste o que guardou (`wearSaved`). A build guardada antes da D156 e a vaga que nunca foi usada
+ * não guardam nada: o herói segue vestido como está.
  */
-export function swapBuild(h: HeroV5, to: number) {
+export function swapBuild(h: HeroV5, to: number, B: Balance = gameBalance) {
   if (!isV2(h.skills)) return fail("build-antiga" as const);
+  const from = activeBuildSlot(h.skills);
+  const refs = savedBuildV2(h.skills, to)?.gear;
   const r = swapBuildV2(h.cls, h.skills, to);
-  return r.ok ? done({ ...h, skills: r.skills }) : fail(r.error);
+  if (!r.ok) return fail(r.error);
+  const worn = gearRefs(h.equipment);
+  const saved = (r.skills.saved ?? []).map((b, i) =>
+    b && i === from ? { ...b, gear: worn } : b,
+  );
+  const next: HeroV5 = { ...h, skills: { ...r.skills, saved } };
+  if (!refs) return done(next, { gear: { changed: 0, missing: 0 } });
+  const w = wearSaved(next, refs, B);
+  return done(w.hero, { gear: { changed: w.changed, missing: w.missing } });
 }
 
 /**

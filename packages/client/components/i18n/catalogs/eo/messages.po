@@ -2863,6 +2863,17 @@ msgstr "Cimspurilo"
 msgid "Build {0}"
 msgstr ""
 
+#. placeholder {0}: g.pieces
+#: components/space/game/BuildPanel.tsx
+msgid "Build {n}: guarda {0} peças, e nenhuma troca ao entrar."
+msgstr ""
+
+#. placeholder {0}: g.pieces
+#. placeholder {1}: g.changed
+#: components/space/game/BuildPanel.tsx
+msgid "Build {n}: guarda {0} peças. Trocam ao entrar: {1}."
+msgstr ""
+
 #: components/space/game/BuildPanel.tsx
 #~ msgid "Builds recomendadas"
 #~ msgstr ""
@@ -2977,7 +2988,11 @@ msgid "Cada classe é um herói seu: job, proficiência, atributos, habilidades 
 msgstr ""
 
 #: components/space/game/BuildPanel.tsx
-msgid "Cada classe guarda duas builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
+#~ msgid "Cada classe guarda duas builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
+#~ msgstr ""
+
+#: components/space/game/BuildPanel.tsx
+msgid "Cada classe guarda duas builds: os pontos, os slots, a IA e o equipamento que você vestia nela. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres e o equipamento que você estiver vestindo."
 msgstr ""
 
 #. placeholder {0}: overweightText()
@@ -5769,7 +5784,11 @@ msgid "Esta classe ainda não foi liberada neste servidor."
 msgstr ""
 
 #: components/space/game/BuildPanel.tsx
-msgid "Esta classe guarda três builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
+#~ msgid "Esta classe guarda três builds: os pontos, os slots e a IA. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres."
+#~ msgstr ""
+
+#: components/space/game/BuildPanel.tsx
+msgid "Esta classe guarda três builds: os pontos, os slots, a IA e o equipamento que você vestia nela. Trocar não custa nada e só dá fora da corrida. A vaga vazia começa em branco, com todos os pontos livres e o equipamento que você estiver vestindo."
 msgstr ""
 
 #: components/space/game/gameText.ts
@@ -6440,6 +6459,11 @@ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "Guarda para quando o chefe prepara o golpe."
+msgstr ""
+
+#. placeholder {0}: g.missing
+#: components/space/game/BuildPanel.tsx
+msgid "Guardadas que não estão mais com você: {0} (nesses slots fica o que você veste)."
 msgstr ""
 
 #: components/space/game/GearPanel.tsx

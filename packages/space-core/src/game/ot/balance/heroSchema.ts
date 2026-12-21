@@ -155,6 +155,12 @@ const buildV2 = {
   burstFree: z.boolean().optional(),
   // D112: o objetivo que o jogador escolheu para a build (sem o campo, o da trilha principal).
   goal: z.enum(BUILD_GOALS).optional(),
+  // D156: o que o herói vestia quando a build foi guardada, slot → `uid` da peça. Só referência: a
+  // peça que não está mais com o herói é pulada na troca, por isso não se confere aqui.
+  gear: z
+    .record(z.string().min(1).max(16), z.string().min(1).max(64))
+    .refine((g) => Object.keys(g).length <= 16, "gear")
+    .optional(),
 };
 const skillsV2 = z.object({
   v: z.literal(2),
