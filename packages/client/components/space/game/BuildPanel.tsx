@@ -9,7 +9,6 @@ import {
 
 import { useLingui } from "@lingui/solid/macro";
 import {
-  type BuildPlan,
   type Condition,
   type ForkPick,
   type HeroSkillsV2,
@@ -52,10 +51,8 @@ import {
   derivedOf,
   gold,
   num,
-  recommendedPlans,
   resourceName,
   stageBuildSpend,
-  stagePlan,
   tierJob,
   wornRules,
 } from "./heroModel";
@@ -86,7 +83,10 @@ import { SkillTip, heroBuildSkillInfo } from "./SkillTip";
  * lotes, tudo ou nada). Trocar slot e IA vale na hora.
  *
  * O botão de cada compra pergunta à mesma regra do servidor (`spendV2`) se ela sai agora; o motivo
- * da recusa vira a frase ao lado. A build recomendada marca as compras que cabem nos pontos livres.
+ * da recusa vira a frase ao lado.
+ *
+ * Sem build pronta nem caminho sugerido (D153, pedido do dono em 21/12/2026): o jogador monta a
+ * build dele por conta própria.
  */
 export function BuildPanel(props: {
   link: GameLink;
@@ -137,7 +137,6 @@ export function BuildPanel(props: {
   const tracks = createMemo(() => buildTracks(props.hero, draft()));
   const tracksBefore = createMemo(() => buildTracks(props.hero, base()));
   const budget = createMemo(() => buildBudget(props.hero, draft()));
-  const plans = createMemo(() => recommendedPlans(props.hero));
   const saves = createMemo(() => buildSlots(props.hero));
   const staged = createMemo(() => log().reduce((n, x) => n + buildCost(x), 0));
   const row = () => rows().find((r) => r.content.id === sel()) ?? null;
@@ -162,14 +161,6 @@ export function BuildPanel(props: {
     cmd.setError(null);
     setDraft(r.skills);
     setLog([...log(), target]);
-  };
-  const usePlan = (plan: BuildPlan) => {
-    setOk(null);
-    const r = stagePlan(props.hero, draft(), plan);
-    if (r.bought.length === 0) return;
-    cmd.setError(null);
-    setDraft(r.skills);
-    setLog([...log(), ...r.bought]);
   };
   const undoLast = () => replay(base(), log().slice(0, -1));
   const undo = () => {
@@ -204,12 +195,6 @@ export function BuildPanel(props: {
   };
   const aiOf = (r: BuildSkillRow): Condition[] =>
     props.hero.skills.ai[r.content.id] ?? r.ai;
-  /** O plano marca com as skills dos slots: quantos pontos ele gastaria agora. */
-  const planPoints = (plan: BuildPlan) =>
-    stagePlan(props.hero, draft(), plan).bought.reduce(
-      (n, x) => n + buildCost(x),
-      0,
-    );
 
   return (
     <Wrap>
@@ -328,59 +313,6 @@ export function BuildPanel(props: {
             {t`Confirme ou desfaça os pontos marcados antes de trocar de build.`}
           </Muted>
         </Show>
-      </Section>
-
-      <Section aria-label={t`Builds recomendadas`}>
-        <h3>{t`Builds recomendadas`}</h3>
-        <Muted>
-          {t`Um caminho pronto para os pontos livres, nas skills que estão nos seus slots. Marca as compras na ordem da build e para quando falta ponto; nada é gasto antes do "Confirmar".`}
-        </Muted>
-        <Plans>
-          <For each={plans().plans}>
-            {(p) => (
-              <PlanCard data-fit={plans().fit?.id === p.id ? "" : undefined}>
-                <Row>
-                  <strong>{p.name}</strong>
-                  <Show when={p.wield}>
-                    <Badge>
-                      {p.wield === "escudo" ? t`escudo` : t`duas mãos`}
-                    </Badge>
-                  </Show>
-                  <Show when={plans().fit?.id === p.id}>
-                    <Muted>
-                      {plans().also
-                        ? t`serve também à sua arma`
-                        : p.wield
-                          ? t`serve à sua arma`
-                          : t`serve às skills dos seus slots`}
-                    </Muted>
-                  </Show>
-                </Row>
-                <small>{p.text}</small>
-                <small>
-                  {t`Slots da build`}:{" "}
-                  {p.slots
-                    .map(
-                      (id) =>
-                        rows().find((r) => r.content.id === id)?.content.name ??
-                        id,
-                    )
-                    .join(", ")}
-                </small>
-                <Btn
-                  type="button"
-                  data-size="sm"
-                  disabled={busy() || planPoints(p) === 0}
-                  onClick={() => usePlan(p)}
-                >
-                  {planPoints(p) > 0
-                    ? t`Marcar ${planPoints(p)} pontos por esta build`
-                    : t`Nada a marcar agora`}
-                </Btn>
-              </PlanCard>
-            )}
-          </For>
-        </Plans>
       </Section>
 
       <Layout>
@@ -1033,33 +965,6 @@ const Trait = styled("div", {
     // O Elo parado (a skill que o dispara está fora dos slots): apagado, com o aviso em vermelho.
     "& > span[data-idle]": { opacity: 0.75 },
     "& > span[data-idle] > em": { color: "#e07a6a", fontStyle: "normal" },
-  },
-});
-const Plans = styled("div", {
-  base: {
-    display: "grid",
-    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-    gap: "8px",
-    "@container (max-width: 760px)": {
-      gridTemplateColumns: "minmax(0, 1fr)",
-    },
-  },
-});
-const PlanCard = styled("div", {
-  base: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "4px",
-    padding: "8px 10px",
-    borderRadius: "12px",
-    border: "1px solid var(--md-sys-color-outline-variant)",
-    background: "var(--md-sys-color-surface-container)",
-    "& small": {
-      fontSize: "0.78em",
-      color: "var(--md-sys-color-on-surface-variant)",
-    },
-    "& > button": { marginTop: "auto", alignSelf: "flex-start" },
-    "&[data-fit]": { borderColor: "var(--md-sys-color-primary)" },
   },
 });
 const Fork = styled("div", {

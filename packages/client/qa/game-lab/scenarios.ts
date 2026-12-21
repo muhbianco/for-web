@@ -9,6 +9,7 @@ import {
   type RpgBoardRun,
   type RpgHeroState,
   type RpgLobbyView,
+  type Stat,
   ARMOR_SLOTS,
   balance as B,
   BUILD_BATCH_MAX,
@@ -36,9 +37,9 @@ import {
 } from "@muchat/space-core/game/ot/balance";
 
 import {
+  STAT_ORDER,
   buildCost,
   pending,
-  suggestRaise,
 } from "../../components/space/game/heroModel";
 
 /**
@@ -120,13 +121,50 @@ export function grow(
   }
   const free = pending(h).attrPoints - (opts.keepAttr ?? 0);
   if (free > 0) {
-    const r = raiseAttributes(h, suggestRaise(h, free));
+    const r = raiseAttributes(h, referenceRaise(h, free));
     if (r.ok) h = r.hero;
   }
   return h;
 }
 
-/** Gasta os pontos livres pela build recomendada, na ordem dela, até sobrarem `keep`. */
+/**
+ * Distribui `free` pontos pela fatia de atributos da build de referência da classe, um a um no
+ * atributo mais longe da fatia. Só o laboratório usa: a tela do jogo não sugere atributos (D153).
+ */
+function referenceRaise(
+  h: HeroV5,
+  free: number,
+): Partial<Record<Stat, number>> {
+  const share: Partial<Record<Stat, number>> = {};
+  for (const [s, w] of CLASSES[h.cls].referenceBuild) share[s] = w / 100;
+  const add: Partial<Record<Stat, number>> = {};
+  const cur = { ...h.attrs };
+  const spentIn = (s: Stat) => B.statCostTo(cur[s]) - B.statCostTo(1);
+  let left = free;
+  for (let guard = 0; guard < 5000 && left > 0; guard++) {
+    let pick: Stat | null = null;
+    let worst = Infinity;
+    const total = STAT_ORDER.reduce((a, s) => a + spentIn(s), 0) || 1;
+    for (const s of STAT_ORDER) {
+      const w = share[s];
+      if (!w) continue;
+      const cost = B.statRaiseCost(cur[s] + 1);
+      if (cost > left) continue;
+      const gap = spentIn(s) / total - w;
+      if (gap < worst) {
+        worst = gap;
+        pick = s;
+      }
+    }
+    if (!pick) break;
+    left -= B.statRaiseCost(cur[pick] + 1);
+    cur[pick]++;
+    add[pick] = (add[pick] ?? 0) + 1;
+  }
+  return add;
+}
+
+/** Gasta os pontos livres pela build de referência, na ordem dela, até sobrarem `keep`. */
 function spendByPlan(h: HeroV5, plan: BuildPlan, keep: number): HeroV5 {
   if (!isV2(h.skills)) return h;
   let free = pending(h).skillPoints;

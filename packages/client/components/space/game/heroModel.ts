@@ -1,7 +1,6 @@
 import {
   type AmmoGrade,
   type ArchetypeKey,
-  type BuildPlan,
   type ClassId,
   type Condition,
   type Effect,
@@ -57,7 +56,6 @@ import {
   heroBuildStats,
   heroDerived,
   heroSkillDef,
-  heroWield,
   isV2,
   itemName,
   itemPerks,
@@ -73,8 +71,6 @@ import {
   perkTriggers,
   perkValue,
   perkValueText,
-  planFor,
-  planPurchases,
   pointsSpentV2,
   POTION_SIZES,
   potionPrice,
@@ -90,7 +86,6 @@ import {
   trackPoints,
   treeCapacity,
   usesAmmo,
-  wieldHolds,
 } from "@muchat/space-core/game/ot/balance";
 
 /**
@@ -1038,40 +1033,6 @@ export function stageBuildSpend(
   return spendV2(h.cls, h.job, draft, target);
 }
 
-/**
- * As builds recomendadas da classe e a que serve ao herói agora: a da arma que ele empunha e, entre
- * as dela, a de quem usa as skills que ele tem nos slots (a mesma regra da migração). `also`: ela
- * serve a ele sem pedir a empunhadura dele (D118: o Duelista, de duas mãos, em quem veste escudo).
- */
-export function recommendedPlans(h: NewBuildHero): {
-  plans: BuildPlan[];
-  fit: BuildPlan | null;
-  also: boolean;
-} {
-  const kit = KITS_V2[h.cls];
-  if (!kit) return { plans: [], fit: null, also: false };
-  const now = heroWield(h.equipment);
-  const fit = planFor(kit, now, h.skills.slots);
-  return {
-    plans: kit.plans,
-    fit,
-    also: wieldHolds(now, fit.alsoWield) && !wieldHolds(now, fit.wield),
-  };
-}
-
-/**
- * As compras de uma build recomendada que cabem nos pontos livres do rascunho, na ordem dela e nas
- * skills dos slots do herói (a regra é do núcleo, a mesma da migração): o que o herói já tem é
- * pulado, para quando falta ponto para a próxima e não devolve ponto já gasto.
- */
-export function stagePlan(
-  h: NewBuildHero,
-  draft: HeroSkillsV2,
-  plan: BuildPlan,
-): { skills: HeroSkillsV2; bought: SpendTargetV2[] } {
-  return planPurchases(h.cls, h.job, draft, plan);
-}
-
 /** Quanto custa uma compra, em pontos. */
 export function buildCost(target: SpendTargetV2): number {
   const c = B.cfg.build;
@@ -1252,47 +1213,3 @@ export function dojoNow(
 // ------------------------------------------------------------ atributos
 
 export const STAT_ORDER: Stat[] = ["FOR", "AGI", "VIT", "INT", "DES", "SOR"];
-
-/** A sugestão da classe (a build de referência, §6): a fatia de cada atributo. */
-export function suggestion(cls: ClassId): Partial<Record<Stat, number>> {
-  const out: Partial<Record<Stat, number>> = {};
-  for (const [s, w] of CLASSES[cls].referenceBuild) out[s] = w / 100;
-  return out;
-}
-
-/**
- * Distribui `free` pontos pela sugestão da classe, um a um no atributo mais longe da fatia (o que
- * o alocador do núcleo faz para o perfil de referência), sem passar dos pontos.
- */
-export function suggestRaise(
-  h: HeroV5,
-  free: number,
-): Partial<Record<Stat, number>> {
-  const share = suggestion(h.cls);
-  const add: Partial<Record<Stat, number>> = {};
-  const cur = { ...h.attrs };
-  const spentIn = (s: Stat) => B.statCostTo(cur[s]) - B.statCostTo(1);
-  let left = free;
-  for (let guard = 0; guard < 5000 && left > 0; guard++) {
-    let pick: Stat | null = null;
-    let worst = Infinity;
-    const total = STAT_ORDER.reduce((a, s) => a + spentIn(s), 0) || 1;
-    for (const s of STAT_ORDER) {
-      const w = share[s];
-      if (!w) continue;
-      const cost = B.statRaiseCost(cur[s] + 1);
-      if (cost > left) continue;
-      const have = spentIn(s) / total;
-      const gap = have - w;
-      if (gap < worst) {
-        worst = gap;
-        pick = s;
-      }
-    }
-    if (!pick) break;
-    left -= B.statRaiseCost(cur[pick] + 1);
-    cur[pick]++;
-    add[pick] = (add[pick] ?? 0) + 1;
-  }
-  return add;
-}

@@ -2864,8 +2864,8 @@ msgid "Build {0}"
 msgstr "Build {0}"
 
 #: components/space/game/BuildPanel.tsx
-msgid "Builds recomendadas"
-msgstr "Builds recomendadas"
+#~ msgid "Builds recomendadas"
+#~ msgstr "Builds recomendadas"
 
 #: components/space/game/BuildPanel.tsx
 #: components/space/game/MasterPanel.tsx
@@ -4900,8 +4900,8 @@ msgid "Distribuir"
 msgstr "Distribuir"
 
 #: components/space/game/AttributesPanel.tsx
-msgid "Distribuir pela sugestão"
-msgstr "Distribuir pela sugestão"
+#~ msgid "Distribuir pela sugestão"
+#~ msgstr "Distribuir pela sugestão"
 
 #: components/space/game/RunHud.tsx
 #: components/space/game/runUi.ts
@@ -4994,8 +4994,8 @@ msgid "Drugs or illegal goods"
 msgstr "Drugs or illegal goods"
 
 #: components/space/game/BuildPanel.tsx
-msgid "duas mãos"
-msgstr "duas mãos"
+#~ msgid "duas mãos"
+#~ msgstr "duas mãos"
 
 #. placeholder {0}: dungeonName(run().dungeon)
 #: components/space/game/RunPanel.tsx
@@ -5623,7 +5623,6 @@ msgstr "escolhida"
 msgid "Esconder lista de salas"
 msgstr "Esconder lista de salas"
 
-#: components/space/game/BuildPanel.tsx
 #: components/space/game/StatusIcons.tsx
 msgid "escudo"
 msgstr "escudo"
@@ -7369,8 +7368,8 @@ msgstr "Marcado"
 
 #. placeholder {0}: planPoints(p)
 #: components/space/game/BuildPanel.tsx
-msgid "Marcar {0} pontos por esta build"
-msgstr "Marcar {0} pontos por esta build"
+#~ msgid "Marcar {0} pontos por esta build"
+#~ msgstr "Marcar {0} pontos por esta build"
 
 #. placeholder {0}: node.name
 #. placeholder {0}: props.label
@@ -8003,8 +8002,8 @@ msgid "na tela de Classes"
 msgstr "na tela de Classes"
 
 #: components/space/game/BuildPanel.tsx
-msgid "Nada a marcar agora"
-msgstr "Nada a marcar agora"
+#~ msgid "Nada a marcar agora"
+#~ msgstr "Nada a marcar agora"
 
 #: components/space/game/GearPanel.tsx
 msgid "Nada a trocar: já está com o melhor da mochila."
@@ -11491,20 +11490,20 @@ msgid "Sequência de gelo"
 msgstr "Sequência de gelo"
 
 #: components/space/game/BuildPanel.tsx
-msgid "serve à sua arma"
-msgstr "serve à sua arma"
+#~ msgid "serve à sua arma"
+#~ msgstr "serve à sua arma"
 
 #: components/space/game/BuildPanel.tsx
-msgid "serve às skills dos seus slots"
-msgstr "serve às skills dos seus slots"
+#~ msgid "serve às skills dos seus slots"
+#~ msgstr "serve às skills dos seus slots"
 
 #: components/space/game/BankPanel.tsx
 #~ msgid "Serve em mim"
 #~ msgstr "Serve em mim"
 
 #: components/space/game/BuildPanel.tsx
-msgid "serve também à sua arma"
-msgstr "serve também à sua arma"
+#~ msgid "serve também à sua arma"
+#~ msgstr "serve também à sua arma"
 
 #: components/modal/modals/ServerIdentity.tsx
 msgid "Server Avatar"
@@ -11764,8 +11763,8 @@ msgid "Slots cheios: tire uma skill antes"
 msgstr "Slots cheios: tire uma skill antes"
 
 #: components/space/game/BuildPanel.tsx
-msgid "Slots da build"
-msgstr "Slots da build"
+#~ msgid "Slots da build"
+#~ msgstr "Slots da build"
 
 #: components/space/game/SkillsPanel.tsx
 msgid "Slots da corrida"
@@ -12139,13 +12138,13 @@ msgstr "Subscriptions"
 
 #. placeholder {0}: shares()
 #: components/space/game/AttributesPanel.tsx
-msgid "Sugestão da classe: {0}"
-msgstr "Sugestão da classe: {0}"
+#~ msgid "Sugestão da classe: {0}"
+#~ msgstr "Sugestão da classe: {0}"
 
 #. placeholder {0}: shares()
 #: components/space/game/AttributesPanel.tsx
-msgid "Sugestão: {0}"
-msgstr "Sugestão: {0}"
+#~ msgid "Sugestão: {0}"
+#~ msgstr "Sugestão: {0}"
 
 #: components/app/interface/settings/user/Feedback.tsx
 msgid "Suggest new Stoat features on GitHub discussions."
@@ -12876,8 +12875,8 @@ msgid "Última: {0} · {1} corridas"
 msgstr "Última: {0} · {1} corridas"
 
 #: components/space/game/BuildPanel.tsx
-msgid "Um caminho pronto para os pontos livres, nas skills que estão nos seus slots. Marca as compras na ordem da build e para quando falta ponto; nada é gasto antes do \"Confirmar\"."
-msgstr "Um caminho pronto para os pontos livres, nas skills que estão nos seus slots. Marca as compras na ordem da build e para quando falta ponto; nada é gasto antes do \"Confirmar\"."
+#~ msgid "Um caminho pronto para os pontos livres, nas skills que estão nos seus slots. Marca as compras na ordem da build e para quando falta ponto; nada é gasto antes do \"Confirmar\"."
+#~ msgstr "Um caminho pronto para os pontos livres, nas skills que estão nos seus slots. Marca as compras na ordem da build e para quando falta ponto; nada é gasto antes do \"Confirmar\"."
 
 #: components/space/game/gameText.ts
 msgid "Um golpe enorme em quem foi marcado. Escudo, cura, alguém na frente dele, ou a Postura quebrada antes."

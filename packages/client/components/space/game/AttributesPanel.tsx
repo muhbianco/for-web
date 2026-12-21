@@ -6,7 +6,6 @@ import {
   type HeroV5,
   type Stat,
   type VersusRow,
-  CLASSES,
   attributePanel,
   balanceHero,
   previewRaise,
@@ -21,7 +20,6 @@ import {
   Muted,
   Notice,
   Panel,
-  Row,
   Section,
   Stepper,
   useCommands,
@@ -34,7 +32,6 @@ import {
   derivedDiff,
   derivedText,
   pct,
-  suggestRaise,
 } from "./heroModel";
 
 type Add = Partial<Record<Stat, number>>;
@@ -83,23 +80,6 @@ export function AttributesPanel(props: {
   };
   const nextCost = (s: Stat) =>
     after().rows.find((r) => r.stat === s)!.nextCost;
-  const suggest = () => {
-    setOk(null);
-    const extra = suggestRaise(
-      {
-        ...props.hero,
-        attrs: after().rows.reduce(
-          (a, r) => ({ ...a, [r.stat]: r.points }),
-          {} as HeroV5["attrs"],
-        ),
-      },
-      free(),
-    );
-    const next = { ...add() };
-    for (const [s, n] of Object.entries(extra))
-      next[s as Stat] = (next[s as Stat] ?? 0) + (n ?? 0);
-    setAdd(next);
-  };
   const confirm = async () => {
     const only = Object.fromEntries(
       Object.entries(add()).filter(([, n]) => (n ?? 0) > 0),
@@ -122,11 +102,6 @@ export function AttributesPanel(props: {
       .map((r) => r.key);
     return [...main, ...moved];
   };
-  const shares = () =>
-    CLASSES[props.hero.cls].referenceBuild
-      .map(([s, w]) => `${s} ${w}%`)
-      .join(" · ");
-
   return (
     <Wrap>
       <Head>
@@ -202,18 +177,6 @@ export function AttributesPanel(props: {
               );
             }}
           </For>
-          <Row>
-            <Btn
-              type="button"
-              data-size="sm"
-              disabled={props.locked || free() <= 0}
-              onClick={suggest}
-              title={t`Sugestão da classe: ${shares()}`}
-            >
-              {t`Distribuir pela sugestão`}
-            </Btn>
-            <Muted>{t`Sugestão: ${shares()}`}</Muted>
-          </Row>
         </Section>
 
         <Section aria-label={t`O que os atributos dão`}>

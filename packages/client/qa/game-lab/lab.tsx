@@ -339,7 +339,7 @@ const oldBowHunter = () => {
 };
 /**
  * O Duelista de espada e escudo (D118): a build é medida no katar e não pede escudo, mas quem veste
- * um segue recebendo ela como a recomendada.
+ * um segue sendo migrado para ela.
  */
 const shieldDuelist = (level: number, job: number) => {
   const h = planHero("assassino", level, job, "duelista-solo");
@@ -637,7 +637,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     id: "ficha-padre-evoluiu",
-    label: "Ficha (padre 45 que só evoluiu: a recomendada é a Luz de Masmorra)",
+    label: "Ficha (padre 45 que só evoluiu)",
     screen: "hero",
     // D120: o Purificar que o jogo pôs no slot livre no job 20 não leva ao Resguardo.
     build: () => world(stateOf(grow("padre", 45, 28, { keepSkill: 30 }))),
@@ -699,10 +699,9 @@ const SCENARIOS: Scenario[] = [
   },
   {
     id: "ficha-duelista-escudo",
-    label:
-      "Ficha (assassino 300 de espada e escudo: o Duelista segue sendo a build apontada)",
+    label: "Ficha (assassino 300 de espada e escudo, na build do Duelista)",
     screen: "hero",
-    // D118: a build é medida no katar; de escudo ela caça mais devagar e segue sendo a recomendada.
+    // D118: a build é medida no katar; de escudo ela caça mais devagar.
     build: () => world(stateOf(shieldDuelist(300, 150))),
   },
   {

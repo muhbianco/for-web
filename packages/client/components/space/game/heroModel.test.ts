@@ -6,10 +6,12 @@ import {
   balance as B,
   buyBuildSlot,
   createHero,
-  evolveTier,
   freshHeroSkills,
   generateItem,
-  raiseAttributes,
+  heroWield,
+  KITS_V2,
+  planFor,
+  planPurchases,
   swapBuildV2,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -20,7 +22,6 @@ import {
   bagMarks,
   beltOptions,
   buildBudget,
-  buildCost,
   buildRows,
   buildSlotOffer,
   buildSlots,
@@ -31,15 +32,12 @@ import {
   newBuildHero,
   oldBuildHero,
   pending,
-  recommendedPlans,
   runRooms,
   skillBudget,
   skillPerkSources,
   skillRows,
   stageBuildSpend,
-  stagePlan,
   stageSpend,
-  suggestRaise,
   wornRules,
 } from "./heroModel.ts";
 import { ICON, iconPixels, OUTLINE } from "./pixelArt.ts";
@@ -116,16 +114,6 @@ test("a new hero has its points pending and the T1 skills in the slots", () => {
     skillRows(oldBuildHero(h)!).filter((r) => r.slot >= 0).length,
     2,
   );
-});
-
-test("the suggestion spends the free points on the class build without going over", () => {
-  const h = at("guerreiro", 30, 10);
-  const add = suggestRaise(h, pending(h).attrPoints);
-  const r = raiseAttributes(h, add);
-  assert.ok(r.ok);
-  assert.ok((add.VIT ?? 0) > (add.DES ?? 0));
-  assert.equal(add.INT ?? 0, 0);
-  if (r.ok) assert.ok(pending(r.hero).attrPoints < 2);
 });
 
 test("staging a Potency point raises the main number of the skill", () => {
@@ -497,7 +485,9 @@ test("builds salvas: a tela mostra a vaga em uso, a guardada com os pontos dela 
     { slot: 1, active: false, empty: true, spent: 0 },
     locked,
   ]);
-  const spent = stagePlan(h, h.skills, recommendedPlans(h).fit!).skills;
+  // Uma build gasta qualquer: a de referência da arma, direto do núcleo (a tela não a oferece, D153).
+  const plan = planFor(KITS_V2[h.cls]!, heroWield(h.equipment), h.skills.slots);
+  const spent = planPurchases(h.cls, h.job, h.skills, plan).skills;
   const cost = buildBudget(h, spent).spent;
   assert.ok(cost > 0);
   const r = swapBuildV2(h.cls, spent, 1);
@@ -543,102 +533,6 @@ test("terceira vaga (D149): o Mestre mostra o preço e o que falta, e a vaga abe
     { slot: 1, active: false, empty: true, spent: 0 },
     { slot: 2, active: false, empty: true, spent: 0 },
   ]);
-});
-
-test("build nova: a build recomendada marca o que cabe nos pontos livres, sem passar", () => {
-  const h = newBuildHero(at("guerreiro", 60, 30))!;
-  const { plans, fit } = recommendedPlans(h);
-  assert.equal(plans.length, 3);
-  assert.ok(fit);
-  const r = stagePlan(h, h.skills, fit!);
-  const cost = r.bought.reduce((n, x) => n + buildCost(x), 0);
-  assert.ok(cost > 0 && cost <= 29);
-  assert.equal(buildBudget(h, r.skills).spent, cost);
-  // Para só quando falta ponto para a próxima compra (a mais cara custa 10).
-  assert.ok(29 - cost < 10, `${29 - cost} pontos parados`);
-  // Marcar de novo por cima não acha mais nada que caiba.
-  assert.equal(stagePlan(h, r.skills, fit!).bought.length, 0);
-});
-
-test("D120: o padre que só evoluiu vê a Luz de Masmorra como a build dele, não o Resguardo", () => {
-  let hero = at("padre", 60, 45);
-  for (let e = evolveTier(hero); e.ok; e = evolveTier(hero)) hero = e.hero;
-  const h = newBuildHero(hero)!;
-  // No job 20 o jogo pôs o Purificar no slot livre: não foi escolha dele.
-  assert.deepEqual(h.skills.slots, [
-    "curar",
-    "luz-sagrada",
-    "escudo-sagrado",
-    "purificar",
-  ]);
-  assert.equal(recommendedPlans(h).fit?.id, "luz-de-masmorra");
-  // Quem pôs a Bênção no lugar da Luz Sagrada e ficou com o Purificar escolheu prevenir.
-  const chosen = h.skills.slots.map((id) =>
-    id === "luz-sagrada" ? "bencao" : id,
-  );
-  assert.equal(
-    recommendedPlans({ ...h, skills: { ...h.skills, slots: chosen } }).fit?.id,
-    "resguardo",
-  );
-});
-
-test("D118: o assassino de katar com a Esquiva recebe o Duelista, e o de escudo também, sem a build pedir escudo", () => {
-  const h = newBuildHero(at("assassino", 60, 30))!;
-  // O herói de referência veste o katar e nasce com a Esquiva Sombria nos slots.
-  assert.equal(h.equipment.arma?.family, "katar");
-  assert.ok(h.skills.slots.includes("esquiva-sombria"));
-  const two = recommendedPlans(h);
-  assert.equal(two.fit?.id, "duelista-solo");
-  assert.equal(two.fit?.wield, "duasMaos");
-  assert.equal(two.also, false);
-  // Sem a Esquiva nos slots, de duas mãos é o Carrasco.
-  const noDodge = h.skills.slots.filter((id) => id !== "esquiva-sombria");
-  assert.equal(
-    recommendedPlans({ ...h, skills: { ...h.skills, slots: noDodge } }).fit?.id,
-    "carrasco",
-  );
-  // De espada e escudo a build segue sendo a dele, e a tela diz que ela serve também à arma dele.
-  const sword = {
-    ...generateItem({ slot: "arma", family: "espada" }, 60, "raro", half),
-    uid: "sword",
-  };
-  const shield = {
-    ...generateItem(
-      { slot: "secundaria", offhand: "escudo" },
-      60,
-      "raro",
-      half,
-    ),
-    uid: "shield",
-  };
-  const guarded = recommendedPlans({
-    ...h,
-    equipment: {
-      ...h.equipment,
-      arma: sword as typeof h.equipment.arma,
-      secundaria: shield as typeof h.equipment.secundaria,
-    },
-    skills: { ...h.skills, slots: noDodge },
-  });
-  assert.equal(guarded.fit?.id, "duelista-solo");
-  assert.equal(guarded.also, true);
-});
-
-test("build nova: a build recomendada do paladino de escudo sai das skills dos slots", () => {
-  const h = newBuildHero(at("paladino", 60, 30))!;
-  const withSlots = (slots: string[]) =>
-    recommendedPlans({ ...h, skills: { ...h.skills, slots } });
-  assert.equal(withSlots([]).plans.length, 4);
-  // Quem não leva skill de proteção de grupo caça sozinho: o Juiz de escudo.
-  assert.equal(
-    withSlots(["golpe-sagrado", "consagracao"]).fit?.id,
-    "juiz-de-escudo",
-  );
-  // Com a Bênção da Égide ou a Devoção num slot, a Égide.
-  assert.equal(
-    withSlots(["golpe-sagrado", "bencao-da-egide"]).fit?.id,
-    "egide-de-regiao",
-  );
 });
 
 test("build nova: a ficha mostra a IA que a build compila, não a de base da skill", () => {
