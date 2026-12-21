@@ -1,13 +1,15 @@
 import type { AvatarGear } from "@muchat/space-core";
-import { type ClassId, FOE_BASE, type RunFrame, unpackTimeline } from "@muchat/space-core/game/ot/balance";
+import { type ClassId, FOE_BASE, type RunFrame, classTint, classTones, unpackTimeline } from "@muchat/space-core/game/ot/balance";
 import { Application, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 
 import { RENDERER_DESTROY } from "../render/renderer.ts";
 import { STATUS_COLOR, statusGood, statusTone } from "../status.ts";
 import { type FxArt, fxCanvas, gearKey } from "../render/heroArt.ts";
 import {
+  FAN_LEFT,
   RAGE_PAD,
   RAGE_TOP,
+  type SignArt,
   bannerCanvases,
   corpseCanvas,
   equippedFrames,
@@ -16,6 +18,7 @@ import {
   monsterSize,
   rageCanvases,
   roomCanvas,
+  signCanvases,
 } from "./art.ts";
 import {
   afterHit,
@@ -49,7 +52,7 @@ import {
   RAIN_MS,
   SPIN_MS,
 } from "./script.ts";
-import { type ClassSign, type LingerFx, castFx, classSigns, lingersOf } from "./skillFx.ts";
+import { type ClassSign, type LingerFx, castFx, classSignKey, classSigns, lingersOf } from "./skillFx.ts";
 
 /**
  * A dungeon vista de cima na tela da aventura (docs/espaco/jogo/ot, etapa O10). Uma Application
@@ -154,7 +157,7 @@ interface Unit {
   loot: Sprite[];
 }
 
-type FxKind = "shot" | "burst" | "spark" | "puff" | "slash" | "pop" | "spin" | "fall" | "beam" | "bloom" | "ring";
+type FxKind = "shot" | "lob" | "burst" | "spark" | "puff" | "slash" | "pop" | "spin" | "fall" | "beam" | "bloom" | "ring";
 
 /** Teto de efeitos de uma vez (os de skill param de nascer acima dele; celular e grupo de 5). */
 const FX_MAX = 140;
@@ -165,9 +168,11 @@ interface Linger {
   ref: number;
   fx: LingerFx;
 }
-/** Uma assinatura de classe na cena (peça 70): o estandarte fincado, a chama da Fúria. */
+/** Uma assinatura de classe na cena (peças 70 e 71): o estandarte fincado, a chama da Fúria, as esferas de Chi… */
 interface ClassFx {
   s: Sprite;
+  /** As outras esferas de Chi (a primeira é `s`); vazio nas demais. */
+  more: Sprite[];
   sign: ClassSign;
   frames: Texture[];
   /** Quando foi fincado (o estandarte desce ao aparecer); anda junto enquanto o herói caminha. */
@@ -176,6 +181,24 @@ interface ClassFx {
 /** A cor da chama da Fúria (a mesma da barra de Fúria do HUD). */
 const RAGE_COLOR = 0xff7a2e;
 const PLANT_MS = 220;
+/** A arte de cada assinatura da peça 71 e quantos quadros ela tem. */
+const SIGN_ART: Partial<Record<ClassSign["kind"], [art: SignArt, frames: number]>> = {
+  conviccao: ["resplendor", 2],
+  chi: ["esfera", 1],
+  graca: ["aureola", 1],
+  broto: ["broto", 2],
+  espinhos: ["espinhos", 1],
+  sintonia: ["circulo", 2],
+  mira: ["mira", 1],
+  armadilha: ["armadilha", 1],
+  combo: ["leque", 5],
+};
+/** A mira do caçador sai no tom claro do couro, para aparecer em cima de qualquer monstro. */
+const AIM_COLOR = parseInt(classTones("cacador")[0].slice(1), 16);
+/** O teto de esferas de Chi (o da barra). */
+const CHI_MAX = 5;
+/** A auréola do padre é dourada: o branco dele é o da bolha do Escudo Sagrado. */
+const HALO_COLOR = 0xffd86b;
 interface Fx {
   s: Sprite;
   kind: FxKind;
@@ -730,6 +753,13 @@ export class DungeonScene {
         const a = this.unit(c.from);
         const b = this.unit(c.to);
         if (!motion || !a || !b) return;
+        if (c.shot === "frasco") {
+          // O frasco do alquimista: a arte já tem a cor dele e o voo é em arco.
+          const s = this.fxSprite("orbe", 0xffffff);
+          s.texture = this.signTex("frasco", 1)[0]!;
+          this.fx.push({ s, kind: "lob", t0: now, dur: c.dur / haste, from: this.middle(a), to: this.middle(b) });
+          return;
+        }
         const art: FxArt = c.shot === "orbe" ? "orbe" : c.shot;
         const s = this.fxSprite(art, c.shot === "orbe" ? ELEMENT_COLOR[c.el] : c.shot === "lanca" ? 0xcfe8ff : 0xffffff);
         this.fx.push({ s, kind: "shot", t0: now, dur: c.dur / haste, from: this.middle(a), to: this.middle(b) });
@@ -1017,10 +1047,11 @@ export class DungeonScene {
   private syncClassFx(instant = false) {
     const run = this.run;
     const signs = run ? classSigns(run.members.map((m) => m.cls), this.frame) : [];
-    const want = new Map<string, ClassSign>(signs.map((s) => [`${s.kind}|${s.ref}`, s]));
+    const want = new Map<string, ClassSign>(signs.map((s) => [classSignKey(s), s]));
     for (const [key, c] of this.classFx)
       if (!want.has(key)) {
         c.s.destroy();
+        for (const p of c.more) p.destroy();
         this.classFx.delete(key);
       }
     for (const [key, sign] of want) {
@@ -1031,21 +1062,67 @@ export class DungeonScene {
       }
       const m = run!.members[sign.ref];
       if (!m) continue;
-      const frames =
-        sign.kind === "estandarte"
+      const art = SIGN_ART[sign.kind];
+      const frames = art
+        ? this.signTex(art[0], art[1])
+        : sign.kind === "estandarte"
           ? [0, 1].map((f) => this.tex(`estandarte|${m.cls}|${f}`, () => bannerCanvases(m.cls)[f]!))
           : [0, 1].map((f) =>
               this.tex(`furia|${m.cls}|${m.palette}|${gearKey(m.gear)}|${f}`, () => rageCanvases(equippedFrames(m.palette, m.gear, m.cls)[0]!)[f]!),
             );
       const s = new Sprite(frames[0]!);
-      if (sign.kind === "furia") {
-        s.anchor.set(0.5, (TILE + RAGE_TOP) / (TILE + RAGE_TOP + RAGE_PAD));
-        s.tint = RAGE_COLOR;
-      } else s.anchor.set(0.5, 20 / 21);
+      const more: Sprite[] = [];
+      // O círculo do mago fica no chão, embaixo de todos; a mira, por cima do monstro; o resto entra
+      // na ordem de profundidade das unidades.
+      let layer: Container = this.units;
+      switch (sign.kind) {
+        case "furia":
+          s.anchor.set(0.5, (TILE + RAGE_TOP) / (TILE + RAGE_TOP + RAGE_PAD));
+          s.tint = RAGE_COLOR;
+          break;
+        case "estandarte":
+          s.anchor.set(0.5, 20 / 21);
+          break;
+        case "broto":
+        case "espinhos":
+        case "armadilha":
+          s.anchor.set(0.5, 1);
+          break;
+        case "combo":
+          s.tint = classTint(m.cls);
+          break;
+        case "mira":
+          s.anchor.set(0.5);
+          s.tint = AIM_COLOR;
+          layer = this.aura;
+          break;
+        case "sintonia":
+          s.anchor.set(0.5);
+          layer = this.groundFx;
+          break;
+        case "graca":
+          s.anchor.set(0.5);
+          s.tint = HALO_COLOR;
+          break;
+        case "chi":
+          // As esferas já saem na cor do jade (têm luz e sombra próprias).
+          s.anchor.set(0.5);
+          for (let i = 1; i < CHI_MAX; i++) {
+            const p = new Sprite(frames[0]!);
+            p.anchor.set(0.5);
+            p.visible = false;
+            this.units.addChild(p);
+            more.push(p);
+          }
+          break;
+        default:
+          s.anchor.set(0.5);
+          s.tint = classTint(m.cls);
+      }
       s.visible = false;
-      this.units.addChild(s);
+      layer.addChild(s);
       // Chegando no meio da corrida o estandarte já está fincado: não desce de novo.
-      this.classFx.set(key, { s, sign, frames, t0: instant ? 1 : performance.now() });
+      this.classFx.set(key, { s, more, sign, frames, t0: instant ? 1 : performance.now() });
     }
   }
 
@@ -1056,18 +1133,30 @@ export class DungeonScene {
   }
 
   private clearClassFx() {
-    for (const c of this.classFx.values()) c.s.destroy();
+    for (const c of this.classFx.values()) {
+      c.s.destroy();
+      for (const p of c.more) p.destroy();
+    }
     this.classFx.clear();
+  }
+
+  /** As texturas de uma arte de assinatura (uma por quadro), feitas uma vez só. */
+  private signTex(art: SignArt, frames: number): Texture[] {
+    let made: HTMLCanvasElement[] | null = null;
+    return Array.from({ length: frames }, (_, f) => this.tex(`sinal|${art}|${f}`, () => (made ??= signCanvases(art))[f]!));
   }
 
   /** Onde cada assinatura fica: a chama segue o boneco (até no avanço do golpe); o estandarte fica no lugar dele. */
   private drawClassFx(now: number) {
     for (const c of this.classFx.values()) {
-      const u = this.heroes[c.sign.ref];
+      // Em quem ela aparece: no dono ou, quando o quadro diz, num aliado ou num inimigo.
+      const u = c.sign.on === undefined ? this.heroes[c.sign.ref] : this.unit(c.sign.on);
       if (!u || !u.alive || u.gone || u.dying) {
         c.s.visible = false;
+        for (const p of c.more) p.visible = false;
         continue;
       }
+      if (this.drawSign(c, u, now)) continue;
       if (c.sign.kind === "furia") {
         c.s.visible = true;
         c.s.texture = c.frames[this.reduced ? 0 : Math.floor(now / 160) % 2]!;
@@ -1089,6 +1178,105 @@ export class DungeonScene {
       c.s.position.set(Math.round(u.home.x - 12), Math.round(u.home.y - 1 - (1 - easeOut(k)) * 8));
       c.s.zIndex = u.home.y - 1.5;
       c.s.alpha = 0.4 + 0.6 * k;
+    }
+  }
+
+  /**
+   * As assinaturas da peça 71. Nada aqui acorda a cena: o que se mexe (as esferas, o pulsar) só anda
+   * enquanto a luta já está sendo desenhada, e com "reduzir movimento" fica parado. Devolve false
+   * para as duas do guerreiro, que seguem no `drawClassFx`.
+   */
+  private drawSign(c: ClassFx, u: Unit, now: number): boolean {
+    const { sign, s } = c;
+    const t = this.reduced ? 0 : now;
+    const pulse = this.reduced ? 1 : 0.85 + 0.15 * Math.sin(now / 240 + sign.ref);
+    const behind = u.sprite.zIndex - 0.01;
+    const sx = u.sprite.position.x;
+    const sy = u.sprite.position.y;
+    switch (sign.kind) {
+      case "conviccao":
+        // Atrás dele, com o meio no peito: os raios saem dos dois lados e alternam de tamanho.
+        s.visible = true;
+        s.texture = c.frames[Math.floor(t / 320) % 2]!;
+        s.position.set(sx, sy - 8);
+        s.zIndex = behind;
+        s.alpha = (0.5 + 0.45 * sign.k) * pulse;
+        return true;
+      case "chi": {
+        // Uma esfera por ponto, numa órbita deitada: passam pela frente e por trás do monge.
+        const n = sign.n ?? 0;
+        [s, ...c.more].forEach((p, i) => {
+          p.visible = i < n;
+          if (i >= n) return;
+          const a = t / 700 + (i * Math.PI * 2) / n + sign.ref;
+          const front = Math.sin(a) >= 0;
+          p.position.set(Math.round(sx + Math.cos(a) * 9), Math.round(sy - 8 + Math.sin(a) * 3));
+          p.zIndex = u.sprite.zIndex + (front ? 0.01 : -0.01);
+          p.alpha = front ? 1 : 0.6;
+        });
+        return true;
+      }
+      case "graca":
+        // Atrás da cabeça: a mitra e o rosto ficam na frente.
+        s.visible = true;
+        s.position.set(sx, sy - 12);
+        s.zIndex = behind;
+        s.alpha = pulse;
+        return true;
+      case "broto":
+      case "espinhos": {
+        // Plantados no lugar do herói: somem enquanto ele caminha para a sala seguinte.
+        if (u.walk) {
+          s.visible = false;
+          return true;
+        }
+        s.visible = true;
+        if (sign.kind === "broto") {
+          s.texture = c.frames[Math.floor(t / 520 + (sign.on ?? 0)) % 2]!;
+          s.position.set(Math.round(u.home.x - 9 + (sign.ref % 2) * 18), Math.round(u.home.y + 1));
+          s.zIndex = u.home.y + 0.5;
+        } else {
+          s.position.set(Math.round(u.home.x + 1), Math.round(u.home.y + 2));
+          s.zIndex = u.home.y + 0.6;
+        }
+        return true;
+      }
+      case "sintonia": {
+        // No chão, na cor do elemento da sequência; com os dois pontos, o círculo inteiro acende.
+        const n = Math.max(1, Math.min(2, sign.n ?? 1));
+        s.visible = true;
+        s.texture = c.frames[n - 1]!;
+        s.tint = sign.color ?? classTint("mago");
+        s.position.set(Math.round(u.pos.x), Math.round(u.pos.y - 1));
+        s.alpha = n >= 2 ? 0.95 * pulse : 0.6;
+        return true;
+      }
+      case "mira":
+      case "armadilha": {
+        const big = u.size > TILE ? 2 : 1;
+        s.visible = true;
+        s.scale.set(big);
+        if (sign.kind === "mira") {
+          s.position.set(Math.round(u.pos.x), Math.round(u.pos.y - u.size / 2));
+          s.alpha = 0.9 * pulse;
+        } else {
+          s.position.set(Math.round(u.pos.x), Math.round(u.pos.y + 1));
+          s.zIndex = u.pos.y + 0.5;
+        }
+        return true;
+      }
+      case "combo": {
+        // O leque abre às costas, uma lâmina por ponto; com os cinco, ele pulsa.
+        const n = Math.max(1, Math.min(5, sign.n ?? 1));
+        s.visible = true;
+        s.texture = c.frames[n - 1]!;
+        s.position.set(sx - TILE / 2 - FAN_LEFT, sy - TILE);
+        s.zIndex = behind;
+        s.alpha = n >= 5 ? pulse : 0.8;
+        return true;
+      }
+      default:
+        return false;
     }
   }
 
@@ -1281,6 +1469,13 @@ export class DungeonScene {
         case "shot": {
           f.s.position.set(Math.round(lerp(f.from.x, f.to.x, k)), Math.round(lerp(f.from.y, f.to.y, k)));
           f.s.rotation = Math.atan2(f.to.y - f.from.y, f.to.x - f.from.x);
+          break;
+        }
+        case "lob": {
+          // O arco sobe com a distância e o frasco dá uma volta e meia no caminho.
+          const rise = 8 + Math.hypot(f.to.x - f.from.x, f.to.y - f.from.y) / 6;
+          f.s.position.set(Math.round(lerp(f.from.x, f.to.x, k)), Math.round(lerp(f.from.y, f.to.y, k) - Math.sin(k * Math.PI) * rise));
+          f.s.rotation = k * Math.PI * 3 * (f.to.x >= f.from.x ? 1 : -1);
           break;
         }
         case "burst":

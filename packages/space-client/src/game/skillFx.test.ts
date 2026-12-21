@@ -3,10 +3,12 @@ import { test } from "node:test";
 
 import { SKILLS_BY_CLASS } from "@muchat/space-core/game/ot/balance";
 
-import { type Cue, heroGear, planSecond, RAIN_MS } from "./script.ts";
+import { type Cue, LOB_MS, heroGear, planSecond, RAIN_MS } from "./script.ts";
 import {
   CAST_FX,
   FX_COLOR,
+  SCHOOL_COLOR,
+  classSignKey,
   classSigns,
   lingerFor,
   lingersOf,
@@ -220,7 +222,9 @@ test("assinatura do guerreiro: a chama da Fúria só com ele Enfurecido, e cresc
 
 test("assinatura do guerreiro: o recurso cheio de outra classe não acende a chama", () => {
   assert.deepEqual(
-    classSigns(["monge", "mago"], { h: [100, 100], r: [100, 100] }),
+    classSigns(["monge", "mago"], { h: [100, 100], r: [100, 100] }).filter(
+      (s) => s.kind === "furia" || s.kind === "estandarte",
+    ),
     [],
   );
 });
@@ -261,4 +265,197 @@ test("assinatura do guerreiro: o estandarte fica fincado enquanto o buff dele va
     }),
     [],
   );
+});
+
+// ---- as outras oito classes (peça 71, D151) -----------------------------------------
+
+const st = (
+  s: string,
+  k: "buff" | "debuff" | "dot" | "hot" | "estado",
+  more: { st?: string; a?: number } = {},
+) => ({ s, k, t: 6, ...more });
+
+test("assinatura do paladino: o resplendor só em Convicção (Fé de 3 para cima), e cresce com a Fé", () => {
+  const at = (r: number) =>
+    classSigns(["paladino", "padre"], { h: [100, 100], r: [r, 0] });
+  assert.deepEqual(at(2), []);
+  assert.deepEqual(at(3), [{ kind: "conviccao", ref: 0, k: 0 }]);
+  assert.deepEqual(at(4), [{ kind: "conviccao", ref: 0, k: 0.5 }]);
+  assert.deepEqual(at(5), [{ kind: "conviccao", ref: 0, k: 1 }]);
+});
+
+test("assinatura do monge: uma esfera por ponto inteiro de Chi", () => {
+  const at = (r: number) => classSigns(["monge"], { h: [100], r: [r] });
+  assert.deepEqual(at(0.9), []);
+  assert.deepEqual(at(1), [{ kind: "chi", ref: 0, k: 0.2, n: 1 }]);
+  assert.deepEqual(at(4.9), [{ kind: "chi", ref: 0, k: 0.8, n: 4 }]);
+  assert.deepEqual(at(5), [{ kind: "chi", ref: 0, k: 1, n: 5 }]);
+});
+
+test("assinatura do padre: a auréola só com a Graça cheia", () => {
+  const at = (r: number) =>
+    classSigns(["guerreiro", "padre"], { h: [100, 100], r: [0, r] });
+  assert.deepEqual(at(2), []);
+  assert.deepEqual(at(3), [{ kind: "graca", ref: 1, k: 1 }]);
+});
+
+test("assinatura do druida: o broto em quem tem a cura contínua dele e os espinhos em quem tem a Casca", () => {
+  const cls = ["guerreiro", "druida", "alquimista"] as const;
+  const h = [100, 100, 100];
+  const hot = st("rejuvenescer", "hot", { a: 1 });
+  const bark = st("casca-de-espinhos", "buff", { st: "espinhos", a: 1 });
+  assert.deepEqual(
+    classSigns(cls, { h, u: { h: [[hot, bark], [hot], []], x: [] } }),
+    [
+      { kind: "broto", ref: 1, k: 1, on: 0 },
+      { kind: "espinhos", ref: 1, k: 1, on: 0 },
+      { kind: "broto", ref: 1, k: 1, on: 1 },
+    ],
+  );
+  // A cura contínua de outro (a poção do alquimista) e o reforço de outro tipo não plantam nada.
+  assert.deepEqual(
+    classSigns(cls, {
+      h,
+      u: {
+        h: [
+          [
+            st("pocao", "hot", { a: 2 }),
+            st("cancao-da-floresta", "buff", { st: "dano", a: 1 }),
+          ],
+          [],
+          [],
+        ],
+        x: [],
+      },
+    }),
+    [],
+  );
+  // Aliado caído não tem broto; sozinho, o efeito vem sem autor no próprio druida.
+  assert.deepEqual(
+    classSigns(cls, { h: [0, 100, 100], u: { h: [[hot], [], []], x: [] } }),
+    [],
+  );
+  assert.deepEqual(
+    classSigns(["druida"], {
+      h: [100],
+      u: { h: [[st("rejuvenescer", "hot")]], x: [] },
+    }),
+    [{ kind: "broto", ref: 0, k: 1, on: 0 }],
+  );
+});
+
+test("assinatura do druida: cada broto tem a sua chave", () => {
+  const keys = [
+    { kind: "broto", ref: 1, k: 1, on: 0 },
+    { kind: "broto", ref: 1, k: 1, on: 2 },
+    { kind: "espinhos", ref: 1, k: 1, on: 0 },
+    { kind: "chi", ref: 1, k: 1, n: 5 },
+  ].map((s) => classSignKey(s as never));
+  assert.equal(new Set(keys).size, keys.length);
+});
+
+test("assinatura do mago: uma runa por ponto de Sintonia, na cor do elemento da sequência", () => {
+  const at = (r: number, school?: string) =>
+    classSigns(["mago"], {
+      h: [100],
+      r: [r],
+      u: {
+        h: [school ? [st(school, "buff", { st: "escola" })] : []],
+        x: [],
+      },
+    });
+  assert.deepEqual(at(0, "fogo"), []);
+  assert.deepEqual(at(1, "fogo"), [
+    { kind: "sintonia", ref: 0, k: 0.5, n: 1, color: SCHOOL_COLOR.fogo },
+  ]);
+  assert.deepEqual(at(2, "gelo"), [
+    { kind: "sintonia", ref: 0, k: 1, n: 2, color: SCHOOL_COLOR.gelo },
+  ]);
+  assert.deepEqual(at(2, "arcano"), [
+    { kind: "sintonia", ref: 0, k: 1, n: 2, color: SCHOOL_COLOR.arcano },
+  ]);
+  // Sem o elemento no quadro, a cena pinta com a cor da classe.
+  assert.deepEqual(at(1), [{ kind: "sintonia", ref: 0, k: 0.5, n: 1 }]);
+});
+
+test("assinatura do caçador: a mira no inimigo que ele marcou e a armadilha no que caiu nela", () => {
+  const cls = ["cacador", "cacador"] as const;
+  const h = [100, 100];
+  const mark = (a: number) => st("marcado", "estado", { a });
+  const trap = st("armadilha-explosiva", "dot", { a: 0 });
+  const ice = st("armadilha-de-gelo", "debuff", { st: "velocidade", a: 0 });
+  assert.deepEqual(
+    classSigns(cls, {
+      h,
+      x: [50, 50, 50],
+      u: { h: [[], []], x: [[mark(0)], [mark(1), trap], [ice]] },
+    }),
+    [
+      { kind: "mira", ref: 0, k: 1, on: FOE },
+      { kind: "armadilha", ref: 0, k: 1, on: FOE + 1 },
+      { kind: "armadilha", ref: 0, k: 1, on: FOE + 2 },
+      { kind: "mira", ref: 1, k: 1, on: FOE + 1 },
+    ],
+  );
+  // O inimigo caiu: a mira sai com ele. E o veneno de outro não é armadilha.
+  assert.deepEqual(
+    classSigns(["cacador"], {
+      h: [100],
+      x: [0, 50],
+      u: {
+        h: [[]],
+        x: [[mark(0)], [st("lamina-envenenada", "dot", { a: 0 })]],
+      },
+    }),
+    [],
+  );
+});
+
+test("assinatura do assassino: uma lâmina por ponto de Combo", () => {
+  const at = (r: number) =>
+    classSigns(["guerreiro", "assassino"], { h: [100, 100], r: [0, r] });
+  assert.deepEqual(at(0.6), []);
+  assert.deepEqual(at(2.9), [{ kind: "combo", ref: 1, k: 0.4, n: 2 }]);
+  assert.deepEqual(at(5), [{ kind: "combo", ref: 1, k: 1, n: 5 }]);
+});
+
+test("frasco do alquimista: toda skill do kit dele sai em arco e estoura no verde, com a arma que for", () => {
+  for (const look of ["adaga", "besta", "cetro"]) {
+    const p = plan(
+      ["alquimista"],
+      [{ k: "magia", a: 0, b: FOE, v: 80, s: "fogo-alquimico" }],
+      [look],
+    );
+    const shots = of(p.cues, "shot");
+    assert.equal(shots.length, 1, look);
+    assert.equal(shots[0]!.shot, "frasco");
+    assert.equal(shots[0]!.dur, LOB_MS);
+    // Não avança como golpe de perto, e o número cai junto com o estouro.
+    assert.equal(of(p.cues, "lunge").length, 0, look);
+    const burst = of(p.cues, "burst")[0]!;
+    assert.equal(burst.el, "terra");
+    assert.equal(of(p.cues, "hit")[0]!.at, burst.at);
+  }
+});
+
+test("frasco do alquimista: o tique do fogo e a skill que não é do kit não viram frasco", () => {
+  const tick = plan(
+    ["alquimista"],
+    [{ k: "magia", a: 0, b: FOE, v: 9, s: "fogo-alquimico", dt: "queimadura" }],
+    ["adaga"],
+  );
+  assert.equal(of(tick.cues, "shot").length, 0);
+  const other = plan(
+    ["alquimista"],
+    [{ k: "magia", a: 0, b: FOE, v: 30, s: "golpe-de-arma" }],
+    ["besta"],
+  );
+  assert.ok(of(other.cues, "shot").every((c) => c.shot !== "frasco"));
+  // Outra classe com a mesma skill no evento também não arremessa.
+  const mage = plan(
+    ["mago"],
+    [{ k: "magia", a: 0, b: FOE, v: 30, s: "fogo-alquimico" }],
+    ["cetro"],
+  );
+  assert.ok(of(mage.cues, "shot").every((c) => c.shot !== "frasco"));
 });

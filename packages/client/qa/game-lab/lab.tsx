@@ -1486,6 +1486,86 @@ const SCENARIOS: Scenario[] = [
     screen: "identidade",
     build: () => world(stateOf(warrior(45, 40, "bastiao-de-masmorra"))),
   },
+  // Peça 71 (D151): a prancha das outras oito classes.
+  ...(
+    [
+      ["paladino", "Paladino", 45, 40, "egide-de-regiao"],
+      ["monge", "Monge", 75, 60, "montanha"],
+      ["padre", "Padre", 45, 40, "luz-de-masmorra"],
+      ["druida", "Druida", 45, 40, "bosque"],
+      ["alquimista", "Alquimista", 75, 60, "boticario"],
+      ["mago", "Mago", 45, 40, "arcanista"],
+      ["cacador", "Caçador", 45, 40, "batedor"],
+      ["assassino", "Assassino", 45, 40, "envenenador"],
+    ] as const
+  ).map(
+    ([cls, name, level, job, plan]): Scenario => ({
+      id: `identidade-${cls}`,
+      label: `Identidade visual: ${name} (brasão, peça e assinatura)`,
+      screen: "identidade",
+      build: () => world(stateOf(planHero(cls, level, job, plan))),
+    }),
+  ),
+  {
+    id: "corrida-identidade-a",
+    label:
+      "Corrida da identidade A (paladino em Convicção, monge, padre e mago)",
+    screen: "run",
+    // A Égide enche a Fé e fica em Convicção; o monge traz as esferas, o padre a auréola e o mago o
+    // círculo no chão.
+    build: () =>
+      world(stateOf(planHero("paladino", 75, 60, "egide-de-regiao")), {
+        lobbies: {
+          x: lobbyOf("masmorra-70", [
+            { id: "u-ana", name: "Ana", cls: "paladino", level: 75 },
+            { id: "u-caio", name: "Caio", cls: "monge", level: 75 },
+            { id: "u-duda", name: "Duda", cls: "padre", level: 74 },
+            { id: "u-bia", name: "Bia", cls: "mago", level: 74 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-70", seek: 14 },
+  },
+  {
+    id: "corrida-identidade-b",
+    label:
+      "Corrida da identidade B (druida, alquimista, assassino e caçador, com o guerreiro)",
+    screen: "run",
+    // O druida planta o broto e os espinhos no tanque; o alquimista arremessa; o assassino abre o
+    // leque; o caçador marca.
+    build: () =>
+      world(stateOf(planHero("druida", 75, 60, "bosque")), {
+        lobbies: {
+          x: lobbyOf("masmorra-70", [
+            { id: "u-ana", name: "Ana", cls: "druida", level: 75 },
+            { id: "u-edu", name: "Edu", cls: "guerreiro", level: 75 },
+            { id: "u-caio", name: "Caio", cls: "alquimista", level: 75 },
+            { id: "u-duda", name: "Duda", cls: "assassino", level: 74 },
+            { id: "u-bia", name: "Bia", cls: "cacador", level: 74 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-70", seek: 14 },
+  },
+  {
+    id: "corrida-identidade-c",
+    label:
+      "Corrida da identidade C (caçador Armadilheiro: a armadilha aos pés do inimigo)",
+    screen: "run",
+    // O Armadilheiro arma a Armadilha Explosiva e a de Gelo: o sinal fica no inimigo, não nele. A
+    // mira do Marcado aparece na corrida B (o caçador de lá marca).
+    build: () =>
+      world(stateOf(planHunter(75, 60, "armadilheiro-solo")), {
+        lobbies: {
+          x: lobbyOf("masmorra-70", [
+            { id: "u-ana", name: "Ana", cls: "cacador", level: 75 },
+            { id: "u-edu", name: "Edu", cls: "guerreiro", level: 75 },
+            { id: "u-duda", name: "Duda", cls: "padre", level: 74 },
+          ]),
+        },
+      }),
+    run: { dungeon: "masmorra-70", seek: 14 },
+  },
   {
     id: "corrida-paladino",
     label: "Corrida de paladino (build nova, Fé e Julgado)",
@@ -1934,10 +2014,13 @@ function params() {
   const speed = Number(p.get("speed") ?? "1");
   // &peers=3: quantos treinam junto no Dojô (o bônus na faixa e no boneco).
   const peers = Number(p.get("peers") ?? "0");
+  // &seek=22: troca o instante (s) em que a corrida do cenário começa, para parar numa cena que vem e vai.
+  const seek = p.has("seek") ? Number(p.get("seek")) : NaN;
   return {
     s: p.get("s") ?? "ficha",
     speed: Number.isFinite(speed) ? speed : 1,
     peers: Number.isFinite(peers) ? peers : 0,
+    seek: Number.isFinite(seek) ? seek : null,
   };
 }
 
@@ -1977,7 +2060,7 @@ function Lab() {
     else setNpcReq(null);
     if (sc.run) {
       const l = Object.values(server.current.lobbies)[0]!;
-      server.startRun(l, { seek: sc.run.seek });
+      server.startRun(l, { seek: params().seek ?? sc.run.seek });
     }
     document.title = `Idle Hunt · ${sc.label}`;
   };

@@ -155,8 +155,7 @@ export default function ClassesDialog(props: {
                       >
                         <Head>
                           <strong>
-                            <ClassEmblem cls={cls} emblemOnly />{" "}
-                            {titleOf(cls, mine())}
+                            <ClassEmblem cls={cls} /> {titleOf(cls, mine())}
                           </strong>
                           <Show when={cls === h().cls}>
                             <Badge data-kind="on">{t`Em uso`}</Badge>
@@ -256,7 +255,7 @@ function Detail(props: {
   return (
     <Box id="rpg-classes-detail" aria-live="polite">
       <strong>
-        <ClassEmblem cls={props.cls} size={32} emblemOnly />{" "}
+        <ClassEmblem cls={props.cls} size={32} />{" "}
         {titleOf(props.cls, props.mine)} · {roleName(c().role)}
       </strong>
       <Show

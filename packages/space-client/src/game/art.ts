@@ -52,17 +52,34 @@ export function equippedFrames(pal: number, gear: AvatarGear, cls?: ClassId): HT
   return out;
 }
 
-// ---- identidade das classes (peça 70, D150) ----------------------------------------
+// ---- identidade das classes (peças 70 e 71, D150 e D151) ---------------------------
 
-/** Um pixel da peça: onde fica e qual dos quatro tons da classe (0 luz, 1 base, 2 sombra, 3 escuro). */
-type Dot = readonly [x: number, y: number, tone: 0 | 1 | 2 | 3];
+/**
+ * Um pixel da peça: onde fica e a cor, que é um dos quatro tons da classe (0 luz, 1 base, 2 sombra,
+ * 3 escuro) ou, no que não é pano da classe (a madeira, o vidro, o ouro), uma cor fixa.
+ */
+type Dot = readonly [x: number, y: number, tone: 0 | 1 | 2 | 3 | string];
+
+const WOOD = "#8a5a34";
+const WOOD_LIGHT = "#b9823f";
+const GLASS = "#eafcff";
+const GOLD = "#f0c23c";
 
 /**
  * A peça de roupa de cada classe, por cima do avatar equipado (o boneco e o equipamento continuam
- * os da pessoa): poucos pixels, na cor da classe, que mudam a silhueta. Do guerreiro, a crista do
- * elmo, que corre da testa à nuca, e as duas ombreiras. Classe sem peça fica como o avatar.
+ * os da pessoa): poucos pixels, na cor da classe, que mudam a silhueta. O boneco tem a cabeça nas
+ * linhas 1 a 6, o tronco nas 7 a 11 e a arma da coluna 11 em diante: nenhuma peça passa da 11.
+ *  - guerreiro: a crista do elmo, da testa à nuca, e as duas ombreiras;
+ *  - paladino: a capa curta, presa na gola;
+ *  - monge: a faixa na testa, com as pontas soltas atrás, e a faixa da cintura;
+ *  - padre: a mitra e a estola;
+ *  - druida: a coroa de folhas, com dois galhos;
+ *  - alquimista: os óculos na testa e a mochila com um frasco;
+ *  - mago: o chapéu pontudo de aba larga;
+ *  - caçador: o capuz e a pelerine;
+ *  - assassino: o lenço no rosto, com a ponta solta atrás.
  */
-const CLASS_PIECE: Partial<Record<ClassId, { right: readonly Dot[]; down: readonly Dot[] }>> = {
+const CLASS_PIECE: Readonly<Record<ClassId, { right: readonly Dot[]; down: readonly Dot[] }>> = {
   guerreiro: {
     right: [
       [5, 0, 0], [6, 0, 0], [7, 0, 1], [8, 0, 1], [9, 0, 2], [4, 1, 1], [4, 2, 2],
@@ -75,14 +92,130 @@ const CLASS_PIECE: Partial<Record<ClassId, { right: readonly Dot[]; down: readon
       [10, 7, 0], [11, 7, 1], [11, 8, 2],
     ],
   },
+  paladino: {
+    right: [
+      [5, 7, 0], [6, 7, 1], [7, 7, 0],
+      [4, 7, 1], [4, 8, 2], [4, 9, 2], [4, 10, 2], [4, 11, 2], [4, 12, 2],
+      [3, 8, 1], [3, 9, 1], [3, 10, 1], [3, 11, 1], [3, 12, 1], [3, 13, 2],
+      [2, 10, 0], [2, 11, 0], [2, 12, 1], [2, 13, 2],
+    ],
+    down: [
+      [5, 7, 0], [6, 7, 1], [7, 7, 0], [8, 7, 0], [9, 7, 1], [10, 7, 2],
+      [3, 8, 0], [3, 9, 1], [3, 10, 1], [3, 11, 1], [3, 12, 2],
+      [12, 8, 1], [12, 9, 1], [12, 10, 1], [12, 11, 2], [12, 12, 2],
+      [4, 11, 1], [4, 12, 2], [4, 13, 2], [11, 11, 1], [11, 12, 2], [11, 13, 3],
+    ],
+  },
+  monge: {
+    right: [
+      [5, 3, 2], [6, 3, 1], [7, 3, 1], [8, 3, 1], [9, 3, 0], [10, 3, 0],
+      [4, 3, 1], [3, 4, 1], [4, 4, 2], [3, 5, 2], [2, 5, 1],
+      [5, 11, 2], [6, 11, 1], [7, 11, 1], [8, 11, 1], [9, 11, 0], [10, 11, 1], [5, 12, 2], [5, 13, 2],
+    ],
+    down: [
+      [5, 3, 0], [6, 3, 0], [7, 3, 1], [8, 3, 1], [9, 3, 1], [10, 3, 2],
+      [11, 3, 1], [12, 4, 1], [12, 5, 2],
+      [5, 11, 1], [6, 11, 0], [7, 11, 1], [8, 11, 1], [9, 11, 1], [10, 11, 2], [9, 12, 1], [9, 13, 2],
+    ],
+  },
+  padre: {
+    right: [
+      [7, 0, 0], [8, 0, 1],
+      [6, 1, 0], [7, 1, 1], [8, 1, GOLD], [9, 1, 2],
+      [5, 2, 1], [6, 2, 1], [7, 2, GOLD], [8, 2, GOLD], [9, 2, GOLD], [10, 2, 2],
+      [5, 7, 2], [6, 7, 1], [7, 7, 1], [8, 7, 0], [9, 7, 0], [10, 7, 1],
+      [8, 8, GOLD], [9, 8, 0], [8, 9, GOLD], [9, 9, 0], [8, 10, GOLD], [9, 10, 1], [8, 11, GOLD], [9, 11, GOLD],
+    ],
+    down: [
+      [7, 0, 0], [8, 0, 1],
+      [6, 1, 0], [7, 1, GOLD], [8, 1, GOLD], [9, 1, 2],
+      [5, 2, 0], [6, 2, GOLD], [7, 2, GOLD], [8, 2, GOLD], [9, 2, GOLD], [10, 2, 2],
+      [6, 7, 0], [7, 7, 1], [8, 7, 1], [9, 7, 1],
+      [6, 8, 0], [6, 9, GOLD], [6, 10, 1], [6, 11, GOLD],
+      [9, 8, 1], [9, 9, GOLD], [9, 10, 2], [9, 11, GOLD],
+    ],
+  },
+  druida: {
+    right: [
+      [5, 1, WOOD], [4, 0, WOOD_LIGHT], [6, 0, WOOD],
+      [9, 1, WOOD], [8, 0, WOOD], [10, 0, WOOD_LIGHT],
+      [6, 1, 1], [7, 1, 1], [8, 1, 0],
+      [4, 7, 1], [5, 7, 0], [6, 7, 1], [7, 7, 1], [8, 7, 0], [9, 7, 1], [10, 7, 2],
+      [4, 8, 2], [6, 8, 2], [8, 8, 1], [10, 8, 2],
+    ],
+    down: [
+      [5, 1, WOOD], [4, 0, WOOD_LIGHT], [6, 0, WOOD],
+      [10, 1, WOOD], [9, 0, WOOD], [11, 0, WOOD_LIGHT],
+      [6, 1, 1], [7, 1, 0], [8, 1, 1], [9, 1, 2],
+      [5, 7, 0], [6, 7, 1], [7, 7, 1], [8, 7, 0], [9, 7, 1], [10, 7, 2],
+      [5, 8, 2], [7, 8, 1], [9, 8, 2],
+    ],
+  },
+  alquimista: {
+    right: [
+      [5, 2, 3], [6, 2, 3], [7, 2, 3], [8, 1, 1], [9, 1, 0], [10, 1, 1], [8, 2, 1], [9, 2, GLASS], [10, 2, GLASS],
+      [4, 7, 2], [3, 7, GLASS], [3, 6, WOOD_LIGHT],
+      [3, 8, 1], [4, 8, 0], [3, 9, 1], [4, 9, 1], [3, 10, 2], [4, 10, 2],
+      [2, 8, 1], [2, 9, 2], [2, 10, 3],
+      [5, 7, 1], [6, 8, 1], [7, 9, 2],
+    ],
+    down: [
+      [5, 1, 1], [6, 1, 0], [7, 1, 1], [8, 1, 1], [9, 1, 0], [10, 1, 1],
+      [5, 2, 2], [6, 2, GLASS], [7, 2, 1], [8, 2, 1], [9, 2, GLASS], [10, 2, 2],
+      [5, 7, 1], [6, 8, 1], [7, 9, 1], [8, 10, 1], [9, 11, 2],
+      [10, 10, GLASS], [10, 11, 0], [10, 12, 1], [10, 9, WOOD_LIGHT],
+    ],
+  },
+  mago: {
+    right: [
+      [6, 0, 2], [7, 0, 0],
+      [6, 1, 2], [7, 1, 1], [8, 1, 0], [9, 1, 1],
+      [5, 2, 2], [6, 2, GOLD], [7, 2, GOLD], [8, 2, GOLD], [9, 2, GOLD], [10, 2, 1],
+      [3, 3, 3], [4, 3, 2], [5, 3, 1], [6, 3, 1], [7, 3, 1], [8, 3, 0], [9, 3, 0], [10, 3, 0], [11, 3, 1],
+    ],
+    down: [
+      [7, 0, 0], [8, 0, 1],
+      [6, 1, 0], [7, 1, 1], [8, 1, 1], [9, 1, 2],
+      [5, 2, 0], [6, 2, GOLD], [7, 2, GOLD], [8, 2, GOLD], [9, 2, GOLD], [10, 2, 2],
+      [4, 3, 0], [5, 3, 0], [6, 3, 1], [7, 3, 1], [8, 3, 1], [9, 3, 1], [10, 3, 2], [11, 3, 2],
+    ],
+  },
+  cacador: {
+    right: [
+      [5, 1, 1], [6, 1, 0], [7, 1, 0], [8, 1, 1], [9, 1, 1], [10, 1, 2],
+      [4, 2, 2], [5, 2, 1], [6, 2, 1], [7, 2, 3], [8, 2, 3], [9, 2, 3], [10, 2, 3],
+      [4, 3, 2], [5, 3, 1], [6, 3, 3], [4, 4, 2], [5, 4, 1], [6, 4, 3],
+      [4, 5, 2], [5, 5, 2], [6, 5, 3], [5, 6, 2], [6, 6, 2],
+      [4, 7, 1], [5, 7, 1], [6, 7, 1], [7, 7, 2], [4, 8, 2], [5, 8, 2],
+    ],
+    down: [
+      [5, 1, 0], [6, 1, 0], [7, 1, 1], [8, 1, 1], [9, 1, 1], [10, 1, 2],
+      [4, 2, 1], [5, 2, 3], [6, 2, 3], [7, 2, 3], [8, 2, 3], [9, 2, 3], [10, 2, 3], [11, 2, 2],
+      [4, 3, 1], [5, 3, 3], [10, 3, 3], [11, 3, 2],
+      [4, 4, 1], [5, 4, 3], [10, 4, 3], [11, 4, 2],
+      [5, 5, 2], [10, 5, 2], [5, 6, 2], [10, 6, 2],
+      [5, 7, 1], [6, 7, 1], [7, 7, 2], [8, 7, 2], [9, 7, 1], [10, 7, 2],
+    ],
+  },
+  assassino: {
+    right: [
+      [8, 5, 1], [9, 5, 0], [10, 5, 1],
+      [5, 6, 2], [6, 6, 1], [7, 6, 1], [8, 6, 1], [9, 6, 0], [10, 6, 1],
+      [4, 6, 1], [4, 7, 2], [3, 7, 1], [3, 8, 1], [2, 8, 2], [2, 9, 1], [1, 9, 2],
+    ],
+    down: [
+      [6, 5, 1], [7, 5, 0], [8, 5, 1], [9, 5, 2],
+      [5, 6, 0], [6, 6, 1], [7, 6, 1], [8, 6, 1], [9, 6, 1], [10, 6, 2],
+      [11, 6, 1], [12, 7, 1], [12, 8, 2], [13, 9, 2],
+    ],
+  },
 };
 
 /** Pinta a peça da classe e fecha o contorno só onde ela sai da silhueta (o resto do boneco não muda). */
 function classPiece(c: HTMLCanvasElement, ctx: Ctx, cls: ClassId, dir: "right" | "down") {
-  const dots = CLASS_PIECE[cls]?.[dir];
-  if (!dots) return;
+  const dots = CLASS_PIECE[cls][dir];
   const tones = classTones(cls);
-  for (const [x, y, t] of dots) px(ctx, x, y, 1, 1, tones[t]);
+  for (const [x, y, t] of dots) px(ctx, x, y, 1, 1, typeof t === "number" ? tones[t] : t);
   const img = ctx.getImageData(0, 0, c.width, c.height);
   const empty = (x: number, y: number) => x >= 0 && y >= 0 && x < c.width && y < c.height && img.data[(y * c.width + x) * 4 + 3] === 0;
   for (const [x, y] of dots)
@@ -153,6 +286,184 @@ export function rageCanvases(standing: HTMLCanvasElement): HTMLCanvasElement[] {
     }
     return c;
   });
+}
+
+// ---- assinaturas das outras oito classes (peça 71, D151) --------------------------
+
+/**
+ * As artes das assinaturas. As que entram tingidas pela cena (a cor da classe ou do elemento) saem
+ * em branco; a esfera, o broto, os espinhos, a armadilha e o frasco já saem com a cor própria.
+ */
+export type SignArt =
+  /** Paladino em Convicção: os raios de luz dos dois lados, atrás dele. Dois quadros. */
+  | "resplendor"
+  /** Monge: uma esfera de Chi. */
+  | "esfera"
+  /** Padre com a Graça cheia: o nimbo, um disco de luz com aro atrás da cabeça. */
+  | "aureola"
+  /** Druida: o broto aos pés de quem tem a cura contínua dele. Dois quadros. */
+  | "broto"
+  /** Druida: o ramo de espinhos aos pés de quem está com a Casca de Espinhos. */
+  | "espinhos"
+  /** Mago: o círculo no chão, com uma runa acesa por ponto de Sintonia (um quadro por ponto). */
+  | "circulo"
+  /** Caçador: a mira sobre o inimigo Marcado. */
+  | "mira"
+  /** Caçador: a armadilha fechada aos pés do inimigo. */
+  | "armadilha"
+  /** Assassino: as lâminas em crescente às costas, uma por ponto de Combo (um quadro por ponto). */
+  | "leque"
+  /** Alquimista: o frasco que voa em arco. */
+  | "frasco";
+
+/** Quanto o leque do assassino passa do boneco para trás (px de arte). */
+export const FAN_LEFT = 4;
+const WHITE = "#ffffff";
+
+export function signCanvases(art: SignArt): HTMLCanvasElement[] {
+  switch (art) {
+    case "resplendor":
+      return [0, 1].map((phase) => {
+        // Largura par: o meio do desenho cai no meio do boneco (entre as colunas 7 e 8).
+        const { c, ctx } = canvas(26, 22);
+        const cx = 12.5;
+        const cy = 10.5;
+        [-45, -22.5, 0, 22.5, 45].forEach((deg, i) => {
+          const a = (deg * Math.PI) / 180;
+          const len = (i + phase) % 2 === 0 ? 4 : 2;
+          // Sai da borda de uma elipse em volta do boneco, que é alto e estreito.
+          const x0 = 6.5 * Math.cos(a);
+          const y0 = -9.5 * Math.sin(a);
+          const x1 = x0 + len * Math.cos(a);
+          const y1 = y0 - len * Math.sin(a);
+          for (const side of [-1, 1])
+            line(ctx, WHITE, Math.round(cx + side * x0), Math.round(cy + y0), Math.round(cx + side * x1), Math.round(cy + y1));
+        });
+        return c;
+      });
+    case "esfera": {
+      // Um círculo de 4 px com a luz em cima à esquerda, nos tons do jade.
+      const [light, base, shadow] = classTones("monge");
+      const { c, ctx } = canvas(4, 4);
+      px(ctx, 1, 0, 2, 4, base);
+      px(ctx, 0, 1, 4, 2, base);
+      px(ctx, 1, 1, 1, 1, light);
+      px(ctx, 3, 2, 1, 1, shadow);
+      px(ctx, 2, 3, 1, 1, shadow);
+      return [c];
+    }
+    case "aureola": {
+      const { c, ctx } = canvas(12, 12);
+      for (let y = 0; y < 12; y++)
+        for (let x = 0; x < 12; x++) {
+          const d = Math.hypot(x - 5.5, y - 5.5);
+          if (d > 5.9) continue;
+          ctx.globalAlpha = d >= 4.7 ? 1 : 0.3;
+          px(ctx, x, y, 1, 1, WHITE);
+        }
+      ctx.globalAlpha = 1;
+      return [c];
+    }
+    case "broto": {
+      const [light, base, shadow] = classTones("druida");
+      return [0, 1].map((droop) => {
+        const { c, ctx } = canvas(7, 7);
+        // O caule e as duas folhas, que descem 1 px no segundo quadro.
+        px(ctx, 3, 3 + droop, 1, 3 - droop, shadow);
+        px(ctx, 1, 1 + droop, 1, 2, light);
+        px(ctx, 2, 2 + droop, 1, 2, base);
+        px(ctx, 5, 1 + droop, 1, 2, base);
+        px(ctx, 4, 2 + droop, 1, 2, shadow);
+        outline(c);
+        return c;
+      });
+    }
+    case "espinhos": {
+      const [light, base, shadow] = classTones("druida");
+      const { c, ctx } = canvas(13, 5);
+      for (let x = 1; x <= 11; x++) px(ctx, x, 3, 1, 1, x % 2 ? shadow : base);
+      for (const x of [2, 5, 8, 11]) px(ctx, x, 2, 1, 1, WOOD_LIGHT);
+      for (const x of [3, 9]) px(ctx, x, 1, 1, 1, light);
+      px(ctx, 6, 2, 1, 1, light);
+      outline(c);
+      return [c];
+    }
+    case "circulo":
+      return [1, 2].map((n) => {
+        const { c, ctx } = canvas(22, 9);
+        for (let y = 0; y < 9; y++)
+          for (let x = 0; x < 22; x++) {
+            const d = ((x - 10.5) / 10.5) ** 2 + ((y - 4) / 4) ** 2;
+            if (d > 1) continue;
+            const ring = d >= 0.62;
+            // Com os dois pontos, o chão do círculo acende: a próxima magia sai Sobrecarregada.
+            if (!ring && n < 2) continue;
+            ctx.globalAlpha = ring ? 0.85 : 0.25;
+            px(ctx, x, y, 1, 1, WHITE);
+          }
+        ctx.globalAlpha = 1;
+        // As runas: uma na frente e, com o segundo ponto, outra atrás.
+        for (const x of n === 2 ? [5, 16] : [16]) {
+          px(ctx, x, 3, 1, 3, WHITE);
+          px(ctx, x - 1, 4, 3, 1, WHITE);
+        }
+        return c;
+      });
+    case "mira": {
+      // Com 1 px de folga para o contorno escuro: a tinta da cena multiplica, e o escuro fica escuro,
+      // então a mira não some sobre um monstro claro.
+      const { c, ctx } = canvas(13, 13);
+      for (let y = 0; y < 11; y++)
+        for (let x = 0; x < 11; x++) {
+          const d = Math.hypot(x - 5, y - 5);
+          if (d >= 3.5 && d <= 4.5) px(ctx, x + 1, y + 1, 1, 1, WHITE);
+        }
+      px(ctx, 6, 1, 1, 3, WHITE);
+      px(ctx, 6, 9, 1, 3, WHITE);
+      px(ctx, 1, 6, 3, 1, WHITE);
+      px(ctx, 9, 6, 3, 1, WHITE);
+      px(ctx, 6, 6, 1, 1, WHITE);
+      outline(c);
+      return [c];
+    }
+    case "armadilha": {
+      const { c, ctx } = canvas(11, 6);
+      for (const x of [2, 4, 6, 8]) px(ctx, x, 1, 1, 1, "#e8ebf0");
+      px(ctx, 1, 2, 9, 1, "#9aa3b2");
+      px(ctx, 2, 3, 7, 1, "#5d6470");
+      px(ctx, 5, 3, 1, 1, classTones("cacador")[1]);
+      outline(c);
+      return [c];
+    }
+    case "leque":
+      return [1, 2, 3, 4, 5].map((n) => {
+        // No sistema do boneco: lâminas curtas num crescente às costas, da cabeça aos pés, apontando
+        // para fora. O canvas começa FAN_LEFT colunas antes do boneco.
+        const { c, ctx } = canvas(FAN_LEFT + 3, TILE);
+        [140, 160, 180, 200, 220].slice(0, n).forEach((deg) => {
+          const a = (deg * Math.PI) / 180;
+          const at = (r: number): [number, number] => [
+            Math.max(0, Math.round(FAN_LEFT + 8 + r * Math.cos(a))),
+            Math.max(0, Math.min(TILE - 1, Math.round(8 - r * Math.sin(a)))),
+          ];
+          line(ctx, WHITE, ...at(9.5), ...at(12));
+        });
+        return c;
+      });
+    case "frasco": {
+      const [light, base, shadow] = classTones("alquimista");
+      const { c, ctx } = canvas(7, 8);
+      px(ctx, 3, 1, 1, 1, WOOD_LIGHT);
+      px(ctx, 3, 2, 1, 1, GLASS);
+      px(ctx, 2, 3, 3, 1, GLASS);
+      px(ctx, 1, 4, 5, 2, base);
+      px(ctx, 2, 6, 3, 1, shadow);
+      px(ctx, 2, 4, 1, 1, light);
+      px(ctx, 5, 5, 1, 1, shadow);
+      outline(c);
+      return [c];
+    }
+  }
 }
 
 /** O herói caído: deitado no chão (a cabeça para a direita), apagado. */

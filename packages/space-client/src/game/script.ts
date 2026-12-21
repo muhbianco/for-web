@@ -224,7 +224,8 @@ export function summonedFoe(dungeon: string): Foe {
 
 // ---- o roteiro de um segundo -------------------------------------------------------
 
-export type Shot = "flecha" | "virote" | "orbe" | "lanca";
+/** "frasco": o arremesso do alquimista, que voa em arco (peça 71). */
+export type Shot = "flecha" | "virote" | "orbe" | "lanca" | "frasco";
 /**
  * "mana": poção de mana (o número sobe em azul; a vida não muda). "absorve": o escudo segurou (só na
  * luta em ordem; a vida não muda).
@@ -283,6 +284,8 @@ export interface Plan {
 const MELEE_LAND = 90;
 const SHOT_MS = 190;
 const SPELL_MS = 210;
+/** O frasco do alquimista leva um pouco mais: o arco precisa de tempo para ser lido. */
+export const LOB_MS = 260;
 /** Efeitos de skill (fase 1). */
 export const SPIN_MS = 360;
 export const RAIN_MS = 300;
@@ -558,6 +561,15 @@ function script(p: PlanInput, clock: Clock): Plan {
           const missed = e.bl === "erro";
           const how: HitHow = missed ? "erro" : "dano";
           const crit = { crit: e.cr === true };
+          // O alquimista arremessa: todo frasco do kit dele sai em arco, com a arma que for, e
+          // estoura no verde da classe (peça 71). O número segue na cor do dano.
+          if (cls === "alquimista" && skillInfoOf(cls, e.s)) {
+            const t0 = depart(t, LOB_MS);
+            push({ k: "shot", at: t0, dur: LOB_MS, from: e.a, to: e.b, shot: "frasco", el }, LOB_MS);
+            if (!missed) push({ k: "burst", at: t0 + LOB_MS, who: e.b, el: "terra" }, 200);
+            hit(e.b, t0 + LOB_MS, e.v, el, how, crit);
+            break;
+          }
           if (el === "fisico" && melee) {
             const t0 = depart(t, MELEE_LAND);
             push({ k: "lunge", at: t0, who: e.a, to: e.b }, 140);

@@ -62,7 +62,7 @@ export default function HeroSheet(props: {
         <Show when={bars()}>
           {(b) => (
             <>
-              <ClassEmblem cls={hero()!.cls} emblemOnly /> {b().title} ·{" "}
+              <ClassEmblem cls={hero()!.cls} /> {b().title} ·{" "}
               {roleName(CLASSES[hero()!.cls].role)} · T{b().tier}
             </>
           )}

@@ -1,5 +1,6 @@
 import {
   type ClassId,
+  FOE_BASE,
   type FrameStatus,
   KITS_V2,
   type RunFrame,
@@ -141,53 +142,186 @@ export function lingersOf(
   return out;
 }
 
-// ---- assinaturas de classe (peça 70, D150) ---------------------------------------
+// ---- assinaturas de classe (peças 70 e 71, D150 e D151) ----------------------------
 
 /**
- * O que só uma classe faz na cena, lido do estado da luta e nunca inventado pela tela. Do guerreiro:
- * o estandarte fincado enquanto o Estandarte de Guerra dele vale no grupo, e a chama da Fúria
- * enquanto ele está Enfurecido (o limiar é o do kit).
+ * O que só uma classe faz na cena, lido do estado da luta e nunca inventado pela tela. Cada uma
+ * nasce e some junto com o fato que ela mostra:
+ *  - guerreiro: o estandarte fincado enquanto o Estandarte de Guerra dele vale no grupo, e a chama
+ *    da Fúria enquanto ele está Enfurecido;
+ *  - paladino: o resplendor atrás dele enquanto está em Convicção (o estado da Fé);
+ *  - monge: uma esfera girando por ponto de Chi;
+ *  - padre: a auréola com a Graça cheia (a próxima cura sai mais forte);
+ *  - druida: um broto aos pés de quem tem uma cura contínua dele e um ramo de espinhos aos pés de
+ *    quem está com a Casca de Espinhos dele;
+ *  - mago: uma runa por ponto de Sintonia, na cor do elemento da sequência;
+ *  - caçador: a mira no inimigo Marcado por ele e a armadilha aos pés do inimigo que caiu numa;
+ *  - assassino: uma lâmina por ponto de Combo.
+ * O frasco do alquimista não é um estado: é o gesto de cada frasco (o roteiro, `script.ts`).
  */
 export interface ClassSign {
-  kind: "estandarte" | "furia";
-  /** O herói (o índice no grupo). */
+  kind:
+    | "estandarte"
+    | "furia"
+    | "conviccao"
+    | "chi"
+    | "graca"
+    | "broto"
+    | "espinhos"
+    | "sintonia"
+    | "mira"
+    | "armadilha"
+    | "combo";
+  /** O herói dono da assinatura (o índice no grupo). */
   ref: number;
-  /** De 0 a 1: a Fúria acima do limiar (1 com a barra cheia); no estandarte, sempre 1. */
+  /** De 0 a 1: quanto do recurso acima do limiar (1 com a barra cheia); nas que não medem, 1. */
   k: number;
+  /** Em quem ela aparece, quando não é no dono: o herói (índice) ou o inimigo (FOE_BASE + índice). */
+  on?: number;
+  /** Quantas: as esferas de Chi, as runas da Sintonia, as lâminas do Combo. */
+  n?: number;
+  /** A cor, quando vem do fato e não da classe (o elemento da Sintonia). */
+  color?: number;
 }
 
 const BANNER_SKILL = "estandarte-de-guerra";
 const RAGE_STATE = "enfurecido";
+const CONVICTION_STATE = "conviccao";
+const THORN_STAT = "espinhos";
+const SCHOOL_STAT = "escola";
+const MARKED_STATE = "marcado";
+/** As armadilhas do caçador (o DoT da explosiva e a lentidão da de gelo ficam no inimigo). */
+const TRAP_SKILLS = new Set(["armadilha-explosiva", "armadilha-de-gelo"]);
+
+/** A cor de cada elemento do mago (as dos números de dano: fogo, gelo e energia). */
+export const SCHOOL_COLOR: Readonly<Record<string, number>> = {
+  fogo: 0xff9a3c,
+  gelo: 0x8fd8ff,
+  arcano: 0xc98cff,
+};
+
+const skillIds = (cls: ClassId) =>
+  new Set((KITS_V2[cls]?.skills ?? []).map((s) => s.id));
+const DRUID_SKILLS = skillIds("druida");
+
+/** O efeito é deste herói: o autor vem escrito, ou (sozinho, sem autor) está nele mesmo. */
+const mine = (st: Pick<FrameStatus, "a">, i: number, j: number) =>
+  st.a === i || (st.a === undefined && j === i);
 
 export function classSigns(
   classes: readonly ClassId[],
-  frame: Pick<RunFrame, "h" | "r" | "u"> | null | undefined,
+  frame:
+    | (Pick<RunFrame, "h" | "r" | "u"> & Partial<Pick<RunFrame, "x">>)
+    | null
+    | undefined,
 ): ClassSign[] {
   if (!frame) return [];
   const out: ClassSign[] = [];
-  const res = KITS_V2.guerreiro?.resource;
-  const rage = res?.states?.find((s) => s.id === RAGE_STATE);
+  const onHeroes = frame.u?.h ?? [];
+  const onFoes = frame.u?.x ?? [];
+  const heroUp = (j: number) => (frame.h[j] ?? 0) > 0;
+  // Sem a vida dos inimigos no quadro, vale o efeito: ele some quando o inimigo cai.
+  const foeUp = (j: number) => !frame.x || (frame.x[j] ?? 0) > 0;
+  /** Quanto o recurso passou do estado do kit (null: não está nele). */
+  const above = (cls: ClassId, state: string, r: number): number | null => {
+    const res = KITS_V2[cls]?.resource;
+    const st = res?.states?.find((x) => x.id === state);
+    if (!res || !st || r < st.min) return null;
+    return Math.max(0, Math.min(1, (r - st.min) / Math.max(1, res.max - st.min)));
+  };
+  /** Os pontos inteiros de um recurso que enche aos poucos (4,9 de Chi são 4 esferas). */
+  const points = (cls: ClassId, r: number): [n: number, k: number] => {
+    const max = KITS_V2[cls]?.resource?.max ?? 1;
+    const n = Math.max(0, Math.min(max, Math.floor(r + 1e-6)));
+    return [n, n / max];
+  };
   classes.forEach((cls, i) => {
-    if (cls !== "guerreiro" || (frame.h[i] ?? 0) <= 0) return;
+    if (!heroUp(i)) return;
     const r = frame.r?.[i] ?? -1;
-    if (res && rage && r >= rage.min) {
-      const span = Math.max(1, res.max - rage.min);
-      out.push({
-        kind: "furia",
-        ref: i,
-        k: Math.max(0, Math.min(1, (r - rage.min) / span)),
-      });
+    switch (cls) {
+      case "guerreiro": {
+        const k = above(cls, RAGE_STATE, r);
+        if (k !== null) out.push({ kind: "furia", ref: i, k });
+        // O buff do grupo diz de quem é (`a`); sozinho, o do próprio guerreiro vem sem autor.
+        const planted = onHeroes.some((list, j) =>
+          list.some(
+            (st) => st.k === "buff" && st.s === BANNER_SKILL && mine(st, i, j),
+          ),
+        );
+        if (planted) out.push({ kind: "estandarte", ref: i, k: 1 });
+        break;
+      }
+      case "paladino": {
+        const k = above(cls, CONVICTION_STATE, r);
+        if (k !== null) out.push({ kind: "conviccao", ref: i, k });
+        break;
+      }
+      case "monge": {
+        const [n, k] = points(cls, r);
+        if (n > 0) out.push({ kind: "chi", ref: i, k, n });
+        break;
+      }
+      case "padre": {
+        const max = KITS_V2.padre?.resource?.max;
+        if (max !== undefined && r >= max)
+          out.push({ kind: "graca", ref: i, k: 1 });
+        break;
+      }
+      case "druida":
+        onHeroes.forEach((list, j) => {
+          if (!heroUp(j)) return;
+          const own = list.filter(
+            (st) => DRUID_SKILLS.has(st.s) && mine(st, i, j),
+          );
+          if (own.some((st) => st.k === "hot"))
+            out.push({ kind: "broto", ref: i, k: 1, on: j });
+          if (own.some((st) => st.k === "buff" && st.st === THORN_STAT))
+            out.push({ kind: "espinhos", ref: i, k: 1, on: j });
+        });
+        break;
+      case "mago": {
+        const [n, k] = points(cls, r);
+        if (n <= 0) break;
+        const school = (onHeroes[i] ?? []).find(
+          (st) => st.k === "buff" && st.st === SCHOOL_STAT,
+        );
+        const color = school ? SCHOOL_COLOR[school.s] : undefined;
+        out.push({
+          kind: "sintonia",
+          ref: i,
+          k,
+          n,
+          ...(color !== undefined ? { color } : {}),
+        });
+        break;
+      }
+      case "cacador":
+        onFoes.forEach((list, j) => {
+          if (!foeUp(j)) return;
+          // O efeito no inimigo diz quem pôs; sem autor, só vale com o caçador sozinho.
+          const own = list.filter(
+            (st) =>
+              st.a === i || (st.a === undefined && classes.length === 1),
+          );
+          if (own.some((st) => st.k === "estado" && st.s === MARKED_STATE))
+            out.push({ kind: "mira", ref: i, k: 1, on: FOE_BASE + j });
+          if (own.some((st) => TRAP_SKILLS.has(st.s)))
+            out.push({ kind: "armadilha", ref: i, k: 1, on: FOE_BASE + j });
+        });
+        break;
+      case "assassino": {
+        const [n, k] = points(cls, r);
+        if (n > 0) out.push({ kind: "combo", ref: i, k, n });
+        break;
+      }
+      default:
+        break;
     }
-    // O buff do grupo diz de quem é (`a`); sozinho, o do próprio guerreiro vem sem autor.
-    const planted = (frame.u?.h ?? []).some((list, j) =>
-      list.some(
-        (st) =>
-          st.k === "buff" &&
-          st.s === BANNER_SKILL &&
-          (st.a === i || (st.a === undefined && j === i)),
-      ),
-    );
-    if (planted) out.push({ kind: "estandarte", ref: i, k: 1 });
   });
   return out;
+}
+
+/** A chave de uma assinatura na cena: o tipo, o dono e em quem ela aparece. */
+export function classSignKey(s: ClassSign): string {
+  return `${s.kind}|${s.ref}|${s.on ?? ""}`;
 }

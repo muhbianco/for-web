@@ -1662,7 +1662,13 @@ const Mate = styled("div", {
       fontVariantNumeric: "tabular-nums",
     },
     "&[data-dead]": { opacity: 0.45, filter: "grayscale(1)" },
-    "@container (max-width: 560px)": { width: "auto", fontSize: "0.7rem" },
+    "@container (max-width: 560px)": {
+      width: "auto",
+      fontSize: "0.7rem",
+      // Quatro cartões lado a lado (grupo de cinco) ficam com ~107 px: a linha dos níveis quebra em
+      // vez de passar do cartão e abrir rolagem lateral na tela.
+      "& > small": { whiteSpace: "normal" },
+    },
   },
 });
 /** As poções do cinto no cartão do companheiro: o frasco de vida e o de mana, com quantas sobram. */

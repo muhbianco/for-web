@@ -554,25 +554,32 @@ export function iconPixels(
   return out;
 }
 
-// ---- brasões das classes (peça 70, D150) -----------------------------------------
+// ---- brasões das classes (peças 70 e 71, D150 e D151) -----------------------------
 
 /** O lado do brasão: 16 px, para continuar legível no tamanho de um ícone de linha. */
 export const EMBLEM = 16;
 
-/** O que não é a cor da classe: o pano claro, o ouro, a madeira e a madeira na sombra. */
+/**
+ * O que não é a cor da classe: o pano claro, o ouro, a madeira, a madeira na sombra, o vidro e o
+ * aço.
+ */
 const EMBLEM_FIXED: Record<string, string> = {
   c: "#f3e6c4",
   g: "#f0c23c",
   p: "#c79a5b",
   q: "#7a5230",
+  w: "#eafcff",
+  k: "#d7dce6",
 };
 
 /**
  * O desenho de cada brasão, linha a linha: `.` vazio; `L`, `B`, `S` e `D` são os quatro tons da
- * classe (luz, base, sombra, escuro); as minúsculas, os tons fixos de cima. O do guerreiro é o
- * estandarte de guerra, o mesmo que ele finca na cena. Classe sem desenho ainda não tem brasão.
+ * classe (luz, base, sombra, escuro); as minúsculas, os tons fixos de cima. Cada um é um objeto que
+ * a classe põe na cena ou veste: o estandarte de guerra do guerreiro, o escudo com sol do paladino,
+ * as esferas de Chi do monge, o cálice com a auréola do padre, a folha do druida, o frasco do
+ * alquimista, o chapéu do mago, o arco e a flecha do caçador e as duas lâminas do assassino.
  */
-const EMBLEM_ROWS: Partial<Record<ClassId, readonly string[]>> = {
+const EMBLEM_ROWS: Readonly<Record<ClassId, readonly string[]>> = {
   guerreiro: [
     "................",
     "..g.............",
@@ -591,15 +598,158 @@ const EMBLEM_ROWS: Partial<Record<ClassId, readonly string[]>> = {
     ".qqq............",
     "................",
   ],
+  paladino: [
+    "................",
+    "..LLLLLLLLLLLL..",
+    "..LBBBBBBBBBBS..",
+    "..LBDDDLLDDDBS..",
+    "..LBDLDDDDLDBS..",
+    "..LBDDDccDDDBS..",
+    "..LBLDccccDLBS..",
+    "..LBLDccccDLBS..",
+    "..LBDDDccDDDBS..",
+    "...LBLDDDDLBS...",
+    "...LBDDLLDDBS...",
+    "....LBDDDDBS....",
+    ".....LBDDBS.....",
+    "......LBBS......",
+    ".......SS.......",
+    "................",
+  ],
+  monge: [
+    "................",
+    "................",
+    "......LLB.......",
+    ".....LcLBS......",
+    ".....LLBBS......",
+    ".....BBBSD......",
+    "......SSD.......",
+    "................",
+    "................",
+    "..LLB......LLB..",
+    ".LcLBS....LcLBS.",
+    ".LLBBS....LLBBS.",
+    ".BBBSD....BBBSD.",
+    "..SSD......SSD..",
+    "................",
+    "................",
+  ],
+  padre: [
+    "................",
+    ".....gggggg.....",
+    "....g......g....",
+    ".....gggggg.....",
+    "................",
+    "...LLLLLLLLLL...",
+    "...LggggggggS...",
+    "...LBBBBBBBBS...",
+    "....LBBBBBBS....",
+    ".....LBBBBS.....",
+    "......SBBS......",
+    ".......LS.......",
+    ".......LS.......",
+    ".....LBBBBS.....",
+    "....LBBBBBBS....",
+    "................",
+  ],
+  druida: [
+    "................",
+    ".......LB.......",
+    "......LLcB......",
+    ".....LLBcBS.....",
+    "....LLBBcBBS....",
+    "....LBBBcBBS....",
+    "....LBcBcBcS....",
+    "....LBBcccBS....",
+    ".....LBBcBS.....",
+    ".....LBBcSS.....",
+    "......LBcS......",
+    ".......BcS......",
+    "........q.......",
+    "........q.......",
+    ".......qq.......",
+    "................",
+  ],
+  alquimista: [
+    "................",
+    "......pppp......",
+    ".......ww.......",
+    ".......ww.......",
+    ".......ww.......",
+    "......wwww......",
+    ".....wwwwww.....",
+    "....wLLLLLLw....",
+    "...wLLBBBBBBw...",
+    "...wLBBBcBBSw...",
+    "...wBBcBBBSSw...",
+    "...wBBBBBSSSw...",
+    "....wBBBSSSw....",
+    ".....wwwwww.....",
+    "................",
+    "................",
+  ],
+  mago: [
+    "................",
+    ".........LL.....",
+    "........LBB.....",
+    ".......LBBS.....",
+    ".......LBBS.....",
+    "......LBBBS.....",
+    "......LBBBBS....",
+    ".....LBBgBBS....",
+    ".....LBBBBBS....",
+    "....LBBBBBBBS...",
+    "....ggggggggg...",
+    "..LLBBBBBBBBBSS.",
+    ".LBBBBBBBBBBBBS.",
+    "..SSSSSSSSSSSS..",
+    "................",
+    "................",
+  ],
+  cacador: [
+    "................",
+    "....cBB.........",
+    "....c.LBB.......",
+    "....c...LB......",
+    "....c....LB.....",
+    "....c.....LB....",
+    ".c..c.....LBSk..",
+    ".ccpppppppLBSkk.",
+    ".c..c.....LBSk..",
+    "....c.....LB....",
+    "....c....LB.....",
+    "....c...LB......",
+    "....c.LBB.......",
+    "....cBB.........",
+    "................",
+    "................",
+  ],
+  assassino: [
+    "................",
+    "..LB........BS..",
+    "...LB......BS...",
+    "....LB....BS....",
+    ".....LB..BS.....",
+    "......LBBS......",
+    ".......LB.......",
+    "......BSLB......",
+    ".....BS..LB.....",
+    "...gggg..gggg...",
+    "...qq......qq...",
+    "..qq........qq..",
+    ".gg..........gg.",
+    "................",
+    "................",
+    "................",
+  ],
 };
 
 /**
  * A grade 16×16 do brasão da classe (cada célula uma cor ou null), com o mesmo contorno calculado
- * dos ícones de item; null para a classe que ainda não tem brasão.
+ * dos ícones de item.
  */
-export function classEmblemPixels(cls: ClassId): (string | null)[] | null {
+export function classEmblemPixels(cls: ClassId): (string | null)[] {
   const rows = EMBLEM_ROWS[cls];
-  if (!rows) return null;
   const tones = classTones(cls);
   const tone: Record<string, string> = {
     ...EMBLEM_FIXED,

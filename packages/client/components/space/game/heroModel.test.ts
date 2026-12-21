@@ -367,8 +367,7 @@ test("identidade visual (D150): a cor de cada classe passa 4,5:1 nos fundos do j
 });
 
 test("identidade visual (D150): o brasão do guerreiro é 16×16, na cor dele e com contorno", async () => {
-  const { CLASS_IDS, classTones } =
-    await import("@muchat/space-core/game/ot/balance");
+  const { classTones } = await import("@muchat/space-core/game/ot/balance");
   const { EMBLEM, classEmblemPixels } = await import("./pixelArt.ts");
   const px = classEmblemPixels("guerreiro")!;
   assert.equal(px.length, EMBLEM * EMBLEM);
@@ -388,10 +387,38 @@ test("identidade visual (D150): o brasão do guerreiro é 16×16, na cor dele e 
       px[i * EMBLEM + EMBLEM - 1],
     ])
       assert.ok(!cell || cell === OUTLINE);
-  // Quem ainda não tem brasão devolve null (a tela mostra o ícone de antes); nenhum desenho torto.
+});
+
+test("identidade visual (D151): as nove classes têm brasão, cada um o seu e na cor da classe", async () => {
+  const { CLASS_IDS, classTones } =
+    await import("@muchat/space-core/game/ot/balance");
+  const { EMBLEM, classEmblemPixels } = await import("./pixelArt.ts");
+  const seen = new Set<string>();
   for (const cls of CLASS_IDS) {
-    const g = classEmblemPixels(cls);
-    assert.ok(g === null || g.length === EMBLEM * EMBLEM, cls);
+    const px = classEmblemPixels(cls);
+    assert.equal(px.length, EMBLEM * EMBLEM, cls);
+    const tones = classTones(cls);
+    const own = px.filter((p) => p && tones.includes(p)).length;
+    const filled = px.filter((p) => p && p !== OUTLINE).length;
+    // Um desenho com corpo (não um risco) e em que a cor da classe é o que mais aparece.
+    assert.ok(filled >= 48, `${cls}: corpo ${filled}`);
+    assert.ok(
+      own / filled >= 0.45,
+      `${cls}: cor da classe ${own} de ${filled}`,
+    );
+    // A borda da grade fica livre: o contorno nunca é cortado.
+    for (let i = 0; i < EMBLEM; i++)
+      for (const cell of [
+        px[i],
+        px[(EMBLEM - 1) * EMBLEM + i],
+        px[i * EMBLEM],
+        px[i * EMBLEM + EMBLEM - 1],
+      ])
+        assert.ok(!cell || cell === OUTLINE, cls);
+    // O formato distingue sem a cor: a silhueta de cada um é só dele.
+    const shape = px.map((p) => (p ? "#" : ".")).join("");
+    assert.ok(!seen.has(shape), `${cls}: silhueta repetida`);
+    seen.add(shape);
   }
 });
 

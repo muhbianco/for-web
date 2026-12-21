@@ -97,8 +97,7 @@ export function ClassPicker(props: { link: GameLink; onDone?: () => void }) {
                     onClick={() => setPick(cls)}
                   >
                     <strong>
-                      <ClassEmblem cls={cls} emblemOnly />{" "}
-                      {CLASSES[cls].titles[1]}
+                      <ClassEmblem cls={cls} /> {CLASSES[cls].titles[1]}
                     </strong>
                     <span>{classBlurb(cls)}</span>
                   </ClassCard>
@@ -115,8 +114,8 @@ export function ClassPicker(props: { link: GameLink; onDone?: () => void }) {
           return (
             <Detail aria-live="polite">
               <strong>
-                <ClassEmblem cls={cls()} size={32} emblemOnly /> {c().titles[1]}{" "}
-                · {roleName(c().role)}
+                <ClassEmblem cls={cls()} size={32} /> {c().titles[1]} ·{" "}
+                {roleName(c().role)}
               </strong>
               <Muted>
                 {t`Começa como ${c().titles[0]}; evolui para ${c().titles[1]} (job 20), ${c().titles[2]} (job 40) e ${c().titles[3]} (job 70).`}
