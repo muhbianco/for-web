@@ -2,6 +2,7 @@ import type { RunState } from "@muchat/space-client";
 import type { DungeonRun } from "@muchat/space-client/game";
 
 import type { HuntIntent } from "./huntActions";
+import type { HuntKeysFor } from "./huntKeys";
 
 /** `window.native.idleHunt`, as the desktop app exposes it. `screens` is the version it speaks. */
 export interface NativeHunt {
@@ -43,7 +44,9 @@ type HuntMessage =
   | { type: "shown" | "refused"; gen: number }
   | (HuntIntent & { type: "action"; gen: number })
   // `stay`: the player goes on in the window, in the run ("Batalha"). For the page it is over anyway.
-  | { type: "return"; gen: number; stay?: boolean };
+  | { type: "return"; gen: number; stay?: boolean }
+  /** A text field of the screen took or left the keyboard. */
+  | { type: "typing"; gen: number; on: boolean };
 
 export type ViewerStatus = "idle" | "opening" | "active" | "error";
 
@@ -79,8 +82,6 @@ const AWAY_MS = 30 * 60_000;
 const UNCOVER_MS = 120;
 /** A side panel sliding moves the map at each frame: this often is enough. */
 const DOCK_MS = 60;
-/** A click asked for the run and its bar still has to load. */
-const ASKED_MS = 5_000;
 
 interface HuntTimes {
   show: number;
@@ -112,6 +113,7 @@ export class HuntSession {
     gen: number;
     handlers: HuntScreenHandlers;
     route: string;
+    typing?: boolean;
     answer?: (shown: boolean) => void;
   } | null = null;
   private starting: Promise<boolean> | null = null;
@@ -124,7 +126,6 @@ export class HuntSession {
   private away: ReturnType<typeof setTimeout> | undefined;
   /** Pages of the Space on screen (going from one server to the other, both for an instant). */
   private pages = 0;
-  private askedAt = Number.NEGATIVE_INFINITY;
   private covered = false;
   private uncovering: ReturnType<typeof setTimeout> | undefined;
   private spot: HuntRect | null = null;
@@ -254,15 +255,12 @@ export class HuntSession {
 
   /**
    * The run of this page takes the window. With it already there only the handlers change: the TV hands
-   * it over before the run's panel exists. After a failure, asking again is trying again. `focus` is
-   * for a click on it: a run that opens by itself never takes the keyboard from who is typing.
+   * it over before the run's panel exists. After a failure, asking again is trying again.
    */
-  async followRun(handlers: HuntRunHandlers, focus = false): Promise<void> {
+  async followRun(handlers: HuntRunHandlers): Promise<void> {
     this.run = handlers;
-    const asked = Date.now() - this.askedAt < ASKED_MS;
-    this.askedAt = Number.NEGATIVE_INFINITY;
     if (this.screens && (this.viewer === "idle" || this.viewer === "error"))
-      await this.openViewer(focus || asked);
+      await this.openViewer();
   }
 
   /**
@@ -270,28 +268,17 @@ export class HuntSession {
    * keeps answering the run's buttons.
    */
   awaitRun(): Promise<void> {
-    return this.followRun(this.run ?? { onAction() {}, onReturn() {} }, true);
+    return this.followRun(this.run ?? { onAction() {}, onReturn() {} });
   }
 
-  /** The player clicked to see a run: its panel may still have to load. */
-  askRun(): void {
-    if (this.viewer === "active") this.front();
-    else this.askedAt = Date.now();
-  }
-
-  private async openViewer(focus: boolean): Promise<void> {
+  private async openViewer(): Promise<void> {
     const current = ++this.viewerTry;
     this.viewer = "opening";
     this.changed();
     let ok = await this.start();
     if (ok && current === this.viewerTry) {
       this.runGeneration = ++this.gen;
-      ok = await this.send({
-        type: "run",
-        gen: this.runGeneration,
-        on: true,
-        ...(focus ? { focus } : {}),
-      });
+      ok = await this.send({ type: "run", gen: this.runGeneration, on: true });
     }
     if (current !== this.viewerTry) return;
     if (!ok && this.alive && !this.at) this.stop();
@@ -302,12 +289,7 @@ export class HuntSession {
   /** The window back in front of the chat. */
   front(): void {
     if (this.viewer === "active")
-      void this.send({
-        type: "run",
-        gen: this.runGeneration,
-        on: true,
-        focus: true,
-      });
+      void this.send({ type: "run", gen: this.runGeneration, on: true });
   }
 
   closeViewer(): void {
@@ -423,6 +405,19 @@ export class HuntSession {
 
   // ---------------------------------------------------------- the panel
 
+  /** Who takes the keys that the page does not use for itself (huntKeys.ts). */
+  get keysFor(): HuntKeysFor {
+    if (!this.panel || !this.alive || this.covered) return null;
+    if (this.at)
+      return this.screen?.shown ? (this.at.typing ? "text" : "screen") : null;
+    return this.viewer === "active" ? "run" : null;
+  }
+
+  key(key: string, shift: boolean, ctrl: boolean): void {
+    const gen = this.at ? this.at.gen : this.runGeneration;
+    void this.send({ type: "key", gen, key, shift, ctrl });
+  }
+
   /** Something of the page is (or is no longer) over the panel, which the page cannot draw over. */
   cover(on: boolean): void {
     clearTimeout(this.uncovering);
@@ -485,6 +480,9 @@ export class HuntSession {
         return;
       case "action":
         at.handlers.onAction(m);
+        return;
+      case "typing":
+        at.typing = m.on;
         return;
       case "return":
         this.drop();

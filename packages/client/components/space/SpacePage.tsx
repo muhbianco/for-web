@@ -286,9 +286,9 @@ function ServerSpace(props: { serverId: string }) {
     const id = u?.rpg?.hero?.run?.id;
     return !!id && !!u.runs[id]?.end;
   };
-  /** A click to see a run: only then the game takes the keyboard. */
+  /** A click to see a run, which may be already there, behind the chat or out of sight. */
   function watchRun(id: string) {
-    hunt.askRun();
+    hunt.front();
     view()?.watchRun(id);
   }
   const huntPlace = createMemo<HuntPlace | null>(
@@ -1853,7 +1853,7 @@ function ServerSpace(props: { serverId: string }) {
                           // A corrida (a que acabou mostra a largada por cima); sem ela, a largada.
                           const r = myRun();
                           if (r) return watchRun(r.run.id);
-                          hunt.askRun();
+                          hunt.front();
                           view()?.watchStage();
                         }
                       : undefined

@@ -79,15 +79,12 @@ function Followed(props: RunWindowProps) {
   const still = useStill(() => props.voiceLoad?.());
   let gone = false;
 
-  const follow = (focus?: boolean) =>
-    void props.hunt.followRun(
-      {
-        onAction: (intent) => void act(intent),
-        onReturn() {},
-      },
-      focus,
-    );
-  untrack(() => follow());
+  const follow = () =>
+    void props.hunt.followRun({
+      onAction: (intent) => void act(intent),
+      onReturn() {},
+    });
+  untrack(follow);
   onCleanup(() => {
     gone = true;
     props.hunt.closeViewer();
@@ -282,7 +279,7 @@ function Followed(props: RunWindowProps) {
               >{t`Ver a corrida`}</button>
             }
           >
-            <button type="button" onClick={() => follow(true)}>
+            <button type="button" onClick={follow}>
               {t`Tentar de novo`}
             </button>
           </Show>

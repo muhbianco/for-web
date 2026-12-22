@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { overtaken, sameAsks } from "./huntAsks.ts";
+import { huntKey } from "./huntKeys.ts";
 import {
   type HuntRunHandlers,
   type HuntScreenHandlers,
@@ -463,34 +464,79 @@ test("a página do app indo embora fecha o jogo, e ele abre de novo se ela volta
   keeper.close();
 });
 
-test("só o clique em ver a corrida leva o teclado para a janela", async () => {
-  const { host, lab } = desktop(3);
+test("a tecla vai para o que está no painel, e nada vai quando ele não está à vista", async () => {
+  const { host, lab } = desktop(3, true);
   const s = new HuntSession(host, () => {}, times);
-  const focus = () => lab.sent.filter((m) => m.on === true).at(-1)!.focus;
-  // The leader started: the player may be typing.
+  assert.equal(s.keysFor, null);
   await s.followRun(run().h);
-  assert.equal(focus(), undefined);
-  s.front();
-  assert.equal(focus(), true);
-  s.closeViewer();
-  // The click comes first and the run's bar right after it, once.
-  s.askRun();
-  await s.followRun(run().h);
-  assert.equal(focus(), true);
-  s.closeViewer();
-  await s.followRun(run().h);
-  assert.equal(focus(), undefined);
-  // With the run already there, the click is enough.
-  s.askRun();
-  assert.equal(focus(), true);
-  s.closeViewer();
-  await s.followRun(run().h);
-  assert.equal(focus(), undefined);
-  s.closeViewer();
-  // From the TV and from "Batalha", the player is already in the window.
-  await s.awaitRun();
-  assert.equal(focus(), true);
+  assert.equal(s.keysFor, "run");
+  s.key("Escape", false, false);
+  assert.equal(lab.sent.at(-1)!.gen, lab.sent.find((m) => m.type === "run")!.gen);
+  const { h } = handlers();
+  await s.present(ask(), h);
+  const gen = lab.sent.findLast((m) => m.type === "present")!.gen as number;
+  assert.equal(s.keysFor, "screen");
+  lab.say({ type: "typing", gen: gen - 1, on: true });
+  assert.equal(s.keysFor, "screen");
+  lab.say({ type: "typing", gen, on: true });
+  assert.equal(s.keysFor, "text");
+  s.key("ç", false, false);
+  assert.deepEqual(lab.sent.at(-1), {
+    v: 3,
+    type: "key",
+    gen,
+    key: "ç",
+    shift: false,
+    ctrl: false,
+  });
+  s.cover(true);
+  assert.equal(s.keysFor, null);
+  s.reveal();
+  // Another screen starts with no field.
+  await s.present(ask("ferreiro"), h);
+  assert.equal(s.keysFor, "screen");
+  lab.state("error");
+  assert.equal(s.keysFor, null);
   s.dispose();
+  const old = new HuntSession(desktop(3).host, () => {}, times);
+  await old.present(ask(), h);
+  assert.equal(old.keysFor, null);
+  old.dispose();
+});
+
+test("cada tecla tem um dono: o jogo só recebe as que usa", () => {
+  const e = (key: string, more = {}) => ({
+    key,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    ...more,
+  });
+  // Nothing on the panel, or only the run: the map and the call keep their keys.
+  assert.equal(huntKey(e("Escape"), null, false), null);
+  assert.equal(huntKey(e("Escape"), "run", false), "send");
+  for (const key of ["w", "ArrowUp", "m", "Enter", "1"])
+    assert.equal(huntKey(e(key), "run", false), null, key);
+  // A screen: what the old dialog took, never the microphone nor the walking.
+  for (const key of ["Escape", "Tab", "Enter", " ", "ArrowUp", "PageDown", "1"])
+    assert.equal(huntKey(e(key), "screen", false), "send", key);
+  for (const key of ["m", "M", "w", "e", "0", "F5"])
+    assert.equal(huntKey(e(key), "screen", false), null, key);
+  assert.equal(huntKey(e("z", { ctrlKey: true }), "screen", false), "send");
+  assert.equal(huntKey(e("1", { ctrlKey: true }), "screen", false), null);
+  // A button of the page answers to its own keys; Esc still leaves the screen.
+  assert.equal(huntKey(e("Enter"), "screen", true), null);
+  assert.equal(huntKey(e("Escape"), "screen", true), "send");
+  // A text field: every character, with the accent of the keyboard and AltGr; no chord.
+  for (const key of ["m", "ç", "Dead", " ", "7"])
+    assert.equal(huntKey(e(key), "text", false), "text", key);
+  assert.equal(
+    huntKey(e("/", { ctrlKey: true, altKey: true }), "text", false),
+    "text",
+  );
+  assert.equal(huntKey(e("Backspace"), "text", false), "send");
+  assert.equal(huntKey(e("v", { ctrlKey: true }), "text", false), null);
+  assert.equal(huntKey(e("ArrowUp"), "text", false), null);
 });
 
 test("sem o painel (app de antes), nada de esconder nem de encaixar", async () => {

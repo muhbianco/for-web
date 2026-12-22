@@ -9,6 +9,7 @@ import {
   untrack,
 } from "solid-js";
 
+import { handKeys } from "./huntKeys";
 import {
   type HuntRect,
   type HuntRunHandlers,
@@ -71,6 +72,13 @@ export function createHuntWindow(owner?: HuntOwner) {
   if (session) {
     session.enter();
     onCleanup(() => session.leave());
+    if (session.panel)
+      onCleanup(
+        handKeys(
+          () => session.keysFor,
+          (key, shift, ctrl) => session.key(key, shift, ctrl),
+        ),
+      );
   }
   return {
     tvOpen: () => {
@@ -84,10 +92,7 @@ export function createHuntWindow(owner?: HuntOwner) {
     },
     /** The run in the window. */
     status,
-    followRun: (handlers: HuntRunHandlers, focus?: boolean) =>
-      session?.followRun(handlers, focus),
-    /** Before opening a run by a click: only then it takes the keyboard. */
-    askRun: () => session?.askRun(),
+    followRun: (handlers: HuntRunHandlers) => session?.followRun(handlers),
     closeViewer: () => session?.closeViewer(),
     front: () => session?.front(),
     send: (data: Parameters<HuntSession["push"]>[0]) => session?.push(data),

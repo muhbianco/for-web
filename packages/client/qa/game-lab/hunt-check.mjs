@@ -98,6 +98,39 @@ const button = (page, name) =>
     (await log(page)).at(-1) === "uncover" && (await presents()) === 1,
     "Ver: traz de volta sem apresentar de novo",
   );
+  // O teclado fica na página: ela repassa o que a tela usa, e o acento chega pronto.
+  const keys = () =>
+    lab(page, () =>
+      globalThis.__hunt.sent
+        .filter((m) => m.type === "key")
+        .map((m) => m.key)
+        .join(" "),
+    );
+  await page.evaluate(() => globalThis.document.activeElement?.blur());
+  for (const key of ["Escape", "m", "ArrowUp", "w"])
+    await page.keyboard.press(key);
+  expect((await keys()) === "Escape ArrowUp", `teclas: "${await keys()}"`);
+  await lab(page, () => {
+    const { sent, say } = globalThis.__hunt;
+    const { gen } = sent.findLast((m) => m.type === "present");
+    sent.length = 0;
+    say({ type: "typing", gen, on: true });
+  });
+  // O Playwright cola o que não existe no teclado americano; o Chromium recebe a tecla com o texto.
+  const cdp = await page.context().newCDPSession(page);
+  for (const key of "maçã 7") {
+    await cdp.send("Input.dispatchKeyEvent", {
+      type: "keyDown",
+      key,
+      text: key,
+    });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key });
+  }
+  await page.keyboard.press("Backspace");
+  expect(
+    (await keys()) === "m a ç ã   7 Backspace",
+    `busca do jogo: "${await keys()}"`,
+  );
   await button(page, "Fechar").click();
   await page.waitForTimeout(100);
   expect((await log(page)).at(-1) === "hide", "Fechar: a tela sai da janela");
@@ -186,8 +219,8 @@ const button = (page, name) =>
   ]);
   expect(last, "Batalha: a página abre a corrida do herói");
   expect(
-    sent[0].type === "run" && sent[0].on && sent[0].focus === true,
-    "Batalha: a corrida toma a janela antes, com o teclado",
+    sent[0].type === "run" && sent[0].on,
+    "Batalha: a corrida toma a janela antes",
   );
   expect(sent[1].type === "hide", "Batalha: e só então a tela sai");
   expect((await bar(page).count()) === 0, "Batalha: a barra da tela sai");
