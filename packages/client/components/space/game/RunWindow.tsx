@@ -19,10 +19,11 @@ import type {
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
-import { Behind } from "./HuntScreen";
 import { errorText } from "./gameText";
 import { type GameLink, useCommands } from "./gameUi";
 import type { HuntIntent } from "./huntActions";
+import { HuntBar } from "./HuntBar";
+import { Behind } from "./HuntScreen";
 import {
   type GainAsk,
   planRun,
@@ -78,12 +79,15 @@ function Followed(props: RunWindowProps) {
   const still = useStill(() => props.voiceLoad?.());
   let gone = false;
 
-  const follow = () =>
-    void props.hunt.followRun({
-      onAction: (intent) => void act(intent),
-      onReturn() {},
-    });
-  untrack(follow);
+  const follow = (focus?: boolean) =>
+    void props.hunt.followRun(
+      {
+        onAction: (intent) => void act(intent),
+        onReturn() {},
+      },
+      focus,
+    );
+  untrack(() => follow());
   onCleanup(() => {
     gone = true;
     props.hunt.closeViewer();
@@ -246,83 +250,51 @@ function Followed(props: RunWindowProps) {
   };
 
   return (
-    <Bar role="group" aria-label={t`Corrida na janela do Idle Hunt`}>
-      <div>
-        <strong>{place()}</strong>
-        <small role="status">
-          <Switch fallback={t`Abrindo a janela do Idle Hunt…`}>
-            <Match when={props.hunt.status() === "error"}>
-              {t`A janela do Idle Hunt não abriu.`}
-            </Match>
-            <Match when={props.hunt.status() === "active"}>
-              {end()
-                ? `${t`Corrida encerrada`}: ${outcomeText(end()!.outcome)}`
-                : run()
-                  ? t`Na janela do Idle Hunt`
-                  : t`A corrida está para começar`}
-            </Match>
-          </Switch>
-        </small>
-      </div>
-      <Show
-        when={props.hunt.status() === "error"}
-        fallback={
-          <button
-            type="button"
-            disabled={props.hunt.status() !== "active"}
-            onClick={() => props.hunt.front()}
-          >{t`Ver a corrida`}</button>
-        }
-      >
-        <button type="button" onClick={follow}>{t`Tentar de novo`}</button>
-      </Show>
-      <button type="button" onClick={() => props.onClose()}>
-        {t`Fechar`}
-      </button>
+    <>
       <Hidden role="status">{announce()}</Hidden>
-    </Bar>
+      {/* A screen over the run in the panel has a bar of its own in the same corner. */}
+      <Show when={!(props.hunt.panel && props.hunt.screenUp())}>
+        <HuntBar role="group" aria-label={t`Corrida na janela do Idle Hunt`}>
+          <div>
+            <strong>{place()}</strong>
+            <small role="status">
+              <Switch fallback={t`Abrindo a janela do Idle Hunt…`}>
+                <Match when={props.hunt.status() === "error"}>
+                  {t`A janela do Idle Hunt não abriu.`}
+                </Match>
+                <Match when={props.hunt.status() === "active"}>
+                  {end()
+                    ? `${t`Corrida encerrada`}: ${outcomeText(end()!.outcome)}`
+                    : run()
+                      ? t`Na janela do Idle Hunt`
+                      : t`A corrida está para começar`}
+                </Match>
+              </Switch>
+            </small>
+          </div>
+          <Show
+            when={props.hunt.status() === "error"}
+            fallback={
+              <button
+                type="button"
+                disabled={props.hunt.status() !== "active"}
+                onClick={() => props.hunt.front()}
+              >{t`Ver a corrida`}</button>
+            }
+          >
+            <button type="button" onClick={() => follow(true)}>
+              {t`Tentar de novo`}
+            </button>
+          </Show>
+          <button type="button" onClick={() => props.onClose()}>
+            {t`Fechar`}
+          </button>
+        </HuntBar>
+      </Show>
+    </>
   );
 }
 
-const Bar = styled("div", {
-  base: {
-    position: "absolute",
-    right: "12px",
-    bottom: "12px",
-    zIndex: 5,
-    maxWidth: "calc(100% - 24px)",
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-    padding: "8px 10px 8px 14px",
-    borderRadius: "12px",
-    background: "#0d0c0b",
-    color: "#f3efe6",
-    fontSize: "0.88em",
-    boxShadow:
-      "0 8px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(122, 100, 64, 0.45)",
-    "& > div:first-child": {
-      display: "flex",
-      flexDirection: "column",
-      minWidth: 0,
-      marginRight: "10px",
-    },
-    "& small": { color: "#d8bd8b" },
-    "& button": {
-      padding: "7px 12px",
-      borderRadius: "8px",
-      border: "1px solid rgba(122, 100, 64, 0.7)",
-      background: "rgba(255, 255, 255, 0.06)",
-      color: "inherit",
-      font: "inherit",
-      cursor: "pointer",
-      whiteSpace: "nowrap",
-      "&:hover": { background: "rgba(255, 255, 255, 0.13)" },
-      "&:focus-visible": { outline: "2px solid #e6bf7e" },
-      "&:disabled": { opacity: 0.55, cursor: "default" },
-    },
-  },
-});
 const Hidden = styled("span", {
   base: {
     position: "absolute",

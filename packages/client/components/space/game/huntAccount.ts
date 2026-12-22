@@ -203,6 +203,8 @@ export interface HuntInput {
   raise: HuntRaise | null;
   /** What the group's next run asks of the potions on the belt. */
   shopping: SupplyShopping | null;
+  /** The page saw the hero's run end; the account may still say otherwise. */
+  over?: boolean;
 }
 
 export interface HuntRaise {
@@ -270,6 +272,13 @@ export const HOLDS_GROUP: readonly HuntRoute[] = [
 const LINES_BUDGET = 1_500_000;
 
 const classIndex = (cls: ClassId) => HUNT_CLASSES.indexOf(cls);
+
+/** The run the hero is in now, on every screen: the way back to it. Empty out of one. */
+export const projectBattle = (
+  state: RpgHeroState,
+  over = false,
+): { name?: string } =>
+  state.run && !over ? { name: dungeonName(state.run.dungeon) } : {};
 
 export function artOf(base: ItemBase): number {
   if (base.slot === "arma") return WEAPON_ART[base.family];
@@ -1226,6 +1235,7 @@ export function projectAccount(input: HuntInput) {
     stones: h.stones,
     essence: h.essence,
     run_lock: !!state.run,
+    battle: projectBattle(state, input.over),
     group_wait: input.inGroup && !state.run && HOLDS_GROUP.includes(route),
     npc_name: input.title,
     skill_points: freePoints(h).skillPoints,

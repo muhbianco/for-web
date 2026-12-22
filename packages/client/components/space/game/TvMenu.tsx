@@ -101,6 +101,8 @@ export default function TvMenu(props: {
     calm: boolean;
     notice: (label: string) => void;
     runId: string | undefined;
+    /** The page saw the hero's own run end. */
+    over: boolean;
   };
   request: { instance: string; title: string };
   hero: RpgHeroState | null;
@@ -646,6 +648,7 @@ export default function TvMenu(props: {
             }
             watch={(id) => props.link.watchRun(id)}
             knows={(id) => props.link.knowsRun(id)}
+            over={props.native!.over}
             onNotice={props.native!.notice}
             onClose={props.onClose}
           />

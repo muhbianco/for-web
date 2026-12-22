@@ -31,12 +31,15 @@ import {
 import { css } from "styled-system/css";
 import { styled } from "styled-system/jsx";
 
-import { useClient } from "@revolt/client";
+import { autoUpdate } from "@floating-ui/dom";
+
+import { useClient, useClientLifecycle } from "@revolt/client";
 import { useLocation, useParams } from "@revolt/routing";
 import { useVoice } from "@revolt/rtc";
 import { useState } from "@revolt/state";
 import { LAYOUT_SECTIONS } from "@revolt/state/stores/Layout";
 import { Button, IconButton } from "@revolt/ui";
+import { overlayOpen } from "@revolt/ui/components/floating/overlay";
 import { Symbol } from "@revolt/ui/components/utils/Symbol";
 
 import { reloadForUpdate, staleBuild } from "../../src/staleBuild";
@@ -48,6 +51,7 @@ import { ChatPanel } from "./chat/ChatPanel";
 import { createSpaceChat } from "./chat/spaceChat";
 import { clientKind, sessionToken } from "./config";
 import { DecorPanel } from "./DecorPanel";
+import { type HuntAsks, overtaken, sameAsks } from "./game/huntAsks";
 import type { HuntPlace } from "./game/HuntScreen";
 import { createHuntWindow } from "./game/huntWindow";
 import { InteractionDialog } from "./InteractionDialog";
@@ -256,7 +260,11 @@ function ServerSpace(props: { serverId: string }) {
   // ---- As telas do Idle Hunt na janela do jogo (22/12/2026) ----
   // No app de computador, a ficha, as classes, os NPCs, o baú e o boneco só existem lá: aqui fica um
   // cartão que diz onde a tela está. O navegador e o celular não têm essa janela e abrem o diálogo.
-  const hunt = createHuntWindow();
+  const { isLoggedIn } = useClientLifecycle();
+  const hunt = createHuntWindow({
+    id: untrack(() => client().user?.id ?? ""),
+    signedIn: isLoggedIn,
+  });
   /** O balão do mapa diz "Falar · Mercador"; na janela o nome vai sem o verbo. */
   const named = (title: string) => title.replace(/^(Falar|Treinar) · /, "");
   /** O que o `<Switch>` dos diálogos abriria agora, na mesma ordem. */
@@ -272,6 +280,17 @@ function ServerSpace(props: { serverId: string }) {
       !!ui()?.stageOpen &&
       !!myGroup()?.pending,
   );
+  /** The page saw my run end; the account may take a moment to say so. */
+  const battleOver = () => {
+    const u = ui();
+    const id = u?.rpg?.hero?.run?.id;
+    return !!id && !!u.runs[id]?.end;
+  };
+  /** A click to see a run: only then the game takes the keyboard. */
+  function watchRun(id: string) {
+    hunt.askRun();
+    view()?.watchRun(id);
+  }
   const huntPlace = createMemo<HuntPlace | null>(
     () => {
       const u = ui();
@@ -316,6 +335,84 @@ function ServerSpace(props: { serverId: string }) {
     else view()?.closeNpcRequest();
     host?.focus();
   }
+
+  // The panel leaves the page free, unlike the dialogs: with a screen open, whoever talks to someone
+  // else gets the new one, and whoever walks away from the NPC ends the conversation (from there the
+  // server would refuse everything, and the group would go on waiting for a screen left behind).
+  const asks = createMemo<HuntAsks>(
+    () => {
+      const u = ui();
+      return {
+        tv: u?.tvMenu?.n,
+        classes: classesOpen(),
+        hero: heroOpen(),
+        npc: u?.npcRequest?.n,
+        news: u?.newsRequest?.n,
+        arsenal: u?.arsenalRequest?.n,
+        chest: u?.chestRequest?.n,
+        train: u?.trainRequest?.n,
+        object: u?.interaction,
+      };
+    },
+    {},
+    { equals: sameAsks },
+  );
+  const closeAsk = (v: SpaceView, kind: keyof HuntAsks) => {
+    switch (kind) {
+      case "tv":
+        return v.closeTvMenu();
+      case "classes":
+        return void setClassesOpen(false);
+      case "hero":
+        return void setHeroOpen(false);
+      case "npc":
+        return v.closeNpcRequest();
+      case "news":
+        return v.closeNewsRequest();
+      case "arsenal":
+        return v.closeArsenalRequest();
+      case "chest":
+        return v.closeChestRequest();
+      case "train":
+        return v.closeTrainRequest();
+      case "object":
+        return v.closeInteraction();
+    }
+  };
+  createEffect(
+    on(asks, (now, before) => {
+      const v = untrack(view);
+      if (!hunt.panel || !before || !v) return;
+      for (const kind of overtaken(before, now)) closeAsk(v, kind);
+    }),
+  );
+  const nearby = createMemo(() => ui()?.prompt?.id);
+  createEffect(
+    on(
+      nearby,
+      () => {
+        const v = untrack(view);
+        const u = untrack(ui);
+        if (!hunt.panel || !v || !u) return;
+        const left = (r: { instance: string } | null) =>
+          !!r && !v.isBeside(r.instance);
+        if (left(u.npcRequest)) v.closeNpcRequest();
+        if (left(u.chestRequest)) v.closeChestRequest();
+        if (left(u.trainRequest)) v.closeTrainRequest();
+      },
+      { defer: true },
+    ),
+  );
+  // What the page puts over the map would open behind the panel: it steps aside meanwhile.
+  const [fullscreen, setFullscreen] = createSignal(
+    !!document.fullscreenElement,
+  );
+  onMount(() => {
+    const sync = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", sync);
+    onCleanup(() => document.removeEventListener("fullscreenchange", sync));
+  });
+  createEffect(() => hunt.cover(overlayOpen() || fullscreen()));
 
   // A dungeon group started in our room (stage O4): the room hears about it. The dungeon's
   // name comes with the game's chunk, not this page's. Keyed on a memo: `ui()` changes on
@@ -432,6 +529,21 @@ function ServerSpace(props: { serverId: string }) {
     if (bodyEl) ro.observe(bodyEl);
     onCleanup(() => ro.disconnect());
   });
+  // Where the map is, for the panel of the game to fit in: it follows the map when a side opens and
+  // also when the page only moves it (the update banner, the app's sidebar).
+  createEffect(() => {
+    const el = mapAreaEl;
+    if (!hunt.panel || !view() || !el) return;
+    const send = () => hunt.dock(el.getBoundingClientRect());
+    const size = new ResizeObserver(send);
+    size.observe(el);
+    // Its own watch of the size is for two different elements: with one, it never settles.
+    const stop = autoUpdate(el, el, send, { elementResize: false });
+    onCleanup(() => {
+      size.disconnect();
+      stop();
+    });
+  });
   // On a phone the object within reach is a button at the bottom, not a bubble
   // drawn on the map.
   createEffect(() => view()?.setMapPrompt(!compact()));
@@ -471,6 +583,7 @@ function ServerSpace(props: { serverId: string }) {
   );
   let host: HTMLDivElement | undefined;
   let disposed = false;
+  let opened: SpaceView | undefined;
   let unsubscribe: (() => void) | undefined;
 
   const statusText = (s: ConnStatus): string =>
@@ -1003,6 +1116,7 @@ function ServerSpace(props: { serverId: string }) {
         },
       });
       if (disposed) return leaveSpacePage(serverId);
+      opened = v;
       setView(v);
       // Lab only (packages/client/qa/full-lab): the mobile audit opens the game
       // dialogs through the view. Unset in production builds, so Vite drops it.
@@ -1022,6 +1136,14 @@ function ServerSpace(props: { serverId: string }) {
   onCleanup(() => {
     disposed = true;
     unsubscribe?.();
+    // In the app, a screen left open would come back by itself with the page, over whatever the
+    // person came to do.
+    if (hunt.app && opened) {
+      opened.closeTvMenu();
+      opened.closeNpcRequest();
+      opened.closeChestRequest();
+      opened.closeTrainRequest();
+    }
     // In a room with audio, the space stays connected off-page (like a call).
     leaveSpacePage(serverId);
   });
@@ -1120,7 +1242,7 @@ function ServerSpace(props: { serverId: string }) {
         {(runs) => (
           <Suspense>
             <RunChip
-              link={view()!}
+              link={{ watchRun }}
               runs={runs()}
               myId={client().user?.id ?? null}
               onAct={() => host?.focus()}
@@ -1444,6 +1566,7 @@ function ServerSpace(props: { serverId: string }) {
                       calm: reducedMotion,
                       notice: setNotice,
                       runId: ui()?.runOpen?.id,
+                      over: battleOver(),
                     }}
                     link={view()!}
                     request={request()}
@@ -1503,6 +1626,9 @@ function ServerSpace(props: { serverId: string }) {
                         inGroup={!!myGroup()}
                         peers={ui()?.dojoPeers ?? 0}
                         calm={reducedMotion}
+                        watch={(id) => view()?.watchRun(id)}
+                        knows={(id) => view()?.knowsRun(id) ?? false}
+                        over={battleOver()}
                         onClose={() => closeHuntPlace(place)}
                         onNotice={setNotice}
                       />
@@ -1726,8 +1852,9 @@ function ServerSpace(props: { serverId: string }) {
                       ? () => {
                           // A corrida (a que acabou mostra a largada por cima); sem ela, a largada.
                           const r = myRun();
-                          if (r) view()?.watchRun(r.run.id);
-                          else view()?.watchStage();
+                          if (r) return watchRun(r.run.id);
+                          hunt.askRun();
+                          view()?.watchStage();
                         }
                       : undefined
                   }

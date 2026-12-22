@@ -37,6 +37,7 @@ import {
   Insights,
   comparable,
   projectAccount,
+  projectBattle,
   projectNewcomer,
   projectPlan,
   projectRaise,
@@ -49,6 +50,7 @@ import {
   sendCommands,
   studyIntent,
 } from "./huntActions";
+import { HuntBar } from "./HuntBar";
 import { BuildDraft, projectBuild } from "./huntBuild";
 import type { HuntSession } from "./huntSession";
 import { type TvData, planTv } from "./huntTv";
@@ -72,6 +74,8 @@ const REST_MS = 6;
 const FIRST_MS = 14;
 /** How often the numbers of the training go again. */
 const TRAINING_MS = 5_000;
+/** An opening faster than this says nothing in the chat: the panel is already the answer. */
+const SLOW_MS = 400;
 
 interface HuntScreenProps {
   link: GameLink;
@@ -82,11 +86,14 @@ interface HuntScreenProps {
   inGroup: boolean;
   peers: number;
   calm: boolean;
-  /** The TV: the group and the destinations, one of them in full, and the runs to watch. */
+  /** The TV: the group and the destinations, one of them in full. */
   tv?: TvData | null;
   look?: (dungeon: string, size: number) => object;
+  /** The runs to watch, and the hero's own ("Batalha", on every screen). */
   watch?: (id: string) => void;
   knows?: (id: string) => boolean;
+  /** The page saw the hero's run end; the account may still say otherwise. */
+  over?: boolean;
   onClose: () => void;
   /** The answer of something asked before the screen closed. */
   onNotice: (text: string) => void;
@@ -188,11 +195,13 @@ function Opened(props: HuntScreenProps & { session: HuntSession }) {
     "opening",
   );
   const [busy, setBusy] = createSignal(false);
+  const [slow, setSlow] = createSignal(false);
   const open = () => phase() === "open";
   let route = place.route;
   let raise: HuntRaise | null = null;
   let gone = false;
   let sent = "";
+  let slowly: ReturnType<typeof setTimeout> | undefined;
   let updating: ReturnType<typeof setTimeout> | undefined;
   let comparing: ReturnType<typeof setTimeout> | undefined;
 
@@ -212,6 +221,7 @@ function Opened(props: HuntScreenProps & { session: HuntSession }) {
     draft,
     raise,
     shopping: props.inGroup ? supplyShopping(supply?.(), state.hero) : null,
+    over: props.over,
   });
   const account = (compareMs = 0): object => {
     const state = props.rpg.hero;
@@ -224,6 +234,7 @@ function Opened(props: HuntScreenProps & { session: HuntSession }) {
         player: props.name,
         level: state.hero.level,
         expedition: props.tv,
+        battle: projectBattle(state, props.over),
       };
     }
     const from = input(state);
@@ -275,9 +286,31 @@ function Opened(props: HuntScreenProps & { session: HuntSession }) {
     return true;
   }
 
+  /** "Batalha": the hero's run takes the window, and this screen is over. */
+  async function battle(intent: HuntIntent) {
+    const mine = props.over ? undefined : props.rpg.hero?.run?.id;
+    setBusy(true);
+    // From another device, or after a reload, the page may not follow it yet.
+    if (mine && !props.knows?.(mine))
+      await sendCommands(link, [["rpg.run.watch", { id: mine }]]);
+    const id = !gone && mine && props.knows?.(mine) ? mine : null;
+    if (id) await session.awaitRun();
+    setBusy(false);
+    if (id) {
+      // The window already changed to the run: its bar has to come even if this screen went meanwhile.
+      props.watch?.(id);
+      // The TV closes by itself: watching a run is leaving it.
+      if (!gone && route !== "tv") props.onClose();
+    } else if (!gone) {
+      const label = t`A batalha já terminou.`;
+      session.result(intent.id, false, label, account());
+    }
+  }
+
   async function act(intent: HuntIntent) {
     const before = props.rpg.hero?.hero ?? null;
     if (busy() || gone) return;
+    if (intent.action === "battle") return void battle(intent);
     const tv = route === "tv" && before ? props.tv : null;
     if (before && !tv && study(intent, before)) return;
     if (tv && intent.action === "look") {
@@ -352,6 +385,9 @@ function Opened(props: HuntScreenProps & { session: HuntSession }) {
 
   async function show() {
     setPhase("opening");
+    clearTimeout(slowly);
+    setSlow(false);
+    slowly = setTimeout(() => setSlow(true), SLOW_MS);
     route = props.rpg.hero ? place.route : "classes";
     if (chest && !chest.chest())
       await (chest.error() ? chest.load() : chest.settled());
@@ -405,18 +441,59 @@ function Opened(props: HuntScreenProps & { session: HuntSession }) {
     ),
   );
 
+  const over = createMemo(() => !!props.over);
+  createEffect(on(over, () => refresh(), { defer: true }));
+
   const training =
     place.route === "treino" ? setInterval(refresh, TRAINING_MS) : undefined;
   onMount(() => void show());
   onCleanup(() => {
     gone = true;
+    clearTimeout(slowly);
     clearTimeout(updating);
     clearTimeout(comparing);
     clearInterval(training);
     session.hide();
   });
 
-  return (
+  const name = () =>
+    place.route === "perfil"
+      ? t`Herói`
+      : place.route === "classes"
+        ? t`Classes`
+        : place.route === "tv" || !place.title
+          ? "Idle Hunt"
+          : place.title;
+  const waits = () => props.inGroup && HOLDS_GROUP.includes(place.route);
+
+  /** The panel is there to be seen: the map stays free, with a small bar in its corner. */
+  const bar = () => (
+    <Show when={open() || slow()}>
+      <HuntBar role="group" aria-label={t`Tela do Idle Hunt`}>
+        <div>
+          <strong>{name()}</strong>
+          <small role="status">
+            {!open()
+              ? t`Abrindo a janela do Idle Hunt…`
+              : waits()
+                ? t`A próxima corrida do grupo espera você fechar.`
+                : t`Na janela do Idle Hunt`}
+          </small>
+        </div>
+        <button
+          type="button"
+          disabled={!open()}
+          onClick={() => session.reveal()}
+        >
+          {t`Ver`}
+        </button>
+        <button type="button" onClick={() => props.onClose()}>
+          {t`Fechar`}
+        </button>
+      </HuntBar>
+    </Show>
+  );
+  const card = () => (
     <GameDialog id="rpg-window" title="Idle Hunt" onClose={props.onClose}>
       <Where role="status">
         <Symbol size={26}>
@@ -434,7 +511,7 @@ function Opened(props: HuntScreenProps & { session: HuntSession }) {
               : t`Abrindo a janela do Idle Hunt…`}
         </span>
       </Where>
-      <Show when={props.inGroup && HOLDS_GROUP.includes(place.route)}>
+      <Show when={waits()}>
         <Muted role="note">
           {t`Enquanto esta janela estiver aberta, a próxima corrida do seu grupo espera por você.`}
         </Muted>
@@ -453,6 +530,11 @@ function Opened(props: HuntScreenProps & { session: HuntSession }) {
         </Btn>
       </Row>
     </GameDialog>
+  );
+  return (
+    <Show when={session.panel && phase() !== "failed"} fallback={card()}>
+      {bar()}
+    </Show>
   );
 }
 

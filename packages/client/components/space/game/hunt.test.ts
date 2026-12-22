@@ -57,6 +57,7 @@ const {
   HUNT_CLASSES,
   Insights,
   projectAccount,
+  projectBattle,
   projectNewcomer,
   projectPlan,
   projectRaise,
@@ -231,6 +232,30 @@ test("a conta: herói em uso, classes guardadas, o vestido e a mochila do mais n
   assert.deepEqual(a.offers, [[], [], []]);
   assert.equal(weapon.forge, undefined);
   assert.equal(JSON.stringify(a).includes("null"), false);
+});
+
+test("em corrida, toda tela sabe o caminho de volta para a batalha; fora dela, nada", () => {
+  const h = hero("mago");
+  const d = DUNGEONS[0]!;
+  const run = { id: "r1", dungeon: d.id, ends_at: 0 };
+  for (const route of ["perfil", "classes", "mercador", "treino"] as const) {
+    const at = (extra: Partial<RpgHeroState>, over?: boolean) =>
+      projectAccount(input(route, stateOf(h, extra), { over })).battle;
+    assert.deepEqual(at({ run }), { name: d.name }, route);
+    // An empty object, not a missing field: the game keeps what a field had before.
+    assert.deepEqual(at({}), {}, route);
+    // The page sees the end of the run before the account does.
+    assert.deepEqual(at({ run }, true), {}, route);
+  }
+  assert.deepEqual(projectBattle(stateOf(h, { run })), { name: d.name });
+  // It is not a command: the page opens the run by itself.
+  const at = {
+    route: "perfil" as const,
+    instance: "npc-1",
+    hero: h,
+    draft: new BuildDraft(),
+  };
+  assert.equal(planIntent(intent("battle", {}), at), null);
 });
 
 test("sem herói: só a escolha, com as classes fechadas marcadas", () => {

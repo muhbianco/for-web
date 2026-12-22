@@ -1775,6 +1775,10 @@ msgstr ""
 msgid "A base é a arma vestida: forjar fica para quando a corrida acabar (ou escolha uma base da mochila)."
 msgstr ""
 
+#: components/space/game/HuntScreen.tsx
+msgid "A batalha já terminou."
+msgstr ""
+
 #: components/space/game/GearPanel.tsx
 #: components/space/game/huntAccount.ts
 msgid "A build ainda não tem ponto em trilha: vale o papel da classe."
@@ -1995,6 +1999,10 @@ msgstr ""
 
 #: components/space/game/HeroSheet.tsx
 msgid "A Proficiência efetiva é limitada pelo nível (10 × nível + 250); o resto fica guardado."
+msgstr ""
+
+#: components/space/game/HuntScreen.tsx
+msgid "A próxima corrida do grupo espera você fechar."
 msgstr ""
 
 #: components/space/game/skillText.ts
@@ -3912,6 +3920,7 @@ msgid "Classe pronta para jogar."
 msgstr ""
 
 #: components/space/game/ClassesDialog.tsx
+#: components/space/game/HuntScreen.tsx
 #: components/space/game/partyUi.ts
 #: components/space/SpacePage.tsx
 msgid "Classes"
@@ -7276,6 +7285,7 @@ msgstr "Auttoi kääntämään Stoatia"
 msgid "Here is your new invite code: <0>{0}</0>"
 msgstr "Tässä on uusi kutsukoodisi: <0>{0}</0>"
 
+#: components/space/game/HuntScreen.tsx
 #: components/space/SpacePage.tsx
 msgid "Herói"
 msgstr ""
@@ -8828,6 +8838,7 @@ msgstr ""
 msgid "na hora"
 msgstr ""
 
+#: components/space/game/HuntScreen.tsx
 #: components/space/game/RunWindow.tsx
 msgid "Na janela do Idle Hunt"
 msgstr ""
@@ -13659,6 +13670,10 @@ msgstr ""
 msgid "Tela cheia"
 msgstr ""
 
+#: components/space/game/HuntScreen.tsx
+msgid "Tela do Idle Hunt"
+msgstr ""
+
 #: components/modal/modals/ScreenSharePicker.tsx
 #: components/space/MediaStage.tsx
 msgid "Telas"
@@ -14697,6 +14712,7 @@ msgstr ""
 msgid "Ventilador, rua, gente conversando perto. Remove mais ruído, com a voz um pouco menos natural."
 msgstr ""
 
+#: components/space/game/HuntScreen.tsx
 #: components/space/game/RunChip.tsx
 msgid "Ver"
 msgstr ""

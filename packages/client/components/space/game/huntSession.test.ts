@@ -1,17 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { overtaken, sameAsks } from "./huntAsks.ts";
 import {
   type HuntRunHandlers,
   type HuntScreenHandlers,
   type NativeHunt,
+  HuntKeeper,
   HuntSession,
 } from "./huntSession.ts";
 
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 /** The desktop app's side: `answers` says what the window does with a screen. */
-function desktop(screens?: number) {
+function desktop(screens?: number, panel = false) {
   const states = new Set<(s: "ready" | "closed" | "error") => void>();
   const messages = new Set<(m: never) => void>();
   const lab = {
@@ -53,9 +55,23 @@ function desktop(screens?: number) {
       return () => messages.delete(fn as never);
     };
   }
+  if (panel) {
+    host.panel = 1;
+    host.cover = (on) => void lab.log.push(on ? "cover" : "uncover");
+    host.dock = (r) =>
+      void lab.log.push(
+        r ? `dock ${r.x},${r.y} ${r.width}x${r.height}` : "undock",
+      );
+  }
   return { host, lab };
 }
-const times = { show: 40, idle: 60 };
+const times = { show: 40, away: 60, uncover: 15, dock: 15 };
+const rect = (x: number, y: number, width: number, height: number) => ({
+  x,
+  y,
+  width,
+  height,
+});
 function handlers() {
   const got: string[] = [];
   const h: HuntScreenHandlers = {
@@ -105,7 +121,7 @@ test("a tela abre fora de vista, aparece desenhada e devolve o que a pessoa pedi
   s.dispose();
 });
 
-test("fechada, a janela espera um pouco para reabrir na hora e depois sai da memória", async () => {
+test("fora do Espaço, a janela espera um pouco para reabrir na hora e depois sai da memória", async () => {
   const { host, lab } = desktop(3);
   const s = new HuntSession(host, () => {}, times);
   const { h } = handlers();
@@ -317,4 +333,259 @@ test("a luta que não abriu diz que não abriu, e pedir de novo tenta de novo", 
   lab.state("closed");
   assert.equal(s.viewer, "idle");
   s.dispose();
+});
+
+test("com a página do Espaço aberta o jogo não sai da memória, nem parado", async () => {
+  const { host, lab } = desktop(3);
+  const s = new HuntSession(host, () => {}, times);
+  const { h } = handlers();
+  s.enter();
+  await s.present(ask(), h);
+  s.hide();
+  await s.followRun(run().h);
+  s.closeViewer();
+  await tick(120);
+  assert.equal(await s.present(ask("ferreiro"), h), "shown");
+  assert.equal(lab.log.filter((x) => x === "open quiet").length, 1);
+  assert.deepEqual(
+    lab.log.filter((x) => x === "close"),
+    ["close"],
+  );
+  s.dispose();
+});
+
+test("sair do Espaço tira tudo da janela sem fechar o jogo; voltar a tempo não carrega de novo", async () => {
+  const { host, lab } = desktop(3);
+  const s = new HuntSession(host, () => {}, times);
+  const shown = () => s.screen?.shown;
+  s.enter();
+  await s.followRun(run().h);
+  await s.present(ask(), handlers().h);
+  s.leave();
+  assert.deepEqual(lab.log.slice(-2), ["hide", "run"]);
+  assert.equal(lab.sent.at(-1)!.on, false);
+  assert.equal(s.viewer, "idle");
+  assert.equal(shown(), undefined);
+  await tick(20);
+  s.enter();
+  await tick(120);
+  assert.equal(await s.present(ask(), handlers().h), "shown");
+  assert.equal(lab.log.filter((x) => x === "open quiet").length, 1);
+  // From one server to the other: the new page may come before the old one goes.
+  s.enter();
+  s.leave();
+  await tick(120);
+  assert.equal(shown(), true);
+  assert.equal(lab.log.at(-1), "present");
+  // Away for good.
+  s.leave();
+  await tick(120);
+  assert.equal(lab.log.at(-1), "close");
+  s.dispose();
+});
+
+test("sair do Espaço com o jogo ainda abrindo não o deixa para sempre na memória", async () => {
+  const { host, lab } = desktop(3);
+  let ready!: (ok: boolean) => void;
+  lab.opens = new Promise((r) => (ready = r));
+  const s = new HuntSession(host, () => {}, times);
+  s.enter();
+  const opening = s.followRun(run().h);
+  s.leave();
+  ready(true);
+  await opening;
+  // It came up with nothing to show.
+  assert.deepEqual(lab.sent, []);
+  await tick(120);
+  assert.equal(lab.log.at(-1), "close");
+  s.dispose();
+});
+
+test("fora do Espaço o jogo espera 30 minutos", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { host, lab } = desktop(3);
+  const s = new HuntSession(host, () => {});
+  s.enter();
+  await s.followRun(run().h);
+  t.mock.timers.tick(3 * 60 * 60_000);
+  assert.equal(lab.log.at(-1), "run");
+  s.leave();
+  t.mock.timers.tick(29 * 60_000);
+  assert.equal(lab.log.at(-1), "run");
+  t.mock.timers.tick(60_000);
+  assert.equal(lab.log.at(-1), "close");
+  s.dispose();
+});
+
+test("a sessão é uma por pessoa: sair da conta fecha o jogo na hora, e a próxima começa do zero", async () => {
+  const keeper = new HuntKeeper();
+  const ana = desktop(3);
+  const make = (d: ReturnType<typeof desktop>) => () =>
+    new HuntSession(d.host, () => {}, times);
+  const first = keeper.open("ana", make(ana));
+  assert.equal(keeper.open("ana", make(desktop(3))), first);
+  await first.present(ask(), handlers().h);
+  first.leave();
+  keeper.close();
+  assert.equal(ana.lab.log.at(-1), "close");
+  assert.equal(ana.lab.listeners(), 0);
+  // The page of the Space goes after the account: nothing starts again, nothing is sent.
+  const n = ana.lab.log.length;
+  first.leave();
+  await tick(90);
+  assert.equal(ana.lab.log.length, n);
+
+  // Someone else on the same page, without a sign-out in between, is the same case.
+  const again = keeper.open("ana", make(ana));
+  assert.notEqual(again, first);
+  await again.present(ask(), handlers().h);
+  const bia = desktop(3);
+  const other = keeper.open("bia", make(bia));
+  assert.notEqual(other, again);
+  assert.equal(ana.lab.log.at(-1), "close");
+  assert.deepEqual(bia.lab.log, ["close"]);
+  keeper.close();
+  keeper.close();
+});
+
+test("a página do app indo embora fecha o jogo, e ele abre de novo se ela voltar", async () => {
+  const keeper = new HuntKeeper();
+  const { host, lab } = desktop(3);
+  const s = keeper.open("ana", () => new HuntSession(host, () => {}, times));
+  s.enter();
+  const { got, h } = handlers();
+  await s.present(ask(), h);
+  keeper.end();
+  assert.equal(lab.log.at(-1), "close");
+  assert.equal(s.screen, null);
+  assert.deepEqual(got, []);
+  assert.equal(await s.present(ask(), h), "shown");
+  keeper.close();
+});
+
+test("só o clique em ver a corrida leva o teclado para a janela", async () => {
+  const { host, lab } = desktop(3);
+  const s = new HuntSession(host, () => {}, times);
+  const focus = () => lab.sent.filter((m) => m.on === true).at(-1)!.focus;
+  // The leader started: the player may be typing.
+  await s.followRun(run().h);
+  assert.equal(focus(), undefined);
+  s.front();
+  assert.equal(focus(), true);
+  s.closeViewer();
+  // The click comes first and the run's bar right after it, once.
+  s.askRun();
+  await s.followRun(run().h);
+  assert.equal(focus(), true);
+  s.closeViewer();
+  await s.followRun(run().h);
+  assert.equal(focus(), undefined);
+  // With the run already there, the click is enough.
+  s.askRun();
+  assert.equal(focus(), true);
+  s.closeViewer();
+  await s.followRun(run().h);
+  assert.equal(focus(), undefined);
+  s.closeViewer();
+  // From the TV and from "Batalha", the player is already in the window.
+  await s.awaitRun();
+  assert.equal(focus(), true);
+  s.dispose();
+});
+
+test("sem o painel (app de antes), nada de esconder nem de encaixar", async () => {
+  const { host, lab } = desktop(3);
+  host.cover = () => void lab.log.push("cover");
+  host.dock = () => void lab.log.push("dock");
+  const s = new HuntSession(host, () => {}, times);
+  assert.equal(s.panel, false);
+  s.enter();
+  s.cover(true);
+  s.dock(rect(0, 0, 100, 100));
+  s.reveal();
+  s.leave();
+  await tick(40);
+  assert.deepEqual(lab.log, ["close"]);
+  s.dispose();
+  // The panel of an app that speaks other screens does not count either.
+  assert.equal(
+    new HuntSession(desktop(4, true).host, () => {}, times).panel,
+    false,
+  );
+});
+
+test("o painel sai da frente na hora e volta sem piscar entre um menu e o diálogo dele", async () => {
+  const { host, lab } = desktop(3, true);
+  const s = new HuntSession(host, () => {}, times);
+  s.enter();
+  await s.present(ask(), handlers().h);
+  s.cover(true);
+  s.cover(true);
+  s.cover(false);
+  s.cover(true);
+  await tick(40);
+  s.cover(false);
+  await tick(40);
+  s.cover(false);
+  await tick(40);
+  assert.deepEqual(lab.log, [
+    "close",
+    "open quiet",
+    "present",
+    "cover",
+    "uncover",
+  ]);
+  // "Ver" only brings it back: nothing is presented again, so the tab and the selection stay.
+  s.reveal();
+  assert.equal(lab.log.at(-1), "uncover");
+  assert.equal(lab.log.filter((x) => x === "present").length, 1);
+  s.dispose();
+});
+
+test("o painel recebe o lugar do mapa quando muda, sem um recado por quadro", async () => {
+  const { host, lab } = desktop(3, true);
+  const s = new HuntSession(host, () => {}, times);
+  const docks = () => lab.log.filter((x) => /dock/.test(x));
+  s.enter();
+  for (let i = 0; i < 20; i++) s.dock(rect(300 - i, 77.4, 700.2 + i, 723));
+  await tick(40);
+  assert.deepEqual(docks(), ["dock 281,77 719x723"]);
+  s.dock(rect(281, 77.1, 719, 723));
+  // Minimised, the page measures nothing.
+  s.dock(rect(0, 0, 0, 0));
+  await tick(40);
+  assert.equal(docks().length, 1);
+  // Only moved.
+  s.dock(rect(281, 117, 719, 723));
+  await tick(40);
+  assert.equal(docks().at(-1), "dock 281,117 719x723");
+  // The game that starts now has to know it too, and that there is something over it.
+  s.cover(true);
+  await s.present(ask(), handlers().h);
+  assert.deepEqual(lab.log.slice(-4), [
+    "open quiet",
+    "dock 281,117 719x723",
+    "cover",
+    "present",
+  ]);
+  s.leave();
+  assert.ok(lab.log.includes("undock"));
+  s.dispose();
+});
+
+test("com uma tela aberta no painel, o que se abre depois toma o lugar dela", () => {
+  const none = {};
+  const npc = { npc: 1 };
+  assert.deepEqual(overtaken(none, npc), []);
+  assert.deepEqual(overtaken(npc, npc), []);
+  // Another NPC, the hero from the header, the TV, a note on the wall.
+  assert.deepEqual(overtaken(npc, { npc: 2 }), []);
+  assert.deepEqual(overtaken(npc, { npc: 1, hero: true }), ["npc"]);
+  assert.deepEqual(overtaken({ hero: true }, { hero: true, npc: 3 }), ["hero"]);
+  assert.deepEqual(overtaken({ tv: 1 }, { tv: 1, chest: 1 }), ["tv"]);
+  assert.deepEqual(overtaken(npc, { npc: 1, object: {} }), ["npc"]);
+  // Closing one opens nothing.
+  assert.deepEqual(overtaken({ npc: 1, hero: true }, { hero: true }), []);
+  assert.ok(sameAsks({ npc: 1 }, { npc: 1, hero: undefined }));
+  assert.ok(!sameAsks({ npc: 1 }, { npc: 2 }));
 });

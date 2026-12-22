@@ -24,12 +24,26 @@ export interface NativeHunt {
   }): void;
   send?(message: Record<string, unknown>): Promise<boolean>;
   onMessage?(fn: (message: HuntMessage) => void): () => void;
+  /** 1: the window is a panel of the app itself (from 1.0.36), and it answers the two below. */
+  panel?: number;
+  /** Puts the panel away while something of the page is over it; no screen or run closes. */
+  cover?(on: boolean): void;
+  /** Where the map is on the page, in CSS px; null without one. */
+  dock?(rect: HuntRect | null): void;
+}
+
+export interface HuntRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 type HuntMessage =
   | { type: "shown" | "refused"; gen: number }
   | (HuntIntent & { type: "action"; gen: number })
-  | { type: "return"; gen: number };
+  // `stay`: the player goes on in the window, in the run ("Batalha"). For the page it is over anyway.
+  | { type: "return"; gen: number; stay?: boolean };
 
 export type ViewerStatus = "idle" | "opening" | "active" | "error";
 
@@ -59,13 +73,29 @@ export interface HuntScreenHandlers {
 /** The version of the account screens this page speaks (`native.idleHunt.screens`). */
 export const SCREENS = 3;
 const SHOW_MS = 4_000;
-/** A screen opened again within this time comes up at once; past it the game leaves the memory. */
-const IDLE_MS = 180_000;
+/** Out of the Space, the game waits this long for the player to come back; then it leaves the memory. */
+const AWAY_MS = 30 * 60_000;
+/** One thing closes and another opens (a menu, then its dialog): the panel does not blink in between. */
+const UNCOVER_MS = 120;
+/** A side panel sliding moves the map at each frame: this often is enough. */
+const DOCK_MS = 60;
+/** A click asked for the run and its bar still has to load. */
+const ASKED_MS = 5_000;
+
+interface HuntTimes {
+  show: number;
+  away: number;
+  uncover: number;
+  dock: number;
+}
 
 /**
  * The one window of IdleHunt.exe: the run's viewer and the account screens share it. Each opening of a
  * screen has a number, so an answer to one that is over never touches the next. Nothing here reads the
  * account or talks to the server.
+ *
+ * The game starts at the first thing opened and stays in the memory while the Space is on screen
+ * (`enter`/`leave`), plus a while after it: going to a channel and back does not load it again.
  */
 export class HuntSession {
   viewer: ViewerStatus = "idle";
@@ -74,7 +104,7 @@ export class HuntSession {
 
   private readonly host: NativeHunt;
   private readonly changed: () => void;
-  private readonly times: { show: number; idle: number };
+  private readonly times: HuntTimes;
   private readonly unsubscribe: (() => void)[];
   // The number grows across reloads of the page too: the game drops what comes from before.
   private gen = Date.now();
@@ -91,16 +121,29 @@ export class HuntSession {
   private runGeneration = 0;
   private run: HuntRunHandlers | null = null;
   private seq = 0;
-  private idle: ReturnType<typeof setTimeout> | undefined;
+  private away: ReturnType<typeof setTimeout> | undefined;
+  /** Pages of the Space on screen (going from one server to the other, both for an instant). */
+  private pages = 0;
+  private askedAt = Number.NEGATIVE_INFINITY;
+  private covered = false;
+  private uncovering: ReturnType<typeof setTimeout> | undefined;
+  private spot: HuntRect | null = null;
+  private docking: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     host: NativeHunt,
     changed: () => void,
-    times = { show: SHOW_MS, idle: IDLE_MS },
+    times: Partial<HuntTimes> = {},
   ) {
     this.host = host;
     this.changed = changed;
-    this.times = times;
+    this.times = {
+      show: SHOW_MS,
+      away: AWAY_MS,
+      uncover: UNCOVER_MS,
+      dock: DOCK_MS,
+      ...times,
+    };
     this.unsubscribe = [
       host.onState((state) => {
         // While it opens, the answer of `open` is what counts: this may still be the last one leaving.
@@ -120,10 +163,32 @@ export class HuntSession {
     );
   }
 
+  /** The window is a panel over the map, not another program. */
+  get panel(): boolean {
+    return this.screens && (this.host.panel ?? 0) >= 1;
+  }
+
   // ---------------------------------------------------------- the process
 
+  /** The page of the Space is on screen: the game stays until it goes. */
+  enter(): void {
+    ++this.pages;
+    clearTimeout(this.away);
+  }
+
+  /** The page is gone: nothing of it stays in the window, and the game waits for a while. */
+  leave(): void {
+    if (this.pages > 0) --this.pages;
+    if (this.pages > 0) return;
+    this.cover(false);
+    this.dock(null);
+    this.hide();
+    this.closeViewer();
+    this.rest();
+  }
+
   private start(): Promise<boolean> {
-    clearTimeout(this.idle);
+    clearTimeout(this.away);
     if (this.alive) return Promise.resolve(true);
     if (!this.starting) {
       const life = ++this.life;
@@ -139,11 +204,16 @@ export class HuntSession {
     if (life !== this.life) return false;
     this.starting = null;
     this.alive = ok;
+    if (ok) {
+      // A new process knows nothing of what came before it.
+      if (this.spot) this.host.dock?.(this.spot);
+      if (this.covered) this.host.cover?.(true);
+    }
     return ok;
   }
 
   private stop() {
-    clearTimeout(this.idle);
+    clearTimeout(this.away);
     ++this.life;
     this.starting = null;
     this.alive = false;
@@ -151,7 +221,7 @@ export class HuntSession {
   }
 
   private gone(failed: boolean) {
-    clearTimeout(this.idle);
+    clearTimeout(this.away);
     this.alive = false;
     if (this.viewer !== "idle") {
       ++this.viewerTry;
@@ -184,12 +254,15 @@ export class HuntSession {
 
   /**
    * The run of this page takes the window. With it already there only the handlers change: the TV hands
-   * it over before the run's panel exists. After a failure, asking again is trying again.
+   * it over before the run's panel exists. After a failure, asking again is trying again. `focus` is
+   * for a click on it: a run that opens by itself never takes the keyboard from who is typing.
    */
-  async followRun(handlers: HuntRunHandlers): Promise<void> {
+  async followRun(handlers: HuntRunHandlers, focus = false): Promise<void> {
     this.run = handlers;
+    const asked = Date.now() - this.askedAt < ASKED_MS;
+    this.askedAt = Number.NEGATIVE_INFINITY;
     if (this.screens && (this.viewer === "idle" || this.viewer === "error"))
-      await this.openViewer();
+      await this.openViewer(focus || asked);
   }
 
   /**
@@ -197,17 +270,28 @@ export class HuntSession {
    * keeps answering the run's buttons.
    */
   awaitRun(): Promise<void> {
-    return this.followRun(this.run ?? { onAction() {}, onReturn() {} });
+    return this.followRun(this.run ?? { onAction() {}, onReturn() {} }, true);
   }
 
-  private async openViewer(): Promise<void> {
+  /** The player clicked to see a run: its panel may still have to load. */
+  askRun(): void {
+    if (this.viewer === "active") this.front();
+    else this.askedAt = Date.now();
+  }
+
+  private async openViewer(focus: boolean): Promise<void> {
     const current = ++this.viewerTry;
     this.viewer = "opening";
     this.changed();
     let ok = await this.start();
     if (ok && current === this.viewerTry) {
       this.runGeneration = ++this.gen;
-      ok = await this.send({ type: "run", gen: this.runGeneration, on: true });
+      ok = await this.send({
+        type: "run",
+        gen: this.runGeneration,
+        on: true,
+        ...(focus ? { focus } : {}),
+      });
     }
     if (current !== this.viewerTry) return;
     if (!ok && this.alive && !this.at) this.stop();
@@ -218,7 +302,12 @@ export class HuntSession {
   /** The window back in front of the chat. */
   front(): void {
     if (this.viewer === "active")
-      void this.send({ type: "run", gen: this.runGeneration, on: true });
+      void this.send({
+        type: "run",
+        gen: this.runGeneration,
+        on: true,
+        focus: true,
+      });
   }
 
   closeViewer(): void {
@@ -227,10 +316,10 @@ export class HuntSession {
     ++this.viewerTry;
     this.viewer = "idle";
     this.run = null;
-    if (open && this.alive) {
+    // Still starting: it comes up with nothing on, ready for the next thing.
+    if (open && this.alive)
       void this.send({ type: "run", gen: this.gen, on: false });
-      this.rest();
-    } else if (open && !this.at) this.stop();
+    this.rest();
     this.changed();
   }
 
@@ -312,22 +401,68 @@ export class HuntSession {
     const { at } = this;
     if (!at) return;
     if (this.alive) void this.send({ type: "hide", gen: at.gen });
-    this.leave();
+    this.drop();
     at.answer?.(false);
     this.changed();
   }
 
-  private leave() {
+  private drop() {
     this.at = null;
     this.screen = null;
     this.rest();
   }
 
-  /** With nothing to show, the game waits a little out of the way, then leaves the memory. */
+  /** With nothing to show and no page of the Space, the game waits out of the way, then leaves. */
   private rest() {
-    clearTimeout(this.idle);
-    if (!this.at && (this.viewer === "idle" || this.viewer === "error"))
-      this.idle = setTimeout(() => this.stop(), this.times.idle);
+    clearTimeout(this.away);
+    if (this.pages > 0 || this.at) return;
+    if (this.viewer !== "idle" && this.viewer !== "error") return;
+    if (this.alive || this.starting)
+      this.away = setTimeout(() => this.stop(), this.times.away);
+  }
+
+  // ---------------------------------------------------------- the panel
+
+  /** Something of the page is (or is no longer) over the panel, which the page cannot draw over. */
+  cover(on: boolean): void {
+    clearTimeout(this.uncovering);
+    if (!this.panel || on === this.covered) return;
+    if (on) {
+      this.covered = true;
+      this.host.cover?.(true);
+    } else
+      this.uncovering = setTimeout(() => this.reveal(), this.times.uncover);
+  }
+
+  /** The panel back in sight as it was: same tab, same selection. */
+  reveal(): void {
+    clearTimeout(this.uncovering);
+    this.covered = false;
+    if (this.panel) this.host.cover?.(false);
+  }
+
+  /** Where the map is now. Only what changed goes, and not at each frame of a sliding side. */
+  dock(rect: HuntRect | null): void {
+    if (!this.panel) return;
+    const next = rect && {
+      x: Math.round(rect.x),
+      y: Math.round(rect.y),
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+    };
+    // A minimised window measures nothing: the place it had is still the good one.
+    if (next && (next.width <= 0 || next.height <= 0)) return;
+    if (JSON.stringify(next) === JSON.stringify(this.spot)) return;
+    this.spot = next;
+    if (next) {
+      this.docking ??= setTimeout(() => this.sendSpot(), this.times.dock);
+    } else this.sendSpot();
+  }
+
+  private sendSpot() {
+    clearTimeout(this.docking);
+    this.docking = undefined;
+    this.host.dock?.(this.spot);
   }
 
   private receive(m: HuntMessage) {
@@ -352,14 +487,18 @@ export class HuntSession {
         at.handlers.onAction(m);
         return;
       case "return":
-        this.leave();
+        this.drop();
         at.answer?.(false);
         this.changed();
         at.handlers.onReturn();
     }
   }
 
-  dispose(): void {
+  /** The game leaves now, with whatever it was showing: another load of the page, another person. */
+  end(): void {
+    clearTimeout(this.uncovering);
+    clearTimeout(this.docking);
+    this.docking = undefined;
     this.run = null;
     this.at?.answer?.(false);
     this.at = null;
@@ -367,6 +506,38 @@ export class HuntSession {
     this.viewer = "idle";
     ++this.viewerTry;
     if (this.alive || this.starting) this.stop();
+  }
+
+  dispose(): void {
+    this.end();
     for (const off of this.unsubscribe) off();
+  }
+}
+
+/**
+ * The session outlives the page of the Space: one per load of the app's page and per person. The game
+ * holds the account it showed last, so another person (or nobody) means another process.
+ */
+export class HuntKeeper {
+  private kept: { user: string; session: HuntSession } | null = null;
+
+  open(user: string, make: () => HuntSession): HuntSession {
+    if (this.kept?.user === user) return this.kept.session;
+    this.close();
+    const session = make();
+    this.kept = { user, session };
+    return session;
+  }
+
+  /** The page is going away; it may come back from the browser's cache with the same session. */
+  end(): void {
+    this.kept?.session.end();
+  }
+
+  /** The person left the account. */
+  close(): void {
+    const { kept } = this;
+    this.kept = null;
+    kept?.session.dispose();
   }
 }

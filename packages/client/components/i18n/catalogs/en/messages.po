@@ -1775,6 +1775,10 @@ msgstr "A arma entrou, mas a mão secundária não."
 msgid "A base é a arma vestida: forjar fica para quando a corrida acabar (ou escolha uma base da mochila)."
 msgstr "A base é a arma vestida: forjar fica para quando a corrida acabar (ou escolha uma base da mochila)."
 
+#: components/space/game/HuntScreen.tsx
+msgid "A batalha já terminou."
+msgstr "A batalha já terminou."
+
 #: components/space/game/GearPanel.tsx
 #: components/space/game/huntAccount.ts
 msgid "A build ainda não tem ponto em trilha: vale o papel da classe."
@@ -1996,6 +2000,10 @@ msgstr "A primeira em cada janela de alvo Vulnerável sai sem gastar o recurso d
 #: components/space/game/HeroSheet.tsx
 msgid "A Proficiência efetiva é limitada pelo nível (10 × nível + 250); o resto fica guardado."
 msgstr "A Proficiência efetiva é limitada pelo nível (10 × nível + 250); o resto fica guardado."
+
+#: components/space/game/HuntScreen.tsx
+msgid "A próxima corrida do grupo espera você fechar."
+msgstr "A próxima corrida do grupo espera você fechar."
 
 #: components/space/game/skillText.ts
 msgid "A recarga de poção de quem recebe volta a zero."
@@ -3912,6 +3920,7 @@ msgid "Classe pronta para jogar."
 msgstr "Classe pronta para jogar."
 
 #: components/space/game/ClassesDialog.tsx
+#: components/space/game/HuntScreen.tsx
 #: components/space/game/partyUi.ts
 #: components/space/SpacePage.tsx
 msgid "Classes"
@@ -7276,6 +7285,7 @@ msgstr "Helped translate Stoat"
 msgid "Here is your new invite code: <0>{0}</0>"
 msgstr "Here is your new invite code: <0>{0}</0>"
 
+#: components/space/game/HuntScreen.tsx
 #: components/space/SpacePage.tsx
 msgid "Herói"
 msgstr "Herói"
@@ -8828,6 +8838,7 @@ msgstr "na ficha do herói"
 msgid "na hora"
 msgstr "na hora"
 
+#: components/space/game/HuntScreen.tsx
 #: components/space/game/RunWindow.tsx
 msgid "Na janela do Idle Hunt"
 msgstr "Na janela do Idle Hunt"
@@ -13659,6 +13670,10 @@ msgstr "Tela"
 msgid "Tela cheia"
 msgstr "Tela cheia"
 
+#: components/space/game/HuntScreen.tsx
+msgid "Tela do Idle Hunt"
+msgstr "Tela do Idle Hunt"
+
 #: components/modal/modals/ScreenSharePicker.tsx
 #: components/space/MediaStage.tsx
 msgid "Telas"
@@ -14697,6 +14712,7 @@ msgstr "Veneno por {dur}: {per} de dano {el} por segundo {where}."
 msgid "Ventilador, rua, gente conversando perto. Remove mais ruído, com a voz um pouco menos natural."
 msgstr "Ventilador, rua, gente conversando perto. Remove mais ruído, com a voz um pouco menos natural."
 
+#: components/space/game/HuntScreen.tsx
 #: components/space/game/RunChip.tsx
 msgid "Ver"
 msgstr "Ver"
