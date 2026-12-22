@@ -41,6 +41,7 @@ import {
   classesFromEnv,
   ratesFromEnv,
 } from "./service.ts";
+import { type RunSimulator, LocalSimulator } from "./sim.ts";
 import { MemoryRpgStore } from "./store.ts";
 
 // O serviço do jogo idle na engine nova (Fase 8).
@@ -217,7 +218,7 @@ function setup(
     runStore: MemoryRunStore;
     chests?: MemoryChestStore;
   },
-  opts: { openClasses?: readonly ClassId[] } = {},
+  opts: { openClasses?: readonly ClassId[]; sim?: RunSimulator } = {},
 ) {
   let now = 1_000_000;
   const store = stores?.store ?? new MemoryRpgStore();
@@ -233,6 +234,7 @@ function setup(
     now: () => now,
     autoTick: false,
     ...(opts.openClasses ? { openClasses: opts.openClasses } : {}),
+    ...(opts.sim ? { sim: opts.sim } : {}),
   });
   const host = new FakeHost();
   host.now = () => now;
@@ -2187,4 +2189,196 @@ test("rateio das poções (D142): quem não bebeu paga parte das poções de que
     doc.members.map((m) => m.spoils.potionShare ?? 0),
     share,
   );
+});
+
+// ------------------------------------------------------------ a conta fora do laço (22/12/2026)
+
+/** O simulador de sempre, com um portão: a conta fica pedida até `open()` (ou falha com `fail`). */
+class GatedSimulator extends LocalSimulator {
+  runs = 0;
+  supplies = 0;
+  fail: Error | null = null;
+  private gate: Promise<void> | null = null;
+  open: () => void = () => {};
+  hold() {
+    this.gate = new Promise((r) => (this.open = r));
+  }
+  override async run(...a: Parameters<LocalSimulator["run"]>) {
+    this.runs++;
+    await this.gate;
+    if (this.fail) throw this.fail;
+    return super.run(...a);
+  }
+  override async supply(...a: Parameters<LocalSimulator["supply"]>) {
+    this.supplies++;
+    await this.gate;
+    if (this.fail) throw this.fail;
+    return super.supply(...a);
+  }
+}
+
+/** Ana e Bia num grupo da Caçada 1, com a largada já na conta. */
+async function duoLaunching() {
+  const sim = new GatedSimulator();
+  const t = setup(undefined, { sim });
+  const bia = t.session("U2");
+  await t.send("rpg.class", { cls: "mago" });
+  await t.sendAs(bia, "rpg.class", { cls: "padre" });
+  await t.send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });
+  await t.sendAs(bia, "rpg.lobby.join", { tv: "tv1" });
+  await t.send("rpg.lobby.start");
+  t.clock.advance(LOBBY.countdownMs);
+  sim.hold();
+  const launch = t.tick();
+  while (sim.runs === 0) await turn();
+  return { ...t, sim, bia, launch };
+}
+
+test("largada: quem sai do grupo durante a conta derruba a largada; ninguém fica marcado nem preso", async () => {
+  const t = await duoLaunching();
+  await t.sendAs(t.bia, "rpg.lobby.leave");
+  t.sim.open();
+  await t.launch;
+  assert.equal(t.runStore.docs.size, 0, "nenhuma corrida com quem saiu");
+  const lobby = t.host.lobbies.of("U1")!;
+  assert.notEqual(lobby.state, "running");
+  assert.equal(lobby.pending, false);
+  assert.equal(lobby.stopped, "start_failed");
+  assert.equal(lobby.stoppedDetail, "changed");
+  for (const id of ["U1", "U2"]) assert.equal(t.store.docs.get(id)!.run, null);
+  // Os dois voltam a mexer no herói, e quem ficou larga sozinho.
+  for (const s of [t.s, t.bia]) {
+    const save = await t.sendAs(s, "rpg.attrs", { add: { VIT: 0 } });
+    assert.ok(!s.errors(save).some((e) => e.reason === "run_starting"));
+  }
+  await t.send("rpg.lobby.start");
+  t.clock.advance(LOBBY.countdownMs);
+  await t.tick();
+  const run = [...t.runStore.docs.values()][0]!;
+  assert.deepEqual(run.members.map((m) => m.userId), ["U1"]);
+});
+
+test("largada: quem entra no grupo durante a conta também derruba (a luta calculada não tem ele)", async () => {
+  const t = await duoLaunching();
+  const caio = t.session("U3");
+  await t.sendAs(caio, "rpg.class", { cls: "guerreiro" });
+  await t.sendAs(caio, "rpg.lobby.join", { tv: "tv1" });
+  assert.equal(t.host.lobbies.of("U3")?.members.length, 3);
+  t.sim.open();
+  await t.launch;
+  assert.equal(t.runStore.docs.size, 0);
+  assert.equal(t.host.lobbies.of("U1")!.stoppedDetail, "changed");
+});
+
+test("largada: a conta que falha devolve o grupo, e a próxima tentativa sai", async () => {
+  const t = await duoLaunching();
+  t.sim.fail = new Error("worker exited (1)");
+  t.sim.open();
+  await t.launch;
+  assert.equal(t.runStore.docs.size, 0);
+  const lobby = t.host.lobbies.of("U1")!;
+  assert.notEqual(lobby.state, "running");
+  assert.equal(lobby.stopped, "start_failed");
+  assert.equal(lobby.members.length, 2);
+  t.sim.fail = null;
+  const again = await t.send("rpg.lobby.start");
+  assert.deepEqual(t.s.errors(again), []);
+  t.clock.advance(LOBBY.countdownMs);
+  await t.tick();
+  assert.equal(t.runStore.docs.size, 1);
+  assert.equal(t.host.lobbies.of("U1")!.state, "running");
+});
+
+test("largada: o mapa segue enquanto a conta roda, e o relógio da corrida começa depois dela", async () => {
+  const t = await duoLaunching();
+  // O herói espera a largada; o resto do jogo responde.
+  const save = await t.sendAs(t.bia, "rpg.attrs", { add: { INT: 1 } });
+  assert.deepEqual(t.bia.errors(save), [
+    { code: "rpg_invalid", reason: "run_starting" },
+  ]);
+  await t.sendAs(t.bia, "rpg.board");
+  assert.equal(t.bia.of("rpg.board").length, 1);
+  t.clock.advance(2_000);
+  t.sim.open();
+  await t.launch;
+  const run = [...t.runStore.docs.values()][0]!;
+  assert.equal(run.started_at, t.clock.now);
+  assert.equal(run.ends_at - run.started_at, run.seconds * 1000);
+});
+
+test("reinício: a corrida volta na hora, ainda sem a luta, e a foto com os quadros vai quando ela fica pronta", async () => {
+  const t = setup();
+  const run = await huntRun(t);
+  t.clock.advance(3000);
+  const sim = new GatedSimulator();
+  const t2 = setup({ store: t.store, runStore: t.runStore }, { sim });
+  t2.clock.advance(t.clock.now - t2.clock.now);
+  sim.hold();
+  const resumed = t2.svc.resumeRuns();
+  while (sim.runs === 0) await turn();
+  // Quem abre o jogo nesse meio já acha a corrida dele.
+  assert.deepEqual(t2.svc.activeRuns().map((r) => r._id), [run.id]);
+  await t2.send("rpg.open");
+  const early = t2.s.of<RpgRunEvent>("rpg.run").at(-1)!;
+  assert.equal(early.d.run.id, run.id);
+  assert.equal(early.d.frame, null);
+  t2.clock.advance(1000);
+  sim.open();
+  assert.equal(await resumed, 1);
+  const full = t2.s.of<RpgRunEvent>("rpg.run").at(-1)!;
+  assert.equal(full.d.frame?.s, 4);
+  // Os quadros seguem do segundo da foto, sem repetir nem pular.
+  t2.clock.advance(1000);
+  await t2.svc.tickRuns();
+  const ticks = t2.s.of<RpgRunTickEvent>("rpg.run.tick").flatMap((e) => e.d.frames);
+  assert.deepEqual(ticks.map((f) => f.s), [5]);
+});
+
+test("reinício: a corrida que acaba antes de a luta ser refeita fecha uma vez só", async () => {
+  const t = setup();
+  const run = await huntRun(t);
+  const sim = new GatedSimulator();
+  const t2 = setup({ store: t.store, runStore: t.runStore }, { sim });
+  t2.clock.advance(t.clock.now - t2.clock.now);
+  sim.hold();
+  const resumed = t2.svc.resumeRuns();
+  while (sim.runs === 0) await turn();
+  t2.clock.advance(run.ends_at - t2.clock.now);
+  await t2.svc.tickRuns();
+  assert.equal(t.runStore.docs.get(run.id)!.status, "settled");
+  sim.open();
+  await resumed;
+  assert.deepEqual(t2.svc.activeRuns(), []);
+  assert.equal(t2.host.sends.filter((e) => e.t === "rpg.run").length, 1, "só o fim");
+});
+
+test("previsão das poções: dois do grupo perguntando juntos esperam a mesma conta; a que falha sai sem previsão", async () => {
+  const sim = new GatedSimulator();
+  const t = setup(undefined, { sim });
+  const bia = t.session("U2");
+  await t.send("rpg.class", { cls: "mago" });
+  await t.sendAs(bia, "rpg.class", { cls: "padre" });
+  await t.send("rpg.lobby.create", { tv: "tv1", dungeon: "cacada-1" });
+  await t.sendAs(bia, "rpg.lobby.join", { tv: "tv1" });
+  const need = (s: FakeSession) =>
+    s.of<RpgSupplyEvent>("rpg.supply").at(-1)!.d.members.map((m) => m.need);
+  sim.fail = new Error("timeout");
+  await t.send("rpg.lobby.supply");
+  assert.deepEqual(need(t.s), [null, null]);
+  sim.fail = null;
+  // Dentro do intervalo não tenta de novo; depois dele, sim.
+  await t.send("rpg.lobby.supply");
+  assert.equal(sim.supplies, 1);
+  t.clock.advance(3000);
+  sim.hold();
+  const both = Promise.all([
+    t.send("rpg.lobby.supply"),
+    t.sendAs(bia, "rpg.lobby.supply"),
+  ]);
+  for (let i = 0; i < 5; i++) await turn();
+  sim.open();
+  await both;
+  assert.equal(sim.supplies, 2);
+  assert.ok(need(t.s).every((x) => x !== null));
+  assert.deepEqual(need(bia), need(t.s));
 });

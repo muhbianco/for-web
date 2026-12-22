@@ -1,4 +1,5 @@
-// Bundles the space server into one CommonJS file for the container image.
+// Bundles the space server into CommonJS files for the container image: the
+// server itself and the worker thread that computes the dungeon runs.
 //
 // Why a bundle: @muchat/space-core is TypeScript source, and Node only strips
 // types outside node_modules; in the image it would land inside node_modules.
@@ -9,12 +10,16 @@
 import { build } from "esbuild";
 
 await build({
-  entryPoints: ["src/main.ts"],
+  // simWorker lands next to main.cjs, where sim.ts looks for it.
+  entryPoints: { main: "src/main.ts", simWorker: "src/game/ot/simWorker.ts" },
   bundle: true,
   platform: "node",
   format: "cjs",
   target: "node24",
-  outfile: "dist/main.cjs",
+  outdir: "dist",
+  outExtension: { ".js": ".cjs" },
+  // CommonJS has no import.meta: sim.ts takes this as "running from the bundle".
+  define: { "import.meta.url": "undefined" },
   sourcemap: "linked",
   legalComments: "eof",
   logLevel: "info",

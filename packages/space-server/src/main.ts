@@ -11,6 +11,7 @@ import { MongoRecordStore } from "./game/ot/records.ts";
 import { MongoRunStore } from "./game/ot/runs.ts";
 import { MongoRpgStore } from "./game/ot/store.ts";
 import { RpgService, classesFromEnv, ratesFromEnv } from "./game/ot/service.ts";
+import { WorkerSimulator } from "./game/ot/sim.ts";
 import { gameSwitch } from "./game/switch.ts";
 import { jsonLog as log } from "./log.ts";
 import { startLoopDelayLog } from "./loopDelay.ts";
@@ -137,6 +138,9 @@ async function main() {
   // O baú compartilhado de cada servidor (28/11/2026): um documento por servidor, pelo _id.
   const chests = new MongoChestStore(mongo);
   void records.ensureIndexes().catch((err) => log.warn("rpg records indexes failed", { err: String(err) }));
+  // As lutas são calculadas noutra thread: uma Masmorra em grupo parava este laço (o mapa, as portas,
+  // a entrada nas salas) por centenas de ms.
+  const sim = new WorkerSimulator({ log });
   const rpg = new RpgService({
     store: new MongoRpgStore(mongo),
     runStore,
@@ -148,6 +152,7 @@ async function main() {
     rates: ratesFromEnv(process.env.SPACE_GAME_RATES),
     // As classes novas (Fase 5) nascem fechadas: o operador abre cada uma aqui, sem deploy de código.
     openClasses: classesFromEnv(process.env.SPACE_GAME_CLASSES),
+    sim,
   });
   // The sweeper's view of LiveKit feeds presence (ADR 0008); the registry
   // exists only after media starts, hence the late binding.
@@ -304,7 +309,11 @@ async function main() {
     const saved = await registry.saveSpots();
     log.info("resume spots saved", saved);
     // Os grupos de DG (27/11/2026): o próximo processo os traz de volta antes das corridas.
-    const groups = await registry.saveLobbies(lobbyStore);
+    // A largada que ainda está na conta para aqui, logo depois da foto dos grupos (tirada na chamada):
+    // nela o grupo está pendente, e o próximo processo larga. Sem isso ela podia sair depois da foto.
+    const saving = registry.saveLobbies(lobbyStore);
+    await sim.close();
+    const groups = await saving;
     log.info("dungeon groups saved", groups);
     await gateway.close().catch(() => undefined);
     await media?.stop();

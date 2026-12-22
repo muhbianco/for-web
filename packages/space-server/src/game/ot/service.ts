@@ -66,7 +66,6 @@ import {
   forgeSupreme,
   isWorn,
   jobXpOf,
-  packFrames,
   ammoSpend,
   ammoSum,
   ammoTotal,
@@ -82,10 +81,8 @@ import {
   setBurstHold,
   setSkillAi,
   setSkillSlots,
-  simulateRun,
   spendBuildPoints,
   spendSkillPoint,
-  supplyForecast,
   swapBuild,
   switchClass,
   unequipItem,
@@ -147,6 +144,7 @@ import {
   MemoryRunStore,
   RUNS_RESUME_LIMIT,
 } from "./runs.ts";
+import { type RunSimulator, type SimRun, LocalSimulator } from "./sim.ts";
 import {
   type RecordStore,
   MemoryRecordStore,
@@ -406,8 +404,10 @@ export class RpgService {
   /** A previsão das poções de cada grupo (`rpg.lobby.supply`, D140) e a chave do que a gerou. */
   private readonly supply = new Map<
     string,
-    { key: string; forecast: SupplyForecast | null; at: number }
+    { key: string; forecast: Promise<SupplyForecast | null>; at: number }
   >();
+  /** Quem faz a conta da luta (no servidor de verdade, um worker: sim.ts). */
+  private readonly sim: RunSimulator;
   /** O nome de um servidor do Muchat (o ranking diz de onde é cada herói). */
   private readonly serverName: (id: string) => string | null;
   /** As classes que este servidor deixa criar (as novas, só as que o operador abriu). */
@@ -444,6 +444,8 @@ export class RpgService {
      * ninguém cria o herói de uma classe nova; quem já tem continua com ele.
      */
     openClasses?: readonly ClassId[];
+    /** Onde a luta é calculada; sem ele, aqui mesmo (para o laço enquanto calcula). */
+    sim?: RunSimulator;
     /** false nos testes: o teste chama `tickRuns()`. */
     autoTick?: boolean;
   }) {
@@ -457,6 +459,7 @@ export class RpgService {
     this.chests = deps.chests ?? new MemoryChestStore();
     this.serverName = deps.serverName ?? (() => null);
     this.offered = offeredClasses(deps.openClasses ?? []);
+    this.sim = deps.sim ?? new LocalSimulator();
     this.autoTick = deps.autoTick ?? true;
   }
 
@@ -541,18 +544,32 @@ export class RpgService {
     return { wins: wins.length, records };
   }
 
-  /** Corridas em andamento no banco (reinício, redeploy): voltam e fecham na hora certa. */
+  /**
+   * Corridas em andamento no banco (reinício, redeploy): voltam e fecham na hora certa. Todas voltam
+   * de uma vez, ainda sem os quadros (quem abre o jogo já acha a dele); a luta de cada uma é refeita
+   * em seguida, e quem entrou nesse meio recebe a foto de novo, com ela.
+   */
   async resumeRuns(): Promise<number> {
     const docs = await this.runStore.running(RUNS_RESUME_LIMIT);
-    let n = 0;
-    for (const doc of docs) {
-      if (this.active.has(doc._id)) continue;
-      const frames = this.replay(doc);
+    const back = docs
+      .filter((doc) => !this.active.has(doc._id))
+      .map((doc) => this.activate(doc, null, 0));
+    for (const run of back) {
+      const { doc } = run;
+      const gone = () => run.settling || this.active.get(doc._id) !== run;
+      if (gone()) continue;
+      const frames = await this.replay(doc);
+      if (!frames || gone()) continue;
       const sec = Math.floor((this.now() - doc.started_at) / 1000);
-      this.activate(doc, frames, Math.max(0, Math.min(sec, doc.seconds)));
-      n++;
+      run.sent = Math.max(0, Math.min(sec, doc.seconds));
+      run.frames = frames;
+      this.hostOf(doc.server)?.sendRun(
+        doc.room,
+        [...doc.members.map((m) => m.userId), ...run.watchers],
+        this.runSnapshot(run) as unknown as Record<string, unknown>,
+      );
     }
-    return n;
+    return back.length;
   }
 
   stopRuns(): void {
@@ -1389,13 +1406,27 @@ export class RpgService {
       const key = supplyKey(dungeon.id, fighters);
       const hit = this.supply.get(lobbyId);
       const now = this.now();
-      if (hit && hit.key === key) forecast = hit.forecast;
+      if (hit && hit.key === key) forecast = await hit.forecast;
       else if (!hit || now - hit.at >= SUPPLY_MIN_GAP_MS) {
-        forecast = supplyForecast(dungeon, fighters);
+        // Guardada antes de ficar pronta: quem do grupo perguntar nesse meio espera a mesma conta.
+        const entry = {
+          key,
+          at: now,
+          forecast: this.sim.supply(dungeon.id, fighters).catch((err) => {
+            this.log.warn("rpg supply forecast failed", {
+              dungeon: dungeon.id,
+              err: String(err),
+            });
+            // Sem previsão desta vez; a mesma build tenta de novo depois do intervalo.
+            entry.key = "";
+            return null;
+          }),
+        };
         this.supply.delete(lobbyId);
         if (this.supply.size >= SUPPLY_CACHE_MAX)
           this.supply.delete(this.supply.keys().next().value!);
-        this.supply.set(lobbyId, { key, forecast, at: now });
+        this.supply.set(lobbyId, entry);
+        forecast = await entry.forecast;
       }
     }
     send({
@@ -1504,10 +1535,11 @@ export class RpgService {
   }
 
   /**
-   * O líder começa. Lê e valida todos, simula a corrida inteira com a semente do servidor (os quadros
+   * O líder começa. Lê e valida todos, simula a corrida inteira com a semente do servidor, fora do
+   * laço principal quando há worker (os quadros
    * da tela e o que cada um leva: XP com a taxa, ouro, itens já com id, minério, pedras,
-   * poções e munição), fecha o grupo (só se ele não mudou enquanto os heróis eram lidos), grava a
-   * corrida e marca cada herói.
+   * poções e munição), fecha o grupo (só se ele não mudou enquanto os heróis eram lidos e a luta era
+   * calculada), grava a corrida e marca cada herói.
    */
   private async startRun(
     host: RpgHost,
@@ -1561,28 +1593,31 @@ export class RpgService {
           : this.inQueue(m.user_id, () => this.load(m.user_id, true)),
       ),
     );
-    const now = this.now();
+    const read = this.now();
     for (const d of docs) {
       if (!d) return { ok: false, code: "rpg_invalid", reason: "no_hero" };
       // Sem trava de nível (27/11/2026): o nível mínimo é só recomendação. O Chefe de Região só para quem concluiu as Caçadas e Masmorras da região (26/11/2026).
       if (bossMissing(dungeon, d.cleared ?? []).length > 0)
         return { ok: false, code: "rpg_invalid", reason: "region" };
-      if (inRun(d, now))
+      if (inRun(d, read))
         return { ok: false, code: "rpg_invalid", reason: "in_run" };
     }
     // A cópia que luta (e que a corrida guarda): sem mochila, cofre e as outras classes.
     const heroes = docs.map((d) => runHeroCopy(d!.hero));
     const fighters = heroes.map((h) => heroRunFighter(h));
     const seed = randomInt(0, 0xffff_ffff);
-    const result = simulateRun(dungeon, fighters, {
-      mode: "aleatorio",
-      random: randomSource(new Rng(seed)),
-      record: true,
-      timeline: true,
-    });
-    // A luta em ordem (Fase 7): cada quadro leva os acontecimentos um a um no formato curto de
-    // rede (`tl`); os somados (`e`) seguem iguais, para a tela de quem ainda não atualizou.
-    const frames = packFrames(result.frames ?? []);
+    let sim: SimRun;
+    try {
+      sim = await this.sim.run(dungeon.id, fighters, seed);
+    } catch (err) {
+      this.log.error("rpg run simulation failed", {
+        dungeon: dungeon.id,
+        members: members.length,
+        err: String(err),
+      });
+      return { ok: false, code: "internal" };
+    }
+    const { result, frames } = sim;
     // A stamina saiu do jogo (27/11/2026): o XP de todos é o da corrida vezes a taxa do servidor.
     const xpMult = docs.map(() => this.rates.exp);
     const spoils = this.spoilsOf(
@@ -1593,14 +1628,22 @@ export class RpgService {
       result,
       seed,
     );
-    // Sem espera entre conferir e fechar: o grupo é o mesmo que foi lido.
+    // Sem espera entre conferir e fechar: o grupo é o mesmo que foi lido. A comparação é com o que
+    // se leu (`members`, `dungeon`): `peek` é o grupo vivo e muda junto.
     const again = host.lobbyOf(userId);
-    const ids = (l: { members: { user_id: string }[] }) =>
-      l.members.map((m) => m.user_id).join(",");
-    if (!again || again.leader !== userId || ids(again) !== ids(peek))
+    const ids = (l: { user_id: string }[]) => l.map((m) => m.user_id).join(",");
+    if (
+      !again ||
+      again.id !== peek.id ||
+      again.leader !== userId ||
+      again.dungeon !== dungeon.id ||
+      ids(again.members) !== ids(members)
+    )
       return { ok: false, code: "rpg_invalid", reason: "changed" };
     const res = host.lobbyStart(userId, auto);
     if (!res.ok) return { ok: false, code: "rpg_invalid", reason: res.reason };
+    // O relógio da corrida anda daqui: o tempo da conta não come os primeiros segundos da tela.
+    const now = this.now();
     const doc: RpgRunDoc = {
       _id: randomUUID(),
       v: 2,
@@ -1747,24 +1790,17 @@ export class RpgService {
   }
 
   /** Refaz os quadros da semente; só serve se as regras e o resultado batem com o gravado. */
-  private replay(doc: RpgRunDoc): RunFrame[] | null {
-    if (doc.engine !== ENGINE_VERSION) return null;
-    const dungeon = dungeonById(doc.dungeon);
-    if (!dungeon) return null;
+  private async replay(doc: RpgRunDoc): Promise<RunFrame[] | null> {
+    if (doc.engine !== ENGINE_VERSION || !dungeonById(doc.dungeon)) return null;
     try {
-      const r = simulateRun(
-        dungeon,
+      const { result, frames } = await this.sim.run(
+        doc.dungeon,
         doc.members.map((m) => heroRunFighter(m.hero)),
-        {
-          mode: "aleatorio",
-          random: randomSource(new Rng(doc.seed)),
-          record: true,
-          timeline: true,
-        },
+        doc.seed,
       );
       const same =
-        r.outcome === doc.outcome && (r.frames?.length ?? -1) === doc.seconds;
-      return same ? packFrames(r.frames!) : null;
+        result.outcome === doc.outcome && frames.length === doc.seconds;
+      return same ? frames : null;
     } catch (err) {
       this.log.warn("rpg run replay failed", {
         run: doc._id,

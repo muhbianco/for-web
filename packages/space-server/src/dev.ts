@@ -11,6 +11,7 @@ import { GATED_CLASS_IDS } from "@muchat/space-core/game/ot/balance";
 
 import { MemoryRpgStore } from "./game/ot/store.ts";
 import { RpgService } from "./game/ot/service.ts";
+import { WorkerSimulator } from "./game/ot/sim.ts";
 import { jsonLog } from "./log.ts";
 import { startLoopDelayLog } from "./loopDelay.ts";
 import { MediaController } from "./media/controller.ts";
@@ -114,6 +115,7 @@ const rpg = new RpgService({
   store: new MemoryRpgStore(),
   log: jsonLog,
   openClasses: GATED_CLASS_IDS,
+  sim: new WorkerSimulator({ log: jsonLog }),
 });
 const registry = new Registry({
   cache,
