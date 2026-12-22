@@ -31,7 +31,6 @@ import { ClassEmblem } from "./ClassEmblem";
 import { ItemTip } from "./ItemTip";
 import { Arrow, FLASK_SIZE, Flask, RunHud } from "./RunHud";
 import { RunScene } from "./RunScene";
-import type { VoiceLoad } from "./sceneYield";
 import { StatusIcons } from "./StatusIcons";
 import {
   ammoWarnText,
@@ -46,6 +45,7 @@ import {
 } from "./gameText";
 import { type GameLink, Gold, Grip, ItemIcon, useCommands } from "./gameUi";
 import { BOSS_ARCHETYPES, ammoState, bagMarks, gold, num } from "./heroModel";
+import { createHuntWindow } from "./huntWindow";
 import {
   dungeonName,
   loopStopText,
@@ -55,6 +55,7 @@ import {
 } from "./partyUi";
 import { clockText, potionsDry, runStory, shareText } from "./runStory";
 import { feedLine, runCast } from "./runUi";
+import type { VoiceLoad } from "./sceneYield";
 import { useWide, useWindowDrag } from "./windowDrag";
 
 /** Quanto um aviso do meio (sala nova, mecânica) fica à vista, em segundos da corrida. */
@@ -96,6 +97,13 @@ export default function RunPanel(props: {
    */
   const layout = () => (wide() ? "faixa" : "abaixo");
   const [sceneFailed, setSceneFailed] = createSignal(false);
+  const viewer = createHuntWindow();
+  const viewerLabel = () =>
+    viewer.active()
+      ? t`Voltar à cena do MuChat`
+      : viewer.status() === "opening"
+        ? t`Abrindo Idle Hunt…`
+        : t`Abrir Idle Hunt em outra janela`;
   const [confirmLeave, setConfirmLeave] = createSignal(false);
   // O resumo do fim (o loot) fecha sozinho e a tela fica (26/11/2026: fechar o resumo fechava a
   // corrida inteira). Volta pelo botão "Resumo". Corrida nova: o resumo dela aparece de novo.
@@ -526,6 +534,7 @@ export default function RunPanel(props: {
         data-failed={sceneFailed() ? "" : undefined}
       >
         <RunScene
+          viewer={viewer}
           state={st()}
           myId={props.myId}
           paletteOf={props.paletteOf}
@@ -627,6 +636,21 @@ export default function RunPanel(props: {
                 <span>{t`Resumo`}</span>
               </Pill>
             </Show>
+            <Show when={viewer.supported && !confirmLeave()}>
+              <Pill
+                type="button"
+                data-round=""
+                disabled={viewer.status() === "opening"}
+                aria-pressed={viewer.active()}
+                aria-label={viewerLabel()}
+                title={viewerLabel()}
+                onClick={() => void viewer.toggle()}
+              >
+                <Symbol size={20}>
+                  {viewer.active() ? "close_fullscreen" : "open_in_new"}
+                </Symbol>
+              </Pill>
+            </Show>
             <Show when={props.onMeter && !confirmLeave()}>
               <Pill
                 type="button"
@@ -685,6 +709,9 @@ export default function RunPanel(props: {
               <Symbol size={20}>close</Symbol>
             </Pill>
           </Corner>
+          <Show when={viewer.status() === "error" && !cmd.error()}>
+            <ErrorLine role="status">{t`A janela do Idle Hunt não abriu. A corrida continua aqui.`}</ErrorLine>
+          </Show>
           <Show when={cmd.error()}>
             {(msg) => <ErrorLine role="alert">{msg()}</ErrorLine>}
           </Show>

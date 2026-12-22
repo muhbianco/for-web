@@ -1615,6 +1615,10 @@ msgstr ""
 msgid "a Investida do chefe entra mais fraca"
 msgstr ""
 
+#: components/space/game/RunPanel.tsx
+msgid "A janela do Idle Hunt não abriu. A corrida continua aqui."
+msgstr ""
+
 #. placeholder {0}: l.stopped_detail ?? "?"
 #: components/space/game/partyUi.ts
 msgid "A largada desistiu depois de 5 minutos esperando: {0} ficou com a ficha ou um NPC aberto."
@@ -1803,6 +1807,10 @@ msgstr ""
 msgid "Abre no T{0}. {1}"
 msgstr ""
 
+#: components/space/game/RunPanel.tsx
+msgid "Abrindo Idle Hunt…"
+msgstr ""
+
 #: components/space/game/ChestDialog.tsx
 msgid "Abrindo o baú…"
 msgstr ""
@@ -1825,6 +1833,10 @@ msgstr ""
 
 #: components/space/game/MasterPanel.tsx
 msgid "Abrir a terceira vaga"
+msgstr ""
+
+#: components/space/game/RunPanel.tsx
+msgid "Abrir Idle Hunt em outra janela"
 msgstr ""
 
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsEditor.tsx
@@ -4125,6 +4137,10 @@ msgstr ""
 
 #: components/space/game/gameText.ts
 msgid "Corpo a corpo de crítico alto e veneno; precisa de sorte."
+msgstr ""
+
+#: components/space/game/RunScene.tsx
+msgid "Corrida aberta na janela do Idle Hunt"
 msgstr ""
 
 #: components/space/game/GainTab.tsx
@@ -13564,6 +13580,10 @@ msgstr ""
 
 #: components/space/SmartTv.tsx
 msgid "Voltar 10 segundos"
+msgstr ""
+
+#: components/space/game/RunPanel.tsx
+msgid "Voltar à cena do MuChat"
 msgstr ""
 
 #: components/space/game/SkillsPanel.tsx
