@@ -70,6 +70,11 @@ export class SpaceConnection {
   private pingTimer: ReturnType<typeof setInterval> | undefined;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private ids = 0;
+  /**
+   * The server drops a command whose id it applied a moment ago (a resend after a reconnect). Each
+   * page load starts counting again, so the count alone would repeat the ids of the last one.
+   */
+  private readonly origin = Math.random().toString(36).slice(2, 10);
   private readonly opts: ConnectionOptions;
 
   constructor(opts: ConnectionOptions) {
@@ -100,7 +105,7 @@ export class SpaceConnection {
   }
 
   nextId(): string {
-    return `c${++this.ids}`;
+    return `${this.origin}-${++this.ids}`;
   }
 
   private readonly pingSent = new Map<string, number>();
