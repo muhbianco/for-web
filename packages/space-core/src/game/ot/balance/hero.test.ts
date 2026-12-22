@@ -11,6 +11,7 @@ import {
   type HeroV5,
   type OwnedItem,
   applyRun,
+  accountLevel,
   autoEquipBag,
   balanceHero,
   buyAmmo,
@@ -388,6 +389,7 @@ test("o herói salvo passa na conferência; documento torto volta com o motivo (
         itemsRescaled: 0,
         vaultGold: 0,
         vaultFit: false,
+        rosterFit: false,
       },
       cls,
     );
@@ -563,7 +565,7 @@ test("D158: o item da escada de 10 dobra o número uma vez, com a mesma força; 
   assert.ok(!kept({ 18: 0 }).ok);
 });
 
-test("um herói por classe (28/11/2026): nível, ouro, mochila e cofre são da conta; job, proficiência, atributos, skills e o kit vestido são de cada classe", () => {
+test("um herói por classe (D160): Proficiência, ouro, mochila e cofre são da conta; nível, job, atributos, skills e o kit vestido são de cada classe", () => {
   const ring = own({ slot: "anel" }, 1, "raro");
   const g: HeroV5 = {
     ...createHero("guerreiro", id),
@@ -588,14 +590,14 @@ test("um herói por classe (28/11/2026): nível, ouro, mochila e cofre são da c
   assert.equal(r.created, true);
   const m = r.hero;
   assert.equal(m.cls, "mago");
-  assert.deepEqual([m.level, m.xp, m.gold], [40, 12_345, 777]);
+  // A classe nova nasce do zero; da conta ela herda só a Proficiência (e o ouro, que é de todos).
   assert.deepEqual(
-    [m.job, m.jobXp, m.proficiency, m.proficiencyXp, m.attrResets],
+    [m.level, m.xp, m.job, m.jobXp, m.attrResets],
     [1, 0, 1, 0, 0],
   );
-  // Os atributos da classe nova nascem livres, com o orçamento do nível da conta.
+  assert.deepEqual([m.proficiency, m.proficiencyXp, m.gold], [300, 50, 777]);
   assert.deepEqual(m.attrs, resetAllocation(B));
-  ok(raiseAttributes(m, { INT: 10 }));
+  assert.ok(!raiseAttributes(m, { INT: 30 }).ok, "os pontos são os do nível 1");
   assert.deepEqual(m.skills, createHero("mago", id).skills);
   // A classe nova veste o kit do herói novo; o do guerreiro fica guardado nele, sem passar pela mochila.
   for (const it of Object.values(m.equipment))
@@ -607,7 +609,7 @@ test("um herói por classe (28/11/2026): nível, ouro, mochila e cofre são da c
   assert.deepEqual(uidsOf(m.roster!.guerreiro!.equipment), kit);
   assert.equal(checkHero(JSON.parse(JSON.stringify(m))).ok, true);
 
-  // O nível sobe para a conta; o job, para a classe que correu.
+  // O nível e o job sobem para a classe que correu; os do guerreiro ficam como estavam.
   const ran = ok(
     applyRun(m, {
       xp: 1_000_000,
@@ -620,19 +622,21 @@ test("um herói por classe (28/11/2026): nível, ouro, mochila e cofre são da c
       ammoUsed: 0,
     }),
   ).hero;
-  assert.ok(ran.level > 40 && ran.job > 1);
+  assert.ok(ran.level > 1 && ran.job > 1);
   const back = ok(switchClass(ran, "guerreiro", id));
   assert.equal(back.created, false);
   assert.deepEqual(
     [
       back.hero.level,
+      back.hero.xp,
       back.hero.job,
       back.hero.proficiency,
       back.hero.attrs.FOR,
       back.hero.attrResets,
     ],
-    [ran.level, 25, 300, 60, 1],
+    [40, 12_345, 25, 300, 60, 1],
   );
+  assert.equal(back.hero.roster!.mago!.level, ran.level);
   assert.deepEqual(uidsOf(back.hero.equipment), kit);
   assert.equal(back.hero.roster!.mago!.job, ran.job);
   assert.equal(back.hero.roster!.guerreiro, undefined);
@@ -641,6 +645,16 @@ test("um herói por classe (28/11/2026): nível, ouro, mochila e cofre são da c
   const again = ok(switchClass(back.hero, "mago", id));
   assert.equal(again.created, false);
   assert.deepEqual(again.hero.equipment, ran.equipment);
+  assert.deepEqual([again.hero.level, again.hero.xp], [ran.level, ran.xp]);
+  // O treino no Dojô é da conta: vale para a classe que treinou e para a que volta depois.
+  const trained = ok(
+    stopDojo(ok(startDojo(again.hero, 0)).hero, 10 * 3_600_000, 0),
+  ).hero;
+  assert.ok(trained.proficiency > 300);
+  assert.equal(
+    ok(switchClass(trained, "guerreiro", id)).hero.proficiency,
+    trained.proficiency,
+  );
 
   // `onClass`: o fim de uma corrida que saiu com outra classe vai para ela, e a classe em uso fica.
   const credited = onClass(back.hero, "mago", (x) => ({
@@ -706,6 +720,69 @@ test("um herói por classe (28/11/2026): nível, ouro, mochila e cofre são da c
     (checkHero(JSON.parse(JSON.stringify(over))) as { reason: string }).reason,
     /^guerreiro: atributos/,
   );
+});
+
+test("D160: o preço da poção e da munição segue o maior nível da conta, não o do herói de nível 1", () => {
+  const main: HeroV5 = {
+    ...createHero("guerreiro", id),
+    level: 500,
+    gold: 100_000,
+    autoEquip: false,
+  };
+  const alt = ok(switchClass(main, "cacador", id)).hero;
+  assert.deepEqual([alt.level, accountLevel(alt)], [1, 500]);
+  assert.equal(accountLevel(createHero("mago", id)), 1);
+  const cost = (h: HeroV5) => h.gold - ok(buyPotions(h, "hp", "pequena", 10)).hero.gold;
+  assert.equal(cost(alt), cost(main));
+  const arrows = (h: HeroV5) => h.gold - ok(buyAmmo(h, "comum", 1)).hero.gold;
+  assert.equal(arrows(alt), arrows(main));
+  // O equipamento Comum segue o nível de quem compra: é ele quem veste.
+  const bow = ok(
+    buyCommonItem(alt, { slot: "arma", family: "arco" }, id, rng(1), B),
+  );
+  assert.equal(bow.item.ilvl, 1);
+});
+
+test("D160: a conta da regra de antes — cada classe fica com o nível da conta, e a conta com a maior Proficiência; uma vez só", () => {
+  const war: HeroV5 = {
+    ...createHero("guerreiro", id),
+    level: 120,
+    xp: B.xpTotalAt(120) + 7,
+    job: 60,
+    proficiency: 90,
+    proficiencyXp: 4,
+    autoEquip: false,
+  };
+  const now = ok(switchClass(war, "mago", id)).hero;
+  const { level: _l, xp: _x, ...saved } = now.roster!.guerreiro!;
+  // Como estava gravado: mago em uso, nível da conta, e a Proficiência (maior) no guerreiro guardado.
+  const old = JSON.parse(
+    JSON.stringify({
+      ...now,
+      level: 120,
+      xp: war.xp,
+      proficiency: 3,
+      proficiencyXp: 1,
+      roster: { guerreiro: { ...saved, proficiency: 90, proficiencyXp: 4 } },
+    }),
+  );
+  const read = checkHero(old, B, { fitGear: true });
+  assert.ok(read.ok, read.ok ? "" : read.reason);
+  assert.equal(read.rosterFit, true);
+  const h = read.hero;
+  assert.deepEqual([h.cls, h.level, h.xp], ["mago", 120, war.xp]);
+  assert.deepEqual([h.proficiency, h.proficiencyXp], [90, 4]);
+  assert.deepEqual(
+    [h.roster!.guerreiro!.level, h.roster!.guerreiro!.xp],
+    [120, war.xp],
+  );
+  assert.ok(!("proficiency" in h.roster!.guerreiro!));
+  const again = checkHero(JSON.parse(JSON.stringify(h)), B, { fitGear: true });
+  assert.ok(again.ok && !again.rosterFit);
+  assert.deepEqual(again.hero, h);
+  // Sem outra classe não há o que acertar.
+  const one = checkHero(JSON.parse(JSON.stringify(war)), B, { fitGear: true });
+  assert.ok(one.ok && !one.rosterFit);
 });
 
 test("venda e desmanche em lote: a soma dos itens, numa gravação só, tudo ou nada", () => {

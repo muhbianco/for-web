@@ -122,8 +122,8 @@ export function newRpgHero(
  * para a mochila (`gearMoved`) e o item vai para a regra de agora (o afixo na faixa da raridade, D64; o
  * refino na escada de 20, D158;
  * `itemsRescaled`, também nos itens da fila de transferência). E o ouro do cofre de antes vai para a mão
- * (`vaultGold`, `vaultFit`: o cofre voltou em 28/11/2026, da conta e só de itens). Quem lê grava e
- * registra no log.
+ * (`vaultGold`, `vaultFit`: o cofre voltou em 28/11/2026, da conta e só de itens), e as classes guardadas
+ * ganham nível próprio (`rosterFit`, D160). Quem lê grava e registra no log.
  */
 export function checkHeroDoc(
   raw: unknown,
@@ -135,6 +135,7 @@ export function checkHeroDoc(
       itemsRescaled: number;
       vaultGold: number;
       vaultFit: boolean;
+      rosterFit: boolean;
     }
   | { ok: false; reason: string } {
   const d = raw as Partial<RpgHeroDoc> | null;
@@ -175,6 +176,7 @@ export function checkHeroDoc(
     itemsRescaled: rescaled,
     vaultGold: h.vaultGold,
     vaultFit: h.vaultFit,
+    rosterFit: h.rosterFit,
   };
 }
 
@@ -297,7 +299,7 @@ export function settleRunHero(
     ammoUsed: spent.ammoUsed,
     ...(spent.ammoSpent ? { ammoSpent: spent.ammoSpent } : {}),
   };
-  // A classe que correu recebe o job (um herói por classe, 28/11/2026); nível, ouro e itens são da conta.
+  // A classe que correu recebe o nível e o job (D160); ouro e itens são da conta.
   let settled: SettledHero = { left: [], levelsGained: 0, jobsGained: 0 };
   d.hero = onClass(d.hero, d.run.cls ?? d.hero.cls, (h) => {
     const r = applyRun(h, s);

@@ -11,6 +11,7 @@ import {
   type RpgChestEvent,
   type RpgHeroState,
   type Tier,
+  accountLevel,
   AMMO_GRADES,
   ammoPackPrice,
   armorFit,
@@ -47,6 +48,7 @@ import {
   supremeRefine,
   usesAmmo,
 } from "@muchat/space-core/game/ot/balance";
+import { huntGear, huntRelic } from "./huntGear";
 
 import { type SupplyShopping, SUPPLY_RUNS_SHOWN } from "./dungeonUi";
 import {
@@ -157,6 +159,8 @@ export interface HuntItem {
   name: string;
   slot: number;
   rarity: number;
+  supreme?: boolean;
+  kind?: FamilyId | OffhandId;
   refine: number;
   level: number;
   score: number;
@@ -604,6 +608,7 @@ function projectItem(
     name: tip.name,
     slot: GEAR_ORDER.indexOf(item.slot),
     rarity: RARITY_RANK[item.rarity],
+    ...huntRelic(item),
     refine: item.refine,
     level: item.ilvl,
     score: main?.value ?? item.ilvl,
@@ -613,7 +618,7 @@ function projectItem(
     perk: "",
     find: [
       tip.kind,
-      rarityName(item.rarity),
+      isSupreme(item) ? t`Suprema` : rarityName(item.rarity),
       slotName(item.slot),
       ...(tip.perks ?? []).map((p) => p.text),
     ]
@@ -695,7 +700,7 @@ function offersOf(h: HeroV5, shopping: SupplyShopping | null) {
   );
   const shoots = usesAmmo(h);
   const ammo = AMMO_ORDER.map((grade, i) => {
-    const pack = ammoPackPrice(grade, h.level);
+    const pack = ammoPackPrice(grade, accountLevel(h));
     const bonus = pct(AMMO_GRADES[grade]);
     const mine = Math.floor(h.ammo[grade] ?? 0);
     const inUse = !!ammoOptions(h).find((o) => o.grade === grade)?.inUse;
@@ -733,6 +738,7 @@ function offersOf(h: HeroV5, shopping: SupplyShopping | null) {
       id: baseId(base),
       name: baseName(base),
       art: artOf(base),
+      kind: huntRelic(sample).kind,
       price: common.gold,
       pack: 1,
       belt: -1,
@@ -969,7 +975,11 @@ function walletOf(h: HeroV5): string {
 }
 
 /** What the card of a class says under its skills: the hero that exists, or how a new one starts. */
-function aboutOf(cls: ClassId, own: HeroV5 | null, level: number): string[] {
+function aboutOf(
+  cls: ClassId,
+  own: HeroV5 | null,
+  proficiency: number,
+): string[] {
   const c = CLASSES[cls];
   if (!own) {
     const kit = createHero(cls, () => "x");
@@ -987,7 +997,9 @@ function aboutOf(cls: ClassId, own: HeroV5 | null, level: number): string[] {
         ...(potions("mp") > 0 ? [t`${potions("mp")} de mana`] : []),
         t`no nível 1, vida ${num(d.hp)} e mana ${num(d.mp)}`,
       ].join(" · "),
-      t`Nasce no nível ${level} da conta, no job 1, com os pontos de atributo livres.`,
+      proficiency > 1
+        ? t`Nasce no nível 1 e no job 1, com a Proficiência ${num(proficiency)} da conta.`
+        : t`Nasce no nível 1 e no job 1.`,
     ];
   }
   const d = derivedOf(own);
@@ -1002,7 +1014,7 @@ function aboutOf(cls: ClassId, own: HeroV5 | null, level: number): string[] {
     ...(skillPoints > 0 ? [t`${skillPoints} de habilidade`] : []),
   ].join(t` e `);
   return [
-    t`Vida ${num(d.hp)} · Mana ${num(d.mp)} · Proficiência ${num(own.proficiency)}`,
+    t`Nível ${own.level} · Vida ${num(d.hp)} · Mana ${num(d.mp)} · Proficiência ${num(own.proficiency)}`,
     STAT_ORDER.map((s) => `${s} ${own.attrs[s]}`).join(" · "),
     [
       worn.length > 0
@@ -1014,7 +1026,7 @@ function aboutOf(cls: ClassId, own: HeroV5 | null, level: number): string[] {
 }
 
 const aboutAll = (h: HeroV5 | null) =>
-  HUNT_CLASSES.map((c) => aboutOf(c, h && heroAs(h, c), h?.level ?? 1));
+  HUNT_CLASSES.map((c) => aboutOf(c, h && heroAs(h, c), h?.proficiency ?? 1));
 const TRAITS = () =>
   HUNT_CLASSES.map((c) => `${CLASSES[c].trait.name}: ${traitText(c)}`);
 
@@ -1112,11 +1124,12 @@ export function projectAccount(input: HuntInput) {
     if (!own) continue;
     const active = cls === h.cls;
     const stats = derivedOf(own);
-    const need = B.proficiencyXpToNext(own.proficiency);
     const bars: HeroBars = heroBars(own);
-    const stored = active ? dojo.stored : own.proficiency;
+    const stored = dojo.stored;
     const effective = B.effectiveProficiency(stored, own.level);
     classes[classIndex(cls)] = {
+      look: huntGear(own.equipment),
+      level: own.level,
       job: own.job,
       tier: (own.skills.tier as Tier) - 1,
       prof: stored,
@@ -1133,9 +1146,7 @@ export function projectAccount(input: HuntInput) {
       gear: GEAR_ORDER.map((s) =>
         active ? (equippedIn(own, s)?.uid ?? "") : "",
       ),
-      training_xp: active
-        ? share(dojo.into, dojo.need)
-        : share(own.proficiencyXp, need),
+      training_xp: share(dojo.into, dojo.need),
     };
   }
 

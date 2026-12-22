@@ -3399,7 +3399,11 @@ msgid "Cada canal de voz agora é uma sala. Entre na sala para conversar e saia 
 msgstr ""
 
 #: components/space/game/ClassesDialog.tsx
-msgid "Cada classe é um herói seu: job, proficiência, atributos, habilidades e o equipamento vestido são dela. O nível, o ouro, a mochila, o cofre e as poções são da conta. Trocar não desveste nada."
+#~ msgid "Cada classe é um herói seu: job, proficiência, atributos, habilidades e o equipamento vestido são dela. O nível, o ouro, a mochila, o cofre e as poções são da conta. Trocar não desveste nada."
+#~ msgstr ""
+
+#: components/space/game/ClassesDialog.tsx
+msgid "Cada classe é um herói seu: nível, job, atributos, habilidades e o equipamento vestido são dela. A Proficiência, o ouro, a mochila, o cofre e as poções são da conta. Trocar não desveste nada."
 msgstr ""
 
 #: components/space/game/BuildPanel.tsx
@@ -7586,8 +7590,8 @@ msgstr ""
 #. placeholder {1}: m().skills.tier
 #. placeholder {2}: num(m().proficiency)
 #: components/space/game/ClassesDialog.tsx
-msgid "Job {0} · T{1} · Proficiência {2}"
-msgstr ""
+#~ msgid "Job {0} · T{1} · Proficiência {2}"
+#~ msgstr ""
 
 #. placeholder {0}: ev().milestone!.need
 #. placeholder {1}: ev().milestone!.have
@@ -9027,11 +9031,25 @@ msgstr ""
 
 #. placeholder {0}: props.hero.level
 #: components/space/game/ClassesDialog.tsx
-msgid "Nasce no nível {0} da conta, no job 1 e na proficiência 1, com os pontos de atributo livres para distribuir e o kit inicial vestido. Com o \"escolher o melhor\" ligado, veste o que servir melhor da mochila."
+#~ msgid "Nasce no nível {0} da conta, no job 1 e na proficiência 1, com os pontos de atributo livres para distribuir e o kit inicial vestido. Com o \"escolher o melhor\" ligado, veste o que servir melhor da mochila."
+#~ msgstr ""
+
+#: components/space/game/huntAccount.ts
+#~ msgid "Nasce no nível {level} da conta, no job 1, com os pontos de atributo livres."
+#~ msgstr ""
+
+#. placeholder {0}: num(proficiency)
+#: components/space/game/huntAccount.ts
+msgid "Nasce no nível 1 e no job 1, com a Proficiência {0} da conta."
+msgstr ""
+
+#. placeholder {0}: num(props.hero.proficiency)
+#: components/space/game/ClassesDialog.tsx
+msgid "Nasce no nível 1 e no job 1, com o kit inicial vestido e a Proficiência {0} da conta. Com o \"escolher o melhor\" ligado, veste o que servir melhor da mochila."
 msgstr ""
 
 #: components/space/game/huntAccount.ts
-msgid "Nasce no nível {level} da conta, no job 1, com os pontos de atributo livres."
+msgid "Nasce no nível 1 e no job 1."
 msgstr ""
 
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
@@ -9172,6 +9190,7 @@ msgstr ""
 #. placeholder {0}: b.level
 #. placeholder {0}: bars()!.level
 #. placeholder {0}: levelText()
+#: components/space/game/ClassesDialog.tsx
 #: components/space/game/DungeonDetail.tsx
 #: components/space/game/HeroSheet.tsx
 #: components/space/game/huntRun.ts
@@ -9185,12 +9204,27 @@ msgstr ""
 msgid "Nível {0} · job {1}"
 msgstr ""
 
+#. placeholder {0}: m().level
+#. placeholder {1}: m().job
+#. placeholder {2}: m().skills.tier
+#: components/space/game/ClassesDialog.tsx
+msgid "Nível {0} · Job {1} · T{2}"
+msgstr ""
+
+#. placeholder {0}: own.level
+#. placeholder {1}: num(d.hp)
+#. placeholder {2}: num(d.mp)
+#. placeholder {3}: num(own.proficiency)
+#: components/space/game/huntAccount.ts
+msgid "Nível {0} · Vida {1} · Mana {2} · Proficiência {3}"
+msgstr ""
+
 #. placeholder {0}: h().level
 #. placeholder {1}: count()
 #. placeholder {2}: shown().length
 #: components/space/game/ClassesDialog.tsx
-msgid "Nível {0} da conta · {1} de {2} classes"
-msgstr ""
+#~ msgid "Nível {0} da conta · {1} de {2} classes"
+#~ msgstr ""
 
 #. placeholder {0}: h().level
 #: components/space/game/MasterPanel.tsx
@@ -11212,13 +11246,19 @@ msgid "Proficiência (o treino no Dojô)"
 msgstr ""
 
 #. placeholder {0}: num(d()!.proficiencyEffective)
-#. placeholder {0}: num(m().proficiency)
 #. placeholder {0}: num(prof()!)
-#: components/space/game/ClassesDialog.tsx
+#. placeholder {0}: num(v().stored)
 #: components/space/game/HeroSheet.tsx
 #: components/space/game/RunHud.tsx
 #: components/space/game/TrainingChip.tsx
 msgid "Proficiência {0}"
+msgstr ""
+
+#. placeholder {0}: num(h().proficiency)
+#. placeholder {1}: count()
+#. placeholder {2}: shown().length
+#: components/space/game/ClassesDialog.tsx
+msgid "Proficiência {0} da conta · {1} de {2} classes"
 msgstr ""
 
 #: components/space/game/huntRun.ts
@@ -11275,10 +11315,15 @@ msgid "Pronto"
 msgstr ""
 
 #. placeholder {0}: CLASSES[cls].titles[0]
+#: components/space/game/ClassesDialog.tsx
+msgid "Pronto: {0} criado, no nível 1 e com a Proficiência da conta."
+msgstr ""
+
+#. placeholder {0}: CLASSES[cls].titles[0]
 #. placeholder {1}: h().level
 #: components/space/game/ClassesDialog.tsx
-msgid "Pronto: {0} criado. Distribua os atributos na ficha (os pontos do nível {1} estão livres)."
-msgstr ""
+#~ msgid "Pronto: {0} criado. Distribua os atributos na ficha (os pontos do nível {1} estão livres)."
+#~ msgstr ""
 
 #: components/space/ServerTypeSettings.tsx
 msgid "Pronto: o servidor agora é convencional, só voz e texto."
@@ -13523,6 +13568,7 @@ msgid "Support the project by donating - thank you!"
 msgstr "Dukung proyek ini dengan berdonasi - terima kasih!"
 
 #: components/space/game/ArsenalView.tsx
+#: components/space/game/huntAccount.ts
 msgid "Suprema"
 msgstr ""
 
@@ -14225,7 +14271,11 @@ msgid "Trocar de classe"
 msgstr ""
 
 #: components/space/game/ClassesDialog.tsx
-msgid "Trocar de classe para o treino no Dojô; o tempo treinado entra na classe de agora."
+#~ msgid "Trocar de classe para o treino no Dojô; o tempo treinado entra na classe de agora."
+#~ msgstr ""
+
+#: components/space/game/ClassesDialog.tsx
+msgid "Trocar de classe para o treino no Dojô; o tempo treinado entra na Proficiência da conta."
 msgstr ""
 
 #: components/space/game/SmithPanel.tsx
@@ -14753,8 +14803,8 @@ msgstr ""
 #. placeholder {1}: num(d.mp)
 #. placeholder {2}: num(own.proficiency)
 #: components/space/game/huntAccount.ts
-msgid "Vida {0} · Mana {1} · Proficiência {2}"
-msgstr ""
+#~ msgid "Vida {0} · Mana {1} · Proficiência {2}"
+#~ msgstr ""
 
 #. placeholder {0}: m.name
 #. placeholder {0}: props.name

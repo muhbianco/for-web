@@ -2,12 +2,14 @@ import {
   type AffixId,
   type ClassId,
   type FamilyDef,
+  type FamilyId,
+  type OffhandId,
   type RarityId,
   AFFIXES,
   FAMILIES,
   RARITIES,
 } from "../content.ts";
-import type { ItemInstance } from "../equipment.ts";
+import type { Equipment, ItemInstance } from "../equipment.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import { type Material, affixRange, itemName, materialOf } from "./generate.ts";
 import { itemPerks, legendaryOf } from "./legendary.ts";
@@ -205,6 +207,27 @@ export function familySpecialText(f: FamilyDef): string | null {
   if (f.critRatingMult) out.push(`nota de crítico ×${f.critRatingMult}`);
   if (f.cooldownCut) out.push(`−${pct(f.cooldownCut)} de recarga`);
   return out.length > 0 ? out.join("; ") : null;
+}
+
+/** O que se vê nas mãos de um herói: a arma e a mão secundária, com o refino de cada uma. Só aparência. */
+export interface GearLook {
+  weapon: FamilyId | "";
+  shield: OffhandId | "";
+  /** O refino da arma e o da mão secundária. */
+  refine: number;
+  guard: number;
+  supreme: boolean;
+}
+
+/** A aparência das mãos (22/12/2026): vai para o grupo e para a corrida sem nada da mochila. */
+export function gearLook(e: Pick<Equipment, "arma" | "secundaria">): GearLook {
+  return {
+    weapon: e.arma?.family ?? "",
+    shield: e.secundaria?.offhand ?? "",
+    refine: e.arma?.refine ?? 0,
+    guard: e.secundaria?.refine ?? 0,
+    supreme: isSupreme(e.arma),
+  };
 }
 
 export function itemVisual(item: ItemInstance): ItemVisual {

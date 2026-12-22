@@ -19,6 +19,7 @@ import {
   RARITY_IDS,
   skillInfoOf,
 } from "@muchat/space-core/game/ot/balance";
+import { huntRelic } from "./huntGear";
 
 import { AGGRO_SWITCH_PCT, aggroFill, aggroViews } from "./aggro";
 import {
@@ -582,6 +583,7 @@ function lootItem(uid: string, item: OwnedItem, hero: HeroV5 | null): HuntItem {
     name: tip.name,
     slot: GEAR_ORDER.indexOf(item.slot),
     rarity: RARITY_IDS.indexOf(item.rarity),
+    ...huntRelic(item),
     refine: item.refine,
     level: item.ilvl,
     score: 0,

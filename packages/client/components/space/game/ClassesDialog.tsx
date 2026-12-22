@@ -54,12 +54,11 @@ const titleOf = (cls: ClassId, h: HeroV5 | null) =>
   CLASSES[cls].titles[(h?.skills.tier ?? 1) - 1];
 
 /**
- * As classes da conta (28/11/2026, o dono: "a mesma conta joga com quantos bonecos quiser; o nível é
- * global; job e proficiência acompanham cada herói"; "ao lado do botão Herói, o botão Classes, e a tela
- * para gerenciar todas as classes e trocá-las"). Um herói por classe: cada um com job, proficiência,
- * atributos, habilidades e o kit vestido; o nível, o ouro, a mochila e o cofre são da conta. Trocar não
- * desveste nada; a classe que a conta ainda não tem nasce no job 1, com o kit inicial. Na corrida, a
- * troca espera (muda o poder do herói).
+ * As classes da conta (28/11/2026, o dono: "a mesma conta joga com quantos bonecos quiser"; "ao lado do
+ * botão Herói, o botão Classes, e a tela para gerenciar todas as classes e trocá-las"). Um herói por
+ * classe: cada um com nível, job, atributos, habilidades e o kit vestido; a Proficiência, o ouro, a
+ * mochila e o cofre são da conta (D160). Trocar não desveste nada; a classe que a conta ainda não tem
+ * nasce no nível 1 e no job 1, com o kit inicial. Na corrida, a troca espera (muda o poder do herói).
  */
 export default function ClassesDialog(props: {
   link: GameLink;
@@ -90,7 +89,7 @@ export default function ClassesDialog(props: {
     if (r?.ok)
       setOk(
         isNew
-          ? t`Pronto: ${CLASSES[cls].titles[0]} criado. Distribua os atributos na ficha (os pontos do nível ${h().level} estão livres).`
+          ? t`Pronto: ${CLASSES[cls].titles[0]} criado, no nível 1 e com a Proficiência da conta.`
           : t`Agora você joga de ${titleOf(cls, owned(cls))}. A ficha mostra o kit desta classe.`,
       );
   };
@@ -100,12 +99,12 @@ export default function ClassesDialog(props: {
       id="rpg-classes"
       wide
       title={t`Classes`}
-      subtitle={t`Nível ${h().level} da conta · ${count()} de ${shown().length} classes`}
+      subtitle={t`Proficiência ${num(h().proficiency)} da conta · ${count()} de ${shown().length} classes`}
       onClose={props.onClose}
     >
       <Wrap>
         <Muted>
-          {t`Cada classe é um herói seu: job, proficiência, atributos, habilidades e o equipamento vestido são dela. O nível, o ouro, a mochila, o cofre e as poções são da conta. Trocar não desveste nada.`}
+          {t`Cada classe é um herói seu: nível, job, atributos, habilidades e o equipamento vestido são dela. A Proficiência, o ouro, a mochila, o cofre e as poções são da conta. Trocar não desveste nada.`}
         </Muted>
         <Show when={inRun()}>
           <Note role="note">
@@ -114,7 +113,7 @@ export default function ClassesDialog(props: {
         </Show>
         <Show when={!inRun() && props.state.dojo}>
           <Note role="note">
-            {t`Trocar de classe para o treino no Dojô; o tempo treinado entra na classe de agora.`}
+            {t`Trocar de classe para o treino no Dojô; o tempo treinado entra na Proficiência da conta.`}
           </Note>
         </Show>
         <Show when={!inRun() && props.inGroup}>
@@ -170,7 +169,7 @@ export default function ClassesDialog(props: {
                         >
                           {(m) => (
                             <span>
-                              {t`Job ${m().job} · T${m().skills.tier} · Proficiência ${num(m().proficiency)}`}
+                              {t`Nível ${m().level} · Job ${m().job} · T${m().skills.tier}`}
                             </span>
                           )}
                         </Show>
@@ -275,7 +274,7 @@ function Detail(props: {
               </span>
             </Facts>
             <Muted>
-              {t`Nasce no nível ${props.hero.level} da conta, no job 1 e na proficiência 1, com os pontos de atributo livres para distribuir e o kit inicial vestido. Com o "escolher o melhor" ligado, veste o que servir melhor da mochila.`}
+              {t`Nasce no nível 1 e no job 1, com o kit inicial vestido e a Proficiência ${num(props.hero.proficiency)} da conta. Com o "escolher o melhor" ligado, veste o que servir melhor da mochila.`}
             </Muted>
           </>
         }
@@ -283,10 +282,10 @@ function Detail(props: {
         {(m) => (
           <>
             <Facts>
+              <span>{t`Nível ${m().level}`}</span>
               <span>
                 {t`Job ${m().job}`} · T{m().skills.tier}
               </span>
-              <span>{t`Proficiência ${num(m().proficiency)}`}</span>
               <span>{t`Vida ${num(d()!.hp)} · Mana ${num(d()!.mp)}`}</span>
               <span>
                 {t`Atributos`}:{" "}

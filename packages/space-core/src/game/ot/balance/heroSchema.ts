@@ -20,6 +20,7 @@ import {
   fitItemRules,
   fitVault,
   fitWornGear,
+  fitRoster,
   heroAs,
   rosterClasses,
 } from "./hero.ts";
@@ -189,12 +190,16 @@ const skillsV2 = z.object({
   saved: z.array(z.object(buildV2).nullable()).max(BUILD_SLOTS).optional(),
 });
 
+const level = z.number().int().min(1).max(500);
+const proficiency = {
+  proficiency: z.number().int().min(1).max(5000),
+  proficiencyXp: z.number().min(0).finite(),
+};
+
 /** O que é de cada classe (28/11/2026): o da classe em uso fica no herói; o das outras, em `roster`. */
 const classState = {
   job: z.number().int().min(1).max(150),
   jobXp: count,
-  proficiency: z.number().int().min(1).max(5000),
-  proficiencyXp: z.number().min(0).finite(),
   attrs: stats,
   attrResets: z.number().int().min(0),
   // A nova primeiro: a antiga não tem `v` e a nova não tem `builds`, uma não passa pela outra.
@@ -208,10 +213,23 @@ const classState = {
 export const heroV5Schema = z.object({
   v: z.literal(HERO_VERSION),
   cls: z.enum(CLASS_IDS),
-  level: z.number().int().min(1).max(500),
+  level,
   xp: count,
+  ...proficiency,
   ...classState,
-  roster: z.partialRecord(z.enum(CLASS_IDS), z.object(classState)).optional(),
+  // D160 (22/12/2026): o nível é de cada classe e a Proficiência, da conta. O documento de antes vem sem
+  // o nível e com a Proficiência em cada uma: a leitura acerta (`fitRoster`).
+  roster: z
+    .partialRecord(
+      z.enum(CLASS_IDS),
+      z.object({
+        ...classState,
+        level: level.optional(),
+        xp: count.optional(),
+        ...z.object(proficiency).partial().shape,
+      }),
+    )
+    .optional(),
   // Sem teto desde 28/11/2026 (mochila sem limite): o limite físico é o do documento no servidor.
   bag: z.array(item),
   gold: count,
@@ -258,6 +276,8 @@ export type HeroCheck =
       vaultGold: number;
       /** O cofre de antes mudou de forma (ouro ou ampliação saíram): o servidor grava. */
       vaultFit: boolean;
+      /** As classes guardadas eram da regra de antes (D160: `fitRoster`): o servidor grava. */
+      rosterFit: boolean;
     }
   | { ok: false; reason: string };
 
@@ -284,8 +304,11 @@ export function checkHero(
   const read = p.data as unknown as HeroV5;
   if (read.roster?.[read.cls])
     return { ok: false, reason: "classe em uso também guardada" };
-  // O cofre de antes (ouro na mão) e as regras de item de agora, antes de conferir.
-  const vault = opts.fitGear ? fitVault(read) : { hero: read, gold: 0 };
+  // As classes e o cofre de antes, e as regras de item de agora, antes de conferir.
+  const roster = opts.fitGear ? fitRoster(read) : { hero: read, changed: false };
+  const vault = opts.fitGear
+    ? fitVault(roster.hero)
+    : { hero: roster.hero, gold: 0 };
   const rules = opts.fitGear
     ? fitItemRules(vault.hero, B)
     : { hero: vault.hero, rescaled: 0 };
@@ -311,7 +334,8 @@ export function checkHero(
     gearMoved: fit.moved.length,
     itemsRescaled: rules.rescaled,
     vaultGold: vault.gold,
-    vaultFit: vault.hero !== read,
+    vaultFit: vault.hero !== roster.hero,
+    rosterFit: roster.changed,
   };
 }
 

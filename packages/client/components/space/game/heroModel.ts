@@ -28,6 +28,7 @@ import {
   type TrackDef,
   activeBuildSlot,
   AMMO_BY_PRICE,
+  accountLevel,
   AMMO_GRADES,
   ARMOR_SLOTS,
   ammoInUse,
@@ -502,7 +503,8 @@ export function potionOf(
 
 export function beltOptions(h: HeroV5, kind: "hp" | "mp"): BeltOption[] {
   const base = kind === "hp" ? R.potionHp(h.level) : R.potionMp(h.level);
-  const price = potionPrice(h.level)[kind];
+  // The potion's price follows the highest hero of the account: the stock is shared (D160).
+  const price = potionPrice(accountLevel(h))[kind];
   return POTION_SIZES.map((size) => {
     const s = B.cfg.potions.sizes[size];
     const heal = Math.round(base * s.mult);

@@ -24,6 +24,7 @@ import {
   BUILD_BATCH_MAX,
 } from "./hero.ts";
 import type { Material } from "./items/generate.ts";
+import type { GearLook } from "./items/view.ts";
 import { BUILD_SLOTS } from "./skills/v2/build.ts";
 import type { RunMeter } from "./run/meter.ts";
 import type { RunFrame, RunOutcome } from "./run/simulate.ts";
@@ -226,8 +227,8 @@ export const RpgMasterCmd = cmd(
 );
 
 /**
- * Trocar de herói (28/11/2026, a tela Classes): um herói por classe na mesma conta; o nível é da conta,
- * job, proficiência, atributos, habilidades e o kit vestido são de cada um (`switchClass`). A classe
+ * Trocar de herói (28/11/2026, a tela Classes): um herói por classe na mesma conta; nível, job, atributos,
+ * habilidades e o kit vestido são de cada um, a Proficiência é da conta (`switchClass`, D160). A classe
  * que a conta ainda não tem nasce aqui. Fica para depois da corrida, como equipar. Substitui a troca de
  * classe no Mestre (`rpg.master.class`, 26/11/2026), que zerava o job.
  */
@@ -661,6 +662,8 @@ export interface RpgLobbyMember {
    * diante do que o chefe da DG pede. Ausente: servidor anterior a isso.
    */
   caps?: BuildCaps;
+  /** O que o herói tem nas mãos, para a TV desenhar o grupo (22/12/2026). Ausente: servidor de antes. */
+  look?: GearLook;
 }
 
 /** Como a corrida acabou para o grupo: o resultado da luta, ou "retirada" (todos saíram antes). */

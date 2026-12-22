@@ -125,16 +125,19 @@ export const BATCH_MAX = 40;
 export const BUILD_BATCH_MAX = 30;
 
 /**
- * Um herói por classe na mesma conta (28/11/2026, o dono: "a mesma conta joga com quantos bonecos
- * quiser; o nível é global, job e proficiência acompanham cada herói; cada herói carrega o seu kit
- * equipado"). É o que muda de uma classe para outra. A classe em uso fica nos campos do `HeroV5`; as
- * outras esperam em `roster`. Nível, XP, ouro, mochila, cofre, poções, munição e materiais são da conta.
+ * Um herói por classe na mesma conta (28/11/2026). O que é de cada um: nível, job, atributos, habilidades
+ * e o kit vestido. A classe em uso fica nos campos do `HeroV5`; as outras esperam em `roster`.
+ * Proficiência, ouro, mochila, cofre, poções, munição e materiais são da conta.
+ *
+ * Até 22/12/2026 era o contrário: o nível era da conta e a Proficiência, de cada classe. O dono inverteu
+ * (D160): "a proficiência é a única fixa quando se cria uma classe nova; as novas sempre nascem sem
+ * level, sem job". `fitRoster` leva a conta de antes para esta regra.
  */
 export interface HeroClassState {
+  level: number;
+  xp: number;
   job: number;
   jobXp: number;
-  proficiency: number;
-  proficiencyXp: number;
   attrs: Stats;
   attrResets: number;
   /** A build antiga ou a nova (`v: 2`), conforme a classe já virou (Fase 3 do rework). */
@@ -156,7 +159,7 @@ export interface HeroV5 {
   xp: number;
   job: number;
   jobXp: number;
-  /** Proficiência guardada (b) e o XP dentro dela (Dojô). */
+  /** Proficiência guardada (b) e o XP dentro dela (Dojô): da conta, a mesma em toda classe (D160). */
   proficiency: number;
   proficiencyXp: number;
   attrs: Stats;
@@ -318,10 +321,10 @@ function starterKit(
 // ------------------------------------------------------------ um herói por classe
 
 const classStateOf = (h: HeroV5): HeroClassState => ({
+  level: h.level,
+  xp: h.xp,
   job: h.job,
   jobXp: h.jobXp,
-  proficiency: h.proficiency,
-  proficiencyXp: h.proficiencyXp,
   attrs: h.attrs,
   attrResets: h.attrResets,
   skills: h.skills,
@@ -351,6 +354,47 @@ export function rosterClasses(h: HeroV5): ClassId[] {
 }
 
 /**
+ * O maior nível entre os heróis da conta. É ele que dá o preço da poção e da munição: o estoque é um só,
+ * e pelo nível da classe em uso um herói de nível 1 compraria por 1 de ouro a poção que cura o de 500
+ * (que ali custa 255).
+ */
+export function accountLevel(h: HeroV5): number {
+  return Math.max(
+    h.level,
+    ...rosterClasses(h).map((c) => h.roster![c]!.level ?? 1),
+  );
+}
+
+/** Como a classe guardada vinha até 22/12/2026: sem nível (era o da conta) e com a Proficiência dela. */
+type OldClassState = Partial<Pick<HeroClassState, "level" | "xp">> &
+  Omit<HeroClassState, "level" | "xp"> & {
+    proficiency?: number;
+    proficiencyXp?: number;
+  };
+
+/**
+ * D160: a conta gravada com o nível da conta e a Proficiência por classe, na regra de agora. Cada classe
+ * que já existia fica com o nível que a conta tinha (ninguém perde nível) e a conta fica com a maior
+ * Proficiência entre elas. Uma vez por conta, na leitura do servidor, que grava quando mudou.
+ */
+export function fitRoster(h: HeroV5): { hero: HeroV5; changed: boolean } {
+  const old = Object.entries(h.roster ?? {}) as [ClassId, OldClassState][];
+  if (!old.some(([, s]) => s.level === undefined || s.proficiency !== undefined))
+    return { hero: h, changed: false };
+  let { proficiency, proficiencyXp } = h;
+  const roster: Partial<Record<ClassId, HeroClassState>> = {};
+  for (const [cls, state] of old) {
+    const { proficiency: p = 0, proficiencyXp: px = 0, ...rest } = state;
+    if (p > proficiency || (p === proficiency && px > proficiencyXp)) {
+      proficiency = p;
+      proficiencyXp = px;
+    }
+    roster[cls] = { ...rest, level: state.level ?? h.level, xp: state.xp ?? h.xp };
+  }
+  return { hero: { ...h, proficiency, proficiencyXp, roster }, changed: true };
+}
+
+/**
  * O herói como se a classe `cls` estivesse em uso (a tela Classes mostra cada um; a leitura confere
  * cada um). `null` se a conta não tem essa classe.
  */
@@ -362,7 +406,7 @@ export function heroAs(h: HeroV5, cls: ClassId): HeroV5 | null {
 
 /**
  * Roda `fn` com a classe `cls` em uso e volta para a classe de agora: o fim de uma corrida que saiu com
- * outra classe (o XP de job vai para quem correu), as correções de leitura em cada classe. Sem a classe
+ * outra classe (o XP de nível e de job vai para quem correu), as correções de leitura em cada classe. Sem a classe
  * guardada, `fn` roda na classe em uso.
  */
 export function onClass(
@@ -378,14 +422,14 @@ export function onClass(
 }
 
 /**
- * Trocar de herói (28/11/2026, a tela Classes): a classe `cls` entra em uso com o job, a proficiência, os
+ * Trocar de herói (28/11/2026, a tela Classes): a classe `cls` entra em uso com o nível, o job, os
  * atributos, as habilidades e o kit vestido dela; a de agora fica guardada como está (sem desvestir
- * nada). Nível, XP, ouro, mochila, cofre e consumíveis são da conta e não mudam.
+ * nada). Proficiência, ouro, mochila, cofre e consumíveis são da conta e não mudam.
  *
- * Classe que a conta ainda não tem nasce no job 1 e na proficiência 1, com os atributos livres (o
- * orçamento é o do nível da conta), as skills do T1 e o kit do herói novo (D37); o caçador novo sem
- * flecha ganha 100 comuns. Com o "escolher o melhor" ligado, a classe nova veste o que servir melhor da
- * mochila. No treino do Dojô, recusa (o servidor fecha o treino antes de pedir).
+ * Classe que a conta ainda não tem nasce no nível 1 e no job 1, com as skills do T1 e o kit do herói novo
+ * (D37); da conta ela herda só a Proficiência (D160). O caçador novo sem flecha ganha as do começo. Com
+ * o "escolher o melhor" ligado, a classe nova veste o que servir melhor da mochila. No treino do Dojô,
+ * recusa (o servidor fecha o treino antes de pedir).
  */
 export function switchClass(
   h: HeroV5,
@@ -399,10 +443,10 @@ export function switchClass(
   const saved = h.roster?.[cls];
   if (saved) return done(swapIn(h, cls, saved), { created: false });
   let next = swapIn(h, cls, {
+    level: 1,
+    xp: 0,
     job: 1,
     jobXp: 0,
-    proficiency: 1,
-    proficiencyXp: 0,
     attrs: resetAllocation(B),
     attrResets: 0,
     skills: newSkills(cls),
@@ -946,7 +990,9 @@ export function buyPotions(
   if (!positiveInt(count)) return fail("quantidade-invalida" as const);
   if (!POTION_SIZES.includes(size)) return fail("tamanho-invalido" as const);
   const cost =
-    potionPrice(h.level, B)[kind] * B.cfg.potions.sizes[size].mult * count;
+    potionPrice(accountLevel(h), B)[kind] *
+    B.cfg.potions.sizes[size].mult *
+    count;
   if (cost > h.gold) return fail("sem-ouro" as const);
   const stock = { ...h.potions[kind], [size]: h.potions[kind][size] + count };
   return done(
@@ -974,7 +1020,7 @@ export function buyAmmo(
   B: Balance = gameBalance,
 ) {
   if (!positiveInt(packs)) return fail("quantidade-invalida" as const);
-  const p = ammoPackPrice(grade, h.level, B);
+  const p = ammoPackPrice(grade, accountLevel(h), B);
   const cost = p.gold * packs;
   if (cost > h.gold) return fail("sem-ouro" as const);
   return done(

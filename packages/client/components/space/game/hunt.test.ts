@@ -16,9 +16,11 @@ import {
   createHero,
   DUNGEONS,
   evolveTier,
+  FAMILIES,
   generateItem,
   heroRunFighter,
   KITS_V2,
+  offhandMismatch,
   packFrames,
   RpgCommand,
   simulateRun,
@@ -1243,4 +1245,62 @@ test("a corrida na janela: a barra, o medidor, o fim de cada um e o que pode ser
   assert.deepEqual(R.projectNext(live, next, "ana", 0, null), {});
   assert.ok("place" in R.projectNext(over, next, "ana", 0, null));
   assert.deepEqual(R.projectNext(over, next, "kai", 0, null), {});
+});
+
+test("a Suprema conserva a raridade base, mas mostra o refino e o visual próprios", async () => {
+  const { huntGear } = await import("./huntGear.ts");
+  const h = hero("assassino");
+  const axe = piece({ slot: "arma", family: "machado" }, 1, "lendario", {
+    supreme: { power: 0.15, inputs: 3 },
+    refine: 20,
+  });
+  if (axe.slot !== "arma") throw Error("Esperava um machado");
+  h.equipment = { arma: axe };
+  const ordinary = sword({ refine: 7 });
+  h.bag = [ordinary];
+  const view = projectAccount(input("ferreiro", stateOf(h)));
+  const it = view.items[axe.uid]!;
+  assert.equal(it.rarity, 4);
+  assert.equal(it.kind, "machado");
+  assert.equal(it.supreme, true);
+  assert.equal(it.refine, 20);
+  assert.ok(it.find.includes("suprema"));
+  assert.equal(it.forge?.[3], null);
+  assert.equal(view.items[ordinary.uid]?.supreme, false);
+  assert.equal(view.fused[20], Math.floor(20 * B.cfg.supreme.refineKeep));
+  assert.deepEqual(huntGear(h.equipment), {
+    weapon: "machado",
+    shield: "",
+    refine: 20,
+    guard: 0,
+    supreme: true,
+  });
+  assert.equal(huntGear({}).weapon, "");
+});
+
+test("todas as famílias das nove classes são projetadas sem juntar armas do mesmo ícone", async () => {
+  const { huntGear } = await import("./huntGear.ts");
+  let pairs = 0;
+  let secondary = 0;
+  for (const id of CLASS_IDS) {
+    const cls = CLASSES[id];
+    for (const family of cls.weapons) {
+      const weapon = piece({ slot: "arma", family });
+      if (weapon.slot !== "arma") throw Error("Esperava arma");
+      assert.equal(huntGear({ arma: weapon }).weapon, family);
+      pairs++;
+      for (const offhand of cls.offhands) {
+        if (offhandMismatch(offhand, FAMILIES[family])) continue;
+        const off = piece({ slot: "secundaria", offhand });
+        if (off.slot !== "secundaria") throw Error("Esperava mão secundária");
+        assert.equal(
+          huntGear({ arma: weapon, secundaria: off }).shield,
+          offhand,
+        );
+        secondary++;
+      }
+    }
+  }
+  assert.equal(pairs, 41);
+  assert.equal(secondary, 27);
 });

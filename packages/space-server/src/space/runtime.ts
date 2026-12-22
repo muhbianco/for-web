@@ -60,6 +60,7 @@ import {
 } from "@muchat/space-core";
 import { TRAIN_REACH_TILES as REACH } from "@muchat/space-core/game/ot";
 import type { RpgLobbyMember, RpgLoopStop, RpgPrepKind, RpgRunEnd } from "@muchat/space-core/game/ot/balance";
+import type { LobbyHero } from "../game/ot/lobby.ts";
 
 import { type Lobby, type LobbyResult, type SavedLobby, LobbyHub, lobbyView } from "../game/ot/lobby.ts";
 import type { Log } from "../log.ts";
@@ -675,26 +676,17 @@ export class SpaceRuntime implements MediaHost, TvHost {
   }
 
   /**
-   * The hero changed class at the Mestre (26/11/2026) or touched the build (D98): the group shows
-   * the new class and what the active build delivers. Nothing changed, nothing is sent.
+   * The hero changed class (26/11/2026), touched the build (D98) or what is in hand: the group shows
+   * the new class, what the active build delivers and the weapon. Nothing changed, nothing is sent.
    */
-  lobbyHero(
-    userId: string,
-    cls: RpgLobbyMember["cls"],
-    level: number,
-    caps?: RpgLobbyMember["caps"],
-  ): void {
+  lobbyHero(userId: string, hero: LobbyHero): void {
     const lobby = this.lobbies.of(userId);
     const m = lobby?.members.find((x) => x.user_id === userId);
     if (!lobby || !m) return;
-    const same =
-      m.cls === cls &&
-      m.level === level &&
-      (caps === undefined || JSON.stringify(m.caps) === JSON.stringify(caps));
-    if (same) return;
-    m.cls = cls;
-    m.level = level;
-    if (caps !== undefined) m.caps = caps;
+    const of = (x: LobbyHero) =>
+      JSON.stringify([x.cls, x.level, x.caps, x.look]);
+    if (of({ ...m, ...hero }) === of(m)) return;
+    Object.assign(m, hero);
     this.broadcastLobby(lobby, true, {});
   }
 

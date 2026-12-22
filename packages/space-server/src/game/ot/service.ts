@@ -49,6 +49,8 @@ import {
   gainByDungeon,
   heroRunFighter,
   isV2,
+  accountLevel,
+  gearLook,
   memberCaps,
   meterOf,
   normalizeCleared,
@@ -135,7 +137,12 @@ import {
   transferOut,
   transferSettled,
 } from "./hero.ts";
-import { type Lobby, type LobbyResult, lobbyView } from "./lobby.ts";
+import {
+  type Lobby,
+  type LobbyHero,
+  type LobbyResult,
+  lobbyView,
+} from "./lobby.ts";
 import {
   type RpgRunDoc,
   type RpgRunMember,
@@ -165,6 +172,14 @@ export interface RpgRates {
 export const DEFAULT_RPG_RATES: Readonly<RpgRates> = { exp: 1 };
 
 /** O que o jogo idle precisa do Espaço em que a pessoa está; o SpaceRuntime implementa. */
+/** O que o grupo mostra deste herói (a TV): classe, nível, o que a build ativa entrega e a arma. */
+const lobbyHeroOf = (h: HeroV5): LobbyHero => ({
+  cls: h.cls,
+  level: h.level,
+  caps: memberCaps(heroRunFighter(h)),
+  look: gearLook(h.equipment),
+});
+
 export interface RpgHost {
   readonly serverId: string;
   gameAccess(viewer: Viewer): "ok" | "disabled" | "not_allowed";
@@ -242,15 +257,10 @@ export interface RpgHost {
   ): void;
   isPresent(userId: string): boolean;
   /**
-   * O herói trocou de classe no Mestre, ou mexeu na build (Fase 4, D98): o grupo em que ele está
-   * mostra a classe nova e o que a build ativa entrega.
+   * O herói trocou de classe, mexeu na build (Fase 4, D98) ou no que tem nas mãos: o grupo em que ele
+   * está mostra a classe nova, o que a build ativa entrega e a arma.
    */
-  lobbyHero(
-    userId: string,
-    cls: RpgLobbyMember["cls"],
-    level: number,
-    caps?: RpgLobbyMember["caps"],
-  ): void;
+  lobbyHero(userId: string, hero: LobbyHero): void;
   lobbyOf(userId: string): Lobby | undefined;
   allLobbies(): Lobby[];
   sendRun(
@@ -496,11 +506,15 @@ export class RpgService {
       ended?: true;
     }[]
   > {
-    const running = await this.runStore.running(RUNS_RESUME_LIMIT);
+    const running = (await this.runStore.running(RUNS_RESUME_LIMIT)).map(
+      runToRules,
+    );
     const ended =
       endedSince === undefined
         ? []
-        : await this.runStore.loopWinsSince(endedSince, RUNS_RESUME_LIMIT);
+        : (await this.runStore.loopWinsSince(endedSince, RUNS_RESUME_LIMIT)).map(
+            runToRules,
+          );
     const group = (d: (typeof running)[number], isEnded: boolean) => ({
       id: d._id,
       server: d.server,
@@ -513,9 +527,7 @@ export class RpgService {
         .map((m) => ({
         user_id: m.userId,
         name: m.name,
-        cls: m.hero.cls,
-        level: m.hero.level,
-        caps: memberCaps(heroRunFighter(m.hero)),
+        ...lobbyHeroOf(m.hero),
         // Quem corria o Chefe de Região já tinha a região dele (a próxima do loop confere).
         ...(regionOf(d.dungeon) !== null ? { regions: [regionOf(d.dungeon)!] } : {}),
       })),
@@ -739,14 +751,9 @@ export class RpgService {
       if (log)
         this.log.info(log, { server: host.serverId, user: userId, cmd: cmd.t });
       // D98: o que mexe no poder do herói pode mexer no que a build entrega; quem está num grupo
-      // leva a leitura nova para a TV.
-      if (power && host.lobbyOf(userId))
-        host.lobbyHero(
-          userId,
-          out.doc.hero.cls,
-          out.doc.hero.level,
-          memberCaps(heroRunFighter(out.doc.hero)),
-        );
+      // leva a leitura nova para a TV. O Ferreiro muda a peça vestida (o refino, a Suprema).
+      if ((power || cmd.t.startsWith("rpg.smith")) && host.lobbyOf(userId))
+        host.lobbyHero(userId, lobbyHeroOf(out.doc.hero));
       return this.push(session, out.doc, cmd.id, host);
     };
     /** Na corrida, a peça vestida não passa pelo Ferreiro (mexe no poder); a da mochila passa. */
@@ -899,7 +906,7 @@ export class RpgService {
       }
       case "rpg.hero.switch": {
         // Um herói por classe (28/11/2026): a tela Classes troca de qualquer lugar do Espaço. O treino
-        // no Dojô fecha antes (credita a classe que treinava, com os colegas), como na largada.
+        // no Dojô fecha antes (com os colegas), como na largada.
         const cur = (await this.load(userId))?.hero;
         const from = cur?.cls;
         // Classe nova que o operador não abriu: só troca para ela quem já tem o herói dela.
@@ -935,12 +942,7 @@ export class RpgService {
             // `level` é o campo do log (info/warn): o nível do herói vai em outro nome.
             hero_level: doc.hero.level,
           });
-          host.lobbyHero(
-            userId,
-            doc.hero.cls,
-            doc.hero.level,
-            memberCaps(heroRunFighter(doc.hero)),
-          );
+          host.lobbyHero(userId, lobbyHeroOf(doc.hero));
         }
         return;
       }
@@ -1110,10 +1112,8 @@ export class RpgService {
         const member: RpgLobbyMember = {
           user_id: userId,
           name: host.displayName(userId),
-          cls: doc.hero.cls,
-          level: doc.hero.level,
+          ...lobbyHeroOf(doc.hero),
           regions: bossRegions(doc.cleared ?? []),
-          caps: memberCaps(heroRunFighter(doc.hero)),
         };
         const res =
           cmd.t === "rpg.lobby.create"
@@ -1623,6 +1623,7 @@ export class RpgService {
     const spoils = this.spoilsOf(
       dungeon,
       heroes,
+      docs.map((d) => accountLevel(d!.hero)),
       xpMult,
       fighters,
       result,
@@ -1723,6 +1724,8 @@ export class RpgService {
   private spoilsOf(
     dungeon: NonNullable<ReturnType<typeof dungeonById>>,
     heroes: HeroV5[],
+    /** O nível que dá o preço da poção de cada um: o maior da conta dele (D160). */
+    shopLevels: number[],
     xpMult: number[],
     fighters: FighterInput[],
     result: RunResult,
@@ -1738,7 +1741,7 @@ export class RpgService {
     // antes do fim não leva nada (como antes) e a parte dos outros não muda.
     const share = potionShares(
       heroes.map((h, i) => ({
-        level: h.level,
+        level: shopLevels[i]!,
         belt: h.belt,
         used: used[i]!,
         gold: rewards.heroes[i]!.gold,
@@ -2520,7 +2523,8 @@ export class RpgService {
     if (
       checked.gearMoved > 0 ||
       checked.itemsRescaled > 0 ||
-      checked.vaultFit
+      checked.vaultFit ||
+      checked.rosterFit
     )
       doc = await this.saveGearFit(doc, checked);
     doc = await this.fitSkills(doc);
@@ -2595,8 +2599,8 @@ export class RpgService {
 
   /**
    * O herói lido fora da regra de item de agora (27/11/2026): peça vestida que a regra não deixa (o
-   * mago sem adaga; a aljava com arma de longe…) ou afixo de épico e lendário da faixa de antes da
-   * D64. `checkHeroDoc` já ajustou; aqui grava (CAS) e registra. Se outro processo gravou antes, segue com o herói ajustado no cache
+   * mago sem adaga; a aljava com arma de longe…), item da regra de antes (D64, D158) ou classe guardada
+   * sem nível próprio (D160). `checkHeroDoc` já ajustou; aqui grava (CAS) e registra. Se outro processo gravou antes, segue com o herói ajustado no cache
    * e a próxima gravação leva.
    */
   private async saveGearFit(
@@ -2605,6 +2609,7 @@ export class RpgService {
       gearMoved: number;
       itemsRescaled: number;
       vaultGold: number;
+      rosterFit: boolean;
     },
   ): Promise<RpgHeroDoc> {
     const next: RpgHeroDoc = { ...doc, rev: doc.rev + 1, updated_at: this.now() };
@@ -2614,6 +2619,7 @@ export class RpgService {
       moved: fit.gearMoved,
       rescaled: fit.itemsRescaled,
       vault_gold: fit.vaultGold,
+      roster_fit: fit.rosterFit,
       saved,
     });
     return saved ? next : doc;

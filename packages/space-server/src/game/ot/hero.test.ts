@@ -266,10 +266,10 @@ test("o fim da corrida vai para a classe que correu, mesmo com outra em uso (28/
   );
   assert.ok(r.ok);
   assert.equal(d.hero.cls, "guerreiro");
-  assert.deepEqual([d.hero.job, d.hero.jobXp], [1, 0]);
+  // O nível e o job vão para quem correu (D160); ouro e itens são da conta.
+  assert.deepEqual([d.hero.xp, d.hero.job, d.hero.jobXp], [0, 1, 0]);
+  assert.equal(d.hero.roster!.mago!.xp, 500);
   assert.equal(d.hero.roster!.mago!.jobXp, 300);
-  // Nível, ouro e itens são da conta.
-  assert.equal(d.hero.xp, 500);
   assert.equal(d.hero.gold, 40);
   assert.equal(d.hero.bag.length, 1);
   assert.equal(d.run, null);

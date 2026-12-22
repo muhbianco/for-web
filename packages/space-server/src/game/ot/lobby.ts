@@ -4,15 +4,21 @@ import {
   type BuildCaps,
   type Capability,
   type DungeonDef,
+  type GearLook,
   type RpgLobbyMember,
   type RpgLobbyView,
   type RpgLoopStop,
   type RpgPrepKind,
   type RpgRunEnd,
   CAPABILITIES,
+  FAMILY_IDS,
+  OFFHAND_IDS,
   SIGNATURE_CATEGORIES,
   dungeonById,
 } from "@muchat/space-core/game/ot/balance";
+
+/** O que o grupo mostra do herói de cada membro e muda com ele: classe, nível, o que a build entrega e a arma. */
+export type LobbyHero = Pick<RpgLobbyMember, "cls" | "level" | "caps" | "look">;
 
 /** Prazos do grupo (os de antes; o tamanho agora vem da DG: de 1 a 5 em todas, D41). */
 export const LOBBY = {
@@ -639,6 +645,16 @@ function restoredCaps(v: unknown): BuildCaps | undefined {
   const signature = SIGNATURE_CATEGORIES.find((c) => c === x.signature);
   return { have: x.have, kit: x.kit, ...(signature ? { signature } : {}) };
 }
+/** O que o membro tem nas mãos como foi gravado; fora do formato, ele volta sem isso. */
+function restoredLook(v: unknown): GearLook | undefined {
+  const x = v as Record<string, unknown> | null | undefined;
+  if (!x || typeof x !== "object") return undefined;
+  const weapon = [...FAMILY_IDS, "" as const].find((f) => f === x.weapon);
+  const shield = [...OFFHAND_IDS, "" as const].find((o) => o === x.shield);
+  if (weapon === undefined || shield === undefined) return undefined;
+  if (!isNum(x.refine) || !isNum(x.guard)) return undefined;
+  return { weapon, shield, refine: x.refine, guard: x.guard, supreme: x.supreme === true };
+}
 const strOrNull = (v: unknown) => v === null || isStr(v);
 const numOrNull = (v: unknown) => v === null || isNum(v);
 
@@ -666,6 +682,7 @@ export function savedLobby(raw: unknown): SavedLobby | null {
       level: x.level,
       ...(regions ? { regions } : {}),
       ...(restoredCaps(x.caps) ? { caps: restoredCaps(x.caps)! } : {}),
+      ...(restoredLook(x.look) ? { look: restoredLook(x.look)! } : {}),
     });
   }
   return {

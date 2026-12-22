@@ -5,6 +5,7 @@ import {
   type AmmoGrade,
   type PotionSize,
   type RpgHeroState,
+  accountLevel,
   AMMO_GRADES,
   FAMILIES,
   KEEP_REFINE_FROM,
@@ -314,7 +315,7 @@ function Ammo(props: {
 }) {
   const { t } = useLingui();
   const h = () => props.state.hero;
-  const p = () => ammoPackPrice(props.grade, h().level);
+  const p = () => ammoPackPrice(props.grade, accountLevel(h()));
   const [n, setN] = createSignal(1);
   const max = () => Math.max(1, Math.floor(h().gold / p().gold));
   const name = () => ammoName(props.grade);

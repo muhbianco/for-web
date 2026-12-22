@@ -39,7 +39,7 @@ import {
   newChest,
 } from "./chest.ts";
 import { RPG_DOC_MAX_BYTES, RUN_STALE_MS, rpgDocBytes } from "./hero.ts";
-import { LOBBY, LobbyHub } from "./lobby.ts";
+import { LOBBY, type LobbyHero, LobbyHub } from "./lobby.ts";
 import { MemoryRecordStore } from "./records.ts";
 import { MemoryRunStore } from "./runs.ts";
 import {
@@ -198,14 +198,9 @@ class FakeHost implements RpgHost {
   isPresent() {
     return true;
   }
-  lobbyHero(
-    u: string,
-    cls: Parameters<LobbyHub["join"]>[2]["cls"],
-    level: number,
-    caps?: Parameters<LobbyHub["join"]>[2]["caps"],
-  ) {
+  lobbyHero(u: string, hero: LobbyHero) {
     const m = this.lobbies.of(u)?.members.find((x) => x.user_id === u);
-    if (m) Object.assign(m, { cls, level }, caps ? { caps } : {});
+    if (m) Object.assign(m, hero);
   }
   lobbyOf(u: string) {
     return this.lobbies.of(u);
@@ -1355,7 +1350,7 @@ test("Ferreiro: reforjar com travas cobra por elas e só mexe no afixo solto (D1
   assert.equal(t.s.hero()!.hero.gold, h.gold, "a recusa não cobra");
 });
 
-test("Classes (28/11/2026): troca de herói de qualquer lugar; nível da conta, job, proficiência e kit de cada classe; o grupo mostra a classe nova", async () => {
+test("Classes (28/11/2026): troca de herói de qualquer lugar; nível, job e kit de cada classe, Proficiência da conta (D160); o grupo mostra a classe nova", async () => {
   const t = setup();
   const { s, send } = t;
   await send("rpg.class", { cls: "guerreiro" });
@@ -1370,9 +1365,18 @@ test("Classes (28/11/2026): troca de herói de qualquer lugar; nível da conta, 
   const c = await send("rpg.hero.switch", { cls: "mago" });
   assert.deepEqual(s.errors(c), []);
   let h = s.hero()!.hero;
-  assert.deepEqual([h.cls, h.level, h.job, h.proficiency], ["mago", 30, 1, 1]);
+  assert.deepEqual([h.cls, h.level, h.job, h.proficiency], ["mago", 1, 1, 200]);
   assert.equal(h.roster!.guerreiro!.equipment.arma!.uid, kit);
   assert.equal(t.host.lobbyOf("U1")!.members[0]!.cls, "mago");
+  assert.equal(t.host.lobbyOf("U1")!.members[0]!.level, 1);
+  // A TV desenha o grupo com o que cada um tem nas mãos: a arma, e nada da mochila.
+  assert.deepEqual(t.host.lobbyOf("U1")!.members[0]!.look, {
+    weapon: h.equipment.arma!.family,
+    shield: h.equipment.secundaria?.offhand ?? "",
+    refine: h.equipment.arma!.refine,
+    guard: h.equipment.secundaria?.refine ?? 0,
+    supreme: false,
+  });
   const asMage = t.host.lobbyOf("U1")!.members[0]!.caps!;
   assert.ok(![...asMage.have, ...asMage.kit].includes("aguentar"), "as capacidades são as da classe nova");
   assert.ok([...asMage.have, ...asMage.kit].includes("controlar"));
@@ -1390,7 +1394,13 @@ test("Classes (28/11/2026): troca de herói de qualquer lugar; nível da conta, 
   assert.deepEqual(s.errors(same), [
     { code: "rpg_invalid", reason: "mesma-classe" },
   ]);
-  // O treino no Dojô fecha na troca (credita a classe que treinava).
+  // Tirar a arma muda o que o grupo vê.
+  await send("rpg.unequip", { slot: "arma" });
+  assert.equal(t.host.lobbyOf("U1")!.members[0]!.look!.weapon, "");
+  await send("rpg.equip", { uid: kit });
+  assert.notEqual(t.host.lobbyOf("U1")!.members[0]!.look!.weapon, "");
+  t.clock.advance(5_000);
+  // O treino no Dojô fecha na troca, e a Proficiência é da conta.
   await send("rpg.dojo.start", { instance: "boneco-1" });
   assert.ok(s.hero()!.dojo);
   t.clock.advance(60 * 60_000);
@@ -1399,7 +1409,8 @@ test("Classes (28/11/2026): troca de herói de qualquer lugar; nível da conta, 
   h = s.hero()!.hero;
   assert.equal(s.hero()!.dojo, null);
   assert.equal(h.cls, "mago");
-  assert.ok(h.roster!.guerreiro!.proficiencyXp > 0 || h.roster!.guerreiro!.proficiency > 200);
+  assert.ok(h.proficiencyXp > 0 || h.proficiency > 200);
+  assert.ok(!("proficiency" in h.roster!.guerreiro!));
 });
 
 test("o fim da corrida credita a classe que correu, mesmo trocada depois da marca vencida (28/11/2026)", async () => {
@@ -1417,8 +1428,9 @@ test("o fim da corrida credita a classe que correu, mesmo trocada depois da marc
   assert.equal(t.runStore.docs.get(run.id)!.status, "settled");
   const h = t.s.hero()!.hero;
   assert.equal(h.cls, "guerreiro");
-  assert.equal(h.jobXp, 0);
+  assert.deepEqual([h.level, h.xp, h.jobXp], [1, 0, 0]);
   assert.equal(h.roster!.mago!.jobXp, before + doc.members[0]!.spoils.jobXp);
+  assert.equal(h.roster!.mago!.xp, doc.members[0]!.spoils.xp);
   // A corrida guardou a cópia de luta, sem a mochila.
   assert.deepEqual(doc.members[0]!.hero.bag, []);
 });

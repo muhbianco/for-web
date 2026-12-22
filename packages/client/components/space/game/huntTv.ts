@@ -75,6 +75,7 @@ import {
 import { ammoState, num1, pct } from "./heroModel";
 import { type HuntLine, HUNT_CLASSES } from "./huntAccount";
 import type { Command, HuntIntent } from "./huntActions";
+import { huntGear } from "./huntGear";
 import { dungeonName, partyState, prepText, roles } from "./partyUi";
 
 /** Only the game inside the TV. Music, the room and ranking stay in MuChat. */
@@ -391,8 +392,13 @@ export function projectTv(
       cls: HUNT_CLASSES.indexOf(m.cls),
       level: m.level,
       leader: m.user_id === lobby.leader,
+      look:
+        m.user_id === s.me
+          ? huntGear(s.hero.hero.equipment)
+          : m.look,
     }));
   return {
+    look: huntGear(s.hero.hero.equipment),
     choices: rows,
     regions,
     kinds: Object.fromEntries(

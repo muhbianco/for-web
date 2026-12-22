@@ -10,6 +10,7 @@ import { type RunState, avatarGearOf } from "@muchat/space-client";
 import type { DungeonRun } from "@muchat/space-client/game";
 import { defaultPalette } from "@muchat/space-core";
 
+import { huntGear } from "./huntGear";
 import { type VoiceLoad, calmUntil } from "./sceneYield";
 
 /** What a run shows of who is in it, for the scene of the page and for the game's window. */
@@ -27,6 +28,7 @@ export function sceneRunOf(
       healthMax: m.hp_max,
       palette: paletteOf?.(m.user_id) ?? defaultPalette(m.user_id),
       gear: avatarGearOf(m.equipment),
+      look: huntGear(m.equipment),
     })),
   };
 }
