@@ -1482,7 +1482,7 @@ export class SpaceView {
     if (this.state.chestRequest) this.patch({ chestRequest: null });
   }
 
-  /** As novidades do quadro de avisos (o servidor guarda por minutos; o Outline fica atrás dele). */
+  /** As novidades do quadro de avisos (o servidor lê a pasta de notas e guarda por um minuto). */
   async news(): Promise<NewsWireT> {
     const res = await fetch(
       new URL("/_muchat/space/v1/news", this.opts.baseUrl),

@@ -95,7 +95,7 @@ type Screen =
 
 /** O quadro de avisos sem o space-server: só o que o painel lê da vista. */
 const NEWS: NewsWire = {
-  url: "https://outline.example/novidades",
+  url: null,
   items: [
     {
       id: "n4",

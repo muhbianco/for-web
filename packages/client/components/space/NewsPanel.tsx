@@ -26,7 +26,7 @@ import { markNewsSeen, newsLastSeen } from "./newsSeen";
 
 /**
  * O painel do quadro de avisos (25/11/2026): as novidades do Muchat e do jogo, que o space-server
- * lê da coleção pública do Outline. Lista à esquerda (da mais nova), a nota à direita; em tela
+ * lê das notas em `.md` do repo `muchat`. Lista à esquerda (da mais nova), a nota à direita; em tela
  * estreita, uma embaixo da outra. Abrir o painel marca a nota mais nova como lida e tira o
  * alfinete vermelho do quadro.
  */

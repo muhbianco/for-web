@@ -15,7 +15,7 @@ import { jsonLog } from "./log.ts";
 import { startLoopDelayLog } from "./loopDelay.ts";
 import { MediaController } from "./media/controller.ts";
 import { FakeLeases, FakeLiveKit, FakeMinter } from "./media/fakes.ts";
-import { type NewsSource, OutlineNews, StaticNews } from "./news/outline.ts";
+import { MarkdownNews, type NewsSource, StaticNews } from "./news/markdown.ts";
 import { MediaHub } from "./space/roomMedia.ts";
 import { Registry } from "./space/registry.ts";
 import type { SessionPort, SpaceRuntime } from "./space/runtime.ts";
@@ -131,11 +131,11 @@ const registry = new Registry({
   },
 });
 rpg.setHosts((serverId) => registry.liveRuntime(serverId));
-// Quadro de avisos: o Outline de verdade com SPACE_NEWS_URL; senão, duas notas fixas.
-const news: NewsSource = process.env.SPACE_NEWS_URL
-  ? new OutlineNews({ shareUrl: process.env.SPACE_NEWS_URL, log: jsonLog })
+// Quadro de avisos: a pasta de notas com SPACE_NEWS_DIR (ex.: ../muchat/novidades); senão, duas notas fixas.
+const news: NewsSource = process.env.SPACE_NEWS_DIR
+  ? new MarkdownNews({ dir: process.env.SPACE_NEWS_DIR, log: jsonLog })
   : new StaticNews({
-      url: "https://outline.example.invalid/s/novidades",
+      url: null,
       items: [
         {
           id: "dev-news-2",

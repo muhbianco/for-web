@@ -14,7 +14,7 @@ test("não lida: só quando a nota mais nova não é a última aberta", () => {
 
 test("contrato do quadro: url pode ser null (desligado) e a lista tem teto", () => {
   assert.ok(NewsWire.safeParse({ items: [], url: null }).success);
-  assert.ok(NewsWire.safeParse({ items: [note("a")], url: "https://outline.test/s/x" }).success);
+  assert.ok(NewsWire.safeParse({ items: [note("a")], url: "https://notas.test/s/x" }).success);
   const tooMany = Array.from({ length: NEWS_MAX_ITEMS + 1 }, (_, i) => note(String(i)));
   assert.equal(NewsWire.safeParse({ items: tooMany, url: null }).success, false);
   assert.equal(NewsWire.safeParse({ items: [{ ...note("a"), title: "" }], url: null }).success, false);

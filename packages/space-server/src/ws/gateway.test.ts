@@ -82,7 +82,7 @@ const fakeNews = {
   async get() {
     if (newsDown) throw new Error("outline down");
     return {
-      url: "https://outline.example/s/novidades",
+      url: null,
       items: [{ id: "n1", title: "2026-11-25 — START", publishedAt: "2026-11-25T18:00:00.000Z", markdown: "**oi**" }],
     };
   },
@@ -355,7 +355,7 @@ test("config: signed-in only; lists only the person's own servers (audit 16/11/2
   assert.deepEqual(((await mine.json()) as { servers: string[] }).servers, [SRV]);
 });
 
-test("news: só com sessão; o quadro da fonte; 503 quando o Outline cai; só GET", async () => {
+test("news: só com sessão; o quadro da fonte; 503 quando a fonte falha; só GET", async () => {
   const url = `http://${base}/v1/news`;
   assert.equal((await fetch(url)).status, 401);
   const H = { "x-session-token": "token-out-0000000000" };

@@ -1,23 +1,23 @@
 import { z } from "zod";
 
 /**
- * Quadro de avisos do Espaço (25/11/2026): as novidades do produto, que moram numa coleção
- * pública do Outline. O space-server lê a coleção (só ele: a API do Outline não tem CORS) e
- * serve `GET /v1/news`; o cliente mostra num painel do jogo. Estes são o contrato e os tetos.
+ * Quadro de avisos do Espaço (25/11/2026): as novidades do produto, que desde 22/12/2026 moram em
+ * `.md` no repo `muchat` (`novidades/`; antes, no Outline). O space-server lê a pasta e serve
+ * `GET /v1/news`; o cliente mostra num painel do jogo. Estes são o contrato e os tetos.
  */
 
 /** Quantas notas o quadro mostra (as mais novas). */
 export const NEWS_MAX_ITEMS = 20;
-/** Teto do título de uma nota (o Outline corta em 100; folga para o futuro). */
+/** Teto do título de uma nota. */
 export const NEWS_MAX_TITLE = 200;
 /** Teto do texto de uma nota, em caracteres (a do START tem ~14 mil). */
 export const NEWS_MAX_MARKDOWN = 200_000;
 
 export const NewsItem = z.object({
-  /** Id do documento no Outline (uuid): é o que o "não lida" compara. */
+  /** Id fixo da nota (uuid): é o que o "não lida" compara; mudar o id a torna nova para todos. */
   id: z.string().min(1).max(64),
   title: z.string().min(1).max(NEWS_MAX_TITLE),
-  /** ISO 8601 com fuso (o Outline manda em UTC, com `Z`). */
+  /** ISO 8601 com fuso (as notas usam UTC, com `Z`). */
   publishedAt: z.string().min(1).max(40),
   markdown: z.string().max(NEWS_MAX_MARKDOWN),
 });
@@ -26,7 +26,7 @@ export type NewsItem = z.infer<typeof NewsItem>;
 export const NewsWire = z.object({
   /** Da mais nova para a mais velha. Vazio = quadro sem notas (ou desligado). */
   items: z.array(NewsItem).max(NEWS_MAX_ITEMS),
-  /** Página pública da coleção ("Abrir no Outline"); null com o quadro desligado. */
+  /** Página pública das notas; null = não há (é o caso desde que saíram do Outline). */
   url: z.string().url().max(2048).nullable(),
 });
 export type NewsWire = z.infer<typeof NewsWire>;

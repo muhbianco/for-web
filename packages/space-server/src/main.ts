@@ -16,7 +16,7 @@ import { jsonLog as log } from "./log.ts";
 import { startLoopDelayLog } from "./loopDelay.ts";
 import { LiveKitRoomAdmin, LiveKitTokenMinter, RedisLeaseStore } from "./media/adapters.ts";
 import { MediaController } from "./media/controller.ts";
-import { type NewsSource, OutlineNews } from "./news/outline.ts";
+import { MarkdownNews } from "./news/markdown.ts";
 import type { ParticipantLite } from "./media/ports.ts";
 import { Sweeper } from "./media/sweeper.ts";
 import { MediaHub } from "./space/roomMedia.ts";
@@ -249,16 +249,8 @@ async function main() {
     switchTimer = setInterval(() => void spatial.sync(), 60_000);
     switchTimer.unref?.();
   }
-  // Quadro de avisos (25/11/2026): a coleção pública do Outline. Sem a chave, quadro vazio;
-  // com a chave inválida, avisa no log e segue sem (não derruba o espaço por causa dele).
-  let news: NewsSource | undefined;
-  if (process.env.SPACE_NEWS_URL) {
-    try {
-      news = new OutlineNews({ shareUrl: process.env.SPACE_NEWS_URL, log });
-    } catch (err) {
-      log.error("news disabled: bad SPACE_NEWS_URL", { err: String(err) });
-    }
-  }
+  // Quadro de avisos: a pasta de `.md` do repo `muchat` (news/markdown.ts). Sem a chave, quadro vazio.
+  const news = process.env.SPACE_NEWS_DIR ? new MarkdownNews({ dir: process.env.SPACE_NEWS_DIR, log }) : undefined;
   const modeService = new ModeService({
     modes,
     cache,
