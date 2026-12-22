@@ -20,7 +20,8 @@ import { sizeName } from "./gameText";
 import { heroBars, num, potionOf } from "./heroModel";
 import { skillSlotState } from "./skillSlot";
 import { skillIcon } from "./skillText";
-import { SkillTip, runSkillInfo } from "./SkillTip";
+import { SkillTip } from "./SkillTip";
+import { runSkillInfo } from "./skillInfo";
 
 /**
  * O painel de baixo da tela da corrida, no jeito do Diablo (o mesmo arranjo da tela de 24/11/2026,

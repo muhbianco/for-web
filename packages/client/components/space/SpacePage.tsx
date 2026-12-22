@@ -4,7 +4,6 @@ import {
   Show,
   Suspense,
   Switch,
-  batch,
   createEffect,
   createMemo,
   createSignal,
@@ -47,7 +46,6 @@ import { BubbleLayer } from "./chat/BubbleLayer";
 import { ChatDock } from "./chat/ChatDock";
 import { ChatPanel } from "./chat/ChatPanel";
 import { createSpaceChat } from "./chat/spaceChat";
-import { ttsSpeaking } from "./spaceTts";
 import { clientKind, sessionToken } from "./config";
 import { DecorPanel } from "./DecorPanel";
 import type { HuntPlace } from "./game/HuntScreen";
@@ -63,6 +61,7 @@ import { newsLastSeen } from "./newsSeen";
 import { AudioCheckDialog, Onboarding } from "./Onboarding";
 import { leaveSpacePage, openSpace } from "./session";
 import { SmartTv } from "./SmartTv";
+import { ttsSpeaking } from "./spaceTts";
 
 /**
  * Jogo idle (docs/espaco/jogo/ot): o diálogo do dummy e a faixa "treinando", num chunk que
@@ -77,6 +76,9 @@ const NpcDialog = lazy(() => import("./game/NpcDialog"));
 const ChestDialog = lazy(() => import("./game/ChestDialog"));
 /** As telas do herói e dos NPCs na janela do Idle Hunt (só no app de computador, 22/12/2026). */
 const HuntScreen = lazy(() => import("./game/HuntScreen"));
+const HuntWait = lazy(() =>
+  import("./game/HuntScreen").then((m) => ({ default: m.Waiting })),
+);
 const NewsPanel = lazy(() => import("./NewsPanel"));
 /** O menu da TV com o jogo ligado e a faixa do grupo da dungeon (etapa O4). */
 const TvMenu = lazy(() => import("./game/TvMenu"));
@@ -91,6 +93,7 @@ const RunStage = lazy(() =>
 );
 const PartyDock = lazy(() => import("./game/PartyDock"));
 const RunMeter = lazy(() => import("./game/RunMeter"));
+const RunWindow = lazy(() => import("./game/RunWindow"));
 
 /** O que segura a largada do grupo (a ficha e os NPCs; o Mercador não, ele vende na corrida). */
 // A Mula (antes o Banqueiro) não segura: transferir só fora da corrida, e o cofre saiu em 28/11/2026.
@@ -234,8 +237,8 @@ function ServerSpace(props: { serverId: string }) {
         : classesOpen() && ui()?.rpg?.hero
           ? "classes"
           : npc && HOLDS.has(npc)
-          ? (npc as "ferreiro" | "mestre")
-          : null,
+            ? (npc as "ferreiro" | "mestre")
+            : null,
     );
   });
   // Who is in the space now, for the banker's transfer (stage O8): the rooms' people, not us.
@@ -251,17 +254,29 @@ function ServerSpace(props: { serverId: string }) {
   });
 
   // ---- As telas do Idle Hunt na janela do jogo (22/12/2026) ----
-  // Com o app de computador, a ficha, as classes, os NPCs, o baú e o boneco abrem lá; no lugar do
-  // diálogo fica um cartão. Sem a janela (navegador, celular, app antigo, falha), abre o diálogo.
+  // No app de computador, a ficha, as classes, os NPCs, o baú e o boneco só existem lá: aqui fica um
+  // cartão que diz onde a tela está. O navegador e o celular não têm essa janela e abrem o diálogo.
   const hunt = createHuntWindow();
   /** O balão do mapa diz "Falar · Mercador"; na janela o nome vai sem o verbo. */
   const named = (title: string) => title.replace(/^(Falar|Treinar) · /, "");
   /** O que o `<Switch>` dos diálogos abriria agora, na mesma ordem. */
+  const runShown = createMemo(() => {
+    const id = ui()?.runOpen?.id;
+    return (id && ui()?.runs[id]) || null;
+  });
+  /** The start of my group on screen, with no run open. The game's TV draws its own. */
+  const startShown = createMemo(
+    () =>
+      !hunt.tvOpen() &&
+      !ui()?.runOpen &&
+      !!ui()?.stageOpen &&
+      !!myGroup()?.pending,
+  );
   const huntPlace = createMemo<HuntPlace | null>(
     () => {
       const u = ui();
-      if (!hunt.screens || !view() || !u?.rpg || u.tvMenu) return null;
-      if (classesOpen() && u.rpg.hero)
+      if (!hunt.app || !view() || !u || u.tvMenu) return null;
+      if (classesOpen() && u.rpg?.hero)
         return {
           key: "classes",
           route: "classes",
@@ -293,31 +308,6 @@ function ServerSpace(props: { serverId: string }) {
     null,
     { equals: (a, b) => a?.key === b?.key },
   );
-  /** A abertura que a pessoa quis (ou teve de) ver aqui no chat. */
-  const [hereKey, setHereKey] = createSignal<string | null>(null);
-  const [heroTab, setHeroTab] = createSignal<"skills" | undefined>();
-  createEffect(
-    on(huntPlace, (p) => {
-      if (p && p.key === untrack(hereKey)) return;
-      setHereKey(null);
-      setHeroTab(undefined);
-    }),
-  );
-  const huntScreen = createMemo(() => {
-    const p = huntPlace();
-    return p && hunt.screensOn() && hereKey() !== p.key ? p : null;
-  });
-  /** A tela completa do chat que a janela pediu ("Mais opções"). */
-  function openHere(screen: string) {
-    batch(() => {
-      if (screen === "perfil" || screen === "skills") {
-        setHereKey("heroi");
-        setHeroTab(screen === "skills" ? "skills" : undefined);
-        setClassesOpen(false);
-        setHeroOpen(true);
-      } else setHereKey(huntPlace()?.key ?? null);
-    });
-  }
   function closeHuntPlace(place: HuntPlace) {
     if (place.route === "classes") setClassesOpen(false);
     else if (place.route === "perfil") setHeroOpen(false);
@@ -414,8 +404,7 @@ function ServerSpace(props: { serverId: string }) {
       // Along the right edge (taller than half the map): covers a column. A phone's sheet
       // spans the whole width from below: it is a band, even when taller than half (the
       // chat's sheet is; counted as a column, the camera left you under it, 27/11/2026).
-      const sheetFromBelow =
-        r.left <= area.left + 2 && r.top > area.top + 2;
+      const sheetFromBelow = r.left <= area.left + 2 && r.top > area.top + 2;
       if (
         r.right >= area.right - 2 &&
         r.height > area.height / 2 &&
@@ -565,10 +554,12 @@ function ServerSpace(props: { serverId: string }) {
     const pinned = chatPinned();
     return pinned ? client().channels.get(pinned) : chat.hereChannel();
   };
-  const chatFollowing = () => !chatPinned() || chatPinned() === chat.hereChannelId();
+  const chatFollowing = () =>
+    !chatPinned() || chatPinned() === chat.hereChannelId();
   // Chegou à sala que estava lendo: o painel volta a seguir você.
   createEffect(() => {
-    if (chatPinned() && chatPinned() === chat.hereChannelId()) setChatPinned(null);
+    if (chatPinned() && chatPinned() === chat.hereChannelId())
+      setChatPinned(null);
   });
   /** A mensagem em destaque no painel (o balão clicado). */
   const [chatHighlight, setChatHighlight] = createSignal<string>();
@@ -1103,22 +1094,6 @@ function ServerSpace(props: { serverId: string }) {
           {t`Classes`}
         </PromptChip>
       </Show>
-      <Show when={hunt.screens && view() && ui()?.rpg}>
-        <PromptChip
-          type="button"
-          data-quiet=""
-          aria-pressed={hunt.screensOn()}
-          title={
-            hunt.screensOn()
-              ? t`O herói e os NPCs abrem na janela do Idle Hunt. Clique para abrir aqui no chat.`
-              : t`O herói e os NPCs abrem aqui no chat. Clique para abrir na janela do Idle Hunt.`
-          }
-          onClick={() => hunt.setScreensOn(!hunt.screensOn())}
-        >
-          <Symbol size={16}>desktop_windows</Symbol>
-          {t`Janela do jogo`}
-        </PromptChip>
-      </Show>
       <Show when={view() && ui()?.rpg?.hero?.dojo ? ui()!.rpg : null}>
         {(rpg) => (
           <Suspense>
@@ -1279,7 +1254,9 @@ function ServerSpace(props: { serverId: string }) {
               <Button
                 data-chat-toggle=""
                 variant={panel() === "chat" ? "filled" : "tonal"}
-                onPress={() => (panel() === "chat" ? setPanel(null) : openChat())}
+                onPress={() =>
+                  panel() === "chat" ? setPanel(null) : openChat()
+                }
                 aria-pressed={panel() === "chat"}
                 use:floating={{
                   tooltip: {
@@ -1302,7 +1279,9 @@ function ServerSpace(props: { serverId: string }) {
                 aria-label={t`Chat`}
                 aria-pressed={panel() === "chat"}
                 onPress={() =>
-                  panel() === "chat" ? setPanel(null) : openChat(undefined, undefined, true)
+                  panel() === "chat"
+                    ? setPanel(null)
+                    : openChat(undefined, undefined, true)
                 }
               >
                 <Symbol>forum</Symbol>
@@ -1403,7 +1382,9 @@ function ServerSpace(props: { serverId: string }) {
                 placeOf={placeOf}
                 speaking={(id) => ttsSpeaking().has(id)}
                 insets={mapInsets()}
-                onOpen={(channelId, messageId) => openChat(channelId, messageId)}
+                onOpen={(channelId, messageId) =>
+                  openChat(channelId, messageId)
+                }
               />
             )}
           </Show>
@@ -1417,7 +1398,9 @@ function ServerSpace(props: { serverId: string }) {
                 speaking={(id) => ttsSpeaking().has(id)}
                 focusRequest={dockFocus}
                 onLeave={leaveChat}
-                onOpenPanel={(channelId, messageId) => openChat(channelId, messageId)}
+                onOpenPanel={(channelId, messageId) =>
+                  openChat(channelId, messageId)
+                }
                 touch={touch}
               />
             )}
@@ -1451,6 +1434,17 @@ function ServerSpace(props: { serverId: string }) {
               {(request) => (
                 <Suspense>
                   <TvMenu
+                    native={{
+                      window: hunt,
+                      rpg: ui()?.rpg ?? null,
+                      name:
+                        client().user?.displayName ??
+                        client().user?.username ??
+                        "",
+                      calm: reducedMotion,
+                      notice: setNotice,
+                      runId: ui()?.runOpen?.id,
+                    }}
                     link={view()!}
                     request={request()}
                     hero={ui()?.rpg?.hero ?? null}
@@ -1472,46 +1466,54 @@ function ServerSpace(props: { serverId: string }) {
                     myId={client().user?.id ?? null}
                     onClose={() => {
                       view()?.closeTvMenu();
+                      // Its window drew the start too: closing one closes the other.
+                      if (hunt.app) view()?.closeStage();
                       host?.focus();
                     }}
                   />
                 </Suspense>
               )}
             </Match>
-            <Match when={huntScreen()} keyed>
+            {/* No app, as telas do herói e dos NPCs só existem na janela do jogo. */}
+            <Match when={huntPlace()} keyed>
               {(place) => (
                 <Suspense>
-                  <HuntScreen
-                    session={hunt.screens!}
-                    link={view()!}
-                    rpg={ui()!.rpg!}
-                    place={place}
-                    name={
-                      client().user?.displayName ??
-                      client().user?.username ??
-                      ""
+                  <Show
+                    when={ui()?.rpg}
+                    fallback={
+                      <HuntWait
+                        title="Idle Hunt"
+                        onClose={() => closeHuntPlace(place)}
+                      />
                     }
-                    people={npcPeople()}
-                    inGroup={!!myGroup()}
-                    peers={ui()?.dojoPeers ?? 0}
-                    calm={reducedMotion}
-                    onClose={() => closeHuntPlace(place)}
-                    onLegacy={openHere}
-                    onHere={() => setHereKey(place.key)}
-                    onFailed={() => {
-                      hunt.markBroken();
-                      setNotice(
-                        t`A janela do Idle Hunt não abriu. A tela segue aqui no chat.`,
-                      );
-                    }}
-                    onNotice={setNotice}
-                  />
+                  >
+                    {(rpg) => (
+                      <HuntScreen
+                        session={hunt.screens}
+                        behind={hunt.behind}
+                        link={view()!}
+                        rpg={rpg()}
+                        place={place}
+                        name={
+                          client().user?.displayName ??
+                          client().user?.username ??
+                          ""
+                        }
+                        people={npcPeople()}
+                        inGroup={!!myGroup()}
+                        peers={ui()?.dojoPeers ?? 0}
+                        calm={reducedMotion}
+                        onClose={() => closeHuntPlace(place)}
+                        onNotice={setNotice}
+                      />
+                    )}
+                  </Show>
                 </Suspense>
               )}
             </Match>
             <Match
               when={
-                classesOpen() && view() && ui()?.rpg?.hero
+                !hunt.app && classesOpen() && view() && ui()?.rpg?.hero
                   ? ui()!.rpg!.hero
                   : null
               }
@@ -1530,7 +1532,13 @@ function ServerSpace(props: { serverId: string }) {
                 </Suspense>
               )}
             </Match>
-            <Match when={heroOpen() && view() && ui()?.rpg ? ui()!.rpg : null}>
+            <Match
+              when={
+                !hunt.app && heroOpen() && view() && ui()?.rpg
+                  ? ui()!.rpg
+                  : null
+              }
+            >
               {(rpg) => (
                 <Suspense>
                   <HeroSheet
@@ -1542,7 +1550,6 @@ function ServerSpace(props: { serverId: string }) {
                       ""
                     }
                     inGroup={!!myGroup()}
-                    tab={heroTab()}
                     onClose={() => {
                       setHeroOpen(false);
                       host?.focus();
@@ -1551,7 +1558,7 @@ function ServerSpace(props: { serverId: string }) {
                 </Suspense>
               )}
             </Match>
-            <Match when={view() && ui()?.npcRequest}>
+            <Match when={!hunt.app && view() && ui()?.npcRequest}>
               {(request) => (
                 <Suspense>
                   <NpcDialog
@@ -1597,7 +1604,7 @@ function ServerSpace(props: { serverId: string }) {
                 </Suspense>
               )}
             </Match>
-            <Match when={view() && ui()?.chestRequest}>
+            <Match when={!hunt.app && view() && ui()?.chestRequest}>
               {(request) => (
                 <Suspense>
                   <ChestDialog
@@ -1612,7 +1619,7 @@ function ServerSpace(props: { serverId: string }) {
                 </Suspense>
               )}
             </Match>
-            <Match when={view() && ui()?.trainRequest}>
+            <Match when={!hunt.app && view() && ui()?.trainRequest}>
               {(request) => (
                 <Suspense>
                   <TrainingDialog
@@ -1641,13 +1648,28 @@ function ServerSpace(props: { serverId: string }) {
               )}
             </Match>
           </Switch>
-          <Show
-            when={
-              view() && ui()?.runOpen
-                ? (ui()!.runs[ui()!.runOpen!.id] ?? null)
-                : null
-            }
-          >
+          {/* In the desktop app the run, its start and its meter live in the game's window. */}
+          <Show when={hunt.app && view() && (runShown() || startShown())}>
+            <Suspense>
+              <RunWindow
+                hunt={hunt}
+                state={runShown()}
+                lobby={myGroup()}
+                myId={client().user?.id ?? null}
+                hero={ui()?.rpg?.hero ?? null}
+                link={view()!}
+                paletteOf={(id) => view()?.paletteOf(id) ?? 0}
+                voiceLoad={() => voice.engineStatus()}
+                serverNow={serverNow}
+                onClose={() => {
+                  view()?.closeRun();
+                  view()?.closeStage();
+                  host?.focus();
+                }}
+              />
+            </Suspense>
+          </Show>
+          <Show when={!hunt.app && view() ? runShown() : null}>
             {(state) => (
               <Suspense>
                 <RunPanel
@@ -1657,15 +1679,10 @@ function ServerSpace(props: { serverId: string }) {
                   paletteOf={(id) => view()?.paletteOf(id) ?? 0}
                   voiceLoad={() => voice.engineStatus()}
                   link={view()!}
-                  lobby={
-                    Object.values(ui()?.lobbies ?? {}).find((l) =>
-                      l.members.some((m) => m.user_id === client().user?.id),
-                    ) ?? null
-                  }
+                  lobby={myGroup()}
                   serverNow={serverNow}
                   meterOpen={meterOpen()}
                   onMeter={() => setMeterOpen(!meterOpen())}
-                  viewer={hunt}
                   onClose={() => {
                     view()?.closeRun();
                     host?.focus();
@@ -1674,13 +1691,7 @@ function ServerSpace(props: { serverId: string }) {
               </Suspense>
             )}
           </Show>
-          <Show
-            when={
-              view() && !ui()?.runOpen && ui()?.stageOpen && myGroup()?.pending
-                ? myGroup()
-                : null
-            }
-          >
+          <Show when={!hunt.app && view() && startShown() ? myGroup() : null}>
             {(l) => (
               <Suspense>
                 <RunStage
@@ -1726,7 +1737,7 @@ function ServerSpace(props: { serverId: string }) {
           </Show>
           <Show
             when={
-              view() && meterOpen()
+              !hunt.app && view() && meterOpen()
                 ? ((ui()?.runOpen ? ui()!.runs[ui()!.runOpen!.id] : null) ??
                   myRun())
                 : null

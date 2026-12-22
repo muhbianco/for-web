@@ -3,7 +3,7 @@ import type { DungeonRun } from "@muchat/space-client/game";
 
 import type { HuntIntent } from "./huntActions";
 
-/** `window.native.idleHunt`, as the desktop app exposes it. Without `screens` it only shows the run. */
+/** `window.native.idleHunt`, as the desktop app exposes it. `screens` is the version it speaks. */
 export interface NativeHunt {
   screens?: number;
   open(options?: { quiet: boolean }): Promise<boolean>;
@@ -12,12 +12,15 @@ export interface NativeHunt {
   push(snapshot: {
     v: 1;
     seq: number;
-    run: DungeonRun;
+    /** Null while the group still prepares: the window waits with the start on screen. */
+    run: DungeonRun | null;
     frame: RunState["frame"];
     fresh: RunState["fresh"];
     end: string | null;
     me: string | null;
     reducedMotion: boolean;
+    /** What the page works out about this moment, ready to be drawn (huntRun.ts). */
+    hud?: object;
   }): void;
   send?(message: Record<string, unknown>): Promise<boolean>;
   onMessage?(fn: (message: HuntMessage) => void): () => void;
@@ -26,9 +29,15 @@ export interface NativeHunt {
 type HuntMessage =
   | { type: "shown" | "refused"; gen: number }
   | (HuntIntent & { type: "action"; gen: number })
-  | { type: "return"; gen: number; legacy: string };
+  | { type: "return"; gen: number };
 
 export type ViewerStatus = "idle" | "opening" | "active" | "error";
+
+export interface HuntRunHandlers {
+  onAction(intent: HuntIntent): void;
+  /** The player is done with the run. */
+  onReturn(): void;
+}
 
 export interface HuntScreenAsk {
   route: string;
@@ -41,13 +50,14 @@ export interface HuntScreenAsk {
 
 export interface HuntScreenHandlers {
   onAction(intent: HuntIntent): void;
-  /** The player is done with it; `legacy` names the chat's screen they asked for, or is empty. */
-  onReturn(legacy: string): void;
+  /** The player is done with it. */
+  onReturn(): void;
   /** The window is gone: closed by the player, or it failed. */
   onLost(failed: boolean): void;
 }
 
-const SCREENS = 2;
+/** The version of the account screens this page speaks (`native.idleHunt.screens`). */
+export const SCREENS = 3;
 const SHOW_MS = 4_000;
 /** A screen opened again within this time comes up at once; past it the game leaves the memory. */
 const IDLE_MS = 180_000;
@@ -71,12 +81,15 @@ export class HuntSession {
   private at: {
     gen: number;
     handlers: HuntScreenHandlers;
+    route: string;
     answer?: (shown: boolean) => void;
   } | null = null;
   private starting: Promise<boolean> | null = null;
   private life = 0;
   private alive = false;
   private viewerTry = 0;
+  private runGeneration = 0;
+  private run: HuntRunHandlers | null = null;
   private seq = 0;
   private idle: ReturnType<typeof setTimeout> | undefined;
 
@@ -109,12 +122,12 @@ export class HuntSession {
 
   // ---------------------------------------------------------- the process
 
-  private start(quiet: boolean): Promise<boolean> {
+  private start(): Promise<boolean> {
     clearTimeout(this.idle);
     if (this.alive) return Promise.resolve(true);
     if (!this.starting) {
       const life = ++this.life;
-      this.starting = this.host.open({ quiet }).then(
+      this.starting = this.host.open({ quiet: true }).then(
         (ok) => this.started(life, ok),
         () => this.started(life, false),
       );
@@ -165,18 +178,47 @@ export class HuntSession {
 
   // ---------------------------------------------------------- the run
 
-  async toggleViewer(): Promise<void> {
-    if (this.viewer === "opening") return;
-    if (this.viewer === "active") return this.closeViewer();
+  get tvOpen(): boolean {
+    return this.at?.route === "tv";
+  }
+
+  /**
+   * The run of this page takes the window. With it already there only the handlers change: the TV hands
+   * it over before the run's panel exists. After a failure, asking again is trying again.
+   */
+  async followRun(handlers: HuntRunHandlers): Promise<void> {
+    this.run = handlers;
+    if (this.screens && (this.viewer === "idle" || this.viewer === "error"))
+      await this.openViewer();
+  }
+
+  /**
+   * The window for a run whose panel comes next. A panel already there, with the TV open over it,
+   * keeps answering the run's buttons.
+   */
+  awaitRun(): Promise<void> {
+    return this.followRun(this.run ?? { onAction() {}, onReturn() {} });
+  }
+
+  private async openViewer(): Promise<void> {
     const current = ++this.viewerTry;
     this.viewer = "opening";
     this.changed();
-    let ok = await this.start(false);
-    if (ok && this.screens && current === this.viewerTry)
-      ok = await this.send({ type: "run", gen: this.gen, on: true });
+    let ok = await this.start();
+    if (ok && current === this.viewerTry) {
+      this.runGeneration = ++this.gen;
+      ok = await this.send({ type: "run", gen: this.runGeneration, on: true });
+    }
     if (current !== this.viewerTry) return;
+    if (!ok && this.alive && !this.at) this.stop();
     this.viewer = ok ? "active" : "error";
     this.changed();
+  }
+
+  /** The window back in front of the chat. */
+  front(): void {
+    if (this.viewer === "active")
+      void this.send({ type: "run", gen: this.runGeneration, on: true });
   }
 
   closeViewer(): void {
@@ -184,9 +226,11 @@ export class HuntSession {
     const open = this.viewer !== "error";
     ++this.viewerTry;
     this.viewer = "idle";
-    if (open && this.at)
+    this.run = null;
+    if (open && this.alive) {
       void this.send({ type: "run", gen: this.gen, on: false });
-    else if (open) this.stop();
+      this.rest();
+    } else if (open && !this.at) this.stop();
     this.changed();
   }
 
@@ -208,19 +252,19 @@ export class HuntSession {
 
   // ---------------------------------------------------------- the screens
 
-  /** "dropped": another opening, or `hide`, came first. "failed": the chat opens its own screen. */
+  /** "dropped": another opening, or `hide`, came first. "failed": the window did not show it. */
   async present(
     ask: HuntScreenAsk,
     handlers: HuntScreenHandlers,
   ): Promise<"shown" | "failed" | "dropped"> {
     const gen = ++this.gen;
     this.at?.answer?.(false);
-    this.at = { gen, handlers };
+    this.at = { gen, handlers, route: ask.route };
     this.screen = { shown: false };
     this.changed();
     const mine = () => this.at?.gen === gen;
 
-    let shown = await this.start(true);
+    let shown = await this.start();
     if (!mine()) return "dropped";
     if (shown) {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -276,12 +320,27 @@ export class HuntSession {
   private leave() {
     this.at = null;
     this.screen = null;
+    this.rest();
+  }
+
+  /** With nothing to show, the game waits a little out of the way, then leaves the memory. */
+  private rest() {
     clearTimeout(this.idle);
-    if (this.viewer === "idle" || this.viewer === "error")
+    if (!this.at && (this.viewer === "idle" || this.viewer === "error"))
       this.idle = setTimeout(() => this.stop(), this.times.idle);
   }
 
   private receive(m: HuntMessage) {
+    if (m.gen === this.runGeneration) {
+      const { run } = this;
+      if (this.viewer !== "active" || this.at) return;
+      if (m.type === "action") run?.onAction(m);
+      else if (m.type === "return") {
+        this.closeViewer();
+        run?.onReturn();
+      }
+      return;
+    }
     const { at } = this;
     if (!at || m.gen !== at.gen) return;
     switch (m.type) {
@@ -296,11 +355,12 @@ export class HuntSession {
         this.leave();
         at.answer?.(false);
         this.changed();
-        at.handlers.onReturn(m.legacy);
+        at.handlers.onReturn();
     }
   }
 
   dispose(): void {
+    this.run = null;
     this.at?.answer?.(false);
     this.at = null;
     this.screen = null;

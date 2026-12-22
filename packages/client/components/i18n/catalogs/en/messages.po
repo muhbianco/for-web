@@ -46,6 +46,14 @@ msgstr "[Last] dddd [at] LT"
 msgid "dddd [at] LT"
 msgstr "dddd [at] LT"
 
+#: components/space/game/huntAccount.ts
+msgid " e "
+msgstr " e "
+
+#: components/space/game/huntBuild.ts
+msgid " ou "
+msgstr " ou "
+
 #: components/space/game/runUi.ts
 msgid "— O chefe! —"
 msgstr "— O chefe! —"
@@ -107,6 +115,7 @@ msgstr "(changes are being saved…)"
 msgid "(faixa {0})"
 msgstr "(faixa {0})"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/SkillsPanel.tsx
 #: components/space/game/SkillTip.tsx
 msgid "(padrão)"
@@ -177,12 +186,30 @@ msgstr "{0} · {s} cura {1} (+{2})"
 msgid "{0} · nível {1}"
 msgstr "{0} · nível {1}"
 
+#. placeholder {0}: num(dojo.into)
+#. placeholder {1}: num(dojo.need)
+#: components/space/game/huntAccount.ts
+msgid "{0} / {1} XP"
+msgstr "{0} / {1} XP"
+
+#. placeholder {0}: num(dojo.into)
+#. placeholder {1}: num(dojo.need)
+#. placeholder {2}: dojo.perSecond.toFixed(2).replace(".", ",")
+#: components/space/game/huntAccount.ts
+msgid "{0} / {1} XP · {2} por segundo"
+msgstr "{0} / {1} XP · {2} por segundo"
+
 #. placeholder {0}: who(ev.a)
 #. placeholder {1}: who(ev.b)
 #. placeholder {2}: num(ev.v)
 #: components/space/game/runUi.ts
 msgid "{0} → {1}: {2}"
 msgstr "{0} → {1}: {2}"
+
+#. placeholder {0}: num(held)
+#: components/space/game/huntAccount.ts
+msgid "{0} acima do teto do seu nível: passam a valer quando ele subir."
+msgstr "{0} acima do teto do seu nível: passam a valer quando ele subir."
 
 #. placeholder {0}: users() .slice(0, -1) .map((user) => user!.username) .join(", ")
 #. placeholder {1}: users().slice(-1)[0]!.username
@@ -210,6 +237,8 @@ msgid "{0} bloqueou {1} ({2})"
 msgstr "{0} bloqueou {1} ({2})"
 
 #. placeholder {0}: focusMember().name
+#. placeholder {0}: m.name
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "{0} caiu"
 msgstr "{0} caiu"
@@ -220,7 +249,7 @@ msgid "{0} caiu!"
 msgstr "{0} caiu!"
 
 #. placeholder {0}: st.n
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "{0} camadas"
 msgstr "{0} camadas"
 
@@ -244,8 +273,10 @@ msgstr "{0} colocou um vídeo na TV da sala."
 msgid "{0} começou a compartilhar a tela."
 msgstr "{0} começou a compartilhar a tela."
 
+#. placeholder {0}: g.runs
 #. placeholder {0}: r.g.runs
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "{0} corridas"
 msgstr "{0} corridas"
 
@@ -275,6 +306,12 @@ msgstr "{0} de {1}"
 msgid "{0} de {1} bases servem para {2}"
 msgstr "{0} de {1} bases servem para {2}"
 
+#. placeholder {0}: num(effective)
+#. placeholder {1}: num(B.recommendedProficiency(own.level))
+#: components/space/game/huntAccount.ts
+msgid "{0} de {1} recomendada"
+msgstr "{0} de {1} recomendada"
+
 #. placeholder {0}: n()
 #: components/space/game/SmithPanel.tsx
 msgid "{0} de {need}"
@@ -297,28 +334,38 @@ msgstr "{0} de habilidade"
 
 #. placeholder {0}: pct(s().chance)
 #: components/space/game/DungeonDetail.tsx
-msgid "{0} de item em cada"
-msgstr "{0} de item em cada"
+#~ msgid "{0} de item em cada"
+#~ msgstr "{0} de item em cada"
 
 #. placeholder {0}: pct(s().chance)
 #: components/space/game/DungeonDetail.tsx
-msgid "{0} de item em cada, para alguém do grupo"
-msgstr "{0} de item em cada, para alguém do grupo"
+#~ msgid "{0} de item em cada, para alguém do grupo"
+#~ msgstr "{0} de item em cada, para alguém do grupo"
 
 #. placeholder {0}: num(r().job_xp)
+#. placeholder {0}: num(r.job_xp)
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "{0} de job"
 msgstr "{0} de job"
 
+#. placeholder {0}: potions("mp")
+#: components/space/game/huntAccount.ts
+msgid "{0} de mana"
+msgstr "{0} de mana"
+
 #. placeholder {0}: num(m.ammo_used)
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "{0} de munição"
 msgstr "{0} de munição"
 
+#. placeholder {0}: gold(r.gold)
 #. placeholder {0}: gold(row.gold)
 #. placeholder {0}: props.n
 #: components/space/game/gameUi.tsx
 #: components/space/game/huntAccount.ts
+#: components/space/game/huntRun.ts
 msgid "{0} de ouro"
 msgstr "{0} de ouro"
 
@@ -427,6 +474,7 @@ msgstr "{0} itens"
 #~ msgstr "{0} itens ficaram na dungeon: a mochila estava cheia."
 
 #. placeholder {0}: m.left.length
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "{0} itens ficaram na dungeon: o herói já guarda itens demais. Venda ou desmonte algo da mochila."
 msgstr "{0} itens ficaram na dungeon: o herói já guarda itens demais. Venda ou desmonte algo da mochila."
@@ -501,6 +549,7 @@ msgid "{0} minério de {1}"
 msgstr "{0} minério de {1}"
 
 #. placeholder {0}: n ?? 0
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "{0} minério de {mat}"
 msgstr "{0} minério de {mat}"
@@ -508,8 +557,8 @@ msgstr "{0} minério de {mat}"
 #. placeholder {0}: odds().ore.perHero
 #. placeholder {1}: odds().ore.material
 #: components/space/game/DungeonDetail.tsx
-msgid "{0} minérios de {1} (1 por sala vencida)"
-msgstr "{0} minérios de {1} (1 por sala vencida)"
+#~ msgid "{0} minérios de {1} (1 por sala vencida)"
+#~ msgstr "{0} minérios de {1} (1 por sala vencida)"
 
 #. placeholder {0}: pieces(many)
 #: components/space/game/huntActions.ts
@@ -547,7 +596,14 @@ msgstr "{0} passa a guardar três builds em vez de duas. A vaga nova começa em 
 msgid "{0} peças · nível de item médio {1}"
 msgstr "{0} peças · nível de item médio {1}"
 
+#. placeholder {0}: worn.length
+#: components/space/game/huntAccount.ts
+msgid "{0} peças, nível de item médio {average}"
+msgstr "{0} peças, nível de item médio {average}"
+
 #. placeholder {0}: r().stones
+#. placeholder {0}: r.stones
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "{0} Pedra de Proteção"
 msgstr "{0} Pedra de Proteção"
@@ -561,6 +617,11 @@ msgstr "{0} pessoas no Espaço"
 #: components/client/NotificationsWorker.tsx
 msgid "{0} pinned a message"
 msgstr "{0} pinned a message"
+
+#. placeholder {0}: potions("hp")
+#: components/space/game/huntAccount.ts
+msgid "{0} poções de vida"
+msgstr "{0} poções de vida"
 
 #. placeholder {0}: props.row.points
 #: components/space/game/BuildPanel.tsx
@@ -588,12 +649,12 @@ msgid "{0} renamed the channel"
 msgstr "{0} renamed the channel"
 
 #. placeholder {0}: st.t
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "{0} s"
 msgstr "{0} s"
 
 #. placeholder {0}: st.n
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "{0} seguidas"
 msgstr "{0} seguidas"
 
@@ -601,6 +662,12 @@ msgstr "{0} seguidas"
 #: components/client/NotificationsWorker.tsx
 msgid "{0} unpinned a message"
 msgstr "{0} unpinned a message"
+
+#. placeholder {0}: num(effective)
+#. placeholder {1}: num(stored - effective)
+#: components/space/game/huntAccount.ts
+msgid "{0} valendo, {1} guardada"
+msgstr "{0} valendo, {1} guardada"
 
 #. placeholder {0}: (message.systemMessage as UserModeratedSystemMessage).user?.username
 #. placeholder {1}: (message.systemMessage as UserModeratedSystemMessage).by?.username
@@ -630,6 +697,8 @@ msgid "{0} will not be able to interact with the server until the timeout expire
 msgstr "{0} will not be able to interact with the server until the timeout expires."
 
 #. placeholder {0}: num(r().xp)
+#. placeholder {0}: num(r.xp)
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "{0} XP"
 msgstr "{0} XP"
@@ -778,6 +847,10 @@ msgstr "{aff} afixos + perk"
 msgid "{ammo} flechas"
 msgstr "{ammo} flechas"
 
+#: components/space/game/huntAccount.ts
+msgid "{attrPoints} pontos de atributo"
+msgstr "{attrPoints} pontos de atributo"
+
 #: components/space/game/skillText.ts
 msgid "{b} do que apagou vira dano físico em todos os inimigos."
 msgstr "{b} do que apagou vira dano físico em todos os inimigos."
@@ -802,9 +875,21 @@ msgstr "{c} de chance de não gastar mana."
 msgid "{c} minério de {m}"
 msgstr "{c} minério de {m}"
 
+#: components/space/game/dungeonText.ts
+msgid "{chance} de item em cada"
+msgstr "{chance} de item em cada"
+
+#: components/space/game/dungeonText.ts
+msgid "{chance} de item em cada, para alguém do grupo"
+msgstr "{chance} de item em cada, para alguém do grupo"
+
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "{device} Hz (não bate com {context} Hz)"
 msgstr "{device} Hz (não bate com {context} Hz)"
+
+#: components/space/game/huntTv.ts
+msgid "{done}/{total} concluídas"
+msgstr "{done}/{total} concluídas"
 
 #: components/space/game/skillText.ts
 msgid "{down} de dano causado"
@@ -846,6 +931,10 @@ msgstr "{down} de DEF mágica"
 msgid "{down} de precisão"
 msgstr "{down} de precisão"
 
+#: components/space/game/huntRun.ts
+msgid "{dps} de dano por segundo"
+msgstr "{dps} de dano por segundo"
+
 #: components/space/game/skillText.ts
 msgid "{h} do que apagou vira cura em você."
 msgstr "{h} do que apagou vira cura em você."
@@ -861,6 +950,10 @@ msgstr "{hours}h"
 #: components/space/game/ClassPicker.tsx
 msgid "{hp} poções de vida"
 msgstr "{hp} poções de vida"
+
+#: components/space/game/huntRun.ts
+msgid "{levels} níveis"
+msgstr "{levels} níveis"
 
 #: components/space/game/skillText.ts
 msgid "{m} contra {fs}."
@@ -895,10 +988,22 @@ msgstr "{n} cargas: cada uma recarrega no tempo da recarga, uma depois da outra.
 msgid "{n} itens"
 msgstr "{n} itens"
 
+#: components/space/game/huntBuild.ts
+msgid "{n} pontos"
+msgstr "{n} pontos"
+
 #. placeholder {0}: b.text
 #: components/space/chat/BubbleLayer.tsx
 msgid "{name} disse: {0}"
 msgstr "{name} disse: {0}"
+
+#: components/space/game/huntAccount.ts
+msgid "{name} já guarda três builds. Troque entre elas na tela Habilidades."
+msgstr "{name} já guarda três builds. Troque entre elas na tela Habilidades."
+
+#: components/space/game/huntAccount.ts
+msgid "{name} passa a guardar três builds em vez de duas. A vaga nova começa em branco, com todos os pontos livres, e trocar de build continua sem custo. Paga uma vez e vale só para esta classe."
+msgstr "{name} passa a guardar três builds em vez de duas. A vaga nova começa em branco, com todos os pontos livres, e trocar de build continua sem custo. Paga uma vez e vale só para esta classe."
 
 #: components/space/game/RunHud.tsx
 msgid "{name}: {now} de {max}"
@@ -935,6 +1040,10 @@ msgstr "{name}: sem mana ({0})"
 #: components/space/game/RunChip.tsx
 msgid "{names} · {d} · sala {0} de 4"
 msgstr "{names} · {d} · sala {0} de 4"
+
+#: components/space/game/dungeonText.ts
+msgid "{ores} minérios de {ore} (1 por sala vencida)"
+msgstr "{ores} minérios de {ore} (1 por sala vencida)"
 
 #: components/space/game/skillText.ts
 msgid "{p} da ameaça também nos outros monstros"
@@ -1022,17 +1131,30 @@ msgstr "{res} no máximo"
 msgid "{rest} e {last}"
 msgstr "{rest} e {last}"
 
+#: components/space/game/huntAccount.ts
+msgid "{skillPoints} de habilidade"
+msgstr "{skillPoints} de habilidade"
+
+#. placeholder {0}: need.many
+#: components/space/game/huntAccount.ts
+msgid "{SUPPLY_RUNS_SHOWN} corridas: {0}"
+msgstr "{SUPPLY_RUNS_SHOWN} corridas: {0}"
+
 #. placeholder {0}: ev.milestone?.need ?? 0
 #. placeholder {1}: h.job
 #: components/space/game/huntAccount.ts
 msgid "{title}: pede job {0} (você tem {1})."
 msgstr "{title}: pede job {0} (você tem {1})."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/huntAccount.ts
+msgid "{todo} para gastar"
+msgstr "{todo} para gastar"
+
+#: components/space/game/runText.ts
 msgid "{total} de vida curada; {source} foi o que mais pesou."
 msgstr "{total} de vida curada; {source} foi o que mais pesou."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "{total} de vida curada."
 msgstr "{total} de vida curada."
 
@@ -1132,27 +1254,27 @@ msgstr "{v} no dano do crítico."
 msgid "{veil}% de cada golpe sofrido sai da mana em vez da vida, enquanto a mana estiver acima de {floor}%."
 msgstr "{veil}% de cada golpe sofrido sai da mana em vez da vida, enquanto a mana estiver acima de {floor}%."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "{who} fez {share} da cura; {source} foi o que mais pesou."
 msgstr "{who} fez {share} da cura; {source} foi o que mais pesou."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "{who} fez {share} da cura."
 msgstr "{who} fez {share} da cura."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "{who} fez {share} do dano; {source} foi o que mais pesou."
 msgstr "{who} fez {share} do dano; {source} foi o que mais pesou."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "{who} fez {share} do dano."
 msgstr "{who} fez {share} do dano."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "{who} foi quem mais encheu a barra ({share})."
 msgstr "{who} foi quem mais encheu a barra ({share})."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "{who} recebeu {share} do dano que o grupo tomou."
 msgstr "{who} recebeu {share} do dano que o grupo tomou."
 
@@ -1179,6 +1301,11 @@ msgstr "+{0} · nível {1} no fim"
 msgid "+{0} de ATQ"
 msgstr "+{0} de ATQ"
 
+#. placeholder {0}: pct(o.bonus)
+#: components/space/game/huntAccount.ts
+msgid "+{0} de ATQ à distância"
+msgstr "+{0} de ATQ à distância"
+
 #. placeholder {0}: pct(AMMO_GRADES[props.grade])
 #. placeholder {1}: h().ammo[props.grade] ?? 0
 #: components/space/game/MerchantPanel.tsx
@@ -1191,11 +1318,13 @@ msgid "+{0} de poder no dano da arma · 2 perks"
 msgstr "+{0} de poder no dano da arma · 2 perks"
 
 #. placeholder {0}: m.jobs_gained
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "+{0} job"
 msgstr "+{0} job"
 
 #. placeholder {0}: m.levels_gained
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "+{0} nível!"
 msgstr "+{0} nível!"
@@ -1233,6 +1362,14 @@ msgstr "+{hit}% de precisão."
 #: components/space/game/gameText.ts
 msgid "+{hot}% na cura contínua, que acumula {stacks} vezes no mesmo alvo."
 msgstr "+{hot}% na cura contínua, que acumula {stacks} vezes no mesmo alvo."
+
+#: components/space/game/huntRun.ts
+msgid "+{more} · nível {next} no fim"
+msgstr "+{more} · nível {next} no fim"
+
+#: components/space/game/huntRun.ts
+msgid "+{more} no fim"
+msgstr "+{more} no fim"
 
 #: components/space/game/gameText.ts
 msgid "+{poison}% de dano de veneno."
@@ -1344,6 +1481,10 @@ msgstr "−4% de mana e −3% de recarga por ponto."
 msgid "≈ {0} itens por corrida para você. Chance de sair pelo menos um de cada raridade."
 msgstr "≈ {0} itens por corrida para você. Chance de sair pelo menos um de cada raridade."
 
+#: components/space/game/huntTv.ts
+msgid "≈ {items} itens por corrida para você. Chance de sair pelo menos um de cada raridade."
+msgstr "≈ {items} itens por corrida para você. Chance de sair pelo menos um de cada raridade."
+
 #: components/space/game/skillText.ts
 msgid "≈ {total} no total, em cada inimigo atingido."
 msgstr "≈ {total} no total, em cada inimigo atingido."
@@ -1379,6 +1520,10 @@ msgstr "◆ {0}: {1}"
 msgid "◆ Vulnerável {0} s"
 msgstr "◆ Vulnerável {0} s"
 
+#: components/space/game/huntRun.ts
+msgid "◆ Vulnerável {broken} s"
+msgstr "◆ Vulnerável {broken} s"
+
 #. placeholder {0}: ev.n
 #: components/space/game/runUi.ts
 msgid "☠ Cataclismo ×{0}"
@@ -1395,7 +1540,7 @@ msgstr "⚠ {0}: {1}{target}"
 msgid "✓ {0} já guarda três builds."
 msgstr "✓ {0} já guarda três builds."
 
-#: components/space/game/TvMenu.tsx
+#: components/space/game/dungeonText.ts
 msgid "✓ alguém tem na build ativa · • alguém tem no kit, fora da build ativa · ✗ ninguém do grupo tem"
 msgstr "✓ alguém tem na build ativa · • alguém tem no kit, fora da build ativa · ✗ ninguém do grupo tem"
 
@@ -1488,7 +1633,7 @@ msgstr "1 inimigo"
 
 #: components/space/game/BankPanel.tsx
 #: components/space/game/ChestDialog.tsx
-#: components/space/game/DungeonDetail.tsx
+#: components/space/game/dungeonText.ts
 #: components/space/game/GearPanel.tsx
 #: components/space/game/huntActions.ts
 #: components/space/game/VaultPanel.tsx
@@ -1509,8 +1654,12 @@ msgstr "1 item {rarity} ou melhor para cada um"
 
 #. placeholder {0}: pct(s().chance - Math.floor(s().chance))
 #: components/space/game/DungeonDetail.tsx
-msgid "1 item e {0} de mais um, para alguém do grupo"
-msgstr "1 item e {0} de mais um, para alguém do grupo"
+#~ msgid "1 item e {0} de mais um, para alguém do grupo"
+#~ msgstr "1 item e {0} de mais um, para alguém do grupo"
+
+#: components/space/game/dungeonText.ts
+msgid "1 item e {more} de mais um, para alguém do grupo"
+msgstr "1 item e {more} de mais um, para alguém do grupo"
 
 #: components/space/game/BankPanel.tsx
 #~ msgid "1 item guardado no cofre."
@@ -1532,11 +1681,11 @@ msgstr "1 item no baú. Qualquer pessoa do servidor pode pegar."
 msgid "1 item no cofre."
 msgstr "1 item no cofre."
 
-#: components/space/game/DungeonDetail.tsx
+#: components/space/game/dungeonText.ts
 msgid "1 item para alguém do grupo"
 msgstr "1 item para alguém do grupo"
 
-#: components/space/game/DungeonDetail.tsx
+#: components/space/game/dungeonText.ts
 msgid "1 item para cada um"
 msgstr "1 item para cada um"
 
@@ -1558,6 +1707,7 @@ msgid "1 person reacted"
 msgstr "1 person reacted"
 
 #: components/space/game/BuildPanel.tsx
+#: components/space/game/huntBuild.ts
 msgid "1 ponto"
 msgstr "1 ponto"
 
@@ -1571,6 +1721,7 @@ msgid "2 mãos · {kind} · {aps} ataques/s · escala {0}"
 msgstr "2 mãos · {kind} · {aps} ataques/s · escala {0}"
 
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "24 h"
 msgstr "24 h"
 
@@ -1583,6 +1734,7 @@ msgid "5 dias no baú"
 msgstr "5 dias no baú"
 
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "7 dias"
 msgstr "7 dias"
 
@@ -1594,13 +1746,30 @@ msgstr "A aljava só vai com arco ou besta."
 msgid "A ameaça do retorno é do protegido."
 msgstr "A ameaça do retorno é do protegido."
 
+#: components/space/game/huntActions.ts
+msgid "A arma entrou, mas a mão secundária não."
+msgstr "A arma entrou, mas a mão secundária não."
+
 #: components/space/game/SmithPanel.tsx
 msgid "A base é a arma vestida: forjar fica para quando a corrida acabar (ou escolha uma base da mochila)."
 msgstr "A base é a arma vestida: forjar fica para quando a corrida acabar (ou escolha uma base da mochila)."
 
 #: components/space/game/GearPanel.tsx
+#: components/space/game/huntAccount.ts
 msgid "A build ainda não tem ponto em trilha: vale o papel da classe."
 msgstr "A build ainda não tem ponto em trilha: vale o papel da classe."
+
+#: components/space/game/huntBuild.ts
+msgid "A build em uso. As outras guardam pontos, slots, regras de uso e equipamento."
+msgstr "A build em uso. As outras guardam pontos, slots, regras de uso e equipamento."
+
+#: components/space/game/huntActions.ts
+msgid "A build segura a rajada até o tanque abrir vantagem."
+msgstr "A build segura a rajada até o tanque abrir vantagem."
+
+#: components/space/game/huntActions.ts
+msgid "A build solta a rajada assim que puder."
+msgstr "A build solta a rajada assim que puder."
 
 #: components/space/game/skillText.ts
 msgid "A cada golpe: {s}"
@@ -1630,6 +1799,18 @@ msgstr "A corrida começa em"
 #: components/space/game/gameText.ts
 msgid "A corrida está largando agora; tente de novo num instante."
 msgstr "A corrida está largando agora; tente de novo num instante."
+
+#: components/space/game/RunWindow.tsx
+msgid "A corrida está para começar"
+msgstr "A corrida está para começar"
+
+#: components/space/game/RunWindow.tsx
+msgid "A corrida mudou. Confira e tente de novo."
+msgstr "A corrida mudou. Confira e tente de novo."
+
+#: components/space/game/HuntScreen.tsx
+msgid "A corrida saiu do ar. Escolha outra."
+msgstr "A corrida saiu do ar. Escolha outra."
 
 #: components/space/game/MerchantPanel.tsx
 msgid "A cura é fixa pela faixa do seu nível; as três curam o mesmo por segundo. O tamanho que vai no cinto você troca no Equipamento."
@@ -1667,17 +1848,22 @@ msgstr "A dungeon mais difícil que cada herói venceu sozinho, em todos os serv
 msgid "A família define mãos, alcance, velocidade e o atributo que escala o dano. Golpe é o ATQ do ataque básico; Skill, o ATQ que as habilidades físicas usam."
 msgstr "A família define mãos, alcance, velocidade e o atributo que escala o dano. Golpe é o ATQ do ataque básico; Skill, o ATQ que as habilidades físicas usam."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "a Investida do chefe entra mais fraca"
 msgstr "a Investida do chefe entra mais fraca"
 
+#: components/space/game/HuntScreen.tsx
+#: components/space/game/RunWindow.tsx
+msgid "A janela do Idle Hunt não abriu."
+msgstr "A janela do Idle Hunt não abriu."
+
 #: components/space/game/RunPanel.tsx
-msgid "A janela do Idle Hunt não abriu. A corrida continua aqui."
-msgstr "A janela do Idle Hunt não abriu. A corrida continua aqui."
+#~ msgid "A janela do Idle Hunt não abriu. A corrida continua aqui."
+#~ msgstr "A janela do Idle Hunt não abriu. A corrida continua aqui."
 
 #: components/space/SpacePage.tsx
-msgid "A janela do Idle Hunt não abriu. A tela segue aqui no chat."
-msgstr "A janela do Idle Hunt não abriu. A tela segue aqui no chat."
+#~ msgid "A janela do Idle Hunt não abriu. A tela segue aqui no chat."
+#~ msgstr "A janela do Idle Hunt não abriu. A tela segue aqui no chat."
 
 #. placeholder {0}: l.stopped_detail ?? "?"
 #: components/space/game/partyUi.ts
@@ -1730,36 +1916,45 @@ msgstr "A mochila está vazia."
 
 #. placeholder {0}: props.def.minLevel
 #: components/space/game/DungeonDetail.tsx
-msgid "A partir do nível {0} (qualquer nível entra)"
-msgstr "A partir do nível {0} (qualquer nível entra)"
+#~ msgid "A partir do nível {0} (qualquer nível entra)"
+#~ msgstr "A partir do nível {0} (qualquer nível entra)"
 
 #. placeholder {0}: props.def.minLevel
 #. placeholder {1}: gap()
 #: components/space/game/DungeonDetail.tsx
-msgid "A partir do nível {0}: a Caçada pede {1} níveis acima dela (qualquer nível entra)"
-msgstr "A partir do nível {0}: a Caçada pede {1} níveis acima dela (qualquer nível entra)"
+#~ msgid "A partir do nível {0}: a Caçada pede {1} níveis acima dela (qualquer nível entra)"
+#~ msgstr "A partir do nível {0}: a Caçada pede {1} níveis acima dela (qualquer nível entra)"
 
+#: components/space/game/dungeonText.ts
+msgid "A partir do nível {minLevel} (qualquer nível entra)"
+msgstr "A partir do nível {minLevel} (qualquer nível entra)"
+
+#: components/space/game/dungeonText.ts
+msgid "A partir do nível {minLevel}: a Caçada pede {gap} níveis acima dela (qualquer nível entra)"
+msgstr "A partir do nível {minLevel}: a Caçada pede {gap} níveis acima dela (qualquer nível entra)"
+
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 msgid "A Postura ainda não quebrou nesta corrida."
 msgstr "A Postura ainda não quebrou nesta corrida."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "A Postura do chefe encheu, mas não quebrou."
 msgstr "A Postura do chefe encheu, mas não quebrou."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "A Postura do chefe quebrou {breaks} vezes."
 msgstr "A Postura do chefe quebrou {breaks} vezes."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "A Postura do chefe quebrou 1 vez."
 msgstr "A Postura do chefe quebrou 1 vez."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "A Postura do chefe quebrou aos {when} e {who} tirou {cut} da vida dele na janela."
 msgstr "A Postura do chefe quebrou aos {when} e {who} tirou {cut} da vida dele na janela."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "A Postura do chefe quebrou aos {when} e o grupo tirou {cut} da vida dele na janela."
 msgstr "A Postura do chefe quebrou aos {when} e o grupo tirou {cut} da vida dele na janela."
 
@@ -1783,6 +1978,10 @@ msgstr "A recarga de poção de quem recebe volta a zero."
 msgid "A regra que a build dá à skill."
 msgstr "A regra que a build dá à skill."
 
+#: components/space/game/huntActions.ts
+msgid "A regra voltou à padrão da build."
+msgstr "A regra voltou à padrão da build."
+
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "A reprodução neste computador está engasgando"
 msgstr "A reprodução neste computador está engasgando"
@@ -1795,6 +1994,14 @@ msgstr "A sala já vem com tudo do jogo: Mercador, Ferreiro, Mula, Banqueiro, Me
 msgid "A segunda lâmina: só com adaga ou espada. Não refina."
 msgstr "A segunda lâmina: só com adaga ou espada. Não refina."
 
+#: components/space/game/huntActions.ts
+msgid "A terceira vaga de build está aberta."
+msgstr "A terceira vaga de build está aberta."
+
+#: components/space/game/huntAccount.ts
+msgid "A Terceira via dele troca uma opção de bifurcação que você escolheu."
+msgstr "A Terceira via dele troca uma opção de bifurcação que você escolheu."
+
 #: components/space/SmartTv.tsx
 msgid "A TV está desligada."
 msgstr "A TV está desligada."
@@ -1803,7 +2010,7 @@ msgstr "A TV está desligada."
 msgid "A TV não aceitou o comando."
 msgstr "A TV não aceitou o comando."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "A vida de {who} nunca ficou abaixo de {group}."
 msgstr "A vida de {who} nunca ficou abaixo de {group}."
 
@@ -1822,14 +2029,22 @@ msgstr "Abaixo de R$ 20 o apoio ajuda no servidor, mas não libera o VIP."
 #. placeholder {0}: d()?.minLevel
 #. placeholder {1}: low() .map((m) => m.name) .join(", ")
 #: components/space/game/TvMenu.tsx
-msgid "Abaixo do nível do Chefe ({0}): {1}. Entra, mas a DG vai pesar."
-msgstr "Abaixo do nível do Chefe ({0}): {1}. Entra, mas a DG vai pesar."
+#~ msgid "Abaixo do nível do Chefe ({0}): {1}. Entra, mas a DG vai pesar."
+#~ msgstr "Abaixo do nível do Chefe ({0}): {1}. Entra, mas a DG vai pesar."
+
+#: components/space/game/dungeonText.ts
+msgid "Abaixo do nível do Chefe ({minLevel}): {low}. Entra, mas a DG vai pesar."
+msgstr "Abaixo do nível do Chefe ({minLevel}): {low}. Entra, mas a DG vai pesar."
 
 #. placeholder {0}: d()?.minLevel
 #. placeholder {1}: low() .map((m) => m.name) .join(", ")
 #: components/space/game/TvMenu.tsx
-msgid "Abaixo do nível recomendado ({0}): {1}. Entra, mas a DG vai pesar."
-msgstr "Abaixo do nível recomendado ({0}): {1}. Entra, mas a DG vai pesar."
+#~ msgid "Abaixo do nível recomendado ({0}): {1}. Entra, mas a DG vai pesar."
+#~ msgstr "Abaixo do nível recomendado ({0}): {1}. Entra, mas a DG vai pesar."
+
+#: components/space/game/dungeonText.ts
+msgid "Abaixo do nível recomendado ({minLevel}): {low}. Entra, mas a DG vai pesar."
+msgstr "Abaixo do nível recomendado ({minLevel}): {low}. Entra, mas a DG vai pesar."
 
 #: components/space/game/gameText.ts
 msgid "aberração"
@@ -1855,6 +2070,20 @@ msgstr "Able to speak in voice call"
 msgid "Abra o modo Decorar, selecione o objeto e preencha o que ele mostra."
 msgstr "Abra o modo Decorar, selecione o objeto e preencha o que ele mostra."
 
+#. placeholder {0}: tierJob(s.tier)
+#: components/space/game/huntBuild.ts
+msgid "Abre no job {0}"
+msgstr "Abre no job {0}"
+
+#. placeholder {0}: tierJob(s.tier)
+#: components/space/game/huntBuild.ts
+msgid "Abre no job {0}: evolua no Mestre"
+msgstr "Abre no job {0}: evolua no Mestre"
+
+#: components/space/game/huntBuild.ts
+msgid "Abre no rank {need}"
+msgstr "Abre no rank {need}"
+
 #. placeholder {0}: s().tier
 #: components/space/game/BuildPanel.tsx
 #: components/space/game/SkillsPanel.tsx
@@ -1868,12 +2097,13 @@ msgid "Abre no T{0}. {1}"
 msgstr "Abre no T{0}. {1}"
 
 #: components/space/game/HuntScreen.tsx
+#: components/space/game/RunWindow.tsx
 msgid "Abrindo a janela do Idle Hunt…"
 msgstr "Abrindo a janela do Idle Hunt…"
 
 #: components/space/game/RunPanel.tsx
-msgid "Abrindo Idle Hunt…"
-msgstr "Abrindo Idle Hunt…"
+#~ msgid "Abrindo Idle Hunt…"
+#~ msgstr "Abrindo Idle Hunt…"
 
 #: components/space/game/ChestDialog.tsx
 msgid "Abrindo o baú…"
@@ -1899,13 +2129,17 @@ msgstr "Abrir a janela"
 msgid "Abrir a terceira vaga"
 msgstr "Abrir a terceira vaga"
 
+#: components/space/game/huntAccount.ts
+msgid "Abrir a vaga"
+msgstr "Abrir a vaga"
+
 #: components/space/game/HuntScreen.tsx
-msgid "Abrir aqui no chat"
-msgstr "Abrir aqui no chat"
+#~ msgid "Abrir aqui no chat"
+#~ msgstr "Abrir aqui no chat"
 
 #: components/space/game/RunPanel.tsx
-msgid "Abrir Idle Hunt em outra janela"
-msgstr "Abrir Idle Hunt em outra janela"
+#~ msgid "Abrir Idle Hunt em outra janela"
+#~ msgstr "Abrir Idle Hunt em outra janela"
 
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsEditor.tsx
 msgid "Abrir links, notas, imagens e portais desta sala e assistir à Smart TV dela"
@@ -2025,8 +2259,8 @@ msgid "Afixos novos"
 msgstr "Afixos novos"
 
 #: components/space/game/huntActions.ts
-msgid "Afixos novos na peça."
-msgstr "Afixos novos na peça."
+#~ msgid "Afixos novos na peça."
+#~ msgstr "Afixos novos na peça."
 
 #: components/space/game/ArsenalView.tsx
 msgid "Afixos: a faixa de cada um"
@@ -2065,6 +2299,10 @@ msgstr "Agora não"
 msgid "Agora você joga de {0}. A ficha mostra o kit desta classe."
 msgstr "Agora você joga de {0}. A ficha mostra o kit desta classe."
 
+#: components/space/game/HuntScreen.tsx
+msgid "Aguardando a atualização"
+msgstr "Aguardando a atualização"
+
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "aguardando a primeira janela"
 msgstr "aguardando a primeira janela"
@@ -2073,6 +2311,7 @@ msgstr "aguardando a primeira janela"
 msgid "Aguardando os heróis se equiparem"
 msgstr "Aguardando os heróis se equiparem"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "Aguardando quem lidera começar a próxima."
 msgstr "Aguardando quem lidera começar a próxima."
@@ -2082,6 +2321,7 @@ msgid "Aguentar"
 msgstr "Aguentar"
 
 #: components/space/game/DungeonDetail.tsx
+#: components/space/game/huntTv.ts
 msgid "Ainda não concluída"
 msgstr "Ainda não concluída"
 
@@ -2185,6 +2425,7 @@ msgstr "Allow others to join your server from Discover"
 msgid "Already friends with this user."
 msgstr "Already friends with this user."
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 msgid "alvo"
 msgstr "alvo"
@@ -2211,11 +2452,12 @@ msgstr "Alvo com dano contínuo ainda pela metade"
 msgid "Always Ask for Screen Share Quality"
 msgstr "Always Ask for Screen Share Quality"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 msgid "Ameaça"
 msgstr "Ameaça"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "ameaça em todos os monstros"
 msgstr "ameaça em todos os monstros"
 
@@ -2459,35 +2701,35 @@ msgstr "as poções bebidas não saem do estoque"
 msgid "as poções bebidas valem {up}"
 msgstr "as poções bebidas valem {up}"
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "As poções de mana acabaram antes do fim."
 msgstr "As poções de mana acabaram antes do fim."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "As poções de mana acabaram aos {when}."
 msgstr "As poções de mana acabaram aos {when}."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "As poções de mana de {who} acabaram antes do fim."
 msgstr "As poções de mana de {who} acabaram antes do fim."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "As poções de mana de {who} acabaram aos {when}."
 msgstr "As poções de mana de {who} acabaram aos {when}."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "As poções de vida acabaram antes do fim."
 msgstr "As poções de vida acabaram antes do fim."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "As poções de vida acabaram aos {when}."
 msgstr "As poções de vida acabaram aos {when}."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "As poções de vida de {who} acabaram antes do fim."
 msgstr "As poções de vida de {who} acabaram antes do fim."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "As poções de vida de {who} acabaram aos {when}."
 msgstr "As poções de vida de {who} acabaram aos {when}."
 
@@ -2527,7 +2769,7 @@ msgstr "As regras mudaram (atributos, habilidades, itens e dungeons novas) e tod
 msgid "as skills custam {p} menos mana"
 msgstr "as skills custam {p} menos mana"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "as skills custam menos mana"
 msgstr "as skills custam menos mana"
 
@@ -2535,12 +2777,17 @@ msgstr "as skills custam menos mana"
 msgid "As suas curas contínuas e os seus DoTs entregam de uma vez {p} do que ainda faltava, e acabam."
 msgstr "As suas curas contínuas e os seus DoTs entregam de uma vez {p} do que ainda faltava, e acabam."
 
+#: components/space/game/HuntScreen.tsx
+msgid "As telas do Idle Hunt pedem a versão nova do MuChat. Ela baixa sozinha; quando estiver pronta, é só reiniciar."
+msgstr "As telas do Idle Hunt pedem a versão nova do MuChat. Ela baixa sozinha; quando estiver pronta, é só reiniciar."
+
 #. placeholder {0}: chest()?.log.length ?? 0
 #: components/space/game/ChestDialog.tsx
 msgid "As últimas {0} vezes que alguém pôs ou pegou."
 msgstr "As últimas {0} vezes que alguém pôs ou pegou."
 
 #: components/space/game/BuildPanel.tsx
+#: components/space/game/huntBuild.ts
 msgid "Aspecto"
 msgstr "Aspecto"
 
@@ -2565,6 +2812,8 @@ msgid "Assinaturas:"
 msgstr "Assinaturas:"
 
 #. placeholder {0}: focusMember().name
+#. placeholder {0}: m.name
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "Assistindo {0}"
 msgstr "Assistindo {0}"
@@ -2577,7 +2826,7 @@ msgstr "Assistir"
 msgid "Ataca de longe sem parar; gasta flechas e ajuda com utilidades."
 msgstr "Ataca de longe sem parar; gasta flechas e ajuda com utilidades."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "ataca mais devagar"
 msgstr "ataca mais devagar"
 
@@ -2585,12 +2834,13 @@ msgstr "ataca mais devagar"
 msgid "Atalhos: R gira · Delete remove · Ctrl+D duplica · Ctrl+Z desfaz · arraste para mover"
 msgstr "Atalhos: R gira · Delete remove · Ctrl+D duplica · Ctrl+Z desfaz · arraste para mover"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "Ataque básico"
 msgstr "Ataque básico"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "ataque e magia mais fortes"
 msgstr "ataque e magia mais fortes"
 
@@ -2610,7 +2860,7 @@ msgstr "até {max} inimigos"
 msgid "até {most} inimigos"
 msgstr "até {most} inimigos"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "até a Postura quebrar"
 msgstr "até a Postura quebrar"
 
@@ -2632,11 +2882,11 @@ msgstr "Atordoa {whom} por {dur}."
 msgid "atordoa lacaios e elites por {sd}"
 msgstr "atordoa lacaios e elites por {sd}"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "atordoado"
 msgstr "atordoado"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "Atordoado"
 msgstr "Atordoado"
 
@@ -2709,11 +2959,14 @@ msgid "Automatic gain control"
 msgstr "Automatic gain control"
 
 #: components/space/game/GearPanel.tsx
+#: components/space/game/huntAccount.ts
 msgid "Automático"
 msgstr "Automático"
 
 #. placeholder {0}: goalName(goal().goal)
+#. placeholder {0}: goalName(goal.goal)
 #: components/space/game/GearPanel.tsx
+#: components/space/game/huntAccount.ts
 msgid "Automático: {0}"
 msgstr "Automático: {0}"
 
@@ -2819,12 +3072,16 @@ msgstr "Baú"
 msgid "Baú compartilhado"
 msgstr "Baú compartilhado"
 
+#. placeholder {0}: below.mp
 #. placeholder {0}: props.below
+#: components/space/game/huntRun.ts
 #: components/space/game/RunHud.tsx
 msgid "Bebe poção de mana abaixo de {0}%"
 msgstr "Bebe poção de mana abaixo de {0}%"
 
+#. placeholder {0}: below.hp
 #. placeholder {0}: props.below
+#: components/space/game/huntRun.ts
 #: components/space/game/RunHud.tsx
 msgid "Bebe poção de vida abaixo de {0}%"
 msgstr "Bebe poção de vida abaixo de {0}%"
@@ -2874,7 +3131,7 @@ msgstr "Bloqueio"
 msgid "Boneco de treino"
 msgstr "Boneco de treino"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "bônus"
 msgstr "bônus"
 
@@ -2965,6 +3222,10 @@ msgstr "Build {n}: guarda {0} peças, e nenhuma troca ao entrar."
 #: components/space/game/BuildPanel.tsx
 msgid "Build {n}: guarda {0} peças. Trocam ao entrar: {1}."
 msgstr "Build {n}: guarda {0} peças. Trocam ao entrar: {1}."
+
+#: components/space/game/huntActions.ts
+msgid "Build trocada."
+msgstr "Build trocada."
 
 #: components/space/game/BuildPanel.tsx
 #~ msgid "Builds recomendadas"
@@ -3178,6 +3439,7 @@ msgstr "Cada ponto gasto numa trilha conta para abrir as portas dela. Dá para m
 msgid "Cada sala tem uma TV e um vídeo por vez. Opcional: um tempo mínimo antes de trocar o vídeo (quem gerencia a TV pode trocar antes)."
 msgstr "Cada sala tem uma TV e um vídeo por vez. Opcional: um tempo mínimo antes de trocar o vídeo (quem gerencia a TV pode trocar antes)."
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "caiu"
 msgstr "caiu"
@@ -3286,7 +3548,7 @@ msgid "Cannot edit this message."
 msgstr "Cannot edit this message."
 
 #: components/space/game/gameText.ts
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "Carapaça"
 msgstr "Carapaça"
 
@@ -3302,10 +3564,12 @@ msgstr "Carregando o ranking…"
 msgid "Carregando os avisos…"
 msgstr "Carregando os avisos…"
 
+#: components/space/game/HuntScreen.tsx
 #: components/space/SmartTv.tsx
 msgid "Carregando…"
 msgstr "Carregando…"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 #: components/space/game/runUi.ts
 msgid "Cataclismo"
@@ -3315,6 +3579,7 @@ msgstr "Cataclismo"
 #~ msgid "Cataclismo: a cada pulso o chefe tira 40% da vida máxima de cada herói, até o fim."
 #~ msgstr "Cataclismo: a cada pulso o chefe tira 40% da vida máxima de cada herói, até o fim."
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "Cataclismo: o primeiro pulso tira 40% da vida máxima de cada herói e cada pulso seguinte tira 10 pontos a mais, até ninguém ficar de pé."
 msgstr "Cataclismo: o primeiro pulso tira 40% da vida máxima de cada herói e cada pulso seguinte tira 10 pontos a mais, até ninguém ficar de pé."
@@ -3327,11 +3592,11 @@ msgstr "Categorias"
 msgid "Causa {amount} {where}."
 msgstr "Causa {amount} {where}."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "causa mais dano"
 msgstr "causa mais dano"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "causa menos dano"
 msgstr "causa menos dano"
 
@@ -3808,10 +4073,18 @@ msgstr "Com você o grupo fica com {size}, e o Chefe de Região pede os {asked}.
 msgid "Começa como {0}; evolui para {1} (job 20), {2} (job 40) e {3} (job 70)."
 msgstr "Começa como {0}; evolui para {1} (job 20), {2} (job 40) e {3} (job 70)."
 
+#: components/space/game/huntAccount.ts
+msgid "Começa como {first}. Vira {second} no job 20, {third} no 40 e {last} no 70."
+msgstr "Começa como {first}. Vira {second} no job 20, {third} no 40 e {last} no 70."
+
 #. placeholder {0}: s.secs
 #: components/space/game/PartyDock.tsx
 msgid "começa em {0}"
 msgstr "começa em {0}"
+
+#: components/space/game/huntBuild.ts
+msgid "Começa em branco, com todos os pontos livres e o equipamento que você estiver vestindo."
+msgstr "Começa em branco, com todos os pontos livres e o equipamento que você estiver vestindo."
 
 #: components/space/game/LobbyChip.tsx
 #: components/space/game/PartyDock.tsx
@@ -3908,6 +4181,11 @@ msgstr "Comum"
 msgid "Comum · nível de item {0}. Vai para a mochila."
 msgstr "Comum · nível de item {0}. Vai para a mochila."
 
+#. placeholder {0}: common.ilvl
+#: components/space/game/huntAccount.ts
+msgid "Comum · nível de item {0}. Vem com 1 afixo sorteado e vai para a mochila."
+msgstr "Comum · nível de item {0}. Vem com 1 afixo sorteado e vai para a mochila."
+
 #: components/space/game/TvMenu.tsx
 msgid "Conclua a região antes"
 msgstr "Conclua a região antes"
@@ -3916,8 +4194,13 @@ msgstr "Conclua a região antes"
 msgid "Conclua antes: {list}"
 msgstr "Conclua antes: {list}"
 
+#: components/space/game/huntTv.ts
+msgid "Conclua antes: {lock}"
+msgstr "Conclua antes: {lock}"
+
 #: components/space/game/DungeonDetail.tsx
 #: components/space/game/DungeonPicker.tsx
+#: components/space/game/huntTv.ts
 msgid "Concluída"
 msgstr "Concluída"
 
@@ -4017,11 +4300,12 @@ msgstr "Connecting"
 msgid "Consumíveis"
 msgstr "Consumíveis"
 
-#: components/space/game/DungeonDetail.tsx
+#: components/space/game/dungeonText.ts
 msgid "Conta de uma corrida vencida com o grupo todo vivo: quem cai antes de um abate não leva o item dele."
 msgstr "Conta de uma corrida vencida com o grupo todo vivo: quem cai antes de um abate não leva o item dele."
 
 #: components/space/game/DungeonDetail.tsx
+#: components/space/game/huntTv.ts
 msgid "Conta de uma vitória com o grupo todo vivo."
 msgstr "Conta de uma vitória com o grupo todo vivo."
 
@@ -4030,13 +4314,16 @@ msgstr "Conta de uma vitória com o grupo todo vivo."
 msgid "Contact support to remove this {0} from discover"
 msgstr "Contact support to remove this {0} from discover"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 #: components/space/game/RunPanel.tsx
 msgid "Contando desde que você abriu a corrida."
 msgstr "Contando desde que você abriu a corrida."
 
 #. placeholder {0}: d().runs
+#. placeholder {0}: d.runs
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "Contando só as {0} corridas mais recentes."
 msgstr "Contando só as {0} corridas mais recentes."
 
@@ -4237,10 +4524,19 @@ msgid "Corpo a corpo de crítico alto e veneno; precisa de sorte."
 msgstr "Corpo a corpo de crítico alto e veneno; precisa de sorte."
 
 #: components/space/game/RunScene.tsx
-msgid "Corrida aberta na janela do Idle Hunt"
-msgstr "Corrida aberta na janela do Idle Hunt"
+#~ msgid "Corrida aberta na janela do Idle Hunt"
+#~ msgstr "Corrida aberta na janela do Idle Hunt"
+
+#: components/space/game/RunWindow.tsx
+msgid "Corrida encerrada"
+msgstr "Corrida encerrada"
+
+#: components/space/game/RunWindow.tsx
+msgid "Corrida na janela do Idle Hunt"
+msgstr "Corrida na janela do Idle Hunt"
 
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "Corridas em que você caiu"
 msgstr "Corridas em que você caiu"
 
@@ -4386,6 +4682,7 @@ msgid "Criar um grupo nesta dungeon"
 msgstr "Criar um grupo nesta dungeon"
 
 #: components/space/game/AttributesPanel.tsx
+#: components/space/game/huntAccount.ts
 #: components/space/game/MasterPanel.tsx
 msgid "Crítico"
 msgstr "Crítico"
@@ -4398,6 +4695,11 @@ msgstr "Crítico (nota)"
 msgid "Crítico garantido se o alvo não estiver atacando você."
 msgstr "Crítico garantido se o alvo não estiver atacando você."
 
+#: components/space/game/huntAccount.ts
+msgid "Crítico no chefe"
+msgstr "Crítico no chefe"
+
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 msgid "Cura"
 msgstr "Cura"
@@ -4427,6 +4729,16 @@ msgstr "Cura {0} · recarga {1} s · você tem {2}"
 msgid "cura {0} a cada {1} s"
 msgstr "cura {0} a cada {1} s"
 
+#. placeholder {0}: num(o.heal)
+#. placeholder {1}: o.cooldownS
+#: components/space/game/huntAccount.ts
+msgid "Cura {0} a cada {1} s"
+msgstr "Cura {0} a cada {1} s"
+
+#: components/space/game/huntRun.ts
+msgid "cura {heal}"
+msgstr "cura {heal}"
+
 #: components/space/game/gameText.ts
 msgid "Cura ao longo do tempo, devolve mana e enfraquece os monstros."
 msgstr "Cura ao longo do tempo, devolve mana e enfraquece os monstros."
@@ -4448,6 +4760,7 @@ msgid "Cura direta, escudos e ressurreição: mantém o grupo de pé."
 msgstr "Cura direta, escudos e ressurreição: mantém o grupo de pé."
 
 #: components/space/game/BuildPanel.tsx
+#: components/space/game/huntBuild.ts
 #: components/space/game/SkillsPanel.tsx
 msgid "Cura esperada"
 msgstr "Cura esperada"
@@ -4460,7 +4773,7 @@ msgstr "Cura forte num aliado, reviver ou impedir a queda."
 msgid "Cura o grupo todo: {amount}."
 msgstr "Cura o grupo todo: {amount}."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "cura por segundo"
 msgstr "cura por segundo"
 
@@ -4536,6 +4849,8 @@ msgid "Dá {v} de {r}."
 msgstr "Dá {v} de {r}."
 
 #: components/space/game/gameText.ts
+#: components/space/game/huntRun.ts
+#: components/space/game/huntTv.ts
 #: components/space/game/RunMeter.tsx
 #: components/space/game/TvMenu.tsx
 msgid "Dano"
@@ -4554,6 +4869,7 @@ msgid "Dano em área, lentidão ou atordoamento nos lacaios e invocados."
 msgstr "Dano em área, lentidão ou atordoamento nos lacaios e invocados."
 
 #: components/space/game/BuildPanel.tsx
+#: components/space/game/huntBuild.ts
 #: components/space/game/SkillsPanel.tsx
 msgid "Dano esperado"
 msgstr "Dano esperado"
@@ -4570,11 +4886,11 @@ msgstr "Dano mágico a cada segundo em alguém, até ser purificado."
 msgid "Dano mágico em todo o grupo."
 msgstr "Dano mágico em todo o grupo."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "dano mágico por segundo"
 msgstr "dano mágico por segundo"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "dano sagrado por segundo"
 msgstr "dano sagrado por segundo"
 
@@ -4601,12 +4917,16 @@ msgstr "de {0} (1 por nível de job)"
 #. placeholder {0}: props.def.party.min
 #. placeholder {1}: props.def.party.max
 #: components/space/game/DungeonDetail.tsx
-msgid "De {0} a {1} heróis"
-msgstr "De {0} a {1} heróis"
+#~ msgid "De {0} a {1} heróis"
+#~ msgstr "De {0} a {1} heróis"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "de {by}"
 msgstr "de {by}"
+
+#: components/space/game/dungeonText.ts
+msgid "De {min} a {max} heróis"
+msgstr "De {min} a {max} heróis"
 
 #: components/space/game/gameText.ts
 msgid "De {min} a {max} heróis, feita para {asked} ou mais: o chefe tem mecânicas e pede tanque, cura e dano. Sozinho ou em dupla, só bem acima do nível dela. O chefe dá {item}."
@@ -4632,10 +4952,12 @@ msgstr "De {min} a {max} heróis. O chefe da região, em 3 fases: é o desafio d
 msgid "De {min} a {max} heróis. Três salas de monstros e um chefe menor: dá para ir sozinho. O chefe dá {item}."
 msgstr "De {min} a {max} heróis. Três salas de monstros e um chefe menor: dá para ir sozinho. O chefe dá {item}."
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 msgid "de cura/s"
 msgstr "de cura/s"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 msgid "de dano/s"
 msgstr "de dano/s"
@@ -4725,7 +5047,7 @@ msgstr "Defesa física"
 msgid "Defesa mágica"
 msgstr "Defesa mágica"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "defesa menor"
 msgstr "defesa menor"
 
@@ -4838,6 +5160,7 @@ msgstr "derrota"
 
 #: components/space/game/DungeonDetail.tsx
 #: components/space/game/DungeonPicker.tsx
+#: components/space/game/huntTv.ts
 msgid "Desafio"
 msgstr "Desafio"
 
@@ -4854,6 +5177,7 @@ msgid "Descanso antes da próxima sala"
 msgstr "Descanso antes da próxima sala"
 
 #: components/space/game/GearPanel.tsx
+#: components/space/game/huntActions.ts
 msgid "Descartado."
 msgstr "Descartado."
 
@@ -4969,6 +5293,10 @@ msgstr "Devoção"
 msgid "devolve {0} de mana"
 msgstr "devolve {0} de mana"
 
+#: components/space/game/huntRun.ts
+msgid "devolve {heal} de mana"
+msgstr "devolve {heal} de mana"
+
 #: components/space/game/skillText.ts
 msgid "Devolve {n} de {r} por estado diferente no alvo, até {most}."
 msgstr "Devolve {n} de {r} por estado diferente no alvo, até {most}."
@@ -5065,6 +5393,10 @@ msgstr "Dívida acima de {debt}% da vida, ou {r} cheio e dívida acima de {small
 msgid "Dívida do Dano Adiado: {0}"
 msgstr "Dívida do Dano Adiado: {0}"
 
+#: components/space/game/huntRun.ts
+msgid "Dívida do Dano Adiado: {debt}"
+msgstr "Dívida do Dano Adiado: {debt}"
+
 #: components/space/game/RunHud.tsx
 msgid "Dívida do Dano Adiado: {owed} ({part}% da vida máxima)"
 msgstr "Dívida do Dano Adiado: {owed} ({part}% da vida máxima)"
@@ -5078,6 +5410,7 @@ msgid "Do Not Disturb"
 msgstr "Do Not Disturb"
 
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "Do seu nível, por hora"
 msgstr "Do seu nível, por hora"
 
@@ -5154,6 +5487,7 @@ msgstr "Dungeons em grupo"
 msgid "Duplicar"
 msgstr "Duplicar"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/SkillTip.tsx
 msgid "Duração"
 msgstr "Duração"
@@ -5294,8 +5628,11 @@ msgstr "Efeitos em {0}"
 msgid "Efetiva {0} · recomendada para o seu nível {1}."
 msgstr "Efetiva {0} · recomendada para o seu nível {1}."
 
+#. placeholder {0}: num(dojo.effective)
 #. placeholder {0}: num(prof().effective)
+#. placeholder {1}: num(dojo.recommended)
 #. placeholder {1}: num(prof().recommended)
+#: components/space/game/huntAccount.ts
 #: components/space/game/MasterPanel.tsx
 msgid "Efetiva {0} de {1} recomendada"
 msgstr "Efetiva {0} de {1} recomendada"
@@ -5326,6 +5663,7 @@ msgid "Elmo"
 msgstr "Elmo"
 
 #: components/space/game/BuildPanel.tsx
+#: components/space/game/huntBuild.ts
 msgid "Elo"
 msgstr "Elo"
 
@@ -5391,6 +5729,8 @@ msgid "em uso"
 msgstr "em uso"
 
 #: components/space/game/ClassesDialog.tsx
+#: components/space/game/huntAccount.ts
+#: components/space/game/huntBuild.ts
 msgid "Em uso"
 msgstr "Em uso"
 
@@ -5462,7 +5802,7 @@ msgstr "Enfraquece {whom} por {dur}: {what}."
 msgid "Enfraquece o chefe por {dur}: {b}."
 msgstr "Enfraquece o chefe por {dur}: {b}."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "enfraquecido"
 msgstr "enfraquecido"
 
@@ -5518,7 +5858,7 @@ msgstr "Enquanto dura, marca todos os inimigos: {name}."
 msgid "Enquanto dura, o inimigo com a marca {name} que morre explode: {a} de dano {kind} nos outros."
 msgstr "Enquanto dura, o inimigo com a marca {name} que morre explode: {a} de dano {kind} nos outros."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "enquanto durar"
 msgstr "enquanto durar"
 
@@ -5586,6 +5926,7 @@ msgstr "Enter your invite code."
 msgid "Enter your preferred username."
 msgstr "Enter your preferred username."
 
+#: components/space/game/huntTv.ts
 #: components/space/game/TvMenu.tsx
 msgid "Entrando, para você:"
 msgstr "Entrando, para você:"
@@ -5653,17 +5994,26 @@ msgstr "Equipamento Comum do nível {0} (o do seu tier de poção). Um bom tapa-
 #. placeholder {0}: odds().materials.join(" e ")
 #. placeholder {1}: levelText()
 #: components/space/game/DungeonDetail.tsx
-msgid "Equipamento de {0}, nível {1}, para a sua classe:"
-msgstr "Equipamento de {0}, nível {1}, para a sua classe:"
+#~ msgid "Equipamento de {0}, nível {1}, para a sua classe:"
+#~ msgstr "Equipamento de {0}, nível {1}, para a sua classe:"
+
+#: components/space/game/dungeonText.ts
+msgid "Equipamento de {materials}, nível {levels}, para a sua classe:"
+msgstr "Equipamento de {materials}, nível {levels}, para a sua classe:"
 
 #: components/space/game/ClassesDialog.tsx
 msgid "Equipamento vestido"
 msgstr "Equipamento vestido"
 
 #: components/space/game/AttributesPanel.tsx
+#: components/space/game/huntAccount.ts
 #: components/space/game/MasterPanel.tsx
 msgid "Erro"
 msgstr "Erro"
+
+#: components/space/game/huntAccount.ts
+msgid "Erro no chefe"
+msgstr "Erro no chefe"
 
 #: components/space/chat/ChatComposer.tsx
 msgid "Esc · mapa"
@@ -5688,6 +6038,10 @@ msgstr "Escolha itens no baú ou na mochila para mover."
 #: components/space/game/VaultPanel.tsx
 msgid "Escolha itens no cofre ou na mochila para mover."
 msgstr "Escolha itens no cofre ou na mochila para mover."
+
+#: components/space/game/huntBuild.ts
+msgid "Escolha já feita"
+msgstr "Escolha já feita"
 
 #: components/space/AudioCheck.tsx
 msgid "Escolha o microfone e o alto-falante. Ao entrar numa sala, você fala e ouve quem está nela."
@@ -5772,14 +6126,15 @@ msgstr "escolhida"
 msgid "Esconder lista de salas"
 msgstr "Esconder lista de salas"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "escudo"
 msgstr "escudo"
 
 #: components/space/game/BuildPanel.tsx
 #: components/space/game/gameText.ts
+#: components/space/game/huntBuild.ts
 #: components/space/game/SkillsPanel.tsx
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "Escudo"
 msgstr "Escudo"
 
@@ -5799,7 +6154,7 @@ msgstr "Escudo de {amount} em um aliado por {dur}."
 msgid "Escudo de {amount} em você por {dur}."
 msgstr "Escudo de {amount} em você por {dur}."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "escudo de mana"
 msgstr "escudo de mana"
 
@@ -5847,15 +6202,21 @@ msgid "esperando quem se prepara"
 msgstr "esperando quem se prepara"
 
 #: components/space/game/AttributesPanel.tsx
+#: components/space/game/huntAccount.ts
 #: components/space/game/MasterPanel.tsx
 msgid "Esquiva"
 msgstr "Esquiva"
 
 #: components/space/game/AttributesPanel.tsx
+#: components/space/game/huntAccount.ts
 msgid "Esquiva cercado"
 msgstr "Esquiva cercado"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/huntAccount.ts
+msgid "Esquiva do chefe"
+msgstr "Esquiva do chefe"
+
+#: components/space/game/statusView.ts
 msgid "esquiva mais"
 msgstr "esquiva mais"
 
@@ -5904,6 +6265,8 @@ msgid "Essência"
 msgstr "Essência"
 
 #. placeholder {0}: h().essence
+#. placeholder {0}: h.essence
+#: components/space/game/huntAccount.ts
 #: components/space/game/SmithPanel.tsx
 msgid "Essência: {0}"
 msgstr "Essência: {0}"
@@ -5939,8 +6302,12 @@ msgstr "Esta cura não usa os seus bônus de cura."
 
 #. placeholder {0}: d()?.party.min
 #: components/space/game/TvMenu.tsx
-msgid "Esta dungeon pede pelo menos {0} heróis."
-msgstr "Esta dungeon pede pelo menos {0} heróis."
+#~ msgid "Esta dungeon pede pelo menos {0} heróis."
+#~ msgstr "Esta dungeon pede pelo menos {0} heróis."
+
+#: components/space/game/dungeonText.ts
+msgid "Esta dungeon pede pelo menos {min} heróis."
+msgstr "Esta dungeon pede pelo menos {min} heróis."
 
 #: components/space/game/ClassesDialog.tsx
 msgid "Esta é a classe em uso."
@@ -5950,8 +6317,14 @@ msgstr "Esta é a classe em uso."
 #. placeholder {1}: pct(max)
 #. placeholder {2}: supremeRefine([item, ...others])
 #: components/space/game/huntAccount.ts
-msgid "Esta fica e ganha de +{0} a +{1} de poder, mais um 2º perk. Sai com refino +{2}. As de baixo somem."
-msgstr "Esta fica e ganha de +{0} a +{1} de poder, mais um 2º perk. Sai com refino +{2}. As de baixo somem."
+#~ msgid "Esta fica e ganha de +{0} a +{1} de poder, mais um 2º perk. Sai com refino +{2}. As de baixo somem."
+#~ msgstr "Esta fica e ganha de +{0} a +{1} de poder, mais um 2º perk. Sai com refino +{2}. As de baixo somem."
+
+#. placeholder {0}: pct(min)
+#. placeholder {1}: pct(max)
+#: components/space/game/huntAccount.ts
+msgid "Esta fica, com os afixos, o nome e o 1º perk, e ganha de +{0} a +{1} de poder e um 2º perk. As marcadas somem."
+msgstr "Esta fica, com os afixos, o nome e o 1º perk, e ganha de +{0} a +{1} de poder e um 2º perk. As marcadas somem."
 
 #: components/space/game/gameText.ts
 msgid "Esta mecânica libera num tier acima."
@@ -5965,6 +6338,10 @@ msgstr "Esta peça está vestida: refinar, reforjar e rolar perk nela ficam para
 #: components/space/game/SmithPanel.tsx
 msgid "Esta peça já foi reencantada {0} vezes: chegou ao limite."
 msgstr "Esta peça já foi reencantada {0} vezes: chegou ao limite."
+
+#: components/space/game/huntAccount.ts
+msgid "Esta peça já foi reencantada {done} vezes: chegou ao limite."
+msgstr "Esta peça já foi reencantada {done} vezes: chegou ao limite."
 
 #: components/space/game/gameText.ts
 msgid "Esta peça já foi reencantada o máximo de vezes."
@@ -6126,6 +6503,10 @@ msgstr "Failed to send"
 msgid "Failed to verify!"
 msgstr "Failed to verify!"
 
+#: components/space/game/huntAccount.ts
+msgid "Faixa {range}"
+msgstr "Faixa {range}"
+
 #: components/space/game/ItemCard.tsx
 msgid "Faixa do sorteio deste afixo no nível e na raridade do item"
 msgstr "Faixa do sorteio deste afixo no nível e na raridade do item"
@@ -6202,6 +6583,7 @@ msgid "Fans, street, other people talking."
 msgstr "Fans, street, other people talking."
 
 #: components/space/game/gameText.ts
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "Fase nova"
 msgstr "Fase nova"
@@ -6210,10 +6592,15 @@ msgstr "Fase nova"
 msgid "Fecha a TV e para o som só para você; a sala continua assistindo"
 msgstr "Fecha a TV e para o som só para você; a sala continua assistindo"
 
+#: components/space/game/huntBuild.ts
+msgid "Fechada"
+msgstr "Fechada"
+
 #: components/space/game/gameUi.tsx
 #: components/space/game/HuntScreen.tsx
 #: components/space/game/RunMeter.tsx
 #: components/space/game/RunPanel.tsx
+#: components/space/game/RunWindow.tsx
 #: components/space/InteractionDialog.tsx
 #: components/space/NewsPanel.tsx
 msgid "Fechar"
@@ -6406,6 +6793,7 @@ msgstr "Fruit Salad"
 msgid "Fuga"
 msgstr "Fuga"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 msgid "Ganho"
 msgstr "Ganho"
@@ -6422,6 +6810,10 @@ msgstr "Gasta 1 por ataque básico (as habilidades não gastam). Acabando a que 
 #: components/space/game/GearPanel.tsx
 #~ msgid "gasta 1 por ataque básico; as habilidades não gastam"
 #~ msgstr "gasta 1 por ataque básico; as habilidades não gastam"
+
+#: components/space/game/huntAccount.ts
+msgid "Gasta 1 por ataque básico. Acabando a que está em uso, entra a mais barata que você tiver."
+msgstr "Gasta 1 por ataque básico. Acabando a que está em uso, entra a mais barata que você tiver."
 
 #: components/space/game/skillText.ts
 msgid "Gasta de {min} a {max} de {r}: o dano direto e a cura valem por ponto gasto."
@@ -6451,6 +6843,7 @@ msgstr "Gaste os pontos de habilidade que ainda cabem na árvore antes de evolui
 
 #. placeholder {0}: m.potions_used.hp
 #. placeholder {1}: m.potions_used.mp
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "Gastou {0} poções de vida e {1} de mana"
 msgstr "Gastou {0} poções de vida e {1} de mana"
@@ -6461,7 +6854,7 @@ msgid "Gelado"
 msgstr "Gelado"
 
 #: components/space/game/skillText.ts
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "gelo"
 msgstr "gelo"
 
@@ -6548,7 +6941,7 @@ msgstr "Golpe anunciado"
 msgid "golpe básico {p} mais rápido"
 msgstr "golpe básico {p} mais rápido"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "golpe básico mais rápido"
 msgstr "golpe básico mais rápido"
 
@@ -6603,10 +6996,16 @@ msgid "Group Name"
 msgstr "Group Name"
 
 #: components/space/game/DungeonDetail.tsx
+#: components/space/game/huntRun.ts
+#: components/space/game/huntTv.ts
 #: components/space/game/RunMeter.tsx
 #: components/space/game/RunPanel.tsx
 msgid "Grupo"
 msgstr "Grupo"
+
+#: components/space/game/HuntScreen.tsx
+msgid "Grupo atualizado."
+msgstr "Grupo atualizado."
 
 #: components/space/game/gameText.ts
 msgid "Grupo ferido"
@@ -6624,6 +7023,17 @@ msgstr "Grupos nesta TV"
 msgid "Guarda"
 msgstr "Guarda"
 
+#. placeholder {0}: s.gear.pieces
+#: components/space/game/huntBuild.ts
+msgid "Guarda {0} peças, e nenhuma troca ao entrar."
+msgstr "Guarda {0} peças, e nenhuma troca ao entrar."
+
+#. placeholder {0}: s.gear.pieces
+#. placeholder {1}: s.gear.changed
+#: components/space/game/huntBuild.ts
+msgid "Guarda {0} peças. Trocam ao entrar: {1}."
+msgstr "Guarda {0} peças. Trocam ao entrar: {1}."
+
 #: components/space/game/gameText.ts
 msgid "Guarda para a sala do chefe."
 msgstr "Guarda para a sala do chefe."
@@ -6635,6 +7045,10 @@ msgstr "Guarda para quando o chefe chama lacaios."
 #: components/space/game/gameText.ts
 msgid "Guarda para quando o chefe prepara o golpe."
 msgstr "Guarda para quando o chefe prepara o golpe."
+
+#: components/space/game/huntAccount.ts
+msgid "Guardada acima do teto"
+msgstr "Guardada acima do teto"
 
 #. placeholder {0}: g.missing
 #: components/space/game/BuildPanel.tsx
@@ -6679,6 +7093,10 @@ msgstr "Guidelines"
 #: components/space/game/MasterPanel.tsx
 msgid "Habilidades"
 msgstr "Habilidades"
+
+#: components/space/game/huntActions.ts
+msgid "Habilidades da corrida salvas."
+msgstr "Habilidades da corrida salvas."
 
 #. placeholder {0}: props.member.name
 #: components/space/game/RunHud.tsx
@@ -6873,6 +7291,10 @@ msgstr "Investida"
 msgid "Invisible"
 msgstr "Invisible"
 
+#: components/space/game/huntBuild.ts
+msgid "Invista mais {missing} na trilha"
+msgstr "Invista mais {missing} na trilha"
+
 #: src/interface/Home.tsx
 msgid "Invite all of your friends, some cool bots, and throw a big party."
 msgstr "Invite all of your friends, some cool bots, and throw a big party."
@@ -6978,8 +7400,8 @@ msgid "Janela"
 msgstr "Janela"
 
 #: components/space/SpacePage.tsx
-msgid "Janela do jogo"
-msgstr "Janela do jogo"
+#~ msgid "Janela do jogo"
+#~ msgstr "Janela do jogo"
 
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "Jitter"
@@ -6989,11 +7411,12 @@ msgstr "Jitter"
 msgid "Job"
 msgstr "Job"
 
+#. placeholder {0}: b.job
 #. placeholder {0}: bars()!.job
 #. placeholder {0}: m().job
-#. placeholder {0}: m.job
 #: components/space/game/ClassesDialog.tsx
 #: components/space/game/HeroSheet.tsx
+#: components/space/game/huntRun.ts
 #: components/space/game/RunHud.tsx
 #: components/space/game/RunPanel.tsx
 msgid "Job {0}"
@@ -7143,6 +7566,11 @@ msgstr "Kick Members"
 msgid "Kit inicial"
 msgstr "Kit inicial"
 
+#. placeholder {0}: arm ? ` (${FAMILIES[arm.family].name})` : ""
+#: components/space/game/huntAccount.ts
+msgid "Kit: {pieces} peças{0}"
+msgstr "Kit: {pieces} peças{0}"
+
 #: components/space/game/AttributesPanel.tsx
 #: components/space/game/gameText.ts
 msgid "Lacaio"
@@ -7222,8 +7650,12 @@ msgstr "lendário do {0}"
 
 #. placeholder {0}: legend().join(", ")
 #: components/space/game/DungeonDetail.tsx
-msgid "Lendário: qualquer item do jogo, com o perk numa habilidade da sua classe (o que não servir, dá para passar a outro jogador pela Mula ou pelo baú compartilhado). Às vezes vem um com nome: {0}."
-msgstr "Lendário: qualquer item do jogo, com o perk numa habilidade da sua classe (o que não servir, dá para passar a outro jogador pela Mula ou pelo baú compartilhado). Às vezes vem um com nome: {0}."
+#~ msgid "Lendário: qualquer item do jogo, com o perk numa habilidade da sua classe (o que não servir, dá para passar a outro jogador pela Mula ou pelo baú compartilhado). Às vezes vem um com nome: {0}."
+#~ msgstr "Lendário: qualquer item do jogo, com o perk numa habilidade da sua classe (o que não servir, dá para passar a outro jogador pela Mula ou pelo baú compartilhado). Às vezes vem um com nome: {0}."
+
+#: components/space/game/dungeonText.ts
+msgid "Lendário: qualquer item do jogo, com o perk numa habilidade da sua classe (o que não servir, dá para passar a outro jogador pela Mula ou pelo baú compartilhado). Às vezes vem um com nome: {names}."
+msgstr "Lendário: qualquer item do jogo, com o perk numa habilidade da sua classe (o que não servir, dá para passar a outro jogador pela Mula ou pelo baú compartilhado). Às vezes vem um com nome: {names}."
 
 #. placeholder {0}: legend().join(", ")
 #: components/space/game/DungeonDetail.tsx
@@ -7242,7 +7674,7 @@ msgstr "Ler o chat da sala sem sair do mapa"
 msgid "Let Muchat use its own custom titlebar."
 msgstr "Let Muchat use its own custom titlebar."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "leva mais crítico"
 msgstr "leva mais crítico"
 
@@ -7434,7 +7866,7 @@ msgstr "Magia e dano sagrado nunca erram."
 msgid "Magia em área e golpes de explosão; nunca erra."
 msgstr "Magia em área e golpes de explosão; nunca erra."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "magias seguidas do mesmo elemento"
 msgstr "magias seguidas do mesmo elemento"
 
@@ -7455,7 +7887,7 @@ msgstr "Mais"
 msgid "Mais {0} efeitos"
 msgstr "Mais {0} efeitos"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "mais crítico"
 msgstr "mais crítico"
 
@@ -7468,7 +7900,7 @@ msgstr "Mais novos"
 msgid "Major Outage"
 msgstr "Major Outage"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "maldição"
 msgstr "maldição"
 
@@ -7488,10 +7920,16 @@ msgstr "Maldição em {0} herói que não é tanque: {1} da vida por segundo, at
 msgid "Malware or phishing"
 msgstr "Malware or phishing"
 
+#: components/space/game/huntAccount.ts
+msgid "mana"
+msgstr "mana"
+
 #: components/space/game/BuildPanel.tsx
 #: components/space/game/gameText.ts
 #: components/space/game/GearPanel.tsx
 #: components/space/game/huntAccount.ts
+#: components/space/game/huntBuild.ts
+#: components/space/game/huntRun.ts
 #: components/space/game/SkillsPanel.tsx
 #: components/space/game/SkillTip.tsx
 msgid "Mana"
@@ -7554,7 +7992,7 @@ msgstr "Mão secundária"
 msgid "Mapa do espaço. Setas ou W A S D para andar, clique para ir até um ponto, E usa o objeto ao lado, Enter abre a conversa, + e − para o zoom. Numa sala: P abre o palco, F amplia o palco, M liga e desliga o microfone, Shift+D ensurdece, Shift+S compartilha a tela. A lista de salas tem as mesmas informações."
 msgstr "Mapa do espaço. Setas ou W A S D para andar, clique para ir até um ponto, E usa o objeto ao lado, Enter abre a conversa, + e − para o zoom. Numa sala: P abre o palco, F amplia o palco, M liga e desliga o microfone, Shift+D ensurdece, Shift+S compartilha a tela. A lista de salas tem as mesmas informações."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "marca"
 msgstr "marca"
 
@@ -7665,6 +8103,10 @@ msgstr "máx."
 #: components/ui/components/features/voice/callCard/VoiceCallCardActiveRoom.tsx
 msgid "Maximize call window"
 msgstr "Maximize call window"
+
+#: components/space/game/huntBuild.ts
+msgid "Máximo atingido"
+msgstr "Máximo atingido"
 
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "Measures your background noise while you are silent and adjusts the strength and the microphone threshold for you."
@@ -7848,7 +8290,7 @@ msgstr "Mestre da evolução"
 msgid "Meu grupo: {0}"
 msgstr "Meu grupo: {0}"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "mexe na precisão"
 msgstr "mexe na precisão"
 
@@ -7892,6 +8334,11 @@ msgstr "mín."
 msgid "Minério de {m}"
 msgstr "Minério de {m}"
 
+#. placeholder {0}: ores.join(", ")
+#: components/space/game/huntAccount.ts
+msgid "Minérios: {0}"
+msgstr "Minérios: {0}"
+
 #. placeholder {0}: Math.round(c.pct * 100)
 #: components/space/game/gameText.ts
 msgid "Minha vida abaixo de {0}%"
@@ -7905,6 +8352,14 @@ msgstr "Minimise to Tray"
 #: components/space/game/RunPanel.tsx
 msgid "mirando {0}"
 msgstr "mirando {0}"
+
+#: components/space/game/huntRun.ts
+msgid "mirando {bossAim}"
+msgstr "mirando {bossAim}"
+
+#: components/space/game/huntRun.ts
+msgid "mirando {who}"
+msgstr "mirando {who}"
 
 #: components/ui/components/features/voice/callCard/VoiceCallCardActions.tsx
 msgid "Missing permission"
@@ -7977,6 +8432,7 @@ msgid "Monstros {0} · recomendado a partir do {1} · pede {2}–{3} heróis"
 msgstr "Monstros {0} · recomendado a partir do {1} · pede {2}–{3} heróis"
 
 #: components/space/game/DungeonDetail.tsx
+#: components/space/game/huntTv.ts
 msgid "Monstros e itens"
 msgstr "Monstros e itens"
 
@@ -8112,6 +8568,10 @@ msgstr "Munição: {0}"
 msgid "Munição: {0} de {1}"
 msgstr "Munição: {0} de {1}"
 
+#: components/space/game/huntRun.ts
+msgid "Munição: {rounds}"
+msgstr "Munição: {rounds}"
+
 #: components/space/game/TvMenu.tsx
 msgid "Music"
 msgstr "Music"
@@ -8193,15 +8653,20 @@ msgstr "Na derrota ficam {pct}% do XP e do ouro dos abates."
 msgid "na ficha do herói"
 msgstr "na ficha do herói"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/SkillTip.tsx
 msgid "na hora"
 msgstr "na hora"
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/RunWindow.tsx
+msgid "Na janela do Idle Hunt"
+msgstr "Na janela do Idle Hunt"
+
+#: components/space/game/runText.ts
 msgid "Na melhor janela, aos {when}, {who} tirou {cut} da vida dele."
 msgstr "Na melhor janela, aos {when}, {who} tirou {cut} da vida dele."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "Na melhor janela, aos {when}, o grupo tirou {cut} da vida dele."
 msgstr "Na melhor janela, aos {when}, o grupo tirou {cut} da vida dele."
 
@@ -8213,7 +8678,7 @@ msgstr "na Mula"
 msgid "Na primeira vez em cada sala, também: {what}."
 msgstr "Na primeira vez em cada sala, também: {what}."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "na sala {room}"
 msgstr "na sala {room}"
 
@@ -8269,6 +8734,10 @@ msgstr "Nada para mostrar nesta aba."
 msgid "nada saindo da cadeia"
 msgstr "nada saindo da cadeia"
 
+#: components/space/game/huntAccount.ts
+msgid "Nada vestido"
+msgstr "Nada vestido"
+
 #: components/space/game/SmithPanel.tsx
 msgid "Nada vestido serve aqui."
 msgstr "Nada vestido serve aqui."
@@ -8282,10 +8751,12 @@ msgstr "Nada vestido."
 msgid "Name"
 msgstr "Name"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunHud.tsx
 msgid "Não bebe poção de mana"
 msgstr "Não bebe poção de mana"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunHud.tsx
 msgid "Não bebe poção de vida"
 msgstr "Não bebe poção de vida"
@@ -8343,6 +8814,11 @@ msgstr "Não deu para testar o microfone agora."
 msgid "Não deu para trocar agora. Tente de novo em instantes."
 msgstr "Não deu para trocar agora. Tente de novo em instantes."
 
+#. placeholder {0}: s.gear.missing
+#: components/space/game/huntBuild.ts
+msgid "Não estão mais com você: {0} (nesses espaços fica o que você veste)."
+msgstr "Não estão mais com você: {0} (nesses espaços fica o que você veste)."
+
 #: components/space/chat/ChatDock.tsx
 msgid "Não foi enviada"
 msgstr "Não foi enviada"
@@ -8380,6 +8856,10 @@ msgstr "não soma"
 msgid "Nasce no nível {0} da conta, no job 1 e na proficiência 1, com os pontos de atributo livres para distribuir e o kit inicial vestido. Com o \"escolher o melhor\" ligado, veste o que servir melhor da mochila."
 msgstr "Nasce no nível {0} da conta, no job 1 e na proficiência 1, com os pontos de atributo livres para distribuir e o kit inicial vestido. Com o \"escolher o melhor\" ligado, veste o que servir melhor da mochila."
 
+#: components/space/game/huntAccount.ts
+msgid "Nasce no nível {level} da conta, no job 1, com os pontos de atributo livres."
+msgstr "Nasce no nível {level} da conta, no job 1, com os pontos de atributo livres."
+
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
 msgid "Natural"
 msgstr "Natural"
@@ -8409,10 +8889,12 @@ msgid "Nenhuma arma Lendária ainda. Elas caem do chefe da Masmorra e do chefe d
 msgstr "Nenhuma arma Lendária ainda. Elas caem do chefe da Masmorra e do chefe de Região."
 
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "Nenhuma corrida fechada nas últimas 24 h."
 msgstr "Nenhuma corrida fechada nas últimas 24 h."
 
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "Nenhuma corrida fechada nos últimos 7 dias."
 msgstr "Nenhuma corrida fechada nos últimos 7 dias."
 
@@ -8420,6 +8902,16 @@ msgstr "Nenhuma corrida fechada nos últimos 7 dias."
 #: components/space/game/GearPanel.tsx
 msgid "Nenhuma poção {0} no cinto: compre no Mercador ou troque o tamanho."
 msgstr "Nenhuma poção {0} no cinto: compre no Mercador ou troque o tamanho."
+
+#. placeholder {0}: sizeName(on.size).toLowerCase()
+#: components/space/game/huntAccount.ts
+msgid "Nenhuma poção de {what} {0} no cinto: compre no Mercador ou troque o tamanho."
+msgstr "Nenhuma poção de {what} {0} no cinto: compre no Mercador ou troque o tamanho."
+
+#. placeholder {0}: num(dojo.gained)
+#: components/space/game/huntAccount.ts
+msgid "Neste treino: +{0}"
+msgstr "Neste treino: +{0}"
 
 #: components/app/interface/settings/user/appearance/AppearanceMenu.tsx
 msgid "Neutral"
@@ -8494,18 +8986,21 @@ msgstr "Ninguém venceu uma dungeon sozinho ainda."
 msgid "níveis {0}–{1} · {2}"
 msgstr "níveis {0}–{1} · {2}"
 
+#: components/space/game/huntTv.ts
+msgid "níveis {from}–{to} · {material}"
+msgstr "níveis {from}–{to} · {material}"
+
 #. placeholder {0}: d.level
-#. placeholder {0}: lv()
-#: components/space/game/DungeonDetail.tsx
 #: components/space/game/RankView.tsx
 msgid "nível {0}"
 msgstr "nível {0}"
 
+#. placeholder {0}: b.level
 #. placeholder {0}: bars()!.level
 #. placeholder {0}: levelText()
-#. placeholder {0}: props.member.level
 #: components/space/game/DungeonDetail.tsx
 #: components/space/game/HeroSheet.tsx
+#: components/space/game/huntRun.ts
 #: components/space/game/RunHud.tsx
 msgid "Nível {0}"
 msgstr "Nível {0}"
@@ -8533,6 +9028,14 @@ msgstr "Nível {0} da conta · {1} de {2} classes"
 #: components/space/game/RunHud.tsx
 msgid "Nível {0}: {1}% para o próximo"
 msgstr "Nível {0}: {1}% para o próximo"
+
+#: components/space/game/huntTv.ts
+msgid "Nível {levels}"
+msgstr "Nível {levels}"
+
+#: components/space/game/dungeonText.ts
+msgid "nível {lv}"
+msgstr "nível {lv}"
 
 #: components/space/game/RunHud.tsx
 msgid "Nível de job (pontos de habilidade)"
@@ -8583,7 +9086,7 @@ msgstr "no alvo e em mais {hops}, perdendo {loss} a cada salto"
 #~ msgid "no Banqueiro"
 #~ msgstr "no Banqueiro"
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "no chefe"
 msgstr "no chefe"
 
@@ -8602,6 +9105,10 @@ msgstr "No chefe: {b}."
 #: components/space/game/MerchantPanel.tsx
 msgid "no cinto"
 msgstr "no cinto"
+
+#: components/space/game/huntAccount.ts
+msgid "No cinto"
+msgstr "No cinto"
 
 #: components/space/game/skillText.ts
 msgid "No começo de cada sala sai sozinha, sem custo de mana e fora da vez."
@@ -8642,9 +9149,13 @@ msgstr "No GIFs found"
 msgid "No jogo: {0} · iL {1}"
 msgstr "No jogo: {0} · iL {1}"
 
-#: components/space/game/TvMenu.tsx
+#: components/space/game/dungeonText.ts
 msgid "No loop, a próxima corrida começa sozinha quando a anterior acaba; para se o grupo cair."
 msgstr "No loop, a próxima corrida começa sozinha quando a anterior acaba; para se o grupo cair."
+
+#: components/space/game/huntAccount.ts
+msgid "no máximo"
+msgstr "no máximo"
 
 #: components/space/game/partyUi.ts
 msgid "no Mestre da evolução"
@@ -8653,6 +9164,12 @@ msgstr "no Mestre da evolução"
 #: components/space/game/ClassPicker.tsx
 msgid "No nível 1"
 msgstr "No nível 1"
+
+#. placeholder {0}: num(d.hp)
+#. placeholder {1}: num(d.mp)
+#: components/space/game/huntAccount.ts
+msgid "no nível 1, vida {0} e mana {1}"
+msgstr "no nível 1, vida {0} e mana {1}"
 
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsOverview.tsx
 msgid "No permissions set yet"
@@ -8744,12 +9261,17 @@ msgstr "novo"
 msgid "NOVO"
 msgstr "NOVO"
 
-#. placeholder {0}: perk ? (perkText(perk) ?? "") : ""
 #. placeholder {0}: perkText(l().after) ?? ""
+#. placeholder {0}: said(item)
 #: components/space/game/huntActions.ts
 #: components/space/game/SmithPanel.tsx
 msgid "Novo perk: {0}"
 msgstr "Novo perk: {0}"
+
+#. placeholder {0}: said(item)
+#: components/space/game/huntActions.ts
+msgid "Novo perk: {0}. Era: {was}."
+msgstr "Novo perk: {0}. Era: {was}."
 
 #: components/space/game/BankPanel.tsx
 #~ msgid "Novos"
@@ -8760,6 +9282,7 @@ msgstr "Novo perk: {0}"
 msgid "num grupo de {0} do seu nível"
 msgstr "num grupo de {0} do seu nível"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/SkillTip.tsx
 msgid "Números de base: os pontos de quem joga não chegam para quem assiste."
 msgstr "Números de base: os pontos de quem joga não chegam para quem assiste."
@@ -8768,9 +9291,10 @@ msgstr "Números de base: os pontos de quem joga não chegam para quem assiste."
 msgid "Nv"
 msgstr "Nv"
 
+#. placeholder {0}: boss.level
+#. placeholder {0}: e.level
 #. placeholder {0}: focusMember().level
-#. placeholder {0}: m.level
-#. placeholder {0}: v().level
+#: components/space/game/huntRun.ts
 #: components/space/game/PartyDock.tsx
 #: components/space/game/RankView.tsx
 #: components/space/game/RunPanel.tsx
@@ -8778,8 +9302,8 @@ msgid "Nv {0}"
 msgstr "Nv {0}"
 
 #: components/space/game/huntAccount.ts
-msgid "O 2º perk da Suprema se rola em Mais opções."
-msgstr "O 2º perk da Suprema se rola em Mais opções."
+#~ msgid "O 2º perk da Suprema se rola em Mais opções."
+#~ msgstr "O 2º perk da Suprema se rola em Mais opções."
 
 #: components/space/game/SmithPanel.tsx
 msgid "O 2º perk só existe na Arma Suprema: junte {need} armas Lendárias iguais na aba Arma Suprema."
@@ -8788,6 +9312,11 @@ msgstr "O 2º perk só existe na Arma Suprema: junte {need} armas Lendárias igu
 #: components/space/game/SmithPanel.tsx
 #~ msgid "O 2º perk só existe na Arma Suprema: junte 5 armas Lendárias iguais na aba Arma Suprema."
 #~ msgstr "O 2º perk só existe na Arma Suprema: junte 5 armas Lendárias iguais na aba Arma Suprema."
+
+#. placeholder {0}: cfg.dismantleEssence
+#: components/space/game/huntAccount.ts
+msgid "O 2º perk só existe na Arma Suprema. Desmontar um lendário dá {0} Essências."
+msgstr "O 2º perk só existe na Arma Suprema. Desmontar um lendário dá {0} Essências."
 
 #: components/space/game/skillText.ts
 msgid "O aliado protegido causa {more} de dano por {allyDur}."
@@ -8831,11 +9360,11 @@ msgstr "O baú está vazio."
 msgid "O baú não tem esse ouro todo (alguém pegou antes?)."
 msgstr "O baú não tem esse ouro todo (alguém pegou antes?)."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "O Cataclismo pulsou {pulses} vezes."
 msgstr "O Cataclismo pulsou {pulses} vezes."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "O Cataclismo pulsou 1 vez."
 msgstr "O Cataclismo pulsou 1 vez."
 
@@ -8861,8 +9390,12 @@ msgstr "O chefe chamou lacaios: eles vão atrás de quem não é tanque."
 
 #. placeholder {0}: noRegion() .map((m) => m.name) .join(", ")
 #: components/space/game/TvMenu.tsx
-msgid "O Chefe de Região pede as Caçadas e Masmorras da região concluídas. Ainda sem: {0}."
-msgstr "O Chefe de Região pede as Caçadas e Masmorras da região concluídas. Ainda sem: {0}."
+#~ msgid "O Chefe de Região pede as Caçadas e Masmorras da região concluídas. Ainda sem: {0}."
+#~ msgstr "O Chefe de Região pede as Caçadas e Masmorras da região concluídas. Ainda sem: {0}."
+
+#: components/space/game/dungeonText.ts
+msgid "O Chefe de Região pede as Caçadas e Masmorras da região concluídas. Ainda sem: {without}."
+msgstr "O Chefe de Região pede as Caçadas e Masmorras da região concluídas. Ainda sem: {without}."
 
 #: components/space/game/gameText.ts
 msgid "O Chefe de Região pede o grupo cheio: {max} heróis, e o grupo tem {members}. Com menos gente, só com o melhor equipamento do nível ou vários níveis acima dele."
@@ -8938,19 +9471,20 @@ msgstr "O focus só vai com arma mágica de uma mão."
 msgid "O golpe desviado não é esquivado; o golpe em todos e o dano contínuo não são desviados."
 msgstr "O golpe desviado não é esquivado; o golpe em todos e o dano contínuo não são desviados."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "o golpe que mataria deixa de pé"
 msgstr "o golpe que mataria deixa de pé"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "O grupo caiu"
 msgstr "O grupo caiu"
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "O grupo caiu na sala {room} de {rooms}, com o chefe a {left} da vida."
 msgstr "O grupo caiu na sala {room} de {rooms}, com o chefe a {left} da vida."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "O grupo caiu na sala {room} de {rooms}."
 msgstr "O grupo caiu na sala {room} de {rooms}."
 
@@ -8966,7 +9500,7 @@ msgstr "O grupo conseguiu"
 msgid "O grupo de {names} entrou na dungeon {dungeon}."
 msgstr "O grupo de {names} entrou na dungeon {dungeon}."
 
-#: components/space/game/TvMenu.tsx
+#: components/space/game/dungeonText.ts
 msgid "O grupo divide a conta das poções: no fim da corrida, quem bebeu menos paga parte das de quem bebeu mais."
 msgstr "O grupo divide a conta das poções: no fim da corrida, quem bebeu menos paga parte das de quem bebeu mais."
 
@@ -8974,7 +9508,7 @@ msgstr "O grupo divide a conta das poções: no fim da corrida, quem bebeu menos
 msgid "O grupo está cheio."
 msgstr "O grupo está cheio."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "O grupo nunca ficou abaixo de {group} da vida."
 msgstr "O grupo nunca ficou abaixo de {group} da vida."
 
@@ -8987,12 +9521,12 @@ msgid "O grupo todo envenenado (dano físico a cada segundo) até ser purificado
 msgstr "O grupo todo envenenado (dano físico a cada segundo) até ser purificado."
 
 #: components/space/SpacePage.tsx
-msgid "O herói e os NPCs abrem aqui no chat. Clique para abrir na janela do Idle Hunt."
-msgstr "O herói e os NPCs abrem aqui no chat. Clique para abrir na janela do Idle Hunt."
+#~ msgid "O herói e os NPCs abrem aqui no chat. Clique para abrir na janela do Idle Hunt."
+#~ msgstr "O herói e os NPCs abrem aqui no chat. Clique para abrir na janela do Idle Hunt."
 
 #: components/space/SpacePage.tsx
-msgid "O herói e os NPCs abrem na janela do Idle Hunt. Clique para abrir aqui no chat."
-msgstr "O herói e os NPCs abrem na janela do Idle Hunt. Clique para abrir aqui no chat."
+#~ msgid "O herói e os NPCs abrem na janela do Idle Hunt. Clique para abrir aqui no chat."
+#~ msgstr "O herói e os NPCs abrem na janela do Idle Hunt. Clique para abrir aqui no chat."
 
 #: components/space/game/gameText.ts
 msgid "O herói já guarda itens demais. Venda ou desmonte algo da mochila."
@@ -9005,6 +9539,10 @@ msgstr "O herói mudou enquanto isso. Confira e tente de novo."
 #: components/space/game/ClassPicker.tsx
 msgid "O Idle Hunt recomeçou"
 msgstr "O Idle Hunt recomeçou"
+
+#: components/space/game/huntAccount.ts
+msgid "O Idle Hunt recomeçou. As regras mudaram e todo mundo começa do zero: nível 1, o mesmo kit inicial e nenhum ouro. Escolha a classe para começar."
+msgstr "O Idle Hunt recomeçou. As regras mudaram e todo mundo começa do zero: nível 1, o mesmo kit inicial e nenhum ouro. Escolha a classe para começar."
 
 #: components/space/game/skillText.ts
 msgid "O inimigo que morre com o dano contínuo desta skill explode: {a} de dano {kind} em todos os outros."
@@ -9050,6 +9588,11 @@ msgstr "O Mercado Pago pede e-mail no apoio mensal."
 msgid "O Mercador paga"
 msgstr "O Mercador paga"
 
+#. placeholder {0}: gold(buyBackPrice(item))
+#: components/space/game/huntRun.ts
+msgid "O Mercador paga {0}"
+msgstr "O Mercador paga {0}"
+
 #: components/space/game/MerchantPanel.tsx
 msgid "O Mercador paga 10% do preço base; o refino não entra no preço."
 msgstr "O Mercador paga 10% do preço base; o refino não entra no preço."
@@ -9057,6 +9600,11 @@ msgstr "O Mercador paga 10% do preço base; o refino não entra no preço."
 #: components/space/game/SkillTip.tsx
 msgid "O mesmo perk em mais de um item não soma: vale o maior."
 msgstr "O mesmo perk em mais de um item não soma: vale o maior."
+
+#. placeholder {0}: gold(B.cfg.build.extraSlotGold)
+#: components/space/game/huntBuild.ts
+msgid "O Mestre abre a terceira vaga por {0} de ouro."
+msgstr "O Mestre abre a terceira vaga por {0} de ouro."
 
 #. placeholder {0}: gold(B.cfg.build.extraSlotGold)
 #: components/space/game/BuildPanel.tsx
@@ -9067,9 +9615,14 @@ msgstr "O Mestre abre uma terceira vaga para esta classe por {0} de ouro."
 msgid "O microfone foi bloqueado. Libere o acesso nas permissões do navegador (ícone ao lado do endereço), do aplicativo do PC ou do Android e teste de novo. Você também pode entrar só ouvindo."
 msgstr "O microfone foi bloqueado. Libere o acesso nas permissões do navegador (ícone ao lado do endereço), do aplicativo do PC ou do Android e teste de novo. Você também pode entrar só ouvindo."
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 msgid "O monstro troca de alvo quando alguém passa de {AGGRO_SWITCH_PCT}% da ameaça de quem ele está batendo."
 msgstr "O monstro troca de alvo quando alguém passa de {AGGRO_SWITCH_PCT}% da ameaça de quem ele está batendo."
+
+#: components/space/game/HuntScreen.tsx
+msgid "O MuChat já atualizou. Recarregue a página para abrir as telas do Idle Hunt."
+msgstr "O MuChat já atualizou. Recarregue a página para abrir as telas do Idle Hunt."
 
 #: components/space/Onboarding.tsx
 msgid "O Muchat virou um espaço"
@@ -9100,13 +9653,21 @@ msgstr "o pacote de {0}"
 msgid "O pagamento abre numa janela do navegador. Quando confirmar, volte aqui — o VIP entra sozinho, sem precisar reabrir o app."
 msgstr "O pagamento abre numa janela do navegador. Quando confirmar, volte aqui — o VIP entra sozinho, sem precisar reabrir o app."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/RunWindow.tsx
+msgid "O pedido anterior ainda está a caminho. Tente de novo."
+msgstr "O pedido anterior ainda está a caminho. Tente de novo."
+
+#: components/space/game/runText.ts
 msgid "O pior momento foi aos {when}, {where}: {who} com {group} da vida."
 msgstr "O pior momento foi aos {when}, {where}: {who} com {group} da vida."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "O pior momento foi aos {when}, {where}: o grupo com {group} da vida."
 msgstr "O pior momento foi aos {when}, {where}: o grupo com {group} da vida."
+
+#: components/space/game/huntAccount.ts
+msgid "O preço dobra a cada troca na mesma peça."
+msgstr "O preço dobra a cada troca na mesma peça."
 
 #: components/space/game/MasterPanel.tsx
 #~ msgid "O preço é o job e a Proficiência: os dois voltam ao 1, e as habilidades da classe nova começam no tier 1. Ficam o nível, a experiência, o ouro, os itens, as poções, a munição e o minério. Os atributos voltam para você distribuir de novo, sem gastar a redistribuição."
@@ -9146,7 +9707,7 @@ msgstr "O que faz"
 #~ msgid "O que fazer"
 #~ msgstr "O que fazer"
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "O que mais deu dano foi {source} ({sourceShare})."
 msgstr "O que mais deu dano foi {source} ({sourceShare})."
 
@@ -9232,10 +9793,12 @@ msgid "Objetivo da build"
 msgstr "Objetivo da build"
 
 #: components/space/game/GearPanel.tsx
+#: components/space/game/huntActions.ts
 msgid "Objetivo da build trocado."
 msgstr "Objetivo da build trocado."
 
 #: components/space/game/GearPanel.tsx
+#: components/space/game/huntActions.ts
 msgid "Objetivo de volta ao automático."
 msgstr "Objetivo de volta ao automático."
 
@@ -9394,6 +9957,10 @@ msgstr "Os danos contínuos no alvo, de qualquer herói, causam na hora {p} do q
 msgid "Os danos contínuos no alvo, de qualquer herói, causam na hora {p} do que faltava e continuam."
 msgstr "Os danos contínuos no alvo, de qualquer herói, causam na hora {p} do que faltava e continuam."
 
+#: components/space/game/huntAccount.ts
+msgid "Os dois perks da Suprema são sempre de tipos diferentes."
+msgstr "Os dois perks da Suprema são sempre de tipos diferentes."
+
 #: components/space/game/skillText.ts
 msgid "os efeitos negativos duram {p} menos"
 msgstr "os efeitos negativos duram {p} menos"
@@ -9426,6 +9993,7 @@ msgstr "Os monstros estão acima do nível {lv}: cada nível de diferença soma 
 msgid "Os pontos estão livres para distribuir de novo."
 msgstr "Os pontos estão livres para distribuir de novo."
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 msgid "Os pontos são o quanto cada um encheu a barra do chefe: todo dano enche, e o impacto das skills soma por cima."
 msgstr "Os pontos são o quanto cada um encheu a barra do chefe: todo dano enche, e o impacto das skills soma por cima."
@@ -9456,6 +10024,7 @@ msgstr "Os três tamanhos curam o mesmo por segundo: a grande cura mais de uma v
 msgid "Other"
 msgstr "Other"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/SkillsPanel.tsx
 #: components/space/game/SkillTip.tsx
 msgid "ou"
@@ -9488,10 +10057,12 @@ msgstr "Ouro no baú"
 #~ msgstr "Ouro no cofre"
 
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "Ouro por corrida"
 msgstr "Ouro por corrida"
 
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "ouro/h"
 msgstr "ouro/h"
 
@@ -9504,6 +10075,7 @@ msgid "Outra pessoa mexeu na TV ao mesmo tempo; a TV mostra o que ficou valendo.
 msgstr "Outra pessoa mexeu na TV ao mesmo tempo; a TV mostra o que ficou valendo."
 
 #: components/space/chat/ChatPanel.tsx
+#: components/space/game/huntTv.ts
 #: components/space/game/TvMenu.tsx
 msgid "outra sala"
 msgstr "outra sala"
@@ -9633,6 +10205,10 @@ msgstr "Para você:"
 msgid "Parado: {0} não está num slot."
 msgstr "Parado: {0} não está num slot."
 
+#: components/space/game/huntBuild.ts
+msgid "Parado: {needs} não está num slot."
+msgstr "Parado: {needs} não está num slot."
+
 #: components/space/game/TrainingChip.tsx
 msgid "Parar"
 msgstr "Parar"
@@ -9670,7 +10246,7 @@ msgstr "Pardon User"
 msgid "Pare o treino no Dojô antes de trocar de classe."
 msgstr "Pare o treino no Dojô antes de trocar de classe."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "parte do dano vai para o paladino"
 msgstr "parte do dano vai para o paladino"
 
@@ -9716,25 +10292,42 @@ msgstr "Peçonhento"
 msgid "Pede {asked} ou mais: tanque, cura e dano"
 msgstr "Pede {asked} ou mais: tanque, cura e dano"
 
+#. placeholder {0}: B.cfg.build.finalJob
+#: components/space/game/huntBuild.ts
+msgid "Pede job {0}"
+msgstr "Pede job {0}"
+
+#. placeholder {0}: tip.requiredLevel
+#: components/space/game/huntAccount.ts
+msgid "Pede nível {0}"
+msgstr "Pede nível {0}"
+
 #. placeholder {0}: tip.requiredLevel
 #: components/space/game/huntAccount.ts
 msgid "Pede nível {0} (acima do seu)"
 msgstr "Pede nível {0} (acima do seu)"
 
 #: components/space/game/DungeonPicker.tsx
+#: components/space/game/huntTv.ts
 msgid "Pede o grupo cheio"
 msgstr "Pede o grupo cheio"
 
 #. placeholder {0}: pct(odds().protectionStone)
 #: components/space/game/DungeonDetail.tsx
-msgid "Pedra de Proteção: {0} no chefe"
-msgstr "Pedra de Proteção: {0} no chefe"
+#~ msgid "Pedra de Proteção: {0} no chefe"
+#~ msgstr "Pedra de Proteção: {0} no chefe"
+
+#: components/space/game/dungeonText.ts
+msgid "Pedra de Proteção: {stone} no chefe"
+msgstr "Pedra de Proteção: {stone} no chefe"
 
 #: components/space/game/GearPanel.tsx
 msgid "Pedras de Proteção"
 msgstr "Pedras de Proteção"
 
 #. placeholder {0}: h().stones
+#. placeholder {0}: h.stones
+#: components/space/game/huntAccount.ts
 #: components/space/game/SmithPanel.tsx
 msgid "Pedras de Proteção: {0}"
 msgstr "Pedras de Proteção: {0}"
@@ -9840,9 +10433,14 @@ msgstr "Perk {0}"
 msgid "Perk {0}: saiu {1} (era: {2})"
 msgstr "Perk {0}: saiu {1} (era: {2})"
 
+#. placeholder {0}: CLASSES[cls].titles[1]
 #: components/space/game/huntAccount.ts
-msgid "Perk de agora: {text}"
-msgstr "Perk de agora: {text}"
+msgid "Perk de {0}: não vale para você."
+msgstr "Perk de {0}: não vale para você."
+
+#: components/space/game/huntAccount.ts
+#~ msgid "Perk de agora: {text}"
+#~ msgstr "Perk de agora: {text}"
 
 #: components/space/game/GearPanel.tsx
 msgid "perk fora da conta"
@@ -9965,8 +10563,9 @@ msgstr "Please select a method to authenticate your request."
 msgid "Please select a reason"
 msgstr "Please select a reason"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "Poção"
 msgstr "Poção"
 
@@ -9980,6 +10579,10 @@ msgstr "Poção de mana"
 msgid "Poção de mana {0}"
 msgstr "Poção de mana {0}"
 
+#: components/space/game/huntRun.ts
+msgid "Poção de mana {size}"
+msgstr "Poção de mana {size}"
+
 #: components/space/game/gameText.ts
 #: components/space/game/MerchantPanel.tsx
 msgid "Poção de vida"
@@ -9989,6 +10592,10 @@ msgstr "Poção de vida"
 #: components/space/game/RunHud.tsx
 msgid "Poção de vida {0}"
 msgstr "Poção de vida {0}"
+
+#: components/space/game/huntRun.ts
+msgid "Poção de vida {size}"
+msgstr "Poção de vida {size}"
 
 #: components/space/game/MerchantPanel.tsx
 msgid "Poções"
@@ -10010,8 +10617,11 @@ msgstr "Poções de vida de {name}: leva {has}, e esta corrida costuma pedir de 
 msgid "Poções de vida de {name}: leva {has}, e esta corrida pede pelo menos {from}."
 msgstr "Poções de vida de {name}: leva {has}, e esta corrida pede pelo menos {from}."
 
+#. placeholder {0}: flasks.hp
 #. placeholder {0}: st().potions[i()]?.hp ?? 0
+#. placeholder {1}: flasks.mp
 #. placeholder {1}: st().potions[i()]?.mp ?? 0
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "Poções no cinto: {0} de vida e {1} de mana"
 msgstr "Poções no cinto: {0} de vida e {1} de mana"
@@ -10022,6 +10632,7 @@ msgstr "Ponha aqui o que quiser dividir: qualquer pessoa do servidor pode pegar.
 
 #: components/space/game/AttributesPanel.tsx
 #: components/space/game/BuildPanel.tsx
+#: components/space/game/huntActions.ts
 #: components/space/game/SkillsPanel.tsx
 msgid "Pontos confirmados."
 msgstr "Pontos confirmados."
@@ -10034,6 +10645,10 @@ msgstr "Pontos de habilidade"
 #: components/space/game/MasterPanel.tsx
 msgid "Pontos de habilidade gastos"
 msgstr "Pontos de habilidade gastos"
+
+#: components/space/game/huntBuild.ts
+msgid "Pontos insuficientes"
+msgstr "Pontos insuficientes"
 
 #: components/space/game/AttributesPanel.tsx
 msgid "Pontos livres"
@@ -10132,6 +10747,10 @@ msgstr "Por corrida, para você"
 msgid "Por hora de DG, contando a largada entre uma corrida e a próxima (cerca de {0} s)."
 msgstr "Por hora de DG, contando a largada entre uma corrida e a próxima (cerca de {0} s)."
 
+#: components/space/game/huntRun.ts
+msgid "Por hora de DG, contando a largada entre uma corrida e a próxima (cerca de {lead} s)."
+msgstr "Por hora de DG, contando a largada entre uma corrida e a próxima (cerca de {lead} s)."
+
 #: components/space/game/GearPanel.tsx
 msgid "Por lugar"
 msgstr "Por lugar"
@@ -10153,15 +10772,15 @@ msgstr "Por raridade"
 msgid "Por segundo"
 msgstr "Por segundo"
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "Por um fio aos {when}, {where}: {who} ficou com {group} da vida."
 msgstr "Por um fio aos {when}, {where}: {who} ficou com {group} da vida."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "Por um fio aos {when}, {where}: {who} ficou com {weak} da vida e o grupo com {group}."
 msgstr "Por um fio aos {when}, {where}: {who} ficou com {weak} da vida e o grupo com {group}."
 
-#: components/space/game/RunPanel.tsx
+#: components/space/game/runText.ts
 msgid "Por um fio aos {when}, {where}: só {up} de {all} de pé, com {group} da vida do grupo."
 msgstr "Por um fio aos {when}, {where}: só {up} de {all} de pé, com {group} da vida do grupo."
 
@@ -10182,6 +10801,7 @@ msgstr "pôs"
 msgid "Posição do vídeo"
 msgstr "Posição do vídeo"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 #: components/space/game/RunPanel.tsx
 msgid "Postura"
@@ -10197,6 +10817,8 @@ msgid "Postura quebrada"
 msgstr "Postura quebrada"
 
 #. placeholder {0}: m().breaks
+#. placeholder {0}: x.breaks
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 msgid "Postura quebrada {0}× nesta corrida."
 msgstr "Postura quebrada {0}× nesta corrida."
@@ -10208,6 +10830,7 @@ msgstr "Postura quebrada {0}× nesta corrida."
 msgid "Postura: todo chefe de Masmorra e de Região tem uma barra de Postura sob a vida. Todo dano enche a barra (metade da vida dele em dano vale uma barra cheia) e o impacto das skills de quebra e de controle enche mais; o martelo dobra o que o herói põe nela. Cheia, o chefe fica Vulnerável por {0} s: não age, sofre {1} a mais e perde o golpe que preparava. A barra volta {2} maior a cada quebra."
 msgstr "Postura: todo chefe de Masmorra e de Região tem uma barra de Postura sob a vida. Todo dano enche a barra (metade da vida dele em dano vale uma barra cheia) e o impacto das skills de quebra e de controle enche mais; o martelo dobra o que o herói põe nela. Cheia, o chefe fica Vulnerável por {0} s: não age, sofre {1} a mais e perde o golpe que preparava. A barra volta {2} maior a cada quebra."
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "Postura: todo dano enche a barra e o impacto das skills enche mais. Cheia, o chefe fica Vulnerável."
 msgstr "Postura: todo dano enche a barra e o impacto das skills enche mais. Cheia, o chefe fica Vulnerável."
@@ -10235,7 +10858,11 @@ msgstr "Powered by RNNoise. Light on CPU."
 msgid "Precisão"
 msgstr "Precisão"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/HuntScreen.tsx
+msgid "Preparando a caçada…"
+msgstr "Preparando a caçada…"
+
+#: components/space/game/statusView.ts
 msgid "preso em {by}"
 msgstr "preso em {by}"
 
@@ -10278,6 +10905,8 @@ msgstr "Procura quebrar a Postura do chefe, com o dano logo atrás."
 
 #. placeholder {0}: num(m.proficiency ?? 0)
 #. placeholder {0}: num(myHero()?.proficiency ?? focusMember().proficiency ?? 0)
+#. placeholder {0}: num(x.proficiency)
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "Prof {0}"
 msgstr "Prof {0}"
@@ -10304,6 +10933,14 @@ msgstr "Proficiência (o treino no Dojô)"
 msgid "Proficiência {0}"
 msgstr "Proficiência {0}"
 
+#: components/space/game/huntRun.ts
+msgid "Proficiência {prof}"
+msgstr "Proficiência {prof}"
+
+#: components/space/game/huntAccount.ts
+msgid "Proficiência efetiva"
+msgstr "Proficiência efetiva"
+
 #: components/space/game/TrainingDialog.tsx
 msgid "Proficiência guardada"
 msgstr "Proficiência guardada"
@@ -10313,6 +10950,10 @@ msgstr "Proficiência guardada"
 #: components/space/game/RunHud.tsx
 msgid "Proficiência guardada {0}; vale {1} no seu nível (treine no Dojô)"
 msgstr "Proficiência guardada {0}; vale {1} no seu nível (treine no Dojô)"
+
+#: components/space/game/huntRun.ts
+msgid "Proficiência guardada {prof}; vale {effective} no seu nível (treine no Dojô)"
+msgstr "Proficiência guardada {prof}; vale {effective} no seu nível (treine no Dojô)"
 
 #: components/app/interface/settings/UserSettings.tsx
 #: components/app/menus/UserContextMenu.tsx
@@ -10379,13 +11020,18 @@ msgstr "Provoca a sala inteira por {dur}: todos passam a atacar você."
 msgid "Provoca o alvo por {dur}: ele passa a atacar você."
 msgstr "Provoca o alvo por {dur}: ele passa a atacar você."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "provocado"
 msgstr "provocado"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "Provocado"
 msgstr "Provocado"
+
+#. placeholder {0}: need.next
+#: components/space/game/huntAccount.ts
+msgid "Próxima: {0}"
+msgstr "Próxima: {0}"
 
 #: components/space/Onboarding.tsx
 msgid "Pular"
@@ -10480,6 +11126,7 @@ msgstr "Quando o escudo quebra, dá {v} de {r}."
 msgid "Quando sou o alvo"
 msgstr "Quando sou o alvo"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/SkillTip.tsx
 msgid "Quando usa"
 msgstr "Quando usa"
@@ -10541,7 +11188,7 @@ msgstr "Quebrada: Vulnerável por {0} s"
 msgid "Quebrar a Postura"
 msgstr "Quebrar a Postura"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "queimadura"
 msgstr "queimadura"
 
@@ -10549,7 +11196,7 @@ msgstr "queimadura"
 msgid "Queimando por {dur}: {per} de dano {el} por segundo {where}."
 msgstr "Queimando por {dur}: {per} de dano {el} por segundo {where}."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "quem bate leva dano de volta"
 msgstr "quem bate leva dano de volta"
 
@@ -10570,7 +11217,7 @@ msgstr "Quem está no grupo"
 msgid "Quem estiver no mapa sai dele na hora. Quem estiver numa sala com voz continua a conversa no canal de voz da mesma sala. O mapa e a decoração ficam guardados para quando voltar a ser Espaço."
 msgstr "Quem estiver no mapa sai dele na hora. Quem estiver numa sala com voz continua a conversa no canal de voz da mesma sala. O mapa e a decoração ficam guardados para quando voltar a ser Espaço."
 
-#: components/space/game/TvMenu.tsx
+#: components/space/game/dungeonText.ts
 msgid "Quem fica sem poção no meio do chefe costuma derrubar o grupo. O Mercador vende."
 msgstr "Quem fica sem poção no meio do chefe costuma derrubar o grupo. O Mercador vende."
 
@@ -10646,8 +11293,10 @@ msgstr "Raid or spam attack"
 msgid "Rank"
 msgstr "Rank"
 
+#. placeholder {0}: info.rank
 #. placeholder {0}: rank()
 #. placeholder {1}: B.cfg.build.rankMax
+#: components/space/game/huntRun.ts
 #: components/space/game/SkillTip.tsx
 msgid "Rank {0} de {1}"
 msgstr "Rank {0} de {1}"
@@ -10751,6 +11400,8 @@ msgid "Reason: {0} Contact support for more information."
 msgstr "Reason: {0} Contact support for more information."
 
 #: components/space/game/BuildPanel.tsx
+#: components/space/game/huntBuild.ts
+#: components/space/game/huntRun.ts
 #: components/space/game/SkillsPanel.tsx
 #: components/space/game/SkillTip.tsx
 msgid "Recarga"
@@ -10765,22 +11416,27 @@ msgstr "Recarga −"
 msgid "recarga: {0} s"
 msgstr "recarga: {0} s"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/HuntScreen.tsx
+msgid "Recarregar"
+msgstr "Recarregar"
+
+#: components/space/game/statusView.ts
 msgid "recebe mais cura"
 msgstr "recebe mais cura"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "recebe mais dano"
 msgstr "recebe mais dano"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "recebe menos dano"
 msgstr "recebe menos dano"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "recebe menos dano com a vida baixa"
 msgstr "recebe menos dano com a vida baixa"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 msgid "Recebido"
 msgstr "Recebido"
@@ -10803,8 +11459,13 @@ msgstr "Recolher o grupo"
 
 #: components/space/game/DungeonDetail.tsx
 #: components/space/game/DungeonPicker.tsx
+#: components/space/game/huntTv.ts
 msgid "Recomendada"
 msgstr "Recomendada"
+
+#: components/space/game/huntAccount.ts
+msgid "Recomendada para o nível"
+msgstr "Recomendada para o nível"
 
 #. placeholder {0}: num(prof().recommended)
 #. placeholder {1}: num(prof().stored)
@@ -10822,6 +11483,7 @@ msgstr "Recomendada: 10 × nível = {0}. Guardada: {1}."
 #~ msgstr "Recomendadas para o seu nível ({0})"
 
 #: components/space/game/DungeonDetail.tsx
+#: components/space/game/huntTv.ts
 msgid "Recomendado"
 msgstr "Recomendado"
 
@@ -10861,11 +11523,11 @@ msgstr "recupera {p} da vida máxima por segundo"
 msgid "recupera como vida {steal}% do dano que causa."
 msgstr "recupera como vida {steal}% do dano que causa."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "recupera mana"
 msgstr "recupera mana"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "recupera vida"
 msgstr "recupera vida"
 
@@ -10896,6 +11558,7 @@ msgid "Redistribuir habilidades"
 msgstr "Redistribuir habilidades"
 
 #: components/space/game/AttributesPanel.tsx
+#: components/space/game/huntAccount.ts
 #: components/space/game/MasterPanel.tsx
 msgid "Redução física"
 msgstr "Redução física"
@@ -10905,6 +11568,7 @@ msgid "Redução forte de ruído"
 msgstr "Redução forte de ruído"
 
 #: components/space/game/AttributesPanel.tsx
+#: components/space/game/huntAccount.ts
 #: components/space/game/MasterPanel.tsx
 msgid "Redução mágica"
 msgstr "Redução mágica"
@@ -10968,6 +11632,10 @@ msgstr "Registered since <0/>"
 #~ msgid "Regra"
 #~ msgstr "Regra"
 
+#: components/space/game/huntActions.ts
+msgid "Regra de uso salva."
+msgstr "Regra de uso salva."
+
 #: components/space/game/SkillsPanel.tsx
 msgid "Regra sua"
 msgstr "Regra sua"
@@ -10975,6 +11643,10 @@ msgstr "Regra sua"
 #: components/space/game/SkillsPanel.tsx
 msgid "Regras prontas"
 msgstr "Regras prontas"
+
+#: components/space/game/HuntScreen.tsx
+msgid "Reiniciar e atualizar"
+msgstr "Reiniciar e atualizar"
 
 #: components/app/menus/UserContextMenu.tsx
 msgid "Reject friend request"
@@ -11061,6 +11733,7 @@ msgstr "Rename category"
 msgid "Rename Session"
 msgstr "Rename Session"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "Repetir ligado: a próxima começa sozinha."
 msgstr "Repetir ligado: a próxima começa sozinha."
@@ -11220,6 +11893,11 @@ msgstr "Revive um aliado caído com {p} da vida."
 msgid "Rolar o perk {0} ({1} Essência)"
 msgstr "Rolar o perk {0} ({1} Essência)"
 
+#. placeholder {0}: cfg.rerollEssence
+#: components/space/game/huntAccount.ts
+msgid "Rolar troca o perk por outro da sua classe e gasta {0} Essência. Os afixos não mudam."
+msgstr "Rolar troca o perk por outro da sua classe e gasta {0} Essência. Os afixos não mudam."
+
 #. placeholder {0}: className()
 #: components/space/game/SmithPanel.tsx
 #~ msgid "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, com o tamanho sorteado na faixa dela, ou a Regra da classe, que não tem tamanho. Os afixos não mudam: isso é o Reforjar."
@@ -11246,8 +11924,8 @@ msgstr "Rolar troca o perk por um de {0} (a sua classe): o de uma das skills, co
 #~ msgstr "Rolar troca o perk por um numa das skills de {0} (a sua classe), com o tamanho sorteado na faixa da skill. Os afixos não mudam: isso é o Reforjar."
 
 #: components/space/game/huntAccount.ts
-msgid "Rolar troca por outro da sua classe e gasta {need} Essência. Os afixos não mudam."
-msgstr "Rolar troca por outro da sua classe e gasta {need} Essência. Os afixos não mudam."
+#~ msgid "Rolar troca por outro da sua classe e gasta {need} Essência. Os afixos não mudam."
+#~ msgstr "Rolar troca por outro da sua classe e gasta {need} Essência. Os afixos não mudam."
 
 #: components/app/interface/settings/server/roles/ServerRoleEditor.tsx
 msgid "Role Colour"
@@ -11311,6 +11989,15 @@ msgstr "Sai em"
 msgid "Sai sozinha, sem custo e fora da vez, quando a sua vida cai abaixo de {p} (no máximo uma vez a cada {cd})."
 msgstr "Sai sozinha, sem custo e fora da vez, quando a sua vida cai abaixo de {p} (no máximo uma vez a cada {cd})."
 
+#: components/space/game/huntAccount.ts
+msgid "Sai um Lendário com perk que a luta de prova não mede."
+msgstr "Sai um Lendário com perk que a luta de prova não mede."
+
+#. placeholder {0}: c.current.refine
+#: components/space/game/huntAccount.ts
+msgid "Sai uma peça +{0}."
+msgstr "Sai uma peça +{0}."
+
 #: components/space/game/LobbyChip.tsx
 #: components/space/game/RunPanel.tsx
 msgid "Sair"
@@ -11350,16 +12037,30 @@ msgstr "saiu {0} (faixa {1})"
 
 #. placeholder {0}: pct(item.supreme.power)
 #: components/space/game/huntActions.ts
-msgid "Saiu a Arma Suprema: +{0} de poder."
-msgstr "Saiu a Arma Suprema: +{0} de poder."
+#~ msgid "Saiu a Arma Suprema: +{0} de poder."
+#~ msgstr "Saiu a Arma Suprema: +{0} de poder."
 
 #: components/space/game/SmithPanel.tsx
 msgid "Saiu a Arma Suprema: +{power} de poder no dano da arma. 2º perk: {perk}"
 msgstr "Saiu a Arma Suprema: +{power} de poder no dano da arma. 2º perk: {perk}"
 
+#: components/space/game/huntActions.ts
+msgid "Saiu a Arma Suprema: +{power} de poder."
+msgstr "Saiu a Arma Suprema: +{power} de poder."
+
+#. placeholder {0}: perkText(second) ?? second.skill
+#: components/space/game/huntActions.ts
+msgid "Saiu a Arma Suprema: +{power} de poder. 2º perk: {0}"
+msgstr "Saiu a Arma Suprema: +{power} de poder. 2º perk: {0}"
+
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "Saiu antes e abriu mão da recompensa."
 msgstr "Saiu antes e abriu mão da recompensa."
+
+#: components/space/game/huntActions.ts
+msgid "Saiu: {now}. Era: {was}."
+msgstr "Saiu: {now}. Era: {was}."
 
 #. placeholder {0}: room() + 1
 #. placeholder {0}: st + 1
@@ -11421,7 +12122,7 @@ msgstr "Salvar IA"
 msgid "Sample rate"
 msgstr "Sample rate"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "sangramento"
 msgstr "sangramento"
 
@@ -11553,7 +12254,7 @@ msgid "segue assim até o nível {to}"
 msgstr "segue assim até o nível {to}"
 
 #. placeholder {0}: num(st.v)
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "segura {0}"
 msgstr "segura {0}"
 
@@ -11622,6 +12323,7 @@ msgstr "sem acesso à lista"
 msgid "Sem afixos (Comum)."
 msgstr "Sem afixos (Comum)."
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 msgid "sem alvo"
 msgstr "sem alvo"
@@ -11629,6 +12331,10 @@ msgstr "sem alvo"
 #: components/space/game/GearPanel.tsx
 msgid "sem bônus"
 msgstr "sem bônus"
+
+#: components/space/game/huntAccount.ts
+msgid "Sem bônus de ataque"
+msgstr "Sem bônus de ataque"
 
 #: components/space/SpacePage.tsx
 msgid "Sem conexão com o espaço — tentando de novo"
@@ -11649,6 +12355,10 @@ msgstr "sem limite"
 #: components/space/game/skillText.ts
 msgid "Sem mana, você paga com a mesma fração da vida (não morre disso)."
 msgstr "Sem mana, você paga com a mesma fração da vida (não morre disso)."
+
+#: components/space/game/huntAccount.ts
+msgid "Sem minérios"
+msgstr "Sem minérios"
 
 #: components/space/game/GearPanel.tsx
 msgid "Sem minérios."
@@ -11679,6 +12389,7 @@ msgstr "Sem poção de vida no estoque, não sai."
 msgid "Sem pontos livres."
 msgstr "Sem pontos livres."
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "Sem recompensa."
 msgstr "Sem recompensa."
@@ -11687,7 +12398,7 @@ msgstr "Sem recompensa."
 msgid "Sem resposta para {mechanic}: ninguém do grupo tem \"{missing}\" na build ativa."
 msgstr "Sem resposta para {mechanic}: ninguém do grupo tem \"{missing}\" na build ativa."
 
-#: components/space/game/TvMenu.tsx
+#: components/space/game/dungeonText.ts
 msgid "Sem tanque o dano morre; sem suporte o tanque cai; sem dano chega o Cataclismo do chefe. Uns 10 a 20 níveis acima compensam um papel que falta."
 msgstr "Sem tanque o dano morre; sem suporte o tanque cai; sem dano chega o Cataclismo do chefe. Uns 10 a 20 níveis acima compensam um papel que falta."
 
@@ -12217,6 +12928,14 @@ msgstr "Só quem montou o grupo pode fazer isso."
 msgid "Só serve a partir do +{0}: antes disso, falhar não derruba o item."
 msgstr "Só serve a partir do +{0}: antes disso, falhar não derruba o item."
 
+#: components/space/game/huntBuild.ts
+msgid "Só uma especialização final"
+msgstr "Só uma especialização final"
+
+#: components/space/game/huntActions.ts
+msgid "Só uma parte dos pontos foi confirmada."
+msgstr "Só uma parte dos pontos foi confirmada."
+
 #: components/space/game/skillText.ts
 msgid "Só vale contra alvo com a marca {name}."
 msgstr "Só vale contra alvo com a marca {name}."
@@ -12247,6 +12966,7 @@ msgid "Soma a DEF do seu escudo ao ataque do golpe."
 msgstr "Soma a DEF do seu escudo ao ataque do golpe."
 
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "Somando as corridas…"
 msgstr "Somando as corridas…"
 
@@ -12462,6 +13182,7 @@ msgid "Suggest new Stoat features on GitHub discussions."
 msgstr "Suggest new Stoat features on GitHub discussions."
 
 #: components/space/game/gameText.ts
+#: components/space/game/huntTv.ts
 #: components/space/game/TvMenu.tsx
 msgid "Suporte"
 msgstr "Suporte"
@@ -12539,6 +13260,7 @@ msgid "Tamanho da poção de {0}"
 msgstr "Tamanho da poção de {0}"
 
 #: components/space/game/gameText.ts
+#: components/space/game/huntTv.ts
 #: components/space/game/TvMenu.tsx
 msgid "Tanque"
 msgstr "Tanque"
@@ -12600,6 +13322,8 @@ msgstr "Temporarily prevent lower-ranking members from interacting"
 
 #: components/space/chat/ChatDock.tsx
 #: components/space/game/ChestDialog.tsx
+#: components/space/game/HuntScreen.tsx
+#: components/space/game/RunWindow.tsx
 #: components/space/NewsPanel.tsx
 #: components/space/SpacePage.tsx
 msgid "Tentar de novo"
@@ -12610,6 +13334,7 @@ msgid "Terceira vaga de build"
 msgstr "Terceira vaga de build"
 
 #: components/space/game/BuildPanel.tsx
+#: components/space/game/huntBuild.ts
 msgid "Terceira via"
 msgstr "Terceira via"
 
@@ -12891,6 +13616,10 @@ msgstr "Tira 1 efeito ruim de um aliado"
 msgid "tira a mão secundária"
 msgstr "tira a mão secundária"
 
+#: components/space/game/huntAccount.ts
+msgid "Tira o que está na mão secundária."
+msgstr "Tira o que está na mão secundária."
+
 #: components/space/game/GearPanel.tsx
 msgid "Tirar"
 msgstr "Tirar"
@@ -12940,7 +13669,7 @@ msgstr "tocando"
 msgid "Tocar para todos"
 msgstr "Tocar para todos"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "toda magia continua a sequência"
 msgstr "toda magia continua a sequência"
 
@@ -13096,6 +13825,14 @@ msgstr "Trilhas da classe"
 msgid "troca as duas mãos"
 msgstr "troca as duas mãos"
 
+#: components/space/game/huntAccount.ts
+msgid "Troca as duas mãos de uma vez."
+msgstr "Troca as duas mãos de uma vez."
+
+#: components/space/game/huntAccount.ts
+msgid "Troca só o afixo marcado, por um dos {options} que esta peça aceita e ainda não tem."
+msgstr "Troca só o afixo marcado, por um dos {options} que esta peça aceita e ainda não tem."
+
 #. placeholder {0}: options()
 #: components/space/game/SmithPanel.tsx
 msgid "Troca um afixo só, por outro sorteado entre os {0} que esta peça aceita e ainda não tem. Os outros afixos ficam. O preço dobra a cada troca na mesma peça."
@@ -13115,6 +13852,7 @@ msgid "Trocado: 1 peça."
 msgstr "Trocado: 1 peça."
 
 #: components/space/game/GearPanel.tsx
+#: components/space/game/huntActions.ts
 msgid "Trocado."
 msgstr "Trocado."
 
@@ -13171,6 +13909,14 @@ msgstr "Trocar os afixos de agora? Toque de novo"
 msgid "Trocar vídeo"
 msgstr "Trocar vídeo"
 
+#: components/space/game/huntActions.ts
+msgid "Trocas aplicadas."
+msgstr "Trocas aplicadas."
+
+#: components/space/game/huntAccount.ts
+msgid "Trocas já feitas: {done}. O preço dobra a cada uma."
+msgstr "Trocas já feitas: {done}. O preço dobra a cada uma."
+
 #: components/ui/components/design/LoadingScreen.tsx
 msgid "Troubleshooting"
 msgstr "Troubleshooting"
@@ -13202,8 +13948,12 @@ msgstr "Type /tts followed by a message in a voice channel's chat and everyone c
 #. placeholder {0}: outcomeText(last())
 #. placeholder {1}: props.lobby.runs
 #: components/space/game/TvMenu.tsx
-msgid "Última: {0} · {1} corridas"
-msgstr "Última: {0} · {1} corridas"
+#~ msgid "Última: {0} · {1} corridas"
+#~ msgstr "Última: {0} · {1} corridas"
+
+#: components/space/game/dungeonText.ts
+msgid "Última: {last} · {runs} corridas"
+msgstr "Última: {last} · {runs} corridas"
 
 #: components/space/game/BuildPanel.tsx
 #~ msgid "Um caminho pronto para os pontos livres, nas skills que estão nos seus slots. Marca as compras na ordem da build e para quando falta ponto; nada é gasto antes do \"Confirmar\"."
@@ -13445,6 +14195,10 @@ msgstr "Users will no longer be asked to confirm their age before joining this c
 msgid "Uses your output volume."
 msgstr "Uses your output volume."
 
+#: components/space/game/huntAccount.ts
+msgid "Vaga aberta"
+msgstr "Vaga aberta"
+
 #: components/space/game/BuildPanel.tsx
 msgid "vale a Terceira via"
 msgstr "vale a Terceira via"
@@ -13475,6 +14229,10 @@ msgstr "Valor inválido."
 msgid "vazia"
 msgstr "vazia"
 
+#: components/space/game/huntBuild.ts
+msgid "Vazia"
+msgstr "Vazia"
+
 #: components/space/game/GearPanel.tsx
 msgid "vazio"
 msgstr "vazio"
@@ -13489,6 +14247,7 @@ msgid "Vem com este perk quando cai para {0}; para as outras classes, com um per
 msgstr "Vem com este perk quando cai para {0}; para as outras classes, com um perk da classe de quem dropou."
 
 #: components/space/game/GearPanel.tsx
+#: components/space/game/huntAccount.ts
 msgid "Vem da trilha com mais pontos da build em uso: {track}."
 msgstr "Vem da trilha com mais pontos da build em uso: {track}."
 
@@ -13517,7 +14276,7 @@ msgstr "Vendido: {0} por {1} de ouro."
 msgid "Vendido: {n} itens por {0} de ouro."
 msgstr "Vendido: {n} itens por {0} de ouro."
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "veneno"
 msgstr "veneno"
 
@@ -13548,6 +14307,10 @@ msgstr "Ver"
 #: components/space/SpacePage.tsx
 msgid "Ver {0} no mapa"
 msgstr "Ver {0} no mapa"
+
+#: components/space/game/RunWindow.tsx
+msgid "Ver a corrida"
+msgstr "Ver a corrida"
 
 #: components/space/SpacePage.tsx
 msgid "Ver no mapa"
@@ -13613,10 +14376,15 @@ msgstr "Vestido."
 msgid "Vestir"
 msgstr "Vestir"
 
+#: components/space/game/huntAccount.ts
+msgid "vida"
+msgstr "vida"
+
 #: components/space/game/BuildPanel.tsx
 #: components/space/game/gameText.ts
 #: components/space/game/GearPanel.tsx
 #: components/space/game/huntAccount.ts
+#: components/space/game/huntRun.ts
 msgid "Vida"
 msgstr "Vida"
 
@@ -13633,6 +14401,13 @@ msgstr "vida {0} · mana {1}"
 msgid "Vida {0} · Mana {1}"
 msgstr "Vida {0} · Mana {1}"
 
+#. placeholder {0}: num(d.hp)
+#. placeholder {1}: num(d.mp)
+#. placeholder {2}: num(own.proficiency)
+#: components/space/game/huntAccount.ts
+msgid "Vida {0} · Mana {1} · Proficiência {2}"
+msgstr "Vida {0} · Mana {1} · Proficiência {2}"
+
 #. placeholder {0}: m.name
 #. placeholder {0}: props.name
 #. placeholder {0}: v().name
@@ -13642,7 +14417,7 @@ msgstr "Vida {0} · Mana {1}"
 msgid "Vida de {0}"
 msgstr "Vida de {0}"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "vida máxima maior"
 msgstr "vida máxima maior"
 
@@ -13711,6 +14486,7 @@ msgstr "Vitalidade: +1% de vida por ponto, defesa, mais cura na poção de vida,
 msgid "vitória"
 msgstr "vitória"
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "Vitória!"
 msgstr "Vitória!"
@@ -13731,6 +14507,7 @@ msgstr "Você ainda não é apoiador."
 msgid "Você ajustou as opções abaixo à mão."
 msgstr "Você ajustou as opções abaixo à mão."
 
+#: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
 msgid "Você caiu"
 msgstr "Você caiu"
@@ -13753,6 +14530,7 @@ msgid "Você entra como {name}, papel que faltava no grupo."
 msgstr "Você entra como {name}, papel que faltava no grupo."
 
 #: components/space/game/GearPanel.tsx
+#: components/space/game/huntAccount.ts
 msgid "Você escolheu este objetivo para a build em uso."
 msgstr "Você escolheu este objetivo para a build em uso."
 
@@ -13898,8 +14676,8 @@ msgid "Voltar 10 segundos"
 msgstr "Voltar 10 segundos"
 
 #: components/space/game/RunPanel.tsx
-msgid "Voltar à cena do MuChat"
-msgstr "Voltar à cena do MuChat"
+#~ msgid "Voltar à cena do MuChat"
+#~ msgstr "Voltar à cena do MuChat"
 
 #: components/space/game/SkillsPanel.tsx
 msgid "Voltar à padrão"
@@ -13942,7 +14720,7 @@ msgstr "Voz do TTS no Espaço"
 msgid "vs vestido"
 msgstr "vs vestido"
 
-#: components/space/game/StatusIcons.tsx
+#: components/space/game/statusView.ts
 msgid "Vulnerável"
 msgstr "Vulnerável"
 
@@ -14022,10 +14800,12 @@ msgid "XP cheio"
 msgstr "XP cheio"
 
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "XP de job por hora"
 msgstr "XP de job por hora"
 
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "XP por corrida"
 msgstr "XP por corrida"
 
@@ -14034,6 +14814,7 @@ msgid "XP por segundo agora"
 msgstr "XP por segundo agora"
 
 #: components/space/game/GainTab.tsx
+#: components/space/game/huntRun.ts
 msgid "XP/h"
 msgstr "XP/h"
 

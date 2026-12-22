@@ -6,12 +6,22 @@ import {
   type DungeonDef,
   type LootSourceOdds,
   type RarityId,
-  LEGENDARIES,
   RARITY_IDS,
   hasSeal,
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
+import {
+  dropTexts,
+  itemLevels,
+  levelAsk,
+  partyAsk,
+  roomTexts,
+  sourceTexts,
+  sourcesNote,
+  xpFalling,
+  xpPace,
+} from "./dungeonText";
 import {
   type DungeonLock,
   type XpView,
@@ -19,32 +29,25 @@ import {
   oddsFor,
   partySizes,
   rarityRows,
-  recommendedGap,
   shortOfGroup,
   shortOfSeal,
   xpRule,
 } from "./dungeonUi";
 import {
-  archetypeName,
-  challengeAsk,
   defeatKeepShort,
   dungeonTitle,
   familyName,
-  groupAskFull,
   groupShortXp,
   kindName,
   rarityName,
-  slotName,
   xpGroupNote,
-  xpPartyText,
-  xpPerLevel,
   xpPerWin,
   xpTag,
   xpWhy,
 } from "./gameText";
 import { RARITY } from "./gameTheme";
 import { Btn, Muted, Panel, Row, Section } from "./gameUi";
-import { pct, runRooms } from "./heroModel";
+import { pct } from "./heroModel";
 
 /** O selo do tipo (cor E texto). */
 export function KindChip(props: { kind: DungeonDef["kind"] }) {
@@ -93,25 +96,8 @@ export default function DungeonDetail(props: {
   const odds = createMemo(() => oddsFor(props.def, size(), props.cls));
   const rows = () => rarityRows(odds());
   const xp = createMemo(() => props.xp(size()));
-  const legend = () =>
-    odds()
-      .legendaries.map((id) => LEGENDARIES.find((l) => l.id === id)?.name)
-      .filter((x): x is string => !!x);
-  const rooms = createMemo(() =>
-    runRooms(props.def.id, size()).map((room) => {
-      const count = new Map<string, number>();
-      for (const e of room)
-        count.set(e.archetype, (count.get(e.archetype) ?? 0) + 1);
-      return [...count].map(([a, n]) => ({ a, n }));
-    }),
-  );
-  const levels = () => odds().itemLevels;
-  const gap = () => recommendedGap(props.def);
-  const boss = () => !hasSeal(props.def.kind);
-  const levelText = () =>
-    levels().min === levels().max
-      ? String(levels().max)
-      : `${levels().min}–${levels().max}`;
+  const rooms = createMemo(() => roomTexts(props.def.id, size()));
+  const levelText = () => itemLevels(odds());
 
   return (
     <Wrap aria-label={t`Detalhe da dungeon`}>
@@ -156,39 +142,17 @@ export default function DungeonDetail(props: {
           </Muted>
         </dd>
         {/* D127: o Chefe de Região não tem nível recomendado; a tela diz o que ele pede. */}
-        <dt>{boss() ? t`Desafio` : t`Recomendado`}</dt>
-        <dd>
-          {/* D123: a Caçada de depois da zona de entrada é recomendada 10 acima dela, e a tela diz. */}
-          {boss()
-            ? challengeAsk(props.def.party.max)
-            : gap() > 0
-              ? t`A partir do nível ${props.def.minLevel}: a Caçada pede ${gap()} níveis acima dela (qualquer nível entra)`
-              : t`A partir do nível ${props.def.minLevel} (qualquer nível entra)`}
-        </dd>
+        <dt>{hasSeal(props.def.kind) ? t`Recomendado` : t`Desafio`}</dt>
+        <dd>{levelAsk(props.def)}</dd>
         <dt>{t`Grupo`}</dt>
-        <dd>
-          {/* D130: a Masmorra é feita para o grupo, e a tela diz. */}
-          {props.def.kind === "masmorra"
-            ? groupAskFull(
-                props.def.party.min,
-                props.def.party.max,
-                askedParty(props.def),
-              )
-            : t`De ${props.def.party.min} a ${props.def.party.max} heróis`}
-        </dd>
+        <dd>{partyAsk(props.def)}</dd>
         <dt>{t`Salas`}</dt>
         <dd>
           <Rooms>
             <For each={rooms()}>
               {(room, i) => (
                 <li>
-                  <Muted>{i() + 1}.</Muted>{" "}
-                  {room
-                    .map(
-                      (x) =>
-                        `${x.n > 1 ? `${x.n} × ` : ""}${archetypeName(x.a as LootSourceOdds["archetype"])}`,
-                    )
-                    .join(" + ")}
+                  <Muted>{i() + 1}.</Muted> {room}
                 </li>
               )}
             </For>
@@ -206,28 +170,7 @@ export default function DungeonDetail(props: {
       <Section aria-label={t`O que cai`}>
         <h3>{t`O que cai`}</h3>
         <Drops>
-          <li>
-            {t`Equipamento de ${odds().materials.join(" e ")}, nível ${levelText()}, para a sua classe:`}{" "}
-            <Muted>
-              {odds()
-                .slots.map((s) => slotName(s))
-                .join(", ")}
-              .
-            </Muted>
-          </li>
-          <Show
-            when={legend().length > 0 && odds().perHero.atLeastOne.lendario > 0}
-          >
-            <li>
-              {t`Lendário: qualquer item do jogo, com o perk numa habilidade da sua classe (o que não servir, dá para passar a outro jogador pela Mula ou pelo baú compartilhado). Às vezes vem um com nome: ${legend().join(", ")}.`}
-            </li>
-          </Show>
-          <li>
-            {t`${odds().ore.perHero} minérios de ${odds().ore.material} (1 por sala vencida)`}
-          </li>
-          <Show when={odds().protectionStone > 0}>
-            <li>{t`Pedra de Proteção: ${pct(odds().protectionStone)} no chefe`}</li>
-          </Show>
+          <For each={dropTexts(odds())}>{(text) => <li>{text}</li>}</For>
         </Drops>
       </Section>
 
@@ -295,9 +238,7 @@ export default function DungeonDetail(props: {
           <For each={odds().sources}>
             {(s) => <SourceLine s={s} party={size()} />}
           </For>
-          <Muted>
-            {t`Conta de uma corrida vencida com o grupo todo vivo: quem cai antes de um abate não leva o item dele.`}
-          </Muted>
+          <Muted>{sourcesNote()}</Muted>
         </Sources>
       </Section>
 
@@ -335,13 +276,9 @@ const num1 = (n: number) => oneFmt.format(n);
 export const xpTone = (v: XpView) =>
   v.tone === "bonus"
     ? "xp-bonus"
-    : v.tone === "cut" && v.holdsTo === null && v.rampTo === null
+    : xpFalling(v)
       ? "xp-falling"
       : undefined;
-
-/** "1 nível a cada 12 vitórias · num grupo de 3 do seu nível" (o que houver). */
-export const xpPace = (v: XpView) =>
-  [xpPerLevel(v), xpPartyText(v)].filter((x): x is string => !!x).join(" · ");
 
 /** A chance em texto: "—" quando não sai. */
 export const chanceText = (p: number) => (p > 0 ? pct(p) : "—");
@@ -370,33 +307,13 @@ export function RarityBar(props: { rarity: RarityId; chance: number }) {
 
 /** Uma fonte de drop: quem, quantos, a chance de item e a raridade dele. */
 function SourceLine(props: { s: LootSourceOdds; party: number }) {
-  const { t } = useLingui();
   const s = () => props.s;
-  const lv = () =>
-    s().levels.min === s().levels.max
-      ? String(s().levels.max)
-      : `${s().levels.min}–${s().levels.max}`;
-  const who = () =>
-    s().perPlayer
-      ? t`1 item para cada um`
-      : s().chance > 1
-        ? t`1 item e ${pct(s().chance - Math.floor(s().chance))} de mais um, para alguém do grupo`
-        : s().chance >= 1
-          ? props.party > 1
-            ? t`1 item para alguém do grupo`
-            : t`1 item`
-          : props.party > 1
-            ? t`${pct(s().chance)} de item em cada, para alguém do grupo`
-            : t`${pct(s().chance)} de item em cada`;
+  const text = () => sourceTexts(props.s, props.party);
   return (
     <Source>
-      <strong>
-        {s().count > 1 ? `${s().count} × ` : ""}
-        {archetypeName(s().archetype)}
-      </strong>{" "}
-      <Muted>{t`nível ${lv()}`}</Muted>
+      <strong>{text().name}</strong> <Muted>{text().level}</Muted>
       <br />
-      <Muted>{who()}</Muted>
+      <Muted>{text().who}</Muted>
       <br />
       <For each={RARITY_IDS.filter((r) => s().rarity[r] > 0)}>
         {(r, i) => (

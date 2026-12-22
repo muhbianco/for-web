@@ -73,7 +73,8 @@ import {
   Wrap,
 } from "./SkillsPanel";
 import { skillLines } from "./skillText";
-import { SkillTip, heroBuildSkillInfo } from "./SkillTip";
+import { SkillTip } from "./SkillTip";
+import { heroBuildSkillInfo } from "./skillInfo";
 
 /**
  * Habilidades na build nova (Fase 3 do rework, GDD §8): os 4 slots; as 8 skills com rank de 1 a 10

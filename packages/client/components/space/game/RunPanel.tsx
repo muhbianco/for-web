@@ -45,7 +45,6 @@ import {
 } from "./gameText";
 import { type GameLink, Gold, Grip, ItemIcon, useCommands } from "./gameUi";
 import { BOSS_ARCHETYPES, ammoState, bagMarks, gold, num } from "./heroModel";
-import type { HuntWindow } from "./huntWindow";
 import {
   dungeonName,
   loopStopText,
@@ -53,7 +52,8 @@ import {
   prepText,
   startView,
 } from "./partyUi";
-import { clockText, potionsDry, runStory, shareText } from "./runStory";
+import { clockText, runStory } from "./runStory";
+import { storyTexts } from "./runText";
 import { feedLine, runCast } from "./runUi";
 import type { VoiceLoad } from "./sceneYield";
 import { useWide, useWindowDrag } from "./windowDrag";
@@ -85,8 +85,6 @@ export default function RunPanel(props: {
   /** O medidor (janela à parte): aberto? e o botão que abre e fecha. */
   meterOpen?: boolean;
   onMeter?: () => void;
-  /** A janela do jogo no app de computador (a página tem uma só). */
-  viewer?: HuntWindow;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -99,19 +97,16 @@ export default function RunPanel(props: {
    */
   const layout = () => (wide() ? "faixa" : "abaixo");
   const [sceneFailed, setSceneFailed] = createSignal(false);
-  // Sem a tela da corrida no chat, a janela também para de mostrá-la.
-  onCleanup(() => props.viewer?.closeViewer());
-  const viewerLabel = () =>
-    props.viewer?.active()
-      ? t`Voltar à cena do MuChat`
-      : props.viewer?.status() === "opening"
-        ? t`Abrindo Idle Hunt…`
-        : t`Abrir Idle Hunt em outra janela`;
   const [confirmLeave, setConfirmLeave] = createSignal(false);
   // O resumo do fim (o loot) fecha sozinho e a tela fica (26/11/2026: fechar o resumo fechava a
   // corrida inteira). Volta pelo botão "Resumo". Corrida nova: o resumo dela aparece de novo.
   const [cardHidden, setCardHidden] = createSignal(false);
-  createEffect(on(() => props.state.run.id, () => setCardHidden(false)));
+  createEffect(
+    on(
+      () => props.state.run.id,
+      () => setCardHidden(false),
+    ),
+  );
   let stayBtn: HTMLButtonElement | undefined;
   // Arrastável (pedido do dono, 25/11/2026): pelo título ou pela alça; presa à área do mapa.
   // No celular o painel ocupa a largura toda e não arrasta.
@@ -225,8 +220,9 @@ export default function RunPanel(props: {
   const bossIndex = () => {
     if (room() < ROOMS - 1) return -1;
     return (
-      cast().rooms[room()]?.findIndex((e) => BOSS_ARCHETYPES.has(e.archetype)) ??
-      -1
+      cast().rooms[room()]?.findIndex((e) =>
+        BOSS_ARCHETYPES.has(e.archetype),
+      ) ?? -1
     );
   };
 
@@ -537,7 +533,6 @@ export default function RunPanel(props: {
         data-failed={sceneFailed() ? "" : undefined}
       >
         <RunScene
-          viewer={props.viewer}
           state={st()}
           myId={props.myId}
           paletteOf={props.paletteOf}
@@ -639,21 +634,6 @@ export default function RunPanel(props: {
                 <span>{t`Resumo`}</span>
               </Pill>
             </Show>
-            <Show when={props.viewer?.supported && !confirmLeave()}>
-              <Pill
-                type="button"
-                data-round=""
-                disabled={props.viewer?.status() === "opening"}
-                aria-pressed={!!props.viewer?.active()}
-                aria-label={viewerLabel()}
-                title={viewerLabel()}
-                onClick={() => void props.viewer?.toggle()}
-              >
-                <Symbol size={20}>
-                  {props.viewer?.active() ? "close_fullscreen" : "open_in_new"}
-                </Symbol>
-              </Pill>
-            </Show>
             <Show when={props.onMeter && !confirmLeave()}>
               <Pill
                 type="button"
@@ -712,9 +692,6 @@ export default function RunPanel(props: {
               <Symbol size={20}>close</Symbol>
             </Pill>
           </Corner>
-          <Show when={props.viewer?.status() === "error" && !cmd.error()}>
-            <ErrorLine role="status">{t`A janela do Idle Hunt não abriu. A corrida continua aqui.`}</ErrorLine>
-          </Show>
           <Show when={cmd.error()}>
             {(msg) => <ErrorLine role="alert">{msg()}</ErrorLine>}
           </Show>
@@ -927,194 +904,9 @@ function EndCard(props: {
   const leader = () => party()?.leader === props.myId;
   // O resumo conta a corrida (Fase 7): do medidor, quem fez o quê. Uma frase por linha.
   const story = createMemo(() => runStory(props.state.meter));
-  const storyLines = createMemo(() => {
-    const s = story();
-    const members = props.state.run.members;
-    const solo = members.length === 1;
-    const heroName = (i: number) => members[i]?.name ?? "?";
-    const sourceName = (i: number, id: string) => {
-      const cls = members[i]?.cls;
-      if (id === "auto") return t`Ataque básico`;
-      if (id === "pocao") return t`Poção`;
-      return (cls && skillInfoOf(cls, id)?.name) ?? weaponSourceName(id) ?? id;
-    };
-    const out: string[] = [];
-    // Na derrota, primeiro onde parou: a sala e, se o chefe estava de pé, quanto faltava nele.
-    const last = props.state.frame;
-    if (props.outcome === "derrota" && last) {
-      const c = runCast(props.state);
-      const room = last.st + 1;
-      const rooms = c.rooms.length;
-      let left: string | null = null;
-      last.x.forEach((hp, i) => {
-        const e = c.enemyOf(last.st, i);
-        if (e && BOSS_ARCHETYPES.has(e.archetype) && hp > 0)
-          left = shareText(hp / e.hp);
-      });
-      out.push(
-        left
-          ? t`O grupo caiu na sala ${room} de ${rooms}, com o chefe a ${left} da vida.`
-          : t`O grupo caiu na sala ${room} de ${rooms}.`,
-      );
-    }
-    // O pior momento do grupo (D113). Na derrota ele é o fim, que a linha de cima já contou.
-    const low = s.low;
-    if (low && props.outcome !== "derrota") {
-      const boss = runCast(props.state).rooms[low.st]?.some((e) =>
-        BOSS_ARCHETYPES.has(e.archetype),
-      );
-      const room = low.st + 1;
-      const where = boss ? t`no chefe` : t`na sala ${room}`;
-      const when = clockText(low.s);
-      const group = shareText(low.hp);
-      const who = heroName(low.weak);
-      const weak = shareText(low.weakHp);
-      const up = low.up;
-      const all = members.length;
-      if (low.kind === "folga")
-        out.push(
-          solo
-            ? t`A vida de ${who} nunca ficou abaixo de ${group}.`
-            : t`O grupo nunca ficou abaixo de ${group} da vida.`,
-        );
-      else if (low.kind === "meio")
-        out.push(
-          solo
-            ? t`O pior momento foi aos ${when}, ${where}: ${who} com ${group} da vida.`
-            : t`O pior momento foi aos ${when}, ${where}: o grupo com ${group} da vida.`,
-        );
-      else if (solo)
-        out.push(
-          t`Por um fio aos ${when}, ${where}: ${who} ficou com ${group} da vida.`,
-        );
-      else if (up < all)
-        out.push(
-          t`Por um fio aos ${when}, ${where}: só ${up} de ${all} de pé, com ${group} da vida do grupo.`,
-        );
-      else
-        out.push(
-          t`Por um fio aos ${when}, ${where}: ${who} ficou com ${weak} da vida e o grupo com ${group}.`,
-        );
-    }
-    // As poções que acabaram (D137): na derrota é a primeira coisa a olhar; na vitória, o aviso de
-    // que na próxima faltam. Do que o servidor conta no fim contra o que havia no cinto no começo.
-    const dry = potionsDry(
-      members.map((m) => m.potions),
-      members.map(
-        (m) => props.members.find((x) => x.user_id === m.user_id)?.potions_used,
-      ),
-      props.state.meter,
-    );
-    for (const p of dry) {
-      const who = heroName(p.hero);
-      const when = p.s > 0 ? clockText(p.s) : null;
-      if (p.mana)
-        out.push(
-          when
-            ? solo
-              ? t`As poções de mana acabaram aos ${when}.`
-              : t`As poções de mana de ${who} acabaram aos ${when}.`
-            : solo
-              ? t`As poções de mana acabaram antes do fim.`
-              : t`As poções de mana de ${who} acabaram antes do fim.`,
-        );
-      else
-        out.push(
-          when
-            ? solo
-              ? t`As poções de vida acabaram aos ${when}.`
-              : t`As poções de vida de ${who} acabaram aos ${when}.`
-            : solo
-              ? t`As poções de vida acabaram antes do fim.`
-              : t`As poções de vida de ${who} acabaram antes do fim.`,
-        );
-    }
-    const d = s.damage;
-    if (d) {
-      const who = heroName(d.hero);
-      const share = shareText(d.share);
-      const source = d.by ? sourceName(d.hero, d.by) : null;
-      const sourceShare = shareText(d.byShare);
-      if (solo) {
-        if (source)
-          out.push(t`O que mais deu dano foi ${source} (${sourceShare}).`);
-      } else
-        out.push(
-          source
-            ? t`${who} fez ${share} do dano; ${source} foi o que mais pesou.`
-            : t`${who} fez ${share} do dano.`,
-        );
-    }
-    const k = s.taken;
-    if (k) {
-      const who = heroName(k.hero);
-      const share = shareText(k.share);
-      out.push(t`${who} recebeu ${share} do dano que o grupo tomou.`);
-    }
-    const h = s.heal;
-    if (h) {
-      const who = heroName(h.hero);
-      const share = shareText(h.share);
-      const total = num(h.total);
-      const source = h.by ? sourceName(h.hero, h.by) : null;
-      if (solo)
-        out.push(
-          source
-            ? t`${total} de vida curada; ${source} foi o que mais pesou.`
-            : t`${total} de vida curada.`,
-        );
-      else
-        out.push(
-          source
-            ? t`${who} fez ${share} da cura; ${source} foi o que mais pesou.`
-            : t`${who} fez ${share} da cura.`,
-        );
-    }
-    const p = s.posture;
-    if (p) {
-      const breaks = p.breaks;
-      // A janela de Vulnerável (D114): quanto da vida do chefe saiu com a Postura quebrada.
-      const w = p.window;
-      const when = w ? clockText(w.s) : "";
-      const cut = w ? shareText(w.cut) : "";
-      if (w && breaks === 1) {
-        const who = heroName(0);
-        out.push(
-          solo
-            ? t`A Postura do chefe quebrou aos ${when} e ${who} tirou ${cut} da vida dele na janela.`
-            : t`A Postura do chefe quebrou aos ${when} e o grupo tirou ${cut} da vida dele na janela.`,
-        );
-      } else
-        out.push(
-          breaks === 0
-            ? t`A Postura do chefe encheu, mas não quebrou.`
-            : breaks === 1
-              ? t`A Postura do chefe quebrou 1 vez.`
-              : t`A Postura do chefe quebrou ${breaks} vezes.`,
-        );
-      if (p.lead && !solo) {
-        const who = heroName(p.lead.hero);
-        const share = shareText(p.lead.share);
-        out.push(t`${who} foi quem mais encheu a barra (${share}).`);
-      }
-      if (w && breaks > 1) {
-        const who = heroName(0);
-        out.push(
-          solo
-            ? t`Na melhor janela, aos ${when}, ${who} tirou ${cut} da vida dele.`
-            : t`Na melhor janela, aos ${when}, o grupo tirou ${cut} da vida dele.`,
-        );
-      }
-    }
-    const pulses = props.state.cataclysm;
-    if (pulses > 0)
-      out.push(
-        pulses === 1
-          ? t`O Cataclismo pulsou 1 vez.`
-          : t`O Cataclismo pulsou ${pulses} vezes.`,
-      );
-    return out;
-  });
+  const storyLines = createMemo(() =>
+    storyTexts(story(), props.state, props.outcome, props.members),
+  );
   const groupDps = () => num(story().dps);
   // Na derrota o resumo vem antes (onde parou é a pergunta); na vitória, depois do que cada um
   // levou: a primeira coisa na tela segue sendo a recompensa, também no celular.
@@ -1233,7 +1025,9 @@ function EndCard(props: {
               </Show>
               <small>
                 {t`Gastou ${m.potions_used.hp} poções de vida e ${m.potions_used.mp} de mana`}
-                {m.ammo_used > 0 ? ` · ${t`${num(m.ammo_used)} de munição`}` : ""}
+                {m.ammo_used > 0
+                  ? ` · ${t`${num(m.ammo_used)} de munição`}`
+                  : ""}
               </small>
             </li>
           )}
@@ -1342,7 +1136,8 @@ export function StartOverlay(props: {
                 <For each={v().waiting}>
                   {(w) => (
                     <li>
-                      <Symbol size={14}>edit</Symbol> {w.name} {prepText(w.what)}
+                      <Symbol size={14}>edit</Symbol> {w.name}{" "}
+                      {prepText(w.what)}
                     </li>
                   )}
                 </For>
@@ -1429,7 +1224,11 @@ export function RunStage(props: {
               </For>
             </Mates>
           </Frames>
-          <Title data-title="" {...drag.handle} data-draggable={wide() ? "" : undefined}>
+          <Title
+            data-title=""
+            {...drag.handle}
+            data-draggable={wide() ? "" : undefined}
+          >
             <strong>{dungeonName(props.lobby.dungeon)}</strong>
             <small>{dg() ? kindName(dg()!.kind) : ""}</small>
           </Title>

@@ -14,19 +14,31 @@ import {
   AMMO_GRADES,
   ammoPackPrice,
   armorFit,
+  attributePanel,
   balance as B,
+  balanceHero,
+  BUILD_GOALS,
+  buildGoal,
   buyBackPrice,
   CLASSES,
   commonItemPrice,
+  createHero,
   dismantle,
   FAMILIES,
+  generateItem,
   heroAs,
   isSupreme,
   itemPerks,
   itemTooltip,
   itemTransferFee,
+  MATERIALS,
+  perkClass,
+  perkRangeText,
   perkText,
   pointsSpent,
+  previewRaise,
+  reenchantCost,
+  reenchantOptions,
   refineCostOf,
   reforgeCost,
   stoneMatters,
@@ -36,22 +48,38 @@ import {
   usesAmmo,
 } from "@muchat/space-core/game/ot/balance";
 
+import { type SupplyShopping, SUPPLY_RUNS_SHOWN } from "./dungeonUi";
 import {
   ammoName,
+  ammoWarnText,
   baseName,
+  classBlurb,
   derivedName,
   errorText,
+  goalName,
+  goalText,
   overweightText,
+  rarityName,
   sizeName,
+  slotName,
+  statBlurb,
+  supplyShopText,
+  traitText,
   weightName,
 } from "./gameText";
 import {
   type BagMark,
+  type DerivedKey,
+  type HeroBars,
   ammoOptions,
+  ammoState,
+  autoPlan,
   bagMarks,
   basesFor,
   beltOptions,
+  buildSlotOffer,
   cannotWear,
+  DERIVED_ALL,
   DERIVED_MAIN,
   derivedDiff,
   derivedOf,
@@ -70,6 +98,8 @@ import {
   skillPointsUsed,
   STAT_ORDER,
 } from "./heroModel";
+import { type BuildDraft, type HuntDelta, projectBuild } from "./huntBuild";
+import { dungeonName } from "./partyUi";
 
 /**
  * The account as the screens of IdleHunt.exe read it (channel v2, `AccountView` in
@@ -78,6 +108,7 @@ import {
  * with intents (huntActions.ts) and the server checks each one.
  */
 export type HuntRoute =
+  | "tv"
   | "perfil"
   | "classes"
   | "mercador"
@@ -104,6 +135,13 @@ export interface HuntQuote {
   /** The ore of the piece's region that the account has. */
   have?: string;
   consume: string[];
+  /** Re-enchant: the lines of the piece, one of them to change. */
+  affixes?: string[];
+  /** The perks of a Legendary: the text, its range and whether it is worth something to this class. */
+  perks?: [text: string, range: string, mine: boolean][];
+  /** The Supreme: every arm that may go into the forge with this one. */
+  group?: string[];
+  need?: number;
 }
 
 export interface HuntItem {
@@ -119,6 +157,10 @@ export interface HuntItem {
   value: number;
   expires: number;
   perk: string;
+  /** What the search looks in. */
+  find: string;
+  /** A Legendary with its own name, which the forge of the Supreme would eat. */
+  named: boolean;
   usable: boolean;
   lines?: HuntLine[];
   mark: number;
@@ -144,6 +186,17 @@ export interface HuntInput {
   peers: number;
   chest: Chest | null;
   insights: Insights;
+  /** The points marked in the tree and not confirmed. */
+  draft: BuildDraft;
+  /** The attributes marked in the game and the level of the monsters to compare with. */
+  raise: HuntRaise | null;
+  /** What the group's next run asks of the potions on the belt. */
+  shopping: SupplyShopping | null;
+}
+
+export interface HuntRaise {
+  add: Partial<HeroV5["attrs"]>;
+  level: number;
 }
 
 /** The classes in the order of the game (`CLASS_IDS` in account_view.gd), which is not the core's. */
@@ -207,7 +260,7 @@ const LINES_BUDGET = 1_500_000;
 
 const classIndex = (cls: ClassId) => HUNT_CLASSES.indexOf(cls);
 
-function artOf(base: ItemBase): number {
+export function artOf(base: ItemBase): number {
   if (base.slot === "arma") return WEAPON_ART[base.family];
   if (base.slot === "secundaria") return OFFHAND_ART[base.offhand];
   if (base.slot === "colar") return 6;
@@ -317,8 +370,9 @@ function verdictOf(x: Insight): HuntLine {
 
 // ------------------------------------------------------------ pieces
 
-function itemLines(
-  h: HeroV5,
+/** Without a hero (what fell for someone else) nothing is compared nor refused. */
+export function itemLines(
+  h: HeroV5 | null,
   item: OwnedItem,
   worn: OwnedItem | undefined,
   blocked: string | null,
@@ -332,10 +386,12 @@ function itemLines(
       t`+${pct(tip.supreme.power)} de poder no dano da arma · 2 perks`,
       3,
     ]);
-  if (h.level < tip.requiredLevel)
+  if (!h) out.push([t`Pede nível ${tip.requiredLevel}`, 4]);
+  else if (h.level < tip.requiredLevel)
     out.push([t`Pede nível ${tip.requiredLevel} (acima do seu)`, 2]);
   else if (blocked) out.push([errorText(blocked), 2]);
   if (
+    h &&
     !blocked &&
     "weight" in item &&
     item.weight &&
@@ -364,8 +420,9 @@ function itemLines(
     if (!tip.affixes.some((x) => x.id === lost.id))
       out.push([t`Perde ${lost.text}`, 2]);
   for (const p of tip.perks ?? []) {
-    out.push([p.text, p.cls && p.cls !== h.cls ? 4 : 3]);
-    if (p.cls && p.cls !== h.cls)
+    const other = !!h && !!p.cls && p.cls !== h.cls;
+    out.push([p.text, other ? 4 : 3]);
+    if (other && p.cls)
       out.push([
         t`(perk de ${CLASSES[p.cls].titles[1]}: não vale para você)`,
         4,
@@ -444,22 +501,65 @@ function reforgeQuote(h: HeroV5, item: OwnedItem): HuntQuote | null {
   };
 }
 
+function reenchantQuote(h: HeroV5, item: OwnedItem): HuntQuote | null {
+  if (item.affixes.length === 0) return null;
+  const affixes = itemTooltip(item).affixes.map((a) => a.text);
+  const cost = reenchantCost(item);
+  const done = item.reenchants ?? 0;
+  if (!cost)
+    return {
+      gold: 0,
+      ok: false,
+      desc: t`Esta peça já foi reencantada ${done} vezes: chegou ao limite.`,
+      consume: [],
+      affixes,
+    };
+  const { count, material } = cost.ore;
+  const have = h.ores[material] ?? 0;
+  const options = reenchantOptions(item).length;
+  return {
+    gold: cost.gold,
+    ok: have >= count && options > 0,
+    desc: [
+      t`Troca só o afixo marcado, por um dos ${options} que esta peça aceita e ainda não tem.`,
+      done > 0
+        ? t`Trocas já feitas: ${done}. O preço dobra a cada uma.`
+        : t`O preço dobra a cada troca na mesma peça.`,
+      oreText(count, material),
+    ].join(" "),
+    have: `${num(have)} ${material}`,
+    consume: [],
+    affixes,
+  };
+}
+
 function perkQuote(h: HeroV5, item: OwnedItem): HuntQuote | null {
   if (item.rarity !== "lendario") return null;
-  const need = B.cfg.legendaryPerks.rerollEssence;
-  const now = itemPerks(item)[0];
-  const text = now ? (perkText(now) ?? now.skill) : t`(vazio)`;
+  const cfg = B.cfg.legendaryPerks;
+  const perks = itemPerks(item).map((p): [string, string, boolean] => {
+    const cls = perkClass(p);
+    const range = perkRangeText(p.skill);
+    return [
+      perkText(p) ?? p.skill,
+      cls && cls !== h.cls
+        ? t`Perk de ${CLASSES[cls].titles[1]}: não vale para você.`
+        : range
+          ? t`Faixa ${range}`
+          : "",
+      !cls || cls === h.cls,
+    ];
+  });
   return {
     gold: 0,
-    ok: h.essence >= need,
+    ok: h.essence >= cfg.rerollEssence,
     desc: [
-      t`Perk de agora: ${text}`,
-      t`Rolar troca por outro da sua classe e gasta ${need} Essência. Os afixos não mudam.`,
-      ...(isSupreme(item)
-        ? [t`O 2º perk da Suprema se rola em Mais opções.`]
-        : []),
+      t`Rolar troca o perk por outro da sua classe e gasta ${cfg.rerollEssence} Essência. Os afixos não mudam.`,
+      isSupreme(item)
+        ? t`Os dois perks da Suprema são sempre de tipos diferentes.`
+        : t`O 2º perk só existe na Arma Suprema. Desmontar um lendário dá ${cfg.dismantleEssence} Essências.`,
     ].join(" "),
     consume: [],
+    perks: perks.length > 0 ? perks : [[t`(vazio)`, "", true]],
   };
 }
 
@@ -470,14 +570,22 @@ function supremeQuote(h: HeroV5, item: OwnedItem): HuntQuote | null {
   const missing = need - 1 - others.length;
   const { min, max } = B.cfg.supreme.power;
   const name = FAMILIES[item.family].name;
+  const key = supremeKey(item);
   return {
     gold: 0,
     ok: missing === 0,
     desc:
       missing > 0
         ? t`Junta ${need} armas Lendárias iguais (${name}, nível ${item.ilvl}). Faltam ${missing} na mochila.`
-        : t`Esta fica e ganha de +${pct(min)} a +${pct(max)} de poder, mais um 2º perk. Sai com refino +${supremeRefine([item, ...others])}. As de baixo somem.`,
+        : t`Esta fica, com os afixos, o nome e o 1º perk, e ganha de +${pct(min)} a +${pct(max)} de poder e um 2º perk. As marcadas somem.`,
     consume: others.map((x) => x.uid),
+    need: need - 1,
+    group: h.bag
+      .filter(
+        (x) =>
+          x.uid !== item.uid && supremeIngredient(x) && supremeKey(x) === key,
+      )
+      .map((x) => x.uid),
   };
 }
 
@@ -508,6 +616,15 @@ function projectItem(
     value: buyBackPrice(item),
     expires: 0,
     perk: "",
+    find: [
+      tip.kind,
+      rarityName(item.rarity),
+      slotName(item.slot),
+      ...(tip.perks ?? []).map((p) => p.text),
+    ]
+      .join(" ")
+      .toLocaleLowerCase("pt-BR"),
+    named: !!item.legendary,
     usable: blocked === null,
     mark: blocked
       ? 2
@@ -536,6 +653,8 @@ function projectItem(
             reforgeQuote(h, item),
             perkQuote(h, item),
             supremeQuote(h, item),
+            null,
+            reenchantQuote(h, item),
           ],
           scrap: [scrap.ore.material, scrap.ore.count, scrap.essence],
         }
@@ -545,24 +664,47 @@ function projectItem(
 
 // ------------------------------------------------------------ the counters
 
-function offersOf(h: HeroV5) {
+/** An amount the player gets with one click: what it says and how much it is. */
+type Quick = [label: string, count: number];
+
+function offersOf(h: HeroV5, shopping: SupplyShopping | null) {
   const potions = (["hp", "mp"] as const).flatMap((kind, belt) =>
-    beltOptions(h, kind).map((o, grade) => ({
-      id: `pocao:${kind}:${o.size}`,
-      name: `${kind === "hp" ? t`Vida` : t`Mana`} · ${sizeName(o.size).toLowerCase()}`,
-      art: POTION_ART[kind],
-      price: o.price,
-      pack: 1,
-      grade,
-      belt,
-      info: t`Cura ${num(o.heal)} · recarga ${o.cooldownS} s · você tem ${o.stock}`,
-    })),
+    beltOptions(h, kind).map((o, grade) => {
+      // What the group's run asks for is of the size on the belt.
+      const need = o.equipped
+        ? shopping?.items.find((x) => x.kind === kind)
+        : undefined;
+      const quick: Quick[] = [
+        ["10", 10],
+        ["50", 50],
+      ];
+      if (need && need.next > 0)
+        quick.push([t`Próxima: ${need.next}`, need.next]);
+      if (need?.many && need.many > need.next)
+        quick.push([t`${SUPPLY_RUNS_SHOWN} corridas: ${need.many}`, need.many]);
+      return {
+        id: `pocao:${kind}:${o.size}`,
+        name: `${kind === "hp" ? t`Vida` : t`Mana`} · ${sizeName(o.size).toLowerCase()}`,
+        art: POTION_ART[kind],
+        price: o.price,
+        pack: 1,
+        grade,
+        belt,
+        info: t`Cura ${num(o.heal)} · recarga ${o.cooldownS} s · você tem ${o.stock}`,
+        tag: o.equipped ? t`No cinto` : "",
+        quick,
+        note: need
+          ? supplyShopText(dungeonName(shopping?.dungeon ?? ""), need)
+          : "",
+      };
+    }),
   );
   const shoots = usesAmmo(h);
   const ammo = AMMO_ORDER.map((grade, i) => {
     const pack = ammoPackPrice(grade, h.level);
     const bonus = pct(AMMO_GRADES[grade]);
     const mine = Math.floor(h.ammo[grade] ?? 0);
+    const inUse = !!ammoOptions(h).find((o) => o.grade === grade)?.inUse;
     return {
       id: `municao:${grade}`,
       name: t`Munição ${ammoName(grade)}`,
@@ -574,18 +716,45 @@ function offersOf(h: HeroV5) {
       info: shoots
         ? t`+${bonus} de ATQ à distância · você tem ${mine}`
         : t`Munição é para arco e besta: a sua arma não gasta flechas.`,
+      tag: shoots && inUse ? t`Em uso` : "",
+      quick: [
+        ["5", 5],
+        ["10", 10],
+      ] as Quick[],
+      note: shoots
+        ? t`Gasta 1 por ataque básico. Acabando a que está em uso, entra a mais barata que você tiver.`
+        : "",
+      use: shoots && !inUse && mine > 0,
     };
   });
   const common = commonItemPrice(h.level);
-  const gear = basesFor(h.cls).map((base) => ({
-    id: baseId(base),
-    name: baseName(base),
-    art: artOf(base),
-    price: common.gold,
-    pack: 1,
-    belt: -1,
-    info: t`Comum · nível de item ${common.ilvl}. Vai para a mochila.`,
-  }));
+  const mine = new Set(basesFor(h.cls).map(baseId));
+  const gear = basesFor(h.cls, true).map((base) => {
+    const sample: OwnedItem = {
+      ...generateItem(base, common.ilvl, "comum", { next: () => 0.5 }),
+      uid: "oferta",
+    };
+    const jewel = base.slot === "colar" || base.slot === "anel";
+    return {
+      id: baseId(base),
+      name: baseName(base),
+      art: artOf(base),
+      price: common.gold,
+      pack: 1,
+      belt: -1,
+      info: jewel
+        ? t`Comum · nível de item ${common.ilvl}. Vem com 1 afixo sorteado e vai para a mochila.`
+        : t`Comum · nível de item ${common.ilvl}. Vai para a mochila.`,
+      // Out of what the class uses: only with "show everything".
+      other: !mine.has(baseId(base)),
+      lines: itemLines(
+        h,
+        jewel ? { ...sample, affixes: [] } : sample,
+        equippedIn(h, sample.slot),
+        cannotWear(h, sample),
+      ),
+    };
+  });
   return [potions, ammo, gear];
 }
 
@@ -622,6 +791,253 @@ function masterOf(h: HeroV5) {
       desc: t`Os ranks, as bifurcações e as trilhas voltam ao início e os ${skills} pontos ficam livres. Os slots e a IA ficam.`,
       label: t`Zerar habilidades`,
     },
+    ...thirdBuild(h),
+  ];
+}
+
+function thirdBuild(h: HeroV5) {
+  const slot = buildSlotOffer(h);
+  if (!slot) return [];
+  const name = CLASSES[h.cls].titles[1];
+  return [
+    {
+      ok: slot.open,
+      gold: slot.open ? slot.cost : 0,
+      desc: slot.open
+        ? t`${name} passa a guardar três builds em vez de duas. A vaga nova começa em branco, com todos os pontos livres, e trocar de build continua sem custo. Paga uma vez e vale só para esta classe.`
+        : t`${name} já guarda três builds. Troque entre elas na tela Habilidades.`,
+      label: slot.open ? t`Abrir a vaga` : t`Vaga aberta`,
+    },
+  ];
+}
+
+/** The build in numbers, as the Mestre reads it: the hero alone and against the boss of the level. */
+function summaryOf(h: HeroV5) {
+  const panel = attributePanel(balanceHero(h));
+  const boss = panel.versus.find((v) => v.archetype === "chefe")!;
+  const p = panel.proficiency;
+  return [
+    [
+      [t`Proficiência efetiva`, num(p.effective)],
+      [t`Recomendada para o nível`, num(p.recommended)],
+      [t`Guardada acima do teto`, num(p.held)],
+      ...DERIVED_MAIN[h.cls].map((k) => [
+        derivedName(k),
+        derivedText(k, panel.derived[k] as number),
+      ]),
+    ],
+    [
+      ...panel.rows.map((r) => [
+        statBlurb(r.stat).split(":")[0]!,
+        num(r.total),
+      ]),
+      [t`Crítico no chefe`, pct(boss.crit)],
+      [t`Esquiva do chefe`, pct(boss.avoid)],
+      [t`Erro no chefe`, pct(boss.miss)],
+      [t`Redução física`, pct(boss.physicalReduction)],
+      [t`Redução mágica`, pct(boss.magicReduction)],
+    ],
+  ];
+}
+
+// ------------------------------------------------------------ the hero's sheet
+
+const barText = (b: { into: number; need: number }) =>
+  b.need > 0 ? `${num(b.into)} / ${num(b.need)}` : t`no máximo`;
+
+function rowsOf(
+  a: ReturnType<typeof derivedOf>,
+  b: ReturnType<typeof derivedOf>,
+  keys: readonly DerivedKey[],
+): HuntDelta[] {
+  return derivedDiff(a, b, [...keys]).map((r) => [
+    derivedName(r.key),
+    derivedText(r.key, r.a),
+    derivedText(r.key, r.b),
+    r.dir,
+  ]);
+}
+
+/** What the attributes give now and with the points marked in the game, alone and against monsters. */
+export function projectRaise(h: HeroV5, raise: HuntRaise | null) {
+  const level = raise?.level ?? h.level;
+  const bh = balanceHero(h);
+  const now = attributePanel(bh, { monsterLevel: level });
+  const marked = Object.values(raise?.add ?? {}).some((n) => (n ?? 0) > 0);
+  const preview = marked
+    ? previewRaise(bh, raise!.add, { monsterLevel: level })
+    : null;
+  const after = preview?.ok ? preview.panel : now;
+  const main = DERIVED_MAIN[h.cls];
+  const moved = derivedDiff(now.derived, after.derived, DERIVED_ALL)
+    .filter((r) => r.dir !== 0 && !main.includes(r.key))
+    .map((r) => r.key);
+  type Versus = (typeof now.versus)[number];
+  const line = (
+    label: string,
+    get: (v: Versus) => number,
+    lower = false,
+  ): [string, ...HuntDelta[]] => [
+    label,
+    ...now.versus.map((v, i): HuntDelta => {
+      const a = get(v);
+      const b = get(after.versus[i]!);
+      const same = pct(a) === pct(b);
+      return ["", pct(a), pct(b), same ? 0 : b > a !== lower ? 1 : -1];
+    }),
+  ];
+  return {
+    level,
+    main: rowsOf(now.derived, after.derived, [...main, ...moved]),
+    all: rowsOf(now.derived, after.derived, DERIVED_ALL),
+    versus: [
+      line(t`Crítico`, (v) => v.crit),
+      line(t`Esquiva`, (v) => v.avoid),
+      line(t`Esquiva cercado`, (v) => v.avoidSurrounded),
+      line(t`Erro`, (v) => v.miss, true),
+      line(t`Redução física`, (v) => v.physicalReduction),
+      line(t`Redução mágica`, (v) => v.magicReduction),
+    ],
+  };
+}
+
+/**
+ * "Pick the best one for me": what would go in, what waits for a yes of its own and why. It runs the
+ * server's own fights for every piece, so it is only worked out when the player asks for it.
+ */
+export function projectPlan(h: HeroV5) {
+  const goal = buildGoal(h.cls, h.skills);
+  const plan = autoPlan(h);
+  const track = goal.track?.name ?? "";
+  return {
+    goals: [
+      goal.from === "jogador"
+        ? t`Automático`
+        : t`Automático: ${goalName(goal.goal)}`,
+      ...BUILD_GOALS.map(goalName),
+    ],
+    goal: goal.from === "jogador" ? BUILD_GOALS.indexOf(goal.goal) + 1 : 0,
+    text: `${goalText(goal.goal)} ${
+      goal.from === "jogador"
+        ? t`Você escolheu este objetivo para a build em uso.`
+        : track
+          ? t`Vem da trilha com mais pontos da build em uso: ${track}.`
+          : t`A build ainda não tem ponto em trilha: vale o papel da classe.`
+    }`,
+    changes: (plan?.changes ?? []).map((c) => [
+      GEAR_ORDER.indexOf(c.slot),
+      c.from?.uid ?? "",
+      c.to.uid,
+    ]),
+    confirm: (plan?.confirm ?? []).map((c) => [
+      GEAR_ORDER.indexOf(c.slot),
+      c.current.uid,
+      c.candidate.uid,
+      c.partner?.uid ?? "",
+      c.why === "perk"
+        ? t`Sai um Lendário com perk que a luta de prova não mede.`
+        : c.why === "via"
+          ? t`A Terceira via dele troca uma opção de bifurcação que você escolheu.`
+          : c.why === "empunhadura"
+            ? c.partner
+              ? t`Troca as duas mãos de uma vez.`
+              : t`Tira o que está na mão secundária.`
+            : t`Sai uma peça +${c.current.refine}.`,
+    ]),
+  };
+}
+
+function warningsOf(h: HeroV5): string[] {
+  const out: string[] = [];
+  for (const kind of ["hp", "mp"] as const) {
+    const on = beltOptions(h, kind).find((o) => o.equipped);
+    if (on && on.stock === 0) {
+      const what = kind === "hp" ? t`vida` : t`mana`;
+      out.push(
+        t`Nenhuma poção de ${what} ${sizeName(on.size).toLowerCase()} no cinto: compre no Mercador ou troque o tamanho.`,
+      );
+    }
+  }
+  const ammo = ammoWarnText(ammoState(h));
+  if (ammo) out.push(ammo);
+  return out;
+}
+
+function walletOf(h: HeroV5): string {
+  const ores = MATERIALS.filter((m) => (h.ores[m] ?? 0) > 0).map(
+    (m) => `${num(h.ores[m] ?? 0)} ${m}`,
+  );
+  return [
+    ores.length > 0 ? t`Minérios: ${ores.join(", ")}` : t`Sem minérios`,
+    t`Pedras de Proteção: ${h.stones}`,
+    t`Essência: ${h.essence}`,
+  ].join("   ·   ");
+}
+
+/** What the card of a class says under its skills: the hero that exists, or how a new one starts. */
+function aboutOf(cls: ClassId, own: HeroV5 | null, level: number): string[] {
+  const c = CLASSES[cls];
+  if (!own) {
+    const kit = createHero(cls, () => "x");
+    const d = derivedOf(kit);
+    const arm = kit.equipment.arma;
+    const pieces = Object.values(kit.equipment).filter(Boolean).length;
+    const potions = (k: "hp" | "mp") =>
+      Object.values(kit.potions[k]).reduce((a, n) => a + n, 0);
+    const [first, second, third, last] = c.titles;
+    return [
+      t`Começa como ${first}. Vira ${second} no job 20, ${third} no 40 e ${last} no 70.`,
+      [
+        t`Kit: ${pieces} peças${arm ? ` (${FAMILIES[arm.family].name})` : ""}`,
+        t`${potions("hp")} poções de vida`,
+        ...(potions("mp") > 0 ? [t`${potions("mp")} de mana`] : []),
+        t`no nível 1, vida ${num(d.hp)} e mana ${num(d.mp)}`,
+      ].join(" · "),
+      t`Nasce no nível ${level} da conta, no job 1, com os pontos de atributo livres.`,
+    ];
+  }
+  const d = derivedOf(own);
+  const worn = GEAR_ORDER.flatMap((s) => equippedIn(own, s) ?? []);
+  const average =
+    worn.length > 0
+      ? Math.round(worn.reduce((a, x) => a + x.ilvl, 0) / worn.length)
+      : 0;
+  const { attrPoints, skillPoints } = freePoints(own);
+  const todo = [
+    ...(attrPoints > 0 ? [t`${attrPoints} pontos de atributo`] : []),
+    ...(skillPoints > 0 ? [t`${skillPoints} de habilidade`] : []),
+  ].join(t` e `);
+  return [
+    t`Vida ${num(d.hp)} · Mana ${num(d.mp)} · Proficiência ${num(own.proficiency)}`,
+    STAT_ORDER.map((s) => `${s} ${own.attrs[s]}`).join(" · "),
+    [
+      worn.length > 0
+        ? t`${worn.length} peças, nível de item médio ${average}`
+        : t`Nada vestido`,
+      ...(todo ? [t`${todo} para gastar`] : []),
+    ].join(" · "),
+  ];
+}
+
+const aboutAll = (h: HeroV5 | null) =>
+  HUNT_CLASSES.map((c) => aboutOf(c, h && heroAs(h, c), h?.level ?? 1));
+const TRAITS = () =>
+  HUNT_CLASSES.map((c) => `${CLASSES[c].trait.name}: ${traitText(c)}`);
+
+function dojoLines(
+  dojo: ReturnType<typeof dojoNow>,
+  training: boolean,
+): string[] {
+  const held = dojo.stored - dojo.effective;
+  return [
+    t`Efetiva ${num(dojo.effective)} de ${num(dojo.recommended)} recomendada`,
+    held > 0
+      ? t`${num(held)} acima do teto do seu nível: passam a valer quando ele subir.`
+      : "",
+    training
+      ? t`${num(dojo.into)} / ${num(dojo.need)} XP · ${dojo.perSecond.toFixed(2).replace(".", ",")} por segundo`
+      : t`${num(dojo.into)} / ${num(dojo.need)} XP`,
+    training && dojo.gained > 0 ? t`Neste treino: +${num(dojo.gained)}` : "",
   ];
 }
 
@@ -667,6 +1083,10 @@ export function projectNewcomer(player: string, offered: readonly ClassId[]) {
     classes: {},
     closed: closedOf(offered, () => false),
     weapon_labels: WEAPON_LABELS(),
+    traits: TRAITS(),
+    blurbs: HUNT_CLASSES.map((c) => classBlurb(c)),
+    about: aboutAll(null),
+    welcome: t`O Idle Hunt recomeçou. As regras mudaram e todo mundo começa do zero: nível 1, o mesmo kit inicial e nenhum ouro. Escolha a classe para começar.`,
   };
 }
 
@@ -678,10 +1098,7 @@ const closedOf = (
 
 const WEAPON_LABELS = () =>
   HUNT_CLASSES.map((c) =>
-    CLASSES[c].weapons
-      .slice(0, 2)
-      .map((f) => FAMILIES[f].name)
-      .join(", "),
+    CLASSES[c].weapons.map((f) => FAMILIES[f].name).join(", "),
   );
 
 export function projectAccount(input: HuntInput) {
@@ -702,11 +1119,19 @@ export function projectAccount(input: HuntInput) {
     const active = cls === h.cls;
     const stats = derivedOf(own);
     const need = B.proficiencyXpToNext(own.proficiency);
+    const bars: HeroBars = heroBars(own);
+    const stored = active ? dojo.stored : own.proficiency;
+    const effective = B.effectiveProficiency(stored, own.level);
     classes[classIndex(cls)] = {
       job: own.job,
       tier: (own.skills.tier as Tier) - 1,
-      prof: active ? dojo.stored : own.proficiency,
-      job_xp: heroBars(own).jobXp.frac,
+      prof: stored,
+      prof_text:
+        stored > effective
+          ? t`${num(effective)} valendo, ${num(stored - effective)} guardada`
+          : t`${num(effective)} de ${num(B.recommendedProficiency(own.level))} recomendada`,
+      job_xp: bars.jobXp.frac,
+      job_text: barText(bars.jobXp),
       hp: Math.round(stats.hp),
       mp: Math.round(stats.mp),
       stats: STAT_ORDER.map((s) => own.attrs[s]),
@@ -765,10 +1190,12 @@ export function projectAccount(input: HuntInput) {
     },
   ];
 
+  const sheet = route === "perfil" || route === "classes";
   return {
     player: input.player,
     level: h.level,
     level_xp: heroBars(h).xp.frac,
+    level_text: barText(heroBars(h).xp),
     gold: h.gold,
     active: classIndex(h.cls),
     classes,
@@ -800,8 +1227,44 @@ export function projectAccount(input: HuntInput) {
     closed: closedOf(input.offered, (c) => !!heroAs(h, c)),
     courier: [B.cfg.bank.goldFeePct, B.cfg.bank.goldFeeMin],
     weapon_labels: WEAPON_LABELS(),
-    offers: route === "mercador" ? offersOf(h) : [[], [], []],
+    offers: route === "mercador" ? offersOf(h, input.shopping) : [[], [], []],
     master: route === "mestre" ? masterOf(h) : [],
+    summary: route === "mestre" ? summaryOf(h) : [],
+    warnings: sheet || route === "mercador" ? warningsOf(h) : [],
+    wallet: walletOf(h),
+    fused:
+      route === "ferreiro"
+        ? Array.from({ length: 11 }, (_, refine) =>
+            supremeRefine([{ refine } as OwnedItem]),
+          )
+        : [],
+    dojo_lines: route === "treino" ? dojoLines(dojo, training) : [],
+    ...(sheet
+      ? {
+          build: projectBuild(h, input.draft) ?? {},
+          raise: projectRaise(h, input.raise),
+          can_evolve: evolveCheck(h).ok,
+          gear_stats: attributePanel(balanceHero(h)).rows.map((r) =>
+            Math.round(r.gear),
+          ),
+          stat_help: STAT_ORDER.map((s) => statBlurb(s)),
+          supply_info: [
+            ...belt.map((options) =>
+              options.map(
+                (o) => t`Cura ${num(o.heal)} a cada ${o.cooldownS} s`,
+              ),
+            ),
+            ammo.map((o) =>
+              o.bonus > 0
+                ? t`+${pct(o.bonus)} de ATQ à distância`
+                : t`Sem bônus de ataque`,
+            ),
+          ],
+          traits: TRAITS(),
+          blurbs: HUNT_CLASSES.map((c) => classBlurb(c)),
+          about: aboutAll(h),
+        }
+      : {}),
   };
 }
 

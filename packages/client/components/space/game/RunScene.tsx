@@ -4,18 +4,15 @@ import {
   createMemo,
   createSignal,
   onCleanup,
-  onMount,
   untrack,
 } from "solid-js";
 
-import { useLingui } from "@lingui/solid/macro";
-import { type RunState, avatarGearOf } from "@muchat/space-client";
-import type { DungeonRun, DungeonScene } from "@muchat/space-client/game";
-import { defaultPalette } from "@muchat/space-core";
+import type { RunState } from "@muchat/space-client";
+import type { DungeonScene } from "@muchat/space-client/game";
 import { styled } from "styled-system/jsx";
 
-import type { HuntWindow } from "./huntWindow";
-import { type VoiceLoad, calmUntil } from "./sceneYield";
+import { sceneRunOf, useStill } from "./sceneRun";
+import type { VoiceLoad } from "./sceneYield";
 
 /** Uma tarefa nova (o import, o init do Pixi e a 1ª corrida não cabem numa tarefa só). */
 const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -29,56 +26,20 @@ const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
  */
 export function RunScene(props: {
   state: RunState;
-  viewer?: HuntWindow;
   myId: string | null;
   paletteOf?: (userId: string) => number;
   /** A carga da voz, lida pela página do Espaço (o jogo não importa a chamada). */
   voiceLoad?: () => VoiceLoad | null | undefined;
   onFailed?: () => void;
 }) {
-  const { t } = useLingui();
   let host: HTMLDivElement | undefined;
   const [scene, setScene] = createSignal<DungeonScene | null>(null);
   const [failed, setFailed] = createSignal(false);
-  const [prefersReduced, setPrefersReduced] = createSignal(false);
-
-  // A cena cede à voz: recebe da página a carga que a chamada já publica. Sem ela (fora de uma
-  // chamada, e no laboratório) a cena anima sempre.
-  const [calmEnd, setCalmEnd] = createSignal(0);
-  const [calm, setCalm] = createSignal(false);
-  createEffect(() => {
-    const load = props.voiceLoad?.();
-    setCalmEnd(calmUntil(untrack(calmEnd), load, Date.now()));
-  });
-  createEffect(() => {
-    const left = calmEnd() - Date.now();
-    if (left <= 0) {
-      setCalm(false);
-      return;
-    }
-    if (!untrack(calm))
-      console.info(
-        "[espaço] cena da corrida sem movimento: a chamada de voz está apertada",
-      );
-    setCalm(true);
-    const id = setTimeout(() => setCalm(false), left);
-    onCleanup(() => clearTimeout(id));
-  });
-  const still = () => prefersReduced() || calm();
-
-  onMount(() => {
-    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    const onMotion = () => setPrefersReduced(!!motion?.matches);
-    onMotion();
-    motion?.addEventListener?.("change", onMotion);
-    onCleanup(() => motion?.removeEventListener?.("change", onMotion));
-  });
+  const still = useStill(() => props.voiceLoad?.());
 
   createEffect(() => {
-    if (props.viewer?.active()) return;
     let alive = true;
     let mounted: DungeonScene | null = null;
-    // Só a janela do jogo monta e desmonta a cena.
     const me = untrack(() => props.myId);
     nextTask()
       .then(() => import("@muchat/space-client/game"))
@@ -121,60 +82,21 @@ export function RunScene(props: {
   const endM = createMemo(() => props.state.end?.outcome ?? null);
   createEffect(() => {
     const s = scene();
-    const external = props.viewer?.active();
-    if (!s && !external) return;
+    if (!s) return;
     const r = runM();
-    const sceneRun: DungeonRun = {
-      id: r.id,
-      dungeon: r.dungeon,
-      members: r.members.map((m) => ({
-        userId: m.user_id,
-        name: m.name,
-        cls: m.cls,
-        healthMax: m.hp_max,
-        palette: props.paletteOf?.(m.user_id) ?? defaultPalette(m.user_id),
-        gear: avatarGearOf(m.equipment),
-      })),
-    };
+    const sceneRun = sceneRunOf(r, props.paletteOf);
     // Os segundos que chegaram juntos com o quadro (a cena toca todos, em ordem).
     const fresh = untrack(() => props.state.fresh);
-    if (external) {
-      props.viewer?.send({
-        run: sceneRun,
-        frame: frameM(),
-        fresh,
-        end: endM(),
-        me: props.myId,
-        reducedMotion: still(),
-      });
-    } else {
-      s?.show(sceneRun, frameM(), endM(), fresh);
-    }
+    s.show(sceneRun, frameM(), endM(), fresh);
   });
   return (
     <Show when={!failed()}>
       <Stage ref={host} aria-hidden="true" />
-      <Show when={props.viewer?.active()}>
-        <ViewerNotice role="status">{t`Corrida aberta na janela do Idle Hunt`}</ViewerNotice>
-      </Show>
     </Show>
   );
 }
 
 /** A cena ocupa a largura; a altura cabe na janela (a cena se enquadra se faltar). */
-const ViewerNotice = styled("div", {
-  base: {
-    pointerEvents: "none",
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: "48%",
-    color: "#e6bf7e",
-    fontSize: "0.94rem",
-    textAlign: "center",
-  },
-});
-
 const Stage = styled("div", {
   base: {
     width: "100%",

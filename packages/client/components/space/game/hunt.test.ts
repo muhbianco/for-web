@@ -6,14 +6,22 @@ import {
   type HeroV5,
   type OwnedItem,
   type RpgHeroState,
+  type RpgLobbyView,
   AMMO_GRADES,
   balance as B,
   BATCH_MAX,
+  BUILD_BATCH_MAX,
   CLASS_IDS,
   CLASSES,
   createHero,
+  DUNGEONS,
+  evolveTier,
   generateItem,
+  heroRunFighter,
+  KITS_V2,
+  packFrames,
   RpgCommand,
+  simulateRun,
   switchClass,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -48,9 +56,12 @@ const {
   Insights,
   projectAccount,
   projectNewcomer,
+  projectPlan,
+  projectRaise,
 } = await import("./huntAccount.ts");
-const { doneText, failText, planIntent, sendCommands } =
+const { doneText, failText, planIntent, sendCommands, studyIntent } =
   await import("./huntActions.ts");
+const { BuildDraft, projectBuild } = await import("./huntBuild.ts");
 const { basesFor } = await import("./heroModel.ts");
 
 let n = 0;
@@ -98,6 +109,9 @@ const input = (
   peers: 0,
   chest: null,
   insights: new Insights(),
+  draft: new BuildDraft(),
+  raise: null,
+  shopping: null,
   ...extra,
 });
 const intent = (
@@ -106,9 +120,38 @@ const intent = (
   route: HuntRoute = "perfil",
 ): HuntIntent => ({ id: 1, route, instance: "npc-1", action, params });
 
+/** A group of two, Ana leading. */
+const lobbyOf = (extra: Partial<RpgLobbyView> = {}): RpgLobbyView => ({
+  id: "l1",
+  room: "sala",
+  tv: "npc-1",
+  dungeon: DUNGEONS[0]!.id,
+  leader: "ana",
+  max: 5,
+  expires_at: 0,
+  members: [
+    { name: "Ana", user_id: "ana", cls: "mago", level: 1 },
+    { name: "Bia", user_id: "bia", cls: "padre", level: 1 },
+  ],
+  loop: false,
+  state: "forming",
+  run_id: null,
+  runs: 0,
+  next_at: null,
+  last: null,
+  stopped: null,
+  stopped_detail: null,
+  ...extra,
+});
+
 /** The plan, checked against the schema of the server's protocol. */
-function plan(h: HeroV5 | null, route: HuntRoute, it: HuntIntent) {
-  const list = planIntent(it, { route, instance: "npc-1", hero: h });
+function plan(
+  h: HeroV5 | null,
+  route: HuntRoute,
+  it: HuntIntent,
+  draft = new BuildDraft(),
+) {
+  const list = planIntent(it, { route, instance: "npc-1", hero: h, draft });
   for (const [t, d] of list ?? [])
     assert.ok(
       RpgCommand.safeParse({ v: 1, id: "1", t, d }).success,
@@ -200,6 +243,7 @@ test("sem herói: só a escolha, com as classes fechadas marcadas", () => {
       route: "perfil",
       instance: "npc-1",
       hero: null,
+      draft: new BuildDraft(),
     }),
     null,
   );
@@ -232,7 +276,7 @@ test("Mercador: ofertas com preço de verdade, e a compra vai pelo nome", () => 
   const [potions, ammo, gear] = a.offers as { id: string; price: number }[][];
   assert.equal(potions!.length, 6);
   assert.equal(ammo!.length, 3);
-  assert.equal(gear!.length, basesFor("cacador").length);
+  assert.equal(gear!.length, basesFor("cacador", true).length);
   assert.ok([...potions!, ...ammo!, ...gear!].every((o) => o.price > 0));
   const buy = (offer: string, count: number) =>
     plan(h, "mercador", intent("buy", { offer, count }, "mercador"));
@@ -255,7 +299,7 @@ test("Mercador: ofertas com preço de verdade, e a compra vai pelo nome", () => 
   assert.equal(buy(gear![0]!.id, 2), null);
   assert.equal(buy("pocao:hp:gigante", 1), null);
   assert.equal(buy("pocao:hp:media", 0), null);
-  assert.equal(buy("item:arma:espada", 1), null);
+  assert.equal(buy("item:arma:inventada", 1), null);
 });
 
 test("listas acima de 40 vão em partes, e o +7 só confirma na parte dele", () => {
@@ -352,7 +396,7 @@ test("Mestre, Dojô e Mula: o que a tela mostra e o que ela manda", () => {
   const master = projectAccount(input("mestre", stateOf(h))).master;
   assert.deepEqual(
     master.map((m) => m.ok),
-    [false, false, false],
+    [false, false, false, true],
   );
   assert.equal(
     plan(h, "mestre", intent("master", { choice: 1 }, "mestre"))![0]![1].action,
@@ -425,7 +469,12 @@ test("o baú: revisão, prazo no relógio daqui e histórico", () => {
 
 test("um pedido fora da tela, de outro NPC ou malformado não vira comando", () => {
   const h = hero();
-  const at = { route: "mercador" as const, instance: "npc-1", hero: h };
+  const at = {
+    route: "mercador" as const,
+    instance: "npc-1",
+    hero: h,
+    draft: new BuildDraft(),
+  };
   assert.equal(planIntent(intent("smith", { uid: "a", choice: 0 }), at), null);
   assert.equal(
     planIntent(
@@ -525,4 +574,601 @@ test("os comandos vão um a um, param na recusa e nunca se repetem", async () =>
   assert.deepEqual(lost, { ok: false, done: 0, code: "timeout" });
   assert.equal(mute.sent.length, 1);
   assert.equal(mute.listeners(), 0);
+});
+
+// ------------------------------------------------------------ the build
+
+/** With points to spend: job 60 in the tier 3, or everything open at job 120. */
+function veteran(
+  cls: (typeof CLASS_IDS)[number] = "guerreiro",
+  job = 60,
+): HeroV5 {
+  let h = { ...hero(cls), level: job, job } as HeroV5;
+  for (;;) {
+    const r = evolveTier(h);
+    if (!r.ok) return h;
+    h = r.hero;
+  }
+}
+const study = (
+  h: HeroV5,
+  draft: InstanceType<typeof BuildDraft>,
+  action: string,
+  params: Record<string, unknown>,
+) =>
+  studyIntent(intent(action, params), {
+    route: "perfil",
+    instance: "npc-1",
+    hero: h,
+    draft,
+  });
+
+test("a build da janela é a do herói: slots, pontos, ranks e o motivo de cada recusa", () => {
+  const h = veteran();
+  const b = projectBuild(h, new BuildDraft())!;
+  assert.equal(b.skills.length, 8);
+  assert.equal(b.nodes.length, 30);
+  assert.equal(b.node_why.length, 30);
+  assert.equal(b.node_text.length, 30);
+  assert.deepEqual(b.slots, h.skills.slots);
+  assert.ok(b.slots.length > 0, "o herói novo já leva skills nos slots");
+  assert.ok(b.free > 0);
+  assert.equal(b.marks, 0);
+  assert.ok(b.skills.some((x) => x.learned && x.why === ""));
+  assert.match(b.skills.find((x) => !x.learned)!.opens, /job 70/);
+  assert.match(b.node_why[5]!, /Invista mais \d+ na trilha/);
+  for (const x of b.skills) {
+    assert.equal(x.forks.length, 4);
+    assert.ok(x.lines.length > 0);
+    assert.ok(x.numbers.length >= 2);
+    assert.ok(x.kinds.every(([text]) => !/77|7777/.test(text as string)));
+  }
+});
+
+test("o rascunho segue a regra do servidor e só vai quando a pessoa confirma", () => {
+  const h = veteran();
+  const draft = new BuildDraft();
+  const skill = projectBuild(h, draft)!.skills.find((x) => !x.why)!;
+  const rank = { kind: "rank", skill: skill.id };
+  assert.deepEqual(study(h, draft, "draft", { op: "add", target: rank }), {
+    kind: "draft",
+  });
+  const b = projectBuild(h, draft)!;
+  const now = b.skills.find((x) => x.id === skill.id)!;
+  assert.equal(now.rank, skill.rank + 1);
+  assert.equal(now.was, skill.rank);
+  assert.equal(b.marks, 1);
+  assert.equal(b.free, projectBuild(h, new BuildDraft())!.free - b.cost);
+  assert.ok(now.numbers.some(([, a, z, dir]) => a !== z && dir !== 0));
+
+  // A closed node does not go in, and nothing of another class does.
+  const track = KITS_V2.guerreiro!.tracks[0]!.id;
+  study(h, draft, "draft", { op: "add", target: { kind: "final", track } });
+  assert.equal(draft.size, 1);
+  assert.equal(
+    study(h, draft, "draft", {
+      op: "add",
+      target: { kind: "rank", skill: "curar" },
+    }),
+    null,
+  );
+
+  assert.deepEqual(plan(h, "perfil", intent("spend", {}), draft), [
+    ["rpg.build.spend", { targets: [rank] }],
+  ]);
+  // The build is not changed with marks on the table.
+  assert.equal(plan(h, "perfil", intent("build", { to: 1 }), draft), null);
+  study(h, draft, "draft", { op: "undo" });
+  assert.equal(plan(h, "perfil", intent("spend", {}), draft), null);
+  assert.deepEqual(plan(h, "perfil", intent("build", { to: 1 }), draft), [
+    ["rpg.build.swap", { to: 1 }],
+  ]);
+});
+
+test("o rascunho longo vai em partes, e a parte que foi não é cobrada de novo", () => {
+  const h = veteran("guerreiro", 120);
+  const draft = new BuildDraft();
+  const own = projectBuild(h, draft)!;
+  for (const x of own.skills.filter((s) => s.learned))
+    for (let i = 0; i < 9; i++)
+      study(h, draft, "draft", {
+        op: "add",
+        target: { kind: "rank", skill: x.id },
+      });
+  assert.ok(draft.size > BUILD_BATCH_MAX);
+  const list = plan(h, "perfil", intent("spend", {}), draft)!;
+  assert.equal(list.length, Math.ceil(draft.size / BUILD_BATCH_MAX));
+  const left = draft.size - BUILD_BATCH_MAX;
+  draft.sent(1);
+  assert.equal(draft.size, left);
+  // The marks of a class that is not in use anymore go out by themselves.
+  assert.equal(projectBuild(hero("mago"), draft)!.marks, 0);
+});
+
+test("slots, regra de uso, rajada e objetivo viram os comandos de sempre", () => {
+  const h = veteran();
+  const slots = [...h.skills.slots].reverse();
+  assert.deepEqual(plan(h, "perfil", intent("slots", { slots })), [
+    ["rpg.skill.slots", { slots }],
+  ]);
+  for (const bad of [["curar"], [slots[0], slots[0]], "x"])
+    assert.equal(plan(h, "perfil", intent("slots", { slots: bad })), null);
+
+  const skill = slots[0]!;
+  const rule = (conditions: unknown) =>
+    plan(h, "perfil", intent("rule", { skill, conditions }));
+  assert.deepEqual(rule(null), [["rpg.skill.ai", { skill, conditions: null }]]);
+  assert.deepEqual(
+    rule([{ kind: "inimigos", min: 3 }, { kind: "soEmChefe" }]),
+    [
+      [
+        "rpg.skill.ai",
+        {
+          skill,
+          conditions: [{ kind: "inimigos", min: 3 }, { kind: "soEmChefe" }],
+        },
+      ],
+    ],
+  );
+  assert.equal(rule([]), null);
+  assert.equal(rule([{ kind: "inimigos", min: 21 }]), null);
+  assert.equal(rule([{ kind: "meuHpAbaixo", pct: 2 }]), null);
+  assert.equal(rule([{ kind: "inventada" }]), null);
+  assert.equal(rule(Array(4).fill({ kind: "sempre" })), null);
+  // Every ready-made rule is one the server takes.
+  for (const cls of CLASS_IDS) {
+    const all = veteran(cls, 120);
+    for (const x of projectBuild(all, new BuildDraft())!.skills) {
+      assert.ok(x.learned);
+      for (const conditions of [...x.preset_rules, x.conditions])
+        if (conditions.length > 0)
+          assert.deepEqual(
+            plan(
+              all,
+              "perfil",
+              intent("rule", { skill: x.id, conditions }),
+            )![0]![1],
+            { skill: x.id, conditions },
+            `${cls} ${x.id}`,
+          );
+    }
+  }
+
+  assert.deepEqual(plan(h, "perfil", intent("hold", { hold: false })), [
+    ["rpg.build.hold", { hold: false }],
+  ]);
+  assert.deepEqual(plan(h, "perfil", intent("goal", { goal: 0 })), [
+    ["rpg.build.goal", { goal: null }],
+  ]);
+  assert.deepEqual(plan(h, "perfil", intent("goal", { goal: 1 })), [
+    ["rpg.build.goal", { goal: "dano" }],
+  ]);
+});
+
+test("a ficha: a prévia dos atributos, o melhor da mochila e o descarte", () => {
+  const h = { ...hero(), level: 40 } as HeroV5;
+  const better = sword();
+  h.bag = [better];
+  const draft = new BuildDraft();
+  const asked = study(h, draft, "raise", {
+    add: [5, 0, 0, 0, 0, 0],
+    level: 60,
+  });
+  assert.equal(asked?.kind, "raise");
+  const r = projectRaise(h, asked!.kind === "raise" ? asked!.raise : null);
+  assert.equal(r.level, 60);
+  assert.ok(r.main.some(([, a, b, dir]) => a !== b && dir === 1));
+  assert.equal(r.versus.length, 6);
+  assert.equal(r.versus[0]!.length, 4);
+  assert.equal(study(h, draft, "raise", { add: [1], level: 60 }), null);
+
+  assert.deepEqual(study(h, draft, "plan", {}), { kind: "plan" });
+  const p = projectPlan(h);
+  assert.equal(p.goals.length, 5);
+  assert.ok(p.text);
+  assert.ok(
+    [...p.changes.map((c) => c[2]), ...p.confirm.map((c) => c[2])].includes(
+      better.uid,
+    ),
+  );
+  assert.deepEqual(plan(h, "perfil", intent("auto", {})), [
+    ["rpg.autoequip", { apply: true }],
+  ]);
+  assert.deepEqual(
+    plan(h, "perfil", intent("swap", { uid: "a", partner: "b" })),
+    [
+      ["rpg.equip", { uid: "a" }],
+      ["rpg.equip", { uid: "b" }],
+    ],
+  );
+  assert.deepEqual(plan(h, "perfil", intent("discard", { uid: "a" })), [
+    ["rpg.discard", { uid: "a" }],
+  ]);
+  // Nothing the page works out alone reaches the server.
+  for (const action of ["draft", "raise", "plan"])
+    assert.equal(plan(h, "perfil", intent(action, {})), null);
+});
+
+test("as bancadas: reencantar, o 2º perk, a Suprema escolhida e a terceira build", () => {
+  const h = hero();
+  const arms = [sword({ refine: 9 }), sword(), sword(), sword({ refine: 3 })];
+  h.bag = arms;
+  const a = projectAccount(input("ferreiro", stateOf(h)));
+  const it = a.items[arms[0]!.uid]!;
+  assert.equal(it.forge!.length, 6);
+  assert.equal(it.forge![5]!.affixes!.length, arms[0]!.affixes.length);
+  assert.deepEqual(
+    [...it.forge![3]!.group!].sort(),
+    arms
+      .slice(1)
+      .map((x) => x.uid)
+      .sort(),
+  );
+  assert.equal(it.forge![3]!.need, B.cfg.supreme.inputs - 1);
+  assert.equal(a.fused.length, 11);
+  assert.ok(it.find.includes("espada") || it.find.includes("arma"));
+  const smith = (params: Record<string, unknown>) =>
+    plan(
+      h,
+      "ferreiro",
+      intent("smith", { uid: arms[0]!.uid, ...params }, "ferreiro"),
+    );
+  assert.equal(smith({ choice: 5, affix: 0 })![0]![1].action, "reencantar");
+  assert.equal(smith({ choice: 5, affix: 99 }), null);
+  assert.equal(smith({ choice: 2, slot: 1 })![0]![1].slot, 1);
+  assert.equal(smith({ choice: 2, slot: 2 }), null);
+  assert.deepEqual(
+    plan(h, "mestre", intent("master", { choice: 3 }, "mestre")),
+    [["rpg.master", { npc: "npc-1", action: "abrir-build" }]],
+  );
+  const master = projectAccount(input("mestre", stateOf(h)));
+  assert.equal(master.master.length, 4);
+  assert.equal(master.summary.length, 2);
+});
+
+test("o Mercador: o que a corrida pede, a munição em uso e tudo o que ele vende", () => {
+  const h = hero("cacador");
+  const shopping = {
+    dungeon: "x",
+    items: [{ kind: "hp" as const, has: 1, from: 5, to: 8, next: 7, many: 52 }],
+  };
+  const a = projectAccount(input("mercador", stateOf(h), { shopping }));
+  const belt = (
+    a.offers[0]! as { note: string; quick: [string, number][] }[]
+  ).find((o) => o.note)!;
+  assert.deepEqual(
+    belt.quick.map(([, n]) => n),
+    [10, 50, 7, 52],
+  );
+  const gear = a.offers[2]! as {
+    id: string;
+    other: boolean;
+    lines: unknown[];
+  }[];
+  assert.ok(gear.some((o) => o.other) && gear.some((o) => !o.other));
+  assert.ok(gear.every((o) => o.lines.length > 0));
+  const other = gear.find((o) => o.other)!;
+  assert.ok(
+    plan(
+      h,
+      "mercador",
+      intent("buy", { offer: other.id, count: 1 }, "mercador"),
+    ),
+  );
+  assert.ok(
+    plan(h, "mercador", intent("grade", { kind: 2, grade: 0 }, "mercador")),
+  );
+});
+
+test("TV do Idle Hunt usa o catálogo, a TV e a autoridade de quem está na sala", async () => {
+  const { destinations, projectTv, planTv } = await import("./huntTv.ts");
+  const state = stateOf(hero("mago"));
+  const choices = destinations(state, null, "ana");
+  const row = choices.find((x) => x.kind === "cacada" && !x.lock)!;
+  assert.ok(row && choices.some((x) => x.lock));
+  const room = {
+    instance: "npc-1",
+    me: "ana",
+    hero: state,
+    mine: null,
+    lobbies: [],
+    board: null,
+    supply: null,
+    now: 1000,
+    roomTitle: () => null,
+  };
+  const base = projectTv(room, choices);
+  const cmd = (
+    action: string,
+    params: Record<string, unknown>,
+    data = base,
+  ) => {
+    const list = planTv(intent(action, params, "tv"), "npc-1", data);
+    for (const [t, d] of list ?? [])
+      assert.ok(RpgCommand.safeParse({ v: 1, id: "1", t, d }).success, t);
+    return list;
+  };
+  assert.deepEqual(cmd("create", { dungeon: row.id, tv: "fake" }), [
+    ["rpg.lobby.create", { dungeon: row.id, tv: "npc-1" }],
+  ]);
+  assert.equal(
+    cmd("create", { dungeon: choices.find((x) => x.lock)!.id }),
+    null,
+  );
+  assert.equal(cmd("start", { dungeon: row.id }), null);
+  assert.equal(
+    planTv(intent("create", { dungeon: row.id }, "tv"), "other", base),
+    null,
+  );
+  const l = {
+    id: "l1",
+    room: "sala",
+    tv: "npc-1",
+    dungeon: row.id,
+    leader: "ana",
+    max: 5,
+    expires_at: 1234,
+    members: [{ name: "Ana", user_id: "ana", cls: "mago" as const, level: 1 }],
+    loop: false,
+    state: "forming" as const,
+    run_id: null,
+    runs: 0,
+    next_at: null,
+    last: null,
+    stopped: null,
+    stopped_detail: null,
+  };
+  const party = projectTv({ ...room, mine: l }, destinations(state, l, "ana"));
+  const start = { lobby: l.id, dungeon: row.id };
+  assert.deepEqual(cmd("start", start, party), [["rpg.lobby.start", {}]]);
+  // The TV opened in the middle of the group's own fight leads back to it, on the board or not.
+  const fighting = projectTv(
+    { ...room, mine: { ...l, state: "running", run_id: "r9" } },
+    destinations(state, l, "ana"),
+  );
+  assert.equal((fighting.party as { run: string }).run, "r9");
+  assert.equal((party.party as { run: string }).run, "");
+  assert.deepEqual(cmd("watch", { id: "r9" }, fighting), [
+    ["rpg.run.watch", { id: "r9" }],
+  ]);
+  assert.equal(cmd("watch", { id: "r8" }, fighting), null);
+  assert.equal(cmd("watch", { id: "" }, party), null);
+  assert.equal(cmd("start", { ...start, lobby: "old" }, party), null);
+  assert.equal(
+    cmd(
+      "start",
+      start,
+      projectTv({ ...room, mine: { ...l, pending: true } }, choices),
+    ),
+    null,
+  );
+  assert.equal(
+    cmd(
+      "start",
+      start,
+      projectTv({ ...room, mine: { ...l, leader: "kai" } }, choices),
+    ),
+    null,
+  );
+  assert.deepEqual(cmd("loop", { lobby: l.id, on: true }, party), [
+    ["rpg.lobby.loop", { on: true }],
+  ]);
+  assert.equal(cmd("join", { id: "l1" }, base), null);
+  assert.deepEqual(
+    cmd("join", { id: "l1" }, projectTv({ ...room, lobbies: [l] }, choices)),
+    [["rpg.lobby.join", { tv: "npc-1", id: "l1" }]],
+  );
+  assert.equal(
+    cmd(
+      "join",
+      { id: "l1" },
+      projectTv({ ...room, lobbies: [{ ...l, tv: "other" }] }, choices),
+    ),
+    null,
+  );
+  assert.deepEqual(cmd("leave", start, party), [["rpg.lobby.leave", {}]]);
+  assert.equal(cmd("watch", { id: "foreign" }, party), null);
+  // Cancelling is the leader's, and only while the start is waiting.
+  assert.equal(cmd("cancel", { lobby: l.id }, party), null);
+  const waiting = projectTv(
+    { ...room, mine: { ...l, pending: true, start_at: 4000 } },
+    choices,
+  );
+  assert.deepEqual(cmd("cancel", { lobby: l.id }, waiting), [
+    ["rpg.lobby.start", { cancel: true }],
+  ]);
+  // A group of one has nobody else to close it for.
+  assert.equal(cmd("disband", { lobby: l.id }, party), null);
+});
+
+test("um destino por inteiro: salas, chances e XP para o tamanho do grupo pedido", async () => {
+  const { projectDungeon, regionsOf } = await import("./huntTv.ts");
+  const state = stateOf({ ...hero("mago"), level: 60 });
+  const boss = DUNGEONS.find((d) => d.kind === "regional" && d.level >= 60)!;
+  const at = (size: number, st = state) =>
+    projectDungeon(boss.id, size, st, null, "ana") as {
+      size: number;
+      sizes: number[];
+      rooms: unknown[];
+      odds: unknown[];
+      sources: unknown[];
+      xp_line: unknown[];
+      lock: string;
+    };
+  const five = at(5);
+  assert.equal(five.size, 5);
+  assert.ok(five.sizes.includes(5) && five.rooms.length > 0);
+  assert.ok(five.odds.length > 0 && five.sources.length > 0);
+  assert.equal(five.xp_line.length, 2);
+  // A size the destination does not take falls back to one that it does.
+  assert.ok(five.sizes.includes(at(99).size));
+  assert.ok(five.lock.startsWith("Conclua antes:"));
+  const all = DUNGEONS.map((d) => d.id);
+  assert.equal(at(5, stateOf(state.hero, { cleared: all })).lock, "");
+  assert.deepEqual(projectDungeon("nada", 5, state, null, "ana"), {});
+  const regions = regionsOf(state);
+  assert.equal(regions.filter((r) => r.current).length, 1);
+});
+
+test("a largada: quem falta, a contagem no relógio do servidor e quem pode cancelar", async () => {
+  const { projectStart } = await import("./huntTv.ts");
+  const state = stateOf(hero("mago"));
+  const l = lobbyOf({
+    pending: true,
+    prep: [{ user_id: "bia", what: "ferreiro" }],
+  });
+  const wait = projectStart(l, "ana", 1000, state) as Record<string, unknown>;
+  assert.deepEqual(
+    [(wait.waiting as string[][])[0]![0], wait.mine, wait.left_ms, wait.leader],
+    ["Bia", false, -1, true],
+  );
+  const go = lobbyOf({ pending: true, prep: [], start_at: 4000 });
+  assert.deepEqual(
+    [1000, 9000]
+      .map((now) => projectStart(go, "bia", now, state))
+      .map((x) => [
+        (x as { left_ms: number }).left_ms,
+        (x as { leader: boolean }).leader,
+      ]),
+    [
+      [3000, false],
+      [0, false],
+    ],
+  );
+  assert.deepEqual(projectStart(lobbyOf(), "ana", 0, state), {});
+});
+
+test("a corrida na janela: a barra, o medidor, o fim de cada um e o que pode ser pedido", async () => {
+  const R = await import("./huntRun.ts");
+  const { applyFrames, runStateFrom } =
+    await import("../../../../space-client/src/runState.ts");
+  const party = [hero("mago"), hero("padre")];
+  const fighters = party.map((h) => heroRunFighter(h));
+  const dungeon = DUNGEONS.find((d) => d.kind === "cacada")!;
+  const result = simulateRun(dungeon, fighters, {
+    mode: "aleatorio",
+    random: fixed,
+    record: true,
+    timeline: true,
+  });
+  const names = ["ana", "bia"];
+  const run = {
+    id: "r1",
+    tv: "npc-1",
+    room: "sala",
+    dungeon: dungeon.id,
+    started_at: 0,
+    ends_at: 0,
+    auto: false,
+    members: party.map((h, i) => ({
+      user_id: names[i]!,
+      name: names[i]!,
+      cls: h.cls,
+      level: h.level,
+      job: h.job,
+      proficiency: h.proficiency,
+      hp_max: Math.round(fighters[i]!.stats.hp),
+      mp_max: Math.round(fighters[i]!.stats.mp),
+      equipment: h.equipment,
+      skills: fighters[i]!.skills.map((x) => ({ id: x.id, mana: 1, cd_ms: 9 })),
+      supplies: h.supplies,
+      belt: h.belt,
+      potions: { hp: 3, mp: 2 },
+    })),
+  } as unknown as Parameters<typeof runStateFrom>[0]["run"];
+  const frames = packFrames(result.frames!);
+  const live = applyFrames(runStateFrom({ run }), frames.slice(0, 5));
+  const cast = R.projectCast(run, "bia", party[1]!);
+  assert.deepEqual([cast.focus, cast.member, cast.belt.length], [1, true, 2]);
+  assert.equal(R.projectCast(run, "kai", null).member, false);
+  const moment = R.projectMoment(live, "ana", party[0]!);
+  assert.equal(moment.heroes.length, 2);
+  assert.equal(moment.foes.length, live.frame!.x.length);
+  assert.ok(moment.flasks.length === 2 && moment.bars.level[0] === "Nível 1");
+  const meter = R.projectMeter(live, "ana");
+  assert.ok(meter.dmg.length === 2 && meter.dmg.some((x) => x.mine));
+  assert.ok(meter.dmg[0]!.part >= meter.dmg[1]!.part);
+  assert.deepEqual(R.projectEnd(live, "ana", null, null), {
+    end: {},
+    items: {},
+  });
+
+  // The end: what fell for me is compared with what I wear; for the others it is only read.
+  const loot = () => piece({ slot: "anel" }, 1, "raro");
+  const over = {
+    ...applyFrames(live, frames.slice(5)),
+    end: {
+      outcome: "vitoria",
+      members: names.map((user_id, i) => ({
+        user_id,
+        dead: i === 1,
+        retreated: false,
+        reward: {
+          xp: 50,
+          job_xp: 20,
+          gold: 9,
+          ores: {},
+          stones: 0,
+          items: [loot()],
+        },
+        left: [],
+        potions_used: { hp: 1, mp: 0 },
+        ammo_used: 0,
+        levels_gained: 1,
+        jobs_gained: 0,
+      })),
+    },
+  } as unknown as typeof live;
+  const after = lobbyOf({ state: "ready", loop: false });
+  const { end, items } = R.projectEnd(over, "ana", stateOf(party[0]!), after);
+  assert.ok("members" in end && end.win && end.party.leader);
+  assert.deepEqual(
+    end.members!.map((m) => [m.mine, m.fell, m.items.length]),
+    [
+      [true, "", 1],
+      [false, "caiu", 1],
+    ],
+  );
+  assert.equal(Object.keys(items).length, 2);
+  const mine = (items as Record<string, { lines: unknown[] }>)[
+    "0:" + over.end!.members[0]!.reward!.items[0]!.uid
+  ];
+  assert.ok(mine && mine.lines.length > 0);
+
+  const ask = (
+    action: string,
+    params = {},
+    st: typeof live | null = over,
+    l: ReturnType<typeof lobbyOf> | null = after,
+    me = "ana",
+  ) => {
+    const c = R.planRun(intent(action, params, "tv"), st, l, me);
+    if (c)
+      assert.ok(
+        RpgCommand.safeParse({ v: 1, id: "1", t: c[0], d: c[1] }).success,
+        c[0],
+      );
+    return c;
+  };
+  const running = lobbyOf({ state: "running", run_id: "r1" });
+  assert.deepEqual(ask("leave", {}, live, running), ["rpg.run.leave", {}]);
+  // Who only watches does not leave the run of the others, nor does an ended run have a way out.
+  assert.equal(ask("leave", {}, live, running, "kai"), null);
+  assert.equal(ask("leave"), null);
+  assert.deepEqual(ask("again"), ["rpg.lobby.start", {}]);
+  assert.equal(ask("again", {}, live, running), null);
+  assert.equal(ask("again", {}, over, after, "bia"), null);
+  assert.deepEqual(ask("loop", { on: true }), ["rpg.lobby.loop", { on: true }]);
+  assert.equal(ask("loop", { on: false }), null);
+  const next = lobbyOf({ state: "ready", pending: true, prep: [] });
+  assert.equal(ask("again", {}, over, next), null);
+  assert.deepEqual(ask("cancel", {}, over, next), [
+    "rpg.lobby.start",
+    { cancel: true },
+  ]);
+  assert.deepEqual(ask("gain", { days: 30 }), ["rpg.stats", { days: 1 }]);
+  assert.equal(ask("format"), null);
+  assert.deepEqual(R.projectNext(live, next, "ana", 0, null), {});
+  assert.ok("place" in R.projectNext(over, next, "ana", 0, null));
+  assert.deepEqual(R.projectNext(over, next, "kai", 0, null), {});
 });

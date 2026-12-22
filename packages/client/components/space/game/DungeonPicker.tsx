@@ -9,9 +9,9 @@ import {
   LockText,
   Tag,
   chanceText,
-  xpPace,
   xpTone,
 } from "./DungeonDetail";
+import { xpPace } from "./dungeonText";
 import {
   type DungeonFilter,
   type DungeonRow,

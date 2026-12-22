@@ -1,4 +1,12 @@
-import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  onCleanup,
+} from "solid-js";
 
 import { useLingui } from "@lingui/solid/macro";
 import type { SpaceUiState } from "@muchat/space-client";
@@ -13,27 +21,24 @@ import {
 import { styled } from "styled-system/jsx";
 
 import { ClassPicker } from "./ClassPicker";
-import DungeonDetail, { Tag, xpPace, xpTone } from "./DungeonDetail";
+import DungeonDetail, { Tag, xpTone } from "./DungeonDetail";
 import {
   KindFilter,
   KindLegend,
   Recommended,
   RegionBlock,
 } from "./DungeonPicker";
+import { askedLegend, lobbyNotes, rolesNote, xpPace } from "./dungeonText";
 import {
   type DungeonFilter,
   type XpView,
   askedGroupXp,
-  askedParty,
   dungeonCatalog,
   dungeonRow,
   joinView,
   membersWithoutRegion,
   partySizeFor,
   readinessOf,
-  shortOfFullParty,
-  shortOfGroup,
-  shortOfSeal,
   supplyView,
   xpParty,
   xpView,
@@ -42,17 +47,12 @@ import {
   askedGroupLabel,
   capabilityHint,
   capabilityName,
-  challengeShortNote,
-  groupShortNote,
   joinFillsText,
   joinGroupText,
   joinMissingText,
-  riskText,
   roleName,
   signatureHint,
   signatureName,
-  supplyLeftText,
-  supplyShortText,
   xpHoldsText,
   xpPerLevel,
   xpPerWin,
@@ -69,14 +69,10 @@ import {
   Section,
   useCommands,
 } from "./gameUi";
-import {
-  belowLevel,
-  dungeonName,
-  loopStopText,
-  outcomeText,
-  partyState,
-  roles,
-} from "./partyUi";
+import HuntScreen, { Waiting } from "./HuntScreen";
+import { destinations, projectDungeon, projectTv, regionsOf } from "./huntTv";
+import type { HuntWindow } from "./huntWindow";
+import { dungeonName, partyState, roles } from "./partyUi";
 import RankView from "./RankView";
 import { useSupply } from "./useSupply";
 
@@ -98,6 +94,14 @@ export interface TvLink extends GameLink {
  */
 export default function TvMenu(props: {
   link: TvLink;
+  native?: {
+    window: HuntWindow;
+    rpg: { hero: RpgHeroState | null; serverNow: number; at: number } | null;
+    name: string;
+    calm: boolean;
+    notice: (label: string) => void;
+    runId: string | undefined;
+  };
   request: { instance: string; title: string };
   hero: RpgHeroState | null;
   lobbies: RpgLobbyView[];
@@ -200,7 +204,75 @@ export default function TvMenu(props: {
       .then((r) => r?.ok && props.link.watchRun(id));
   };
 
-  return (
+  const windowOn = () => app() === "idle" && !!props.native?.window.app;
+  const forecast = useSupply(() => props.link, {
+    key: () =>
+      JSON.stringify([
+        windowOn(),
+        props.mine?.id,
+        props.mine?.members,
+        props.mine?.dungeon,
+        props.mine?.runs,
+        myPotions(),
+      ]),
+    paused: () => !windowOn() || !props.mine || props.mine.state === "running",
+  });
+  // Changes to the room, chat and board do not invalidate 197 XP calculations.
+  const catalogKey = createMemo(() =>
+    windowOn() && props.hero
+      ? JSON.stringify([
+          props.hero.hero.level,
+          props.hero.rates.exp,
+          props.hero.cleared,
+          props.myId,
+          props.mine?.members.map((m) => [m.user_id, m.level, m.regions]),
+        ])
+      : "",
+  );
+  const routes = createMemo(
+    on(catalogKey, (key) =>
+      key && props.hero ? destinations(props.hero, props.mine, props.myId) : [],
+    ),
+  );
+  const regions = createMemo(
+    on(catalogKey, (key) => (key && props.hero ? regionsOf(props.hero) : [])),
+  );
+  const tv = createMemo(() => {
+    const clock = props.native?.rpg;
+    if (!windowOn() || !props.hero || !clock) return null;
+    return projectTv(
+      {
+        instance: props.request.instance,
+        me: props.myId,
+        hero: props.hero,
+        mine: props.mine,
+        lobbies: props.lobbies,
+        board: props.board,
+        supply: props.mine ? supplyView(props.mine, forecast()) : null,
+        now: clock.serverNow + Date.now() - clock.at,
+        roomTitle: props.roomTitle,
+      },
+      routes(),
+      regions(),
+    );
+  });
+  let previousRun: string | undefined;
+  function openHunt() {
+    previousRun = props.native?.runId;
+    setApp("idle");
+  }
+  // Keep the portal up during preparation. Only hand off once the viewer owns the run.
+  createEffect(() => {
+    const host = props.native;
+    if (
+      windowOn() &&
+      host?.runId &&
+      host.runId !== previousRun &&
+      (host.window.status() === "active" || host.window.status() === "error")
+    )
+      props.onClose();
+  });
+  const local = () => (
     <GameDialog
       id="rpg-tv"
       title={
@@ -233,7 +305,7 @@ export default function TvMenu(props: {
             type="button"
             role="listitem"
             data-app="idle"
-            onClick={() => setApp("idle")}
+            onClick={openHunt}
           >
             <strong>⚔ {t`Idle Hunt`}</strong>
             <Muted>
@@ -535,6 +607,52 @@ export default function TvMenu(props: {
       </Show>
     </GameDialog>
   );
+  return (
+    <Show when={windowOn()} fallback={local()}>
+      <Show
+        when={props.native!.rpg}
+        fallback={
+          <Waiting title={props.request.title} onClose={props.onClose} />
+        }
+      >
+        {(rpg) => (
+          <HuntScreen
+            session={props.native!.window.screens}
+            behind={props.native!.window.behind}
+            link={props.link}
+            place={{
+              key: "tv",
+              route: "tv",
+              instance: props.request.instance,
+              title: props.request.title,
+            }}
+            rpg={rpg()}
+            name={props.native!.name}
+            inGroup={!!props.mine}
+            people={[]}
+            peers={0}
+            calm={props.native!.calm}
+            tv={tv()}
+            look={(dungeon, size) =>
+              props.hero
+                ? projectDungeon(
+                    dungeon,
+                    size,
+                    props.hero,
+                    props.mine,
+                    props.myId,
+                  )
+                : {}
+            }
+            watch={(id) => props.link.watchRun(id)}
+            knows={(id) => props.link.knowsRun(id)}
+            onNotice={props.native!.notice}
+            onClose={props.onClose}
+          />
+        )}
+      </Show>
+    </Show>
+  );
 }
 
 function MyGroup(props: {
@@ -559,27 +677,18 @@ function MyGroup(props: {
   const { t } = useLingui();
   const d = () => dungeonById(props.lobby.dungeon);
   const r = () => roles(props.lobby.members.map((m) => m.cls));
-  const low = () => belowLevel(props.lobby.members, d()?.minLevel ?? 1);
   const noRegion = () => {
     const def = d();
     return def ? membersWithoutRegion(props.lobby.members, def) : [];
   };
   const few = () => props.lobby.members.length < (d()?.party.min ?? 1);
-  // D127: o Chefe de Região pede o grupo cheio; com menos gente, o saguão avisa antes da largada.
-  const short = () => {
-    const def = d();
-    return !!def && shortOfFullParty(def, props.lobby.members.length);
-  };
-  // D130: a Masmorra é feita para três ou mais; sozinho ou em dupla, o saguão avisa.
-  const shortGroup = () => {
-    const def = d();
-    return !!def && shortOfGroup(def, props.lobby.members.length);
-  };
   const needsRoles = () => d()?.kind !== "cacada";
   // Fase 4 (D98): o grupo diante do que o chefe pede. Na Caçada não aparece (joga-se sozinho).
   const ready = createMemo(() => {
     const def = d();
-    return def && def.kind !== "cacada" ? readinessOf(props.lobby.members, def) : null;
+    return def && def.kind !== "cacada"
+      ? readinessOf(props.lobby.members, def)
+      : null;
   });
   const mark = { tem: "✓", kit: "•", falta: "✗" } as const;
   // D140: as poções que a próxima corrida pede. O servidor faz a conta para este grupo; o painel
@@ -674,9 +783,7 @@ function MyGroup(props: {
             </span>
           </RolesRow>
           <Show when={!r().tanque || !r().suporte || !r().dps}>
-            <Muted role="note">
-              {t`Sem tanque o dano morre; sem suporte o tanque cai; sem dano chega o Cataclismo do chefe. Uns 10 a 20 níveis acima compensam um papel que falta.`}
-            </Muted>
+            <Muted role="note">{rolesNote()}</Muted>
           </Show>
         </Show>
         <Show when={ready()}>
@@ -705,87 +812,20 @@ function MyGroup(props: {
                   )}
                 </For>
               </CapsRow>
-              <Muted>
-                {t`✓ alguém tem na build ativa · • alguém tem no kit, fora da build ativa · ✗ ninguém do grupo tem`}
-              </Muted>
-              <Show when={r().risk}>
-                {(k) => <Muted role="note">⚠ {riskText(k())}</Muted>}
-              </Show>
+              <Muted>{askedLegend()}</Muted>
             </>
           )}
         </Show>
-        <Show when={low().length > 0}>
-          <Muted role="note">
-            ⚠{" "}
-            {d()?.kind === "regional"
-              ? t`Abaixo do nível do Chefe (${d()?.minLevel}): ${low()
-                  .map((m) => m.name)
-                  .join(", ")}. Entra, mas a DG vai pesar.`
-              : t`Abaixo do nível recomendado (${d()?.minLevel}): ${low()
-                  .map((m) => m.name)
-                  .join(", ")}. Entra, mas a DG vai pesar.`}
-          </Muted>
-        </Show>
-        <Show when={short()}>
-          <Muted role="note">
-            ⚠{" "}
-            {challengeShortNote(
-              props.lobby.members.length,
-              d()?.party.max ?? props.lobby.max,
-            )}
-          </Muted>
-        </Show>
-        <Show when={shortGroup()}>
-          <Muted role="note">
-            ⚠{" "}
-            {groupShortNote(
-              props.lobby.members.length,
-              askedParty(d()!),
-              shortOfSeal(d()!, props.lobby.members.length),
-            )}
-          </Muted>
-        </Show>
-        <Show when={supply()}>
-          {(s) => (
-            <>
-              <For each={s().short}>
-                {(x) => <Muted role="note">⚠ {supplyShortText(x)}</Muted>}
-              </For>
-              <Show when={s().short.length > 0}>
-                <Muted>
-                  {t`Quem fica sem poção no meio do chefe costuma derrubar o grupo. O Mercador vende.`}
-                </Muted>
-              </Show>
-              <Show when={s().left}>
-                {(x) => <Muted>{supplyLeftText(x())}</Muted>}
-              </Show>
-            </>
+        <For
+          each={lobbyNotes(props.lobby, d(), ready()?.risk ?? null, supply())}
+        >
+          {(n) => (
+            <Muted role={n.warn ? "note" : undefined}>
+              {n.warn ? "⚠ " : ""}
+              {n.text}
+            </Muted>
           )}
-        </Show>
-        <Show when={props.lobby.members.length > 1}>
-          <Muted>
-            {t`O grupo divide a conta das poções: no fim da corrida, quem bebeu menos paga parte das de quem bebeu mais.`}
-          </Muted>
-        </Show>
-        <Show when={noRegion().length > 0}>
-          <Muted role="note">
-            ⚠{" "}
-            {t`O Chefe de Região pede as Caçadas e Masmorras da região concluídas. Ainda sem: ${noRegion()
-              .map((m) => m.name)
-              .join(", ")}.`}
-          </Muted>
-        </Show>
-        <Show when={few()}>
-          <Muted role="note">{t`Esta dungeon pede pelo menos ${d()?.party.min} heróis.`}</Muted>
-        </Show>
-        <Show when={props.lobby.last}>
-          {(last) => (
-            <Muted>{t`Última: ${outcomeText(last())} · ${props.lobby.runs} corridas`}</Muted>
-          )}
-        </Show>
-        <Show when={loopStopText(props.lobby)}>
-          {(s) => <Muted role="note">⚠ {s()}</Muted>}
-        </Show>
+        </For>
         <Row>
           <Show when={props.leader}>
             <Btn
@@ -836,9 +876,6 @@ function MyGroup(props: {
             </Btn>
           </Show>
         </Row>
-        <Show when={props.lobby.loop}>
-          <Muted>{t`No loop, a próxima corrida começa sozinha quando a anterior acaba; para se o grupo cair.`}</Muted>
-        </Show>
       </Panel>
     </Section>
   );

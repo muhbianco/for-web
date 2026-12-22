@@ -4,9 +4,13 @@ import {
   type OwnedItem,
   AMMO_GRADES,
   BATCH_MAX,
+  BUILD_GOALS,
   CLASS_IDS,
   isSupreme,
   itemPerks,
+  itemTooltip,
+  KITS_V2,
+  MAX_SLOTS,
   perkText,
   POTION_SIZES,
   sellNeedsConfirm,
@@ -20,10 +24,12 @@ import {
   findItem,
   GEAR_ORDER,
   gold,
+  newBuildHero,
   pct,
   STAT_ORDER,
 } from "./heroModel";
-import { type HuntRoute, baseId } from "./huntAccount";
+import { type HuntRaise, type HuntRoute, baseId } from "./huntAccount";
+import { type BuildDraft, readRule, readTarget } from "./huntBuild";
 
 /** What the player asked for in the game's window. Only the names travel: never a price or a total. */
 export interface HuntIntent {
@@ -41,7 +47,16 @@ const FROM: Record<string, readonly HuntRoute[]> = {
   equip: ["perfil", "classes"],
   attrs: ["perfil", "classes"],
   supplies: ["perfil", "classes"],
-  grade: ["perfil", "classes"],
+  grade: ["perfil", "classes", "mercador"],
+  discard: ["perfil", "classes"],
+  auto: ["perfil", "classes"],
+  swap: ["perfil", "classes"],
+  goal: ["perfil", "classes"],
+  spend: ["perfil", "classes"],
+  slots: ["perfil", "classes"],
+  rule: ["perfil", "classes"],
+  hold: ["perfil", "classes"],
+  build: ["perfil", "classes"],
   switch: [
     "perfil",
     "classes",
@@ -62,7 +77,12 @@ const FROM: Record<string, readonly HuntRoute[]> = {
   master: ["mestre"],
   dojo: ["treino"],
 };
-const MASTER = ["evoluir", "redistribuir-atributos", "redistribuir-skills"];
+const MASTER = [
+  "evoluir",
+  "redistribuir-atributos",
+  "redistribuir-skills",
+  "abrir-build",
+];
 const AMMO = Object.keys(AMMO_GRADES);
 const MAX_GOLD = 1e12;
 
@@ -86,13 +106,72 @@ function parts(uids: string[], make: (uids: string[]) => Command): Command[] {
   return out;
 }
 
+/** Up to this many points of one attribute go in one command. */
+const MAX_RAISE = 5000;
+
+/** The six numbers of the attribute editor, or null when they are not that. */
+function raiseOf(raw: unknown): HuntRaise["add"] | null {
+  if (!Array.isArray(raw) || raw.length !== STAT_ORDER.length) return null;
+  const add: HuntRaise["add"] = {};
+  for (const [i, x] of raw.entries()) {
+    const n = int(x, 0, MAX_RAISE);
+    if (n === null) return null;
+    if (n > 0) add[STAT_ORDER[i]!] = n;
+  }
+  return add;
+}
+
+/** What the screens work out with the page alone: the server hears nothing until the player confirms. */
+export type Study =
+  | { kind: "draft" }
+  | { kind: "raise"; raise: HuntRaise }
+  | { kind: "plan" };
+
+/** Applies a request that stays in the page, or null when it is not one. */
+export function studyIntent(
+  intent: HuntIntent,
+  at: {
+    route: HuntRoute;
+    instance: string;
+    hero: HeroV5 | null;
+    draft: BuildDraft;
+  },
+): Study | null {
+  const { action, params: p } = intent;
+  const h = at.hero;
+  if (!h || intent.instance !== at.instance) return null;
+  if (at.route !== "perfil" && at.route !== "classes") return null;
+  if (action === "plan") return { kind: "plan" };
+  if (action === "raise") {
+    const add = raiseOf(p.add);
+    const level = int(p.level, 1, 500);
+    return add && level ? { kind: "raise", raise: { add, level } } : null;
+  }
+  if (action !== "draft") return null;
+  const own = newBuildHero(h);
+  if (!own) return null;
+  if (p.op === "undo") at.draft.undo();
+  else if (p.op === "clear") at.draft.clear();
+  else {
+    const target = p.op === "add" ? readTarget(h, p.target) : null;
+    if (!target) return null;
+    at.draft.add(own, target);
+  }
+  return { kind: "draft" };
+}
+
 /**
  * The server commands of an intent, the same ones the dialogs send, or null when it is not one: out
  * of its screen, for another NPC, with a value of the wrong kind. What is allowed is the server's to say.
  */
 export function planIntent(
   intent: HuntIntent,
-  at: { route: HuntRoute; instance: string; hero: HeroV5 | null },
+  at: {
+    route: HuntRoute;
+    instance: string;
+    hero: HeroV5 | null;
+    draft: BuildDraft;
+  },
 ): Command[] | null {
   const { action, params: p } = intent;
   const from = Object.hasOwn(FROM, action) ? FROM[action]! : null;
@@ -115,15 +194,57 @@ export function planIntent(
         : null;
     }
     case "attrs": {
-      if (!Array.isArray(p.add) || p.add.length !== STAT_ORDER.length)
-        return null;
-      const add: Record<string, number> = {};
-      for (const [i, raw] of p.add.entries()) {
-        const n = int(raw, 0, 5000);
-        if (n === null) return null;
-        if (n > 0) add[STAT_ORDER[i]!] = n;
-      }
-      return Object.keys(add).length > 0 ? [["rpg.attrs", { add }]] : null;
+      const add = raiseOf(p.add);
+      return add && Object.keys(add).length > 0
+        ? [["rpg.attrs", { add }]]
+        : null;
+    }
+    case "discard": {
+      const uid = text(p.uid);
+      return uid ? [["rpg.discard", { uid }]] : null;
+    }
+    case "auto":
+      return [["rpg.autoequip", { apply: true }]];
+    case "swap": {
+      // An arm may come with the off hand it was measured with: one after the other.
+      const uid = text(p.uid);
+      if (!uid) return null;
+      const partner = text(p.partner);
+      return [
+        ["rpg.equip", { uid }],
+        ...(partner ? [["rpg.equip", { uid: partner }] as Command] : []),
+      ];
+    }
+    case "goal": {
+      const goal = int(p.goal, 0, BUILD_GOALS.length);
+      return goal === null
+        ? null
+        : [["rpg.build.goal", { goal: goal ? BUILD_GOALS[goal - 1] : null }]];
+    }
+    case "spend":
+      return at.draft.size > 0 ? at.draft.commands() : null;
+    case "slots": {
+      const kit = KITS_V2[h.cls]?.skills ?? [];
+      const slots = Array.isArray(p.slots) ? p.slots : null;
+      if (!slots || slots.length > MAX_SLOTS) return null;
+      if (new Set(slots).size !== slots.length) return null;
+      return slots.every((id) => kit.some((s) => s.id === id))
+        ? [["rpg.skill.slots", { slots }]]
+        : null;
+    }
+    case "rule": {
+      const rule = readRule(h, p.skill, p.conditions);
+      return rule ? [["rpg.skill.ai", { ...rule }]] : null;
+    }
+    case "hold":
+      return typeof p.hold === "boolean"
+        ? [["rpg.build.hold", { hold: p.hold }]]
+        : null;
+    case "build": {
+      const to = int(p.to, 0, 2);
+      return to === null || at.draft.size > 0
+        ? null
+        : [["rpg.build.swap", { to }]];
     }
     case "supplies": {
       const hp = share(p.hp);
@@ -155,7 +276,7 @@ export function planIntent(
         return [
           ["rpg.shop.buy", { npc, buy: { kind, grade: a, packs: count } }],
         ];
-      const base = basesFor(h.cls).find((x) => baseId(x) === offer);
+      const base = basesFor(h.cls, true).find((x) => baseId(x) === offer);
       return base && count === 1
         ? [["rpg.shop.buy", { npc, buy: { kind: "item", base } }]]
         : null;
@@ -177,7 +298,7 @@ export function planIntent(
       ]);
     }
     case "smith": {
-      const choice = int(p.choice, 0, 4);
+      const choice = int(p.choice, 0, 5);
       if (choice === 4) {
         const uids = uidsOf(p.uids);
         return uids
@@ -206,8 +327,18 @@ export function planIntent(
         ];
       if (choice === 1)
         return [["rpg.smith", { npc, action: "reforjar", uid }]];
-      if (choice === 2)
-        return [["rpg.smith.perk", { npc, uid, action: "rolar", slot: 0 }]];
+      if (choice === 2) {
+        const slot = int(p.slot ?? 0, 0, 1);
+        return slot === null
+          ? null
+          : [["rpg.smith.perk", { npc, uid, action: "rolar", slot }]];
+      }
+      if (choice === 5) {
+        const affix = int(p.affix, 0, item.affixes.length - 1);
+        return affix === null
+          ? null
+          : [["rpg.smith", { npc, action: "reencantar", uid, affix }]];
+      }
       const uids = choice === 3 ? uidsOf(p.uids) : null;
       return uids ? [["rpg.smith.supreme", { npc, base: uid, uids }]] : null;
     }
@@ -275,10 +406,13 @@ export function doneText(
 ): string {
   const p = intent.params;
   const many = Array.isArray(p.uids) ? p.uids.length : 0;
-  const item: OwnedItem | undefined =
-    after && typeof p.uid === "string"
-      ? findItem(after, p.uid)?.item
-      : undefined;
+  const uid = typeof p.uid === "string" ? p.uid : "";
+  const item: OwnedItem | undefined = after
+    ? findItem(after, uid)?.item
+    : undefined;
+  const old: OwnedItem | undefined = before
+    ? findItem(before, uid)?.item
+    : undefined;
   switch (intent.action) {
     case "switch": {
       return t`Classe pronta para jogar.`;
@@ -291,6 +425,30 @@ export function doneText(
       return t`Limites salvos.`;
     case "grade":
       return t`Suprimento trocado.`;
+    case "discard":
+      return t`Descartado.`;
+    case "auto":
+      return t`Trocas aplicadas.`;
+    case "swap":
+      return t`Trocado.`;
+    case "goal":
+      return p.goal === 0
+        ? t`Objetivo de volta ao automático.`
+        : t`Objetivo da build trocado.`;
+    case "spend":
+      return t`Pontos confirmados.`;
+    case "slots":
+      return t`Habilidades da corrida salvas.`;
+    case "rule":
+      return p.conditions === null
+        ? t`A regra voltou à padrão da build.`
+        : t`Regra de uso salva.`;
+    case "hold":
+      return p.hold === true
+        ? t`A build segura a rajada até o tanque abrir vantagem.`
+        : t`A build solta a rajada assim que puder.`;
+    case "build":
+      return t`Build trocada.`;
     case "buy":
       return t`Comprado.`;
     case "sell": {
@@ -300,19 +458,39 @@ export function doneText(
     case "smith": {
       if (p.choice === 4) return t`Desmontou ${pieces(many)}.`;
       if (!item) return t`Pronto.`;
-      if (p.choice === 1) return t`Afixos novos na peça.`;
-      if (p.choice === 2) {
-        const perk = itemPerks(item)[0];
-        return t`Novo perk: ${perk ? (perkText(perk) ?? "") : ""}`;
+      const affixes = (x: OwnedItem | undefined) =>
+        x ? itemTooltip(x).affixes.map((a) => a.text) : [];
+      if (p.choice === 1) {
+        const now = affixes(item).join(" · ");
+        const was = affixes(old).join(" · ");
+        return t`Saiu: ${now}. Era: ${was}.`;
       }
-      if (p.choice === 3)
-        return isSupreme(item)
-          ? t`Saiu a Arma Suprema: +${pct(item.supreme.power)} de poder.`
-          : t`Pronto.`;
-      const from =
-        before && typeof p.uid === "string"
-          ? (findItem(before, p.uid)?.item.refine ?? item.refine)
-          : item.refine;
+      if (p.choice === 5) {
+        const i = typeof p.affix === "number" ? p.affix : 0;
+        const now = affixes(item)[i] ?? "";
+        const was = affixes(old)[i] ?? "";
+        return t`Saiu: ${now}. Era: ${was}.`;
+      }
+      if (p.choice === 2) {
+        const slot = p.slot === 1 ? 1 : 0;
+        const said = (x: OwnedItem | undefined) => {
+          const perk = x && itemPerks(x)[slot];
+          return perk ? (perkText(perk) ?? perk.skill) : "";
+        };
+        const was = said(old);
+        return was
+          ? t`Novo perk: ${said(item)}. Era: ${was}.`
+          : t`Novo perk: ${said(item)}`;
+      }
+      if (p.choice === 3) {
+        if (!isSupreme(item)) return t`Pronto.`;
+        const second = itemPerks(item)[1];
+        const power = pct(item.supreme.power);
+        return second
+          ? t`Saiu a Arma Suprema: +${power} de poder. 2º perk: ${perkText(second) ?? second.skill}`
+          : t`Saiu a Arma Suprema: +${power} de poder.`;
+      }
+      const from = old?.refine ?? item.refine;
       if (item.refine > from) return t`Subiu para +${item.refine}.`;
       if (item.refine < from) return t`Falhou e caiu para +${item.refine}.`;
       return (after?.stones ?? 0) < (before?.stones ?? 0)
@@ -338,7 +516,9 @@ export function doneText(
     case "master":
       return p.choice === 0
         ? t`Você evoluiu.`
-        : t`Os pontos estão livres para distribuir de novo.`;
+        : p.choice === 3
+          ? t`A terceira vaga de build está aberta.`
+          : t`Os pontos estão livres para distribuir de novo.`;
     case "dojo":
       return p.start === true ? t`Treino começou.` : t`Treino guardado.`;
   }
@@ -409,7 +589,12 @@ export function failText(
   const total = Array.isArray(intent.params.uids)
     ? intent.params.uids.length
     : 0;
-  return outcome.done > 0
-    ? `${t`Só ${outcome.done * BATCH_MAX} de ${total} foram.`} ${why}`
-    : why;
+  if (outcome.done === 0) return why;
+  const some =
+    intent.action === "spend"
+      ? t`Só uma parte dos pontos foi confirmada.`
+      : intent.action === "swap"
+        ? t`A arma entrou, mas a mão secundária não.`
+        : t`Só ${outcome.done * BATCH_MAX} de ${total} foram.`;
+  return `${some} ${why}`;
 }

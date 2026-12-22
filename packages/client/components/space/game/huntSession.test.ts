@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  type HuntRunHandlers,
   type HuntScreenHandlers,
   type NativeHunt,
   HuntSession,
@@ -59,8 +60,16 @@ function handlers() {
   const got: string[] = [];
   const h: HuntScreenHandlers = {
     onAction: (i) => got.push(`action ${i.id}`),
-    onReturn: (legacy) => got.push(`return ${legacy}`),
+    onReturn: () => got.push("return"),
     onLost: (failed) => got.push(failed ? "failed" : "closed"),
+  };
+  return { got, h };
+}
+function run() {
+  const got: string[] = [];
+  const h: HuntRunHandlers = {
+    onAction: (i) => got.push(`action ${i.id}`),
+    onReturn: () => got.push("return"),
   };
   return { got, h };
 }
@@ -72,7 +81,7 @@ const ask = (route = "perfil") => ({
 });
 
 test("a tela abre fora de vista, aparece desenhada e devolve o que a pessoa pediu", async () => {
-  const { host, lab } = desktop(2);
+  const { host, lab } = desktop(3);
   const s = new HuntSession(host, () => {}, times);
   const { got, h } = handlers();
   assert.equal(await s.present(ask(), h), "shown");
@@ -84,9 +93,9 @@ test("a tela abre fora de vista, aparece desenhada e devolve o que a pessoa pedi
   s.update("npc-1", {});
   s.result(1, true, "x".repeat(900), {});
   assert.equal((lab.sent.at(-1)!.label as string).length, 400);
-  lab.say({ type: "return", gen, legacy: "skills" });
-  lab.say({ type: "return", gen, legacy: "" });
-  assert.deepEqual(got, ["action 1", "return skills"]);
+  lab.say({ type: "return", gen });
+  lab.say({ type: "return", gen });
+  assert.deepEqual(got, ["action 1", "return"]);
   assert.equal(s.screen, null);
   // Back in the room: nothing more goes to a screen that is over.
   const n = lab.sent.length;
@@ -97,7 +106,7 @@ test("a tela abre fora de vista, aparece desenhada e devolve o que a pessoa pedi
 });
 
 test("fechada, a janela espera um pouco para reabrir na hora e depois sai da memória", async () => {
-  const { host, lab } = desktop(2);
+  const { host, lab } = desktop(3);
   const s = new HuntSession(host, () => {}, times);
   const { h } = handlers();
   await s.present(ask(), h);
@@ -119,7 +128,7 @@ test("fechada, a janela espera um pouco para reabrir na hora e depois sai da mem
 
 test("recusa, silêncio, executável ausente e queda: quem abre é o chat, uma vez", async () => {
   for (const how of ["refused", "silent", "missing"] as const) {
-    const { host, lab } = desktop(2);
+    const { host, lab } = desktop(3);
     if (how === "missing") lab.opens = false;
     lab.answers = how === "refused" ? "refused" : "";
     const s = new HuntSession(host, () => {}, times);
@@ -129,7 +138,7 @@ test("recusa, silêncio, executável ausente e queda: quem abre é o chat, uma v
     assert.deepEqual(got, []);
     s.dispose();
   }
-  const { host, lab } = desktop(2);
+  const { host, lab } = desktop(3);
   const s = new HuntSession(host, () => {}, times);
   const { got, h } = handlers();
   await s.present(ask(), h);
@@ -144,7 +153,7 @@ test("recusa, silêncio, executável ausente e queda: quem abre é o chat, uma v
 });
 
 test("fechar enquanto abre, e abrir outra por cima, não deixa a primeira aparecer", async () => {
-  const { host, lab } = desktop(2);
+  const { host, lab } = desktop(3);
   let ready!: (ok: boolean) => void;
   lab.opens = new Promise((r) => (ready = r));
   const s = new HuntSession(host, () => {}, times);
@@ -163,7 +172,7 @@ test("fechar enquanto abre, e abrir outra por cima, não deixa a primeira aparec
 });
 
 test("o aviso atrasado da janela que saiu não derruba a que está abrindo", async () => {
-  const { host, lab } = desktop(2);
+  const { host, lab } = desktop(3);
   const s = new HuntSession(host, () => {}, times);
   const { got, h } = handlers();
   const opening = s.present(ask(), h);
@@ -174,38 +183,138 @@ test("o aviso atrasado da janela que saiu não derruba a que está abrindo", asy
 });
 
 test("a corrida e a tela dividem a janela", async () => {
-  const { host, lab } = desktop(2);
+  const { host, lab } = desktop(3);
   const s = new HuntSession(host, () => {}, times);
   const { h } = handlers();
-  await s.toggleViewer();
+  await s.followRun(run().h);
   assert.equal(s.viewer, "active");
   await s.present(ask(), h);
   // Closing the run leaves the screen up; closing the screen goes back to the run.
   s.closeViewer();
-  assert.deepEqual(lab.log, ["close", "open", "run", "present", "run"]);
-  await s.toggleViewer();
+  assert.deepEqual(lab.log, ["close", "open quiet", "run", "present", "run"]);
+  await tick(90);
+  await s.followRun(run().h);
   s.hide();
   await tick(90);
   assert.equal(lab.log.at(-1), "hide");
   s.push({} as never);
   assert.equal(lab.log.at(-1), "push 1");
+  // Over, the game waits out of the way for the next one, then leaves.
   s.closeViewer();
+  assert.equal(lab.log.at(-1), "run");
+  assert.equal(lab.sent.at(-1)!.on, false);
+  await tick(20);
+  await s.followRun(run().h);
+  await tick(90);
+  assert.equal(lab.log.filter((x) => x === "open quiet").length, 1);
+  s.closeViewer();
+  await tick(90);
   assert.equal(lab.log.at(-1), "close");
   s.dispose();
 });
 
-test("o app de antes só mostra a corrida, do jeito de antes", async () => {
-  const { host, lab } = desktop();
+test("na corrida, o que a pessoa pede na janela chega à página, e só desta corrida", async () => {
+  const { host, lab } = desktop(3);
   const s = new HuntSession(host, () => {}, times);
-  assert.equal(s.screens, false);
-  await s.toggleViewer();
-  assert.equal(s.viewer, "active");
-  s.push({} as never);
-  await s.toggleViewer();
+  const early = run();
+  const { got, h } = run();
+  await s.followRun(early.h);
+  // The panel takes the place of whoever asked for the window first.
+  await s.followRun(h);
+  assert.equal(lab.sent.length, 1);
+  const gen = lab.sent[0]!.gen as number;
+  lab.say({ type: "action", gen, id: 4 });
+  lab.say({ type: "action", gen: gen - 1, id: 5 });
+  await s.present(ask(), handlers().h);
+  lab.say({ type: "action", gen, id: 6 });
+  s.hide();
+  lab.say({ type: "return", gen });
+  lab.say({ type: "return", gen });
+  assert.deepEqual(got, ["action 4", "return"]);
+  assert.deepEqual(early.got, []);
   assert.equal(s.viewer, "idle");
-  assert.deepEqual(lab.log, ["open", "push 1", "close"]);
+  s.dispose();
+});
+
+test("com o app de outra versão nada abre: quem avisa é a página", async () => {
+  for (const version of [undefined, 2]) {
+    const { host, lab } = desktop(version);
+    const s = new HuntSession(host, () => {}, times);
+    assert.equal(s.screens, false);
+    await s.followRun(run().h);
+    s.push({} as never);
+    assert.equal(s.viewer, "idle");
+    assert.deepEqual(lab.log, []);
+    s.dispose();
+  }
+});
+
+test("a TV e a primeira luta usam o mesmo processo, mesmo com a resposta do portal atrasada", async () => {
+  const { host, lab } = desktop(3);
+  const s = new HuntSession(host, () => {}, times);
+  const { got, h } = run();
+  assert.equal(await s.present(ask("tv"), handlers().h), "shown");
+  assert.ok(s.tvOpen);
+  await s.followRun(h);
+  assert.equal(s.viewer, "active");
+  const gen = lab.sent.at(-1)!.gen;
+  s.hide();
+  assert.equal(s.tvOpen, false);
+  s.push({} as never);
+  assert.deepEqual(lab.log, [
+    "close",
+    "open quiet",
+    "present",
+    "run",
+    "hide",
+    "push 1",
+  ]);
+  lab.say({ type: "return", gen: lab.sent[0]!.gen });
+  assert.deepEqual(got, []);
+  lab.say({ type: "return", gen });
+  assert.deepEqual(got, ["return"]);
+  assert.equal(s.viewer, "idle");
+  s.dispose();
+});
+
+test("a TV aberta por cima da corrida devolve a corrida com os botões respondendo", async () => {
+  const { host, lab } = desktop(3);
+  const s = new HuntSession(host, () => {}, times);
+  const { got, h } = run();
+  await s.followRun(h);
+  const gen = lab.sent.at(-1)!.gen as number;
+  await s.present(ask("tv"), handlers().h);
+  // "Voltar à batalha": the panel of the run is already there and keeps its place.
+  await s.awaitRun();
+  s.hide();
+  lab.say({ type: "action", gen, id: 8 });
+  assert.deepEqual(got, ["action 8"]);
+  s.closeViewer();
+  // With no panel yet, the window waits for the one to come.
+  await s.awaitRun();
+  assert.equal(s.viewer, "active");
+  await s.followRun(h);
+  lab.say({ type: "action", gen: lab.sent.at(-1)!.gen as number, id: 9 });
+  assert.deepEqual(got, ["action 8", "action 9"]);
+  s.dispose();
+});
+
+test("a luta que não abriu diz que não abriu, e pedir de novo tenta de novo", async () => {
+  const { host, lab } = desktop(3);
+  const s = new HuntSession(host, () => {}, times);
   lab.opens = false;
-  await s.toggleViewer();
+  await s.followRun(run().h);
   assert.equal(s.viewer, "error");
+  lab.opens = true;
+  await s.followRun(run().h);
+  assert.equal(s.viewer, "active");
+  // It fell in the middle of the fight.
+  lab.state("error");
+  assert.equal(s.viewer, "error");
+  await s.followRun(run().h);
+  assert.equal(s.viewer, "active");
+  // The player closed the window.
+  lab.state("closed");
+  assert.equal(s.viewer, "idle");
   s.dispose();
 });

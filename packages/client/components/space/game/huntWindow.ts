@@ -1,28 +1,23 @@
 import { createMemo, createSignal, onCleanup } from "solid-js";
 
-import { type NativeHunt, HuntSession } from "./huntSession";
-
-const PLACE_KEY = "muchat.space.huntScreens";
-
-function storedPlace(): boolean {
-  try {
-    return localStorage.getItem(PLACE_KEY) !== "chat";
-  } catch {
-    return true;
-  }
-}
+import {
+  type HuntRunHandlers,
+  type NativeHunt,
+  HuntSession,
+  SCREENS,
+} from "./huntSession";
 
 /**
- * The game's window of the desktop app: one per page of the Space, for the run's viewer (only an
- * explicit click opens it) and for the screens of the hero and of the NPCs. Outside the desktop app,
- * or in one that is too old, everything stays in the chat.
+ * The game's window of the desktop app: one per page of the Space, for the run (it opens with it) and
+ * for the screens of the hero, of the NPCs and of the TV. In the app they exist only there. The browser
+ * and the phone have no such window: they keep the dialogs of this folder.
  */
 export function createHuntWindow() {
-  const host =
+  const native =
     typeof window === "undefined"
       ? undefined
-      : (window as unknown as { native?: { idleHunt?: NativeHunt } }).native
-          ?.idleHunt;
+      : (window as unknown as { native?: { idleHunt?: NativeHunt } }).native;
+  const host = native?.idleHunt;
   const [tick, setTick] = createSignal(0);
   const session = host
     ? new HuntSession(host, () => setTick((n) => n + 1))
@@ -31,11 +26,6 @@ export function createHuntWindow() {
     tick();
     return session?.viewer ?? "idle";
   });
-  // A memo, so "opening" and "error" do not remount the scene that is still on screen.
-  const active = createMemo(() => status() === "active");
-  const [wanted, setWanted] = createSignal(storedPlace());
-  // The window that failed once is not tried at every opening: only when the player asks again.
-  const [broken, setBroken] = createSignal(false);
 
   const leave = () => session?.dispose();
   if (session) {
@@ -46,26 +36,23 @@ export function createHuntWindow() {
     });
   }
   return {
-    supported: !!host,
-    status,
-    active,
-    toggle: () => session?.toggleViewer(),
-    closeViewer: () => session?.closeViewer(),
-    send: (data: Parameters<HuntSession["push"]>[0]) => session?.push(data),
-    /** The account screens, when this app has them. */
-    screens: session?.screens ? session : null,
-    /** The player wants them there, and they work. */
-    screensOn: () => !!session?.screens && wanted() && !broken(),
-    markBroken: () => setBroken(true),
-    setScreensOn(on: boolean) {
-      setWanted(on);
-      setBroken(false);
-      try {
-        localStorage.setItem(PLACE_KEY, on ? "window" : "chat");
-      } catch {
-        // Private window or blocked storage: the choice just is not remembered.
-      }
+    tvOpen: () => {
+      tick();
+      return session?.tvOpen ?? false;
     },
+    /** The run in the window. */
+    status,
+    followRun: (handlers: HuntRunHandlers) => session?.followRun(handlers),
+    closeViewer: () => session?.closeViewer(),
+    front: () => session?.front(),
+    send: (data: Parameters<HuntSession["push"]>[0]) => session?.push(data),
+    /** The desktop app: the whole game lives in its window. */
+    app: !!native,
+    /** The window, when the app and this page speak the same version. */
+    screens: session?.screens ? session : null,
+    /** Which side is behind when they do not. */
+    behind:
+      (host?.screens ?? 0) > SCREENS ? ("page" as const) : ("app" as const),
   };
 }
 

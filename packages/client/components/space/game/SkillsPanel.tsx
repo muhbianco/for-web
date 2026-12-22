@@ -50,7 +50,8 @@ import {
   tierJob,
 } from "./heroModel";
 import { skillLines } from "./skillText";
-import { type SkillTipInfo, SkillTip, heroSkillInfo } from "./SkillTip";
+import { SkillTip } from "./SkillTip";
+import { type SkillTipInfo, heroSkillInfo } from "./skillInfo";
 
 /**
  * Habilidades (spec §7): os 4 slots em ordem de prioridade, cada um com a IA que decide quando a
