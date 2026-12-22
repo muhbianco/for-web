@@ -22,6 +22,7 @@ import {
   spendSkillPoint,
   usesAmmo,
 } from "../hero.ts";
+import { KEEP_REFINE_FROM } from "../items/autoequip.ts";
 import { jobXpOf } from "../items/legendary.ts";
 import { createMonsters } from "../monsters/generate.ts";
 import { ammoPackPrice, potionPrice } from "../npcs/merchant.ts";
@@ -43,8 +44,8 @@ import {
  * A jornada de um jogador (P81, pedida pelo dono em 25/11/2026): um herói recém-criado sobe com as regras
  * do jogo, corrida a corrida — XP, ouro, drops e minério de verdade; distribui os atributos e gasta os
  * pontos de habilidade como o perfil de referência; evolui no marco; auto-equipa; vende o que sobra;
- * refina até +4 o que veste e repõe as poções. Mede se ele acompanha a curva do conteúdo (o perfil
- * Raro +4 do próprio nível) e onde empaca. O modo "grupo" faz Masmorra do 40 em diante com 3
+ * refina até +8 o que veste e repõe as poções. Mede se ele acompanha a curva do conteúdo (o perfil
+ * Raro +8 do próprio nível) e onde empaca. O modo "grupo" faz Masmorra do 40 em diante com 3
  * companheiros no perfil de referência do nível dele.
  *
  * O jogador da jornada aperta "aplicar" depois de cada corrida e dá o ok à troca do Lendário cujo
@@ -267,14 +268,14 @@ function growSkills(h: HeroV5, solo: boolean, B: Balance): HeroV5 {
   return h;
 }
 
-/** Refina até +4 o que veste (arma, armadura, escudo), enquanto tiver ouro e minério. */
+/** Refina até +8 (o certo) o que veste (arma, armadura, escudo), enquanto tiver ouro e minério. */
 function refine(h: HeroV5, rng: () => number, B: Balance): HeroV5 {
   const slots = ["arma", ...ARMOR_SLOTS, "secundaria"] as const;
-  for (let guard = 0; guard < 40; guard++) {
+  for (let guard = 0; guard < 80; guard++) {
     let done = false;
     for (const slot of slots) {
       const it = (h.equipment as Record<string, OwnedItem | undefined>)[slot];
-      if (!it || it.refine >= 4) continue;
+      if (!it || it.refine >= 8) continue;
       const r = refineItem(h, it.uid, { next: rng }, false, B);
       if (r.ok) {
         h = r.hero;
@@ -414,7 +415,7 @@ export function simulateJourney(
     if (applied.ok) h = applied.hero;
     while (reachedAt.length <= h.level) reachedAt.push({ runs, seconds });
     earned += rw.gold;
-    // Veste o melhor e vende o resto (o +7 fica). Sozinho ele aceita a arma que muda a empunhadura
+    // Veste o melhor e vende o resto (o +14 fica). Sozinho ele aceita a arma que muda a empunhadura
     // (logo abaixo volta para a da build de caça); em grupo guarda a do papel, como o jogo faz sem
     // o ok do jogador (D117): era aqui que o guerreiro largava o escudo e virava o grupo sem tanque.
     const ae = autoEquipBag(h, B, { rewield: mode === "solo" });
@@ -431,11 +432,10 @@ export function simulateJourney(
     }
     if (mode === "solo") h = wearPlanWeapon(h, B);
     for (const it of [...h.bag])
-      if (it.refine < 7) {
+      if (it.refine < KEEP_REFINE_FROM) {
         const s = sellItem(h, it.uid, true, B);
         if (s.ok) h = s.hero;
       }
-    h = refine(h, roll, B);
     // Repõe a munição comum (D75): pacotes até ter `AMMO_KEEP`, antes das poções (é o mais barato).
     if (usesAmmo(h)) {
       const pack = ammoPackPrice("comum", h.level, B);
@@ -467,6 +467,10 @@ export function simulateJourney(
         }
       }
     }
+    // D158: o refino vem depois da poção. Na escada de 20 sempre há um degrau que cabe no troco, e quem
+    // refinava antes ia para a corrida seguinte sem poção (medido em 12 sementes por classe: com a
+    // poção primeiro, a escada de 10 e a de 20 dão as mesmas corridas e derrotas).
+    h = refine(h, roll, B);
     while (nextMark < MARKS.length && h.level >= MARKS[nextMark]!) {
       const g = gearMarks(h);
       marks.push({

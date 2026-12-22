@@ -315,12 +315,12 @@ export const RpgShopBuyCmd = cmd(
     })
     .strict(),
 );
-/** Vende um item da mochila (10% do preço base); do +7, só com `confirm`. */
+/** Vende um item da mochila (10% do preço base); do +14, só com `confirm`. */
 export const RpgShopSellCmd = cmd(
   "rpg.shop.sell",
   z.object({ npc, uid: ref, confirm: z.boolean().optional() }).strict(),
 );
-/** Vende vários itens da mochila numa gravação só (tudo ou nada); com +7, só com `confirm`. */
+/** Vende vários itens da mochila numa gravação só (tudo ou nada); com +14, só com `confirm`. */
 export const RpgShopSellManyCmd = cmd(
   "rpg.shop.sell.many",
   z
@@ -332,18 +332,18 @@ export const RpgShopSellManyCmd = cmd(
     .strict(),
 );
 /**
- * Ferreiro: refinar (com a Pedra de Proteção opcional), reforjar, reencantar (o afixo `affix`, pela
- * posição na peça; Fase 6) ou desmontar.
+ * Ferreiro: refinar (com a Pedra de Proteção opcional), reforjar (os afixos de `locks`, pela posição na
+ * peça, ficam; D159) ou desmontar.
  */
 export const RpgSmithCmd = cmd(
   "rpg.smith",
   z
     .object({
       npc,
-      action: z.enum(["refinar", "reforjar", "reencantar", "desmontar"]),
+      action: z.enum(["refinar", "reforjar", "desmontar"]),
       uid: ref,
       protect: z.boolean().optional(),
-      affix: z.number().int().min(0).max(5).optional(),
+      locks: z.array(z.number().int().min(0).max(5)).max(5).optional(),
     })
     .strict(),
 );
@@ -394,7 +394,7 @@ export const RpgVaultManyCmd = cmd(
     .strict(),
 );
 /**
- * Mula. Transferência para outro jogador (taxa de 2% no ouro, 5 × ouro do lacaio por item; item do +7 pede
+ * Mula. Transferência para outro jogador (taxa de 2% no ouro, 5 × ouro do lacaio por item; item do +14 pede
  * `confirmations: 2`). `to` é o id da pessoa.
  */
 export const RpgTransferCmd = cmd(
@@ -483,7 +483,7 @@ export const RpgRankCmd = cmd("rpg.rank", empty);
  * O baú compartilhado (28/11/2026, o dono: "um baú compartilhado; todos podem pôr/pegar item de lá"):
  * um por servidor do Muchat, aberto em qualquer baú do mapa (apagar ou mudar o baú de lugar não perde
  * nada). `chest` é o baú ao lado do qual a pessoa está: o servidor confere a distância. Pôr sai da
- * mochila; pegar vai para a mochila e o que não couber, para o cofre. +7 e Lendário pedem `confirm`.
+ * mochila; pegar vai para a mochila e o que não couber, para o cofre. +14 e Lendário pedem `confirm`.
  *
  * Sem limite de itens desde 04/12/2026 (o dono: "retira o limite do baú compartilhado"; eram 100). O
  * teto que fica é físico: o documento do baú (no Mongo, e inteiro para quem abre a janela) não passa

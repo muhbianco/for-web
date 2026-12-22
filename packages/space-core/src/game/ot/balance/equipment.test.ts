@@ -35,7 +35,7 @@ const raro = { ilvl: 50, rarity: "raro" as const, refine: 0, affixes: [] };
 test("o perfil montado com itens dá o mesmo que o loadout montado à mão pelas fórmulas", () => {
   const L = 100;
   const rm = B.rarityMult("raro");
-  const armorRm = rm * B.refineMult(4, false);
+  const armorRm = rm * B.refineMult(8, false);
   for (const cls of CLASS_IDS) {
     const c = CLASSES[cls];
     const h = R.referenceBalanceHero(cls, L);
@@ -56,7 +56,7 @@ test("o perfil montado com itens dá o mesmo que o loadout montado à mão pelas
       attrs,
       proficiency: 10 * L,
       family: c.referenceWeapon,
-      weaponBase: B.weaponBaseValue(L) * rm * B.refineMult(4, true),
+      weaponBase: B.weaponBaseValue(L) * rm * B.refineMult(8, true),
       offhand: c.referenceOffhand,
       shieldDef:
         c.referenceOffhand === "escudo" ? B.shieldDefValue(L) * armorRm : 0,
@@ -134,7 +134,7 @@ test("refino e raridade entram na base da arma e das peças", () => {
       }),
     ).weaponBase;
   assert.ok(Math.abs(w(0, "comum") - B.weaponBaseValue(50)) < 1e-9);
-  assert.ok(Math.abs(w(10, "lendario") / w(0, "comum") - 1.2 * 1.65) < 1e-12);
+  assert.ok(Math.abs(w(20, "lendario") / w(0, "comum") - 1.2 * 1.65) < 1e-12);
 });
 
 test("peso de armadura: o da classe e os mais leves; um acima, com penalidade (27/11/2026)", () => {

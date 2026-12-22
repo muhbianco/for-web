@@ -24,13 +24,20 @@ import {
   type RpgStateEvent,
   type RpgStatsEvent,
   type RpgSupplyEvent,
+  materialOf,
   potionShares,
+  reforgeCost,
   unpackTimeline,
 } from "@muchat/space-core/game/ot/balance";
 
 import { silentLog } from "../../log.ts";
 import type { SessionPort, Viewer } from "../../space/runtime.ts";
-import { MemoryChestStore, chestDocBytes, newChest } from "./chest.ts";
+import {
+  MemoryChestStore,
+  checkChestDoc,
+  chestDocBytes,
+  newChest,
+} from "./chest.ts";
 import { RPG_DOC_MAX_BYTES, RUN_STALE_MS, rpgDocBytes } from "./hero.ts";
 import { LOBBY, LobbyHub } from "./lobby.ts";
 import { MemoryRecordStore } from "./records.ts";
@@ -605,6 +612,30 @@ test("corrida: depois de um reinício volta do banco com os mesmos quadros e fec
   t2.clock.advance(doc.seconds * 1000);
   await t2.svc.tickRuns();
   assert.equal(t2.runStore.docs.get(run.id)!.status, "settled");
+});
+
+test("reinício (D158): a corrida gravada na escada de refino de 10 volta com a mesma luta na de 20", async () => {
+  const t = setup();
+  const run = await huntRun(t);
+  // O documento como a versão de antes gravava: o kit +4 (hoje +8) e a regra de item 1.
+  const doc = t.runStore.docs.get(run.id)!;
+  const now = structuredClone(doc.members[0]!.hero);
+  const worn = Object.values(now.equipment).filter((x) => x!.refine > 0);
+  assert.ok(worn.length > 0 && worn.every((x) => x!.refine === 8));
+  for (const m of doc.members) {
+    m.hero.itemRules = 1;
+    for (const it of Object.values(m.hero.equipment)) it!.refine /= 2;
+  }
+  t.clock.advance(3000);
+  const t2 = setup({ store: t.store, runStore: t.runStore });
+  t2.clock.advance(t.clock.now - t2.clock.now);
+  assert.equal(await t2.svc.resumeRuns(), 1);
+  const back = t2.svc.activeRuns()[0]!;
+  assert.deepEqual(back.members[0]!.hero.equipment, now.equipment);
+  // Os quadros voltam: a luta refeita bate com a gravada.
+  t2.clock.advance(1000);
+  await t2.svc.tickRuns();
+  assert.ok(t2.host.sends.some((e) => e.t === "rpg.run.tick"));
 });
 
 test("sair da corrida: livre na hora, sem a recompensa", async () => {
@@ -1256,7 +1287,7 @@ test("Ferreiro na corrida: desmonta, refina e reforja da mochila; a peça vestid
   const bag = t.s.hero()!.hero.bag;
   assert.ok(!bag.some((x) => x.uid === a!.uid || x.uid === b!.uid), "desmontou os dois");
   const weapon = t.s.hero()!.hero.equipment.arma!;
-  for (const action of ["refinar", "reforjar", "reencantar"] as const) {
+  for (const action of ["refinar", "reforjar"] as const) {
     // Da mochila, o Ferreiro trabalha (a recusa, se houver, é de ouro ou minério, não da corrida).
     const r = await t.send("rpg.smith", { npc: "ferreiro-1", action, uid: c!.uid });
     assert.ok(
@@ -1276,6 +1307,52 @@ test("Ferreiro na corrida: desmonta, refina e reforja da mochila; a peça vestid
   await t.svc.idle("U1");
   assert.equal(t.runStore.docs.get(doc._id)!.status, "settled");
   assert.equal(t.s.hero()!.run, null);
+});
+
+test("Ferreiro: reforjar com travas cobra por elas e só mexe no afixo solto (D159)", async () => {
+  const t = setup();
+  await t.send("rpg.class", { cls: "mago" });
+  const ring = {
+    uid: "anel-1",
+    slot: "anel",
+    ilvl: 1,
+    rarity: "epico",
+    refine: 0,
+    affixes: [
+      { id: "INT", value: 1 },
+      { id: "VIT", value: 1 },
+      { id: "DES", value: 1 },
+      { id: "SOR", value: 1 },
+    ],
+  } as unknown as RpgHeroState["hero"]["bag"][number];
+  const ore = materialOf(1);
+  edit(t, "U1", (h) => ({
+    ...h,
+    gold: 1_000_000,
+    bag: [ring],
+    ores: { [ore]: 20 },
+  }));
+  await t.send("rpg.open");
+  const forge = (locks?: number[]) =>
+    t.send("rpg.smith", {
+      npc: "ferreiro-1",
+      action: "reforjar",
+      uid: ring.uid,
+      ...(locks ? { locks } : {}),
+    });
+  assert.deepEqual(t.s.errors(await forge([0, 2])), []);
+  const h = t.s.hero()!.hero;
+  assert.equal(h.gold, 1_000_000 - reforgeCost(ring, 2).gold);
+  assert.equal(reforgeCost(ring, 2).gold, 9 * reforgeCost(ring).gold);
+  assert.equal(h.ores[ore], 15);
+  assert.deepEqual(h.bag[0]!.affixes[0], ring.affixes[0]);
+  assert.deepEqual(h.bag[0]!.affixes[2], ring.affixes[2]);
+  assert.notDeepEqual(h.bag[0]!.affixes[1], ring.affixes[1]);
+  assert.equal(h.bag[0]!.affixes.length, 4);
+  assert.deepEqual(t.s.errors(await forge([0, 1, 2, 3])), [
+    { code: "rpg_invalid", reason: "travas-invalidas" },
+  ]);
+  assert.equal(t.s.hero()!.hero.gold, h.gold, "a recusa não cobra");
 });
 
 test("Classes (28/11/2026): troca de herói de qualquer lugar; nível da conta, job, proficiência e kit de cada classe; o grupo mostra a classe nova", async () => {
@@ -1677,7 +1754,47 @@ test("baú compartilhado: Ana põe, Bia pega em outro baú do mesmo servidor; hi
   ]);
 });
 
-test("baú: longe, no teto de tamanho, +7 sem confirmar e item que não está na mochila são recusados sem mexer em nada", async () => {
+test("baú (D158): o lido na escada de refino de 10 dobra uma vez, com o histórico junto", () => {
+  const it = (uid: string, refine: number) => ({
+    uid,
+    slot: "elmo",
+    weight: "leve",
+    ilvl: 40,
+    rarity: "raro",
+    refine,
+    affixes: [],
+  });
+  const c = {
+    ...newChest("S1", 1),
+    item_rules: 1,
+    items: [it("a", 9), it("b", 0)],
+    put_at: { a: 1, b: 1 },
+    log: [
+      {
+        at: 1,
+        user_id: "U1",
+        name: "Ana",
+        action: "pos",
+        items: [{ name: "Elmo", rarity: "raro", refine: 9 }],
+        count: 1,
+      },
+    ],
+  };
+  const r = checkChestDoc(JSON.parse(JSON.stringify(c)));
+  assert.ok(r.ok);
+  assert.equal(r.rescaled, 1);
+  assert.deepEqual(
+    r.doc.items.map((x) => x.refine),
+    [18, 0],
+  );
+  assert.equal(r.doc.log[0]!.items[0]!.refine, 18);
+  const again = checkChestDoc(JSON.parse(JSON.stringify(r.doc)));
+  assert.ok(again.ok && again.rescaled === 0);
+  assert.equal(again.doc.items[0]!.refine, 18);
+  assert.equal(again.doc.log[0]!.items[0]!.refine, 18);
+});
+
+test("baú: longe, no teto de tamanho, +14 sem confirmar e item que não está na mochila são recusados sem mexer em nada", async () => {
   const t = setup();
   const { item } = await chestPair(t);
   const far = await t.send("rpg.chest.put", { chest: "bau-longe", uids: [item.uid] });
@@ -1689,7 +1806,7 @@ test("baú: longe, no teto de tamanho, +7 sem confirmar e item que não está na
 
   edit(t, "U1", (h) => ({
     ...h,
-    bag: h.bag.map((x) => (x.uid === item.uid ? { ...x, refine: 7 } : x)),
+    bag: h.bag.map((x) => (x.uid === item.uid ? { ...x, refine: 14 } : x)),
   }));
   const ask = await t.send("rpg.chest.put", { chest: "bau-1", uids: [item.uid] });
   assert.deepEqual(t.s.errors(ask), [
@@ -1751,7 +1868,7 @@ test("baú: longe, no teto de tamanho, +7 sem confirmar e item que não está na
   assert.equal(t.store.docs.get("U1")!.outbox.length, 0);
   assert.equal(t.chests.docs.get("S1")!.items.length, almost.items.length);
 
-  // Confirmado e com lugar, o +7 entra: o baú passa de mil itens.
+  // Confirmado e com lugar, o +14 entra: o baú passa de mil itens.
   const roomy = fill(Math.floor(room / per) - 10);
   t.chests.docs.set("S1", roomy);
   const t4 = setup({ store: t.store, runStore: t.runStore, chests: t.chests });

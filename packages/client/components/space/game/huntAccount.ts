@@ -37,9 +37,9 @@ import {
   perkText,
   pointsSpent,
   previewRaise,
-  reenchantCost,
-  reenchantOptions,
+  refineChanceOf,
   refineCostOf,
+  refineFails,
   reforgeCost,
   stoneMatters,
   supremeIngredient,
@@ -93,6 +93,7 @@ import {
   gold,
   heroBars,
   num,
+  num1,
   pct,
   respecCosts,
   skillPointsUsed,
@@ -135,8 +136,14 @@ export interface HuntQuote {
   /** The ore of the piece's region that the account has. */
   have?: string;
   consume: string[];
-  /** Re-enchant: the lines of the piece, one of them to change. */
+  /**
+   * Reforge: the lines of the piece, each with its own lock. The locked ones stay.
+   */
   affixes?: string[];
+  /** Reforge: the gold by how many lines are locked (0, 1, 2…); at least one stays loose. */
+  lock_gold?: number[];
+  /** Refine: how many times this piece failed at this very level, and what that added. */
+  fails?: string;
   /** The perks of a Legendary: the text, its range and whether it is worth something to this class. */
   perks?: [text: string, range: string, mine: boolean][];
   /** The Supreme: every arm that may go into the forge with this one. */
@@ -461,20 +468,37 @@ function refineQuote(h: HeroV5, item: OwnedItem): HuntQuote | null {
   const { count, material } = cost.ore;
   const have = h.ores[material] ?? 0;
   const r = item.refine;
-  const chance = B.refineChance(r);
+  const chance = refineChanceOf(item);
+  const failed = refineFails(item);
+  const sure = B.cfg.refine.chance.filter((x) => x >= 1).length;
+  // Half points matter now that each level is worth half of an old one: +7,5% on a weapon at +3.
   const bonus = (x: number) =>
-    `+${Math.round((B.refineMult(x, item.slot === "arma") - 1) * 100)}%`;
+    `+${num1((B.refineMult(x, item.slot === "arma") - 1) * 100)}%`;
   const drops = stoneMatters(item);
   const head = t`+${r} → +${r + 1}, com ${pct(chance)} de chance. Bônus do refino: ${bonus(r)} → ${bonus(r + 1)}. ${oreText(count, material)}`;
   const fail =
-    chance >= 1
-      ? t`Até o +4 é certo.`
-      : drops
+    r < sure
+      ? t`Até o +${sure} é certo.`
+      : chance >= 1
+        ? t`As falhas neste nível já deixaram esta tentativa certa.`
+        : drops
         ? t`Se falhar: perde o ouro e o minério e o item cai para +${r - 1}. Nunca quebra.`
         : t`Se falhar: perde o ouro e o minério; o item continua +${r}. Nunca quebra.`;
+  const added = pct(chance - B.refineChance(r));
+  const perFail = pct(B.cfg.refine.failBonus);
   return {
     gold: cost.gold,
     ok: have >= count,
+    ...(r < sure
+      ? {}
+      : {
+          fails:
+            failed === 0
+              ? t`Cada falha soma ${perFail} à chance deste nível.`
+              : failed === 1
+                ? t`Já falhou 1 vez no +${r + 1}: chance ${added} maior.`
+                : t`Já falhou ${failed} vezes no +${r + 1}: chance ${added} maior.`,
+        }),
     desc: `${head} ${fail}`,
     have: `${num(have)} ${material}`,
     consume: [],
@@ -492,44 +516,15 @@ function reforgeQuote(h: HeroV5, item: OwnedItem): HuntQuote | null {
   const cost = reforgeCost(item);
   const { count, material } = cost.ore;
   const have = h.ores[material] ?? 0;
+  const times = B.cfg.reforge.lockGrowth;
   return {
     gold: cost.gold,
     ok: have >= count,
-    desc: `${t`Sorteia os afixos de novo. A raridade, o refino e o efeito lendário ficam; os afixos de agora se perdem.`} ${oreText(count, material)}`,
+    desc: `${t`Sorteia de novo os afixos soltos. Trave os que quer manter: cada trava multiplica o ouro por ${times}. O resto da peça não muda.`} ${oreText(count, material)}`,
     have: `${num(have)} ${material}`,
     consume: [],
-  };
-}
-
-function reenchantQuote(h: HeroV5, item: OwnedItem): HuntQuote | null {
-  if (item.affixes.length === 0) return null;
-  const affixes = itemTooltip(item).affixes.map((a) => a.text);
-  const cost = reenchantCost(item);
-  const done = item.reenchants ?? 0;
-  if (!cost)
-    return {
-      gold: 0,
-      ok: false,
-      desc: t`Esta peça já foi reencantada ${done} vezes: chegou ao limite.`,
-      consume: [],
-      affixes,
-    };
-  const { count, material } = cost.ore;
-  const have = h.ores[material] ?? 0;
-  const options = reenchantOptions(item).length;
-  return {
-    gold: cost.gold,
-    ok: have >= count && options > 0,
-    desc: [
-      t`Troca só o afixo marcado, por um dos ${options} que esta peça aceita e ainda não tem.`,
-      done > 0
-        ? t`Trocas já feitas: ${done}. O preço dobra a cada uma.`
-        : t`O preço dobra a cada troca na mesma peça.`,
-      oreText(count, material),
-    ].join(" "),
-    have: `${num(have)} ${material}`,
-    consume: [],
-    affixes,
+    affixes: itemTooltip(item).affixes.map((a) => a.text),
+    lock_gold: item.affixes.map((_, locks) => reforgeCost(item, locks).gold),
   };
 }
 
@@ -654,7 +649,6 @@ function projectItem(
             perkQuote(h, item),
             supremeQuote(h, item),
             null,
-            reenchantQuote(h, item),
           ],
           scrap: [scrap.ore.material, scrap.ore.count, scrap.essence],
         }
@@ -1234,7 +1228,7 @@ export function projectAccount(input: HuntInput) {
     wallet: walletOf(h),
     fused:
       route === "ferreiro"
-        ? Array.from({ length: 11 }, (_, refine) =>
+        ? Array.from({ length: B.cfg.refine.max + 1 }, (_, refine) =>
             supremeRefine([{ refine } as OwnedItem]),
           )
         : [],

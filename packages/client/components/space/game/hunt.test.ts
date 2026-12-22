@@ -302,10 +302,10 @@ test("Mercador: ofertas com preço de verdade, e a compra vai pelo nome", () => 
   assert.equal(buy("item:arma:inventada", 1), null);
 });
 
-test("listas acima de 40 vão em partes, e o +7 só confirma na parte dele", () => {
+test("listas acima de 40 vão em partes, e o +14 só confirma na parte dele", () => {
   const h = hero();
   h.bag = Array.from({ length: BATCH_MAX + 1 }, () => piece({ slot: "anel" }));
-  h.bag.push(sword({ refine: 7 }));
+  h.bag.push(sword({ refine: 14 }));
   const uids = h.bag.map((x) => x.uid);
   const sold = plan(h, "mercador", intent("sell", { uids }, "mercador"))!;
   assert.deepEqual(
@@ -333,18 +333,25 @@ test("listas acima de 40 vão em partes, e o +7 só confirma na parte dele", () 
 test("Ferreiro: cotações reais e o pedido certo em cada aba", () => {
   const h = hero();
   h.level = 60;
-  const base = sword({ refine: 7 });
-  const top = sword({ refine: 9 });
-  const low = sword({ refine: 1 });
-  const other = sword({ refine: 3 });
+  const base = sword({ refine: 15, fails: { 16: 2 } });
+  const top = sword({ refine: 18 });
+  const low = sword({ refine: 2 });
+  const other = sword({ refine: 6 });
   h.bag = [base, low, top, other, piece({ slot: "anel" }, 10)];
   h.stones = 1;
   const a = projectAccount(input("ferreiro", stateOf(h)));
   const q = a.items[base.uid]!.forge!;
   assert.equal(q[0]!.stone, true);
   assert.equal(q[0]!.ok, false); // no ore
-  assert.ok(q[0]!.desc.includes("cai para +6"));
+  assert.ok(q[0]!.desc.includes("cai para +14"));
   assert.ok(!q[0]!.safe!.includes("cai para"));
+  // Each failure at this level counts on this piece: 70% and two failures are 80%.
+  assert.ok(q[0]!.desc.includes("com 80% de chance"), q[0]!.desc);
+  assert.ok(q[0]!.fails!.includes("2 vezes no +16"), q[0]!.fails);
+  const sure = a.items[low.uid]!.forge![0]!;
+  assert.equal(sure.fails, undefined);
+  assert.ok(sure.desc.includes("Até o +8 é certo"), sure.desc);
+  assert.ok(sure.desc.includes("+5% → +7,5%"), sure.desc);
   assert.deepEqual(q[3]!.consume, [top.uid, low.uid]);
   assert.equal(q[3]!.ok, true);
   const ring = a.items[h.bag[4]!.uid]!.forge!;
@@ -360,7 +367,9 @@ test("Ferreiro: cotações reais e o pedido certo em cada aba", () => {
   assert.deepEqual(smith({ uid: low.uid, choice: 0, protect: true }), [
     ["rpg.smith", { npc: "npc-1", action: "refinar", uid: low.uid }],
   ]);
-  assert.equal(smith({ uid, choice: 1 })![0]![1].action, "reforjar");
+  assert.deepEqual(smith({ uid, choice: 1 }), [
+    ["rpg.smith", { npc: "npc-1", action: "reforjar", uid }],
+  ]);
   assert.equal(smith({ uid, choice: 2 })![0]![0], "rpg.smith.perk");
   assert.deepEqual(smith({ uid, choice: 3, uids: q[3]!.consume })![0]![1], {
     npc: "npc-1",
@@ -373,7 +382,7 @@ test("Ferreiro: cotações reais e o pedido certo em cada aba", () => {
 });
 
 test("o que saiu do Ferreiro é lido na conta, não no pedido", () => {
-  const before = { ...hero(), bag: [sword({ refine: 7 })], stones: 1 };
+  const before = { ...hero(), bag: [sword({ refine: 17 })], stones: 1 };
   const it = intent(
     "smith",
     { uid: before.bag[0]!.uid, choice: 0 },
@@ -382,13 +391,45 @@ test("o que saiu do Ferreiro é lido na conta, não no pedido", () => {
   const after = (refine: number, stones = 1) =>
     doneText(it, "ferreiro", before, {
       ...before,
-      bag: [{ ...before.bag[0]!, refine }],
+      bag: [
+        {
+          ...before.bag[0]!,
+          refine,
+          ...(refine > 17 ? {} : { fails: { 18: 1 } }),
+        },
+      ],
       stones,
     });
-  assert.equal(after(8), "Subiu para +8.");
-  assert.equal(after(6), "Falhou e caiu para +6.");
-  assert.equal(after(7), "Falhou: continua +7.");
-  assert.equal(after(7, 0), "Falhou, mas a Pedra segurou o +7.");
+  const next = "Chance do +18 nesta peça: 65%.";
+  assert.equal(after(18), "Subiu para +18.");
+  assert.equal(after(16), `Falhou e caiu para +16. ${next}`);
+  assert.equal(after(17), `Falhou: continua +17. ${next}`);
+  assert.equal(after(17, 0), `Falhou, mas a Pedra segurou o +17. ${next}`);
+  // Reforjar: only the loose lines are told, the locked ones did not change.
+  const lines = (values: number[]) => ({
+    ...before,
+    bag: [
+      {
+        ...before.bag[0]!,
+        affixes: (["FOR", "VIT", "AGI"] as const).map((id, i) => ({
+          id,
+          value: values[i]!,
+        })),
+      },
+    ],
+  });
+  const said = doneText(
+    intent(
+      "smith",
+      { uid: before.bag[0]!.uid, choice: 1, locks: [0, 2] },
+      "ferreiro",
+    ),
+    "ferreiro",
+    lines([10, 11, 12]),
+    lines([10, 21, 12]),
+  );
+  assert.ok(said.includes("21") && said.includes("11"), said);
+  assert.ok(!said.includes("10") && !said.includes("12"), said);
 });
 
 test("Mestre, Dojô e Mula: o que a tela mostra e o que ela manda", () => {
@@ -789,14 +830,19 @@ test("a ficha: a prévia dos atributos, o melhor da mochila e o descarte", () =>
     assert.equal(plan(h, "perfil", intent(action, {})), null);
 });
 
-test("as bancadas: reencantar, o 2º perk, a Suprema escolhida e a terceira build", () => {
+test("as bancadas: reforjar com travas, o 2º perk, a Suprema escolhida e a terceira build", () => {
   const h = hero();
-  const arms = [sword({ refine: 9 }), sword(), sword(), sword({ refine: 3 })];
+  const arms = [sword({ refine: 18 }), sword(), sword(), sword({ refine: 6 })];
   h.bag = arms;
   const a = projectAccount(input("ferreiro", stateOf(h)));
   const it = a.items[arms[0]!.uid]!;
-  assert.equal(it.forge!.length, 6);
-  assert.equal(it.forge![5]!.affixes!.length, arms[0]!.affixes.length);
+  assert.equal(it.forge!.length, 5);
+  const lines = arms[0]!.affixes.length;
+  assert.equal(it.forge![1]!.affixes!.length, lines);
+  // The price by how many are locked: three times more for each one.
+  assert.equal(it.forge![1]!.lock_gold!.length, lines);
+  assert.equal(it.forge![1]!.lock_gold![0], it.forge![1]!.gold);
+  assert.equal(it.forge![1]!.lock_gold![2], it.forge![1]!.gold * 9);
   assert.deepEqual(
     [...it.forge![3]!.group!].sort(),
     arms
@@ -805,7 +851,8 @@ test("as bancadas: reencantar, o 2º perk, a Suprema escolhida e a terceira buil
       .sort(),
   );
   assert.equal(it.forge![3]!.need, B.cfg.supreme.inputs - 1);
-  assert.equal(a.fused.length, 11);
+  assert.equal(a.fused.length, 21);
+  assert.equal(a.fused[20], 14);
   assert.ok(it.find.includes("espada") || it.find.includes("arma"));
   const smith = (params: Record<string, unknown>) =>
     plan(
@@ -813,8 +860,13 @@ test("as bancadas: reencantar, o 2º perk, a Suprema escolhida e a terceira buil
       "ferreiro",
       intent("smith", { uid: arms[0]!.uid, ...params }, "ferreiro"),
     );
-  assert.equal(smith({ choice: 5, affix: 0 })![0]![1].action, "reencantar");
-  assert.equal(smith({ choice: 5, affix: 99 }), null);
+  assert.deepEqual(smith({ choice: 1, locks: [1] })![0]![1].locks, [1]);
+  assert.ok(!("locks" in smith({ choice: 1, locks: [] })![0]![1]));
+  // Every line locked, a line that is not there, the same one twice: nothing is sent.
+  for (const locks of [arms[0]!.affixes.map((_, i) => i), [99], [0, 0], "0"])
+    assert.equal(smith({ choice: 1, locks }), null, JSON.stringify(locks));
+  // The bench that is gone: a game from before gets no answer, and nothing is charged.
+  assert.equal(smith({ choice: 5, affix: 0 }), null);
   assert.equal(smith({ choice: 2, slot: 1 })![0]![1].slot, 1);
   assert.equal(smith({ choice: 2, slot: 2 }), null);
   assert.deepEqual(

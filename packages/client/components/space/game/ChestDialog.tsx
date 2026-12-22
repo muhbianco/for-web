@@ -11,6 +11,7 @@ import {
   type OwnedItem,
   type RpgChestLogRow,
   type RpgHeroState,
+  KEEP_REFINE_FROM,
   chestNeedsConfirm,
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
@@ -192,7 +193,7 @@ function ChestPanel(props: {
         ? t`${hours}h`
         : t`${Math.max(1, Math.floor(ms / 60_000))}m`;
   };
-  /** Algum escolhido da mochila é +7 ou Lendário: pôr pede a segunda confirmação. */
+  /** Algum escolhido da mochila é +14 ou Lendário: pôr pede a segunda confirmação. */
   const precious = createMemo(() => {
     const sel = new Set(bagSel());
     return h().bag.some((x) => sel.has(x.uid) && chestNeedsConfirm(x));
@@ -248,7 +249,7 @@ function ChestPanel(props: {
         : t`${gold(-amount)} de ouro na sua mão.`,
     );
   };
-  /** Clique duplo na mochila: +7 e Lendário não vão sem a confirmação da barra. */
+  /** Clique duplo na mochila: +14 e Lendário não vão sem a confirmação da barra. */
   const quickPut = (uid: string) => {
     const it = h().bag.find((x) => x.uid === uid);
     if (it && chestNeedsConfirm(it)) {
@@ -260,7 +261,7 @@ function ChestPanel(props: {
 
   const hint = () =>
     precious()
-      ? t`Tem item +7 ou Lendário na escolha: confirme, porque qualquer pessoa pode pegar.`
+      ? t`Tem item +${KEEP_REFINE_FROM} ou Lendário na escolha: confirme, porque qualquer pessoa pode pegar.`
       : t`Escolha itens no baú ou na mochila para mover.`;
   /** Os Lendários do baú (os que a busca mostra), com a ordem por raridade para aparecerem no topo. */
   const pickChestLegendary = () => {
@@ -512,7 +513,7 @@ function ChestPanel(props: {
                 </Btn>
               </Show>
             </Row>
-            <Tip>{t`Clique duplo num item move na hora (o +7 e o Lendário pedem confirmação).`}</Tip>
+            <Tip>{t`Clique duplo num item move na hora (o +${KEEP_REFINE_FROM} e o Lendário pedem confirmação).`}</Tip>
           </Pane>
         </Panes>
 

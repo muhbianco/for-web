@@ -429,7 +429,7 @@ export const Btn = styled("button", {
 /**
  * Para o que não volta atrás (vender, desmontar, descartar, reforjar, redistribuir): o 1º toque
  * arma e mostra o que vai acontecer, o 2º faz. Desarma sozinho em 5 s. `steps={2}` pede duas
- * confirmações (o item +7 na transferência).
+ * confirmações (o item +14 na transferência).
  */
 export function Confirm(props: {
   label: JSX.Element;
@@ -917,7 +917,7 @@ function iconUrl(item: ItemInstance): string {
 
 /**
  * O ícone com a moldura da raridade (cor + estilo + marcadores), o refino (+N) e o brilho do refino
- * (+7 brilho, +9 partículas, +10 aura; parado com "reduzir movimento"). `mark` põe ▲/▼ no canto.
+ * (+14 brilho, +18 partículas, +20 aura; parado com "reduzir movimento"). `mark` põe ▲/▼ no canto.
  */
 export function ItemIcon(
   props: {

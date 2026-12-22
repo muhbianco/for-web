@@ -3,6 +3,7 @@ import {
   type HeroV5,
   type OwnedItem,
   AMMO_GRADES,
+  balance as B,
   BATCH_MAX,
   BUILD_GOALS,
   CLASS_IDS,
@@ -15,6 +16,7 @@ import {
   POTION_SIZES,
   sellNeedsConfirm,
   stoneMatters,
+  validLocks,
 } from "@muchat/space-core/game/ot/balance";
 
 import { errorText } from "./gameText";
@@ -298,7 +300,7 @@ export function planIntent(
       ]);
     }
     case "smith": {
-      const choice = int(p.choice, 0, 5);
+      const choice = int(p.choice, 0, 4);
       if (choice === 4) {
         const uids = uidsOf(p.uids);
         return uids
@@ -325,19 +327,31 @@ export function planIntent(
             },
           ],
         ];
-      if (choice === 1)
-        return [["rpg.smith", { npc, action: "reforjar", uid }]];
+      if (choice === 1) {
+        // The lines that stay, by their place on the piece. A game from before the locks sends none.
+        const locks = p.locks ?? [];
+        if (
+          !Array.isArray(locks) ||
+          (locks.length > 0 && !validLocks(item, locks as number[]))
+        )
+          return null;
+        return [
+          [
+            "rpg.smith",
+            {
+              npc,
+              action: "reforjar",
+              uid,
+              ...(locks.length > 0 ? { locks } : {}),
+            },
+          ],
+        ];
+      }
       if (choice === 2) {
         const slot = int(p.slot ?? 0, 0, 1);
         return slot === null
           ? null
           : [["rpg.smith.perk", { npc, uid, action: "rolar", slot }]];
-      }
-      if (choice === 5) {
-        const affix = int(p.affix, 0, item.affixes.length - 1);
-        return affix === null
-          ? null
-          : [["rpg.smith", { npc, action: "reencantar", uid, affix }]];
       }
       const uids = choice === 3 ? uidsOf(p.uids) : null;
       return uids ? [["rpg.smith.supreme", { npc, base: uid, uids }]] : null;
@@ -458,18 +472,17 @@ export function doneText(
     case "smith": {
       if (p.choice === 4) return t`Desmontou ${pieces(many)}.`;
       if (!item) return t`Pronto.`;
-      const affixes = (x: OwnedItem | undefined) =>
-        x ? itemTooltip(x).affixes.map((a) => a.text) : [];
       if (p.choice === 1) {
-        const now = affixes(item).join(" · ");
-        const was = affixes(old).join(" · ");
-        return t`Saiu: ${now}. Era: ${was}.`;
-      }
-      if (p.choice === 5) {
-        const i = typeof p.affix === "number" ? p.affix : 0;
-        const now = affixes(item)[i] ?? "";
-        const was = affixes(old)[i] ?? "";
-        return t`Saiu: ${now}. Era: ${was}.`;
+        // Only what was drawn: the locked lines did not change.
+        const locks = Array.isArray(p.locks) ? p.locks : [];
+        const loose = (x: OwnedItem | undefined) =>
+          x
+            ? itemTooltip(x)
+                .affixes.filter((_, i) => !locks.includes(i))
+                .map((a) => a.text)
+                .join(" · ")
+            : "";
+        return t`Saiu: ${loose(item)}. Era: ${loose(old)}.`;
       }
       if (p.choice === 2) {
         const slot = p.slot === 1 ? 1 : 0;
@@ -492,10 +505,13 @@ export function doneText(
       }
       const from = old?.refine ?? item.refine;
       if (item.refine > from) return t`Subiu para +${item.refine}.`;
-      if (item.refine < from) return t`Falhou e caiu para +${item.refine}.`;
+      const next = pct(B.refineChance(from, item.fails?.[from + 1] ?? 0));
+      const better = t`Chance do +${from + 1} nesta peça: ${next}.`;
+      if (item.refine < from)
+        return `${t`Falhou e caiu para +${item.refine}.`} ${better}`;
       return (after?.stones ?? 0) < (before?.stones ?? 0)
-        ? t`Falhou, mas a Pedra segurou o +${item.refine}.`
-        : t`Falhou: continua +${item.refine}.`;
+        ? `${t`Falhou, mas a Pedra segurou o +${item.refine}.`} ${better}`
+        : `${t`Falhou: continua +${item.refine}.`} ${better}`;
     }
     case "send":
       return t`Entregue.`;

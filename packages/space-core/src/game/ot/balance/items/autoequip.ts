@@ -40,7 +40,7 @@ import { perkClass, perkFork } from "./perks.ts";
  * ou o da trilha principal.
  *
  * Colar e anel entram (não têm status base nem refino: só afixos, e a luta de prova enxerga todos).
- * Item com refino ≥ +7 nunca sai do corpo sem confirmação, e o Lendário cujo perk a luta de prova
+ * Item com refino ≥ +14 nunca sai do corpo sem confirmação, e o Lendário cujo perk a luta de prova
  * não mede também não (o XP de job, o perk repetido que não soma, o da skill fora da build, o que só
  * vale no aliado): tirar esse sozinho seria decidir no escuro. Por espaço entram na conta os
  * `maxPerSlot` candidatos de maior nível de item: a mochila não tem limite e cada um custa uma luta.
@@ -67,7 +67,8 @@ export const AUTO_SLOTS: GearSlot[] = [
   "anel",
 ];
 
-export const KEEP_REFINE_FROM = 7;
+/** A partir deste refino a peça é tratada como valiosa: sair do corpo, vender e desmontar perguntam. */
+export const KEEP_REFINE_FROM = 14;
 const SIM_SECONDS = 30;
 
 // ------------------------------------------------------------ a nota antiga
@@ -357,7 +358,7 @@ export interface AutoEquipResult {
   /** O que trocou (o item que saiu volta para a mochila). */
   changes: { slot: GearSlot; from: ItemInstance | null; to: ItemInstance }[];
   /**
-   * Trocas melhores que só saem com o ok do jogador: o item de agora é +7 ou mais (`refino`), é
+   * Trocas melhores que só saem com o ok do jogador: o item de agora é +14 ou mais (`refino`), é
    * um Lendário com perk que a luta de prova não mede (`perk`), a arma nova obriga a tirar a mão
    * secundária vestida (`empunhadura`, D117), ou o item novo traz uma Terceira via que tomaria o
    * lugar de uma opção de bifurcação escolhida (`via`, D148). No máximo uma por espaço.

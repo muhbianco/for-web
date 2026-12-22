@@ -26,7 +26,7 @@ export interface ItemVisual {
   material: Material;
   /** Cor da moldura e do nome. */
   rarityColor: string;
-  /** +7 brilho; +9 partículas; +10 aura. */
+  /** +14 brilho; +18 partículas; +20 aura. */
   refineGlow: "nenhum" | "brilho" | "particulas" | "aura";
   /** D68: a Arma Suprema tem a moldura de sangue e fogo. */
   supreme: boolean;
@@ -222,7 +222,7 @@ export function itemVisual(item: ItemInstance): ItemVisual {
     material: materialOf(item.ilvl),
     rarityColor: RARITIES[item.rarity].color,
     refineGlow:
-      r >= 10 ? "aura" : r >= 9 ? "particulas" : r >= 7 ? "brilho" : "nenhum",
+      r >= 20 ? "aura" : r >= 18 ? "particulas" : r >= 14 ? "brilho" : "nenhum",
     supreme: isSupreme(item),
   };
 }

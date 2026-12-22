@@ -1,6 +1,6 @@
 /* global console, process */
 // O teto do herói sozinho (27/11/2026, pedido do dono): um herói de cada classe no nível 500, com o
-// melhor que o jogo dá — Lendário iL 500, refino +10, os afixos do plano da classe no teto da faixa do
+// melhor que o jogo dá — Lendário iL 500, refino +20, os afixos do plano da classe no teto da faixa do
 // Lendário (D64), os melhores atributos e os 2 melhores perks lendários (no valor máximo) em cada peça
 // — joga todas as DGs sozinho. Até onde cada um chega?
 //
@@ -85,7 +85,7 @@ interface Spec {
   perks: string[];
 }
 
-/** O item no topo: Lendário iL 500, refino +10 se refina, afixos do plano no teto, os perks no máximo. */
+/** O item no topo: Lendário iL 500, refino +20 se refina, afixos do plano no teto, os perks no máximo. */
 function topItem(cls: ClassId, base: Partial<ItemInstance> & { slot: string }, perks: string[]): ItemInstance {
   const plan = (B.cfg.limit.affixPlan as Record<string, Record<string, string[]>>)[cls] ?? {};
   const n = affixCount(base.slot as never, "lendario");
@@ -94,7 +94,7 @@ function topItem(cls: ClassId, base: Partial<ItemInstance> & { slot: string }, p
     value: affixRange(id as never, L, "lendario", B).max,
   }));
   const it = { ilvl: L, rarity: "lendario", refine: 0, affixes, ...base } as ItemInstance;
-  const out = { ...it, refine: refinable(it) ? 10 : 0 } as ItemInstance;
+  const out = { ...it, refine: refinable(it) ? B.cfg.refine.max : 0 } as ItemInstance;
   if (perks.length > 0)
     (out as ItemInstance & { perks: unknown }).perks = perks.map((skill) => ({
       skill,

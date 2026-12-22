@@ -23,6 +23,7 @@ import {
   equipItem,
   evolveTier,
   fitItemRules,
+  ITEM_RULES,
   fitVault,
   fitWornGear,
   heroAs,
@@ -64,7 +65,7 @@ const own = (
   uid: id(),
 });
 
-test("jogador novo de cada classe: nível 1, kit de referência (Raro +4) que ele veste, 100 poções de vida e de mana, flechas no caçador (D37)", () => {
+test("jogador novo de cada classe: nível 1, kit de referência (Raro +8) que ele veste, 100 poções de vida e de mana, flechas no caçador (D37)", () => {
   for (const cls of CLASS_IDS) {
     const h = createHero(cls, id);
     assert.equal(h.level, 1);
@@ -78,7 +79,7 @@ test("jogador novo de cada classe: nível 1, kit de referência (Raro +4) que el
     assert.equal(h.potions.mp.pequena, 100);
     assert.ok(
       Object.values(h.equipment).every(
-        (x) => x!.rarity === "raro" && x!.refine === 4,
+        (x) => x!.rarity === "raro" && x!.refine === 8,
       ),
       cls,
     );
@@ -181,14 +182,14 @@ test("Mercador: poções, munição e Comum pelo preço do tier; venda a 10%", (
     ok: false,
     error: "quantidade-invalida",
   });
-  const refined = { ...own({ slot: "elmo", weight: "media" }), refine: 7 };
+  const refined = { ...own({ slot: "elmo", weight: "media" }), refine: 14 };
   assert.deepEqual(sellItem({ ...h, bag: [refined] }, refined.uid, false), {
     ok: false,
     error: "confirmacao",
   });
 });
 
-test("Ferreiro: refino cobra ouro e minério, a Pedra só se gasta no +8 a +10; desmontar dá minério", () => {
+test("Ferreiro: refino cobra ouro e minério, a Pedra só se gasta do +16 ao +20; desmontar dá minério", () => {
   const sword = own({ slot: "arma", family: "espada" }, 100, "raro");
   const mat = materialOf(100);
   let h: HeroV5 = {
@@ -199,22 +200,22 @@ test("Ferreiro: refino cobra ouro e minério, a Pedra só se gasta no +8 a +10; 
     ores: { [mat]: 100 },
     stones: 1,
   };
-  for (let i = 0; i < 4; i++)
+  for (let i = 0; i < 8; i++)
     h = ok(refineItem(h, sword.uid, rng(i), false)).hero;
   const it = h.bag.find((x) => x.uid === sword.uid)!;
-  assert.equal(it.refine, 4);
-  assert.equal(h.ores[mat], 100 - (1 + 2 + 3 + 4));
+  assert.equal(it.refine, 8);
+  assert.equal(h.ores[mat], 100 - 8);
   assert.deepEqual(refineItem({ ...h, ores: {} }, sword.uid, rng(), false), {
     ok: false,
     error: "sem-minerio",
   });
-  // A Pedra pedida onde ela não serve é ignorada: sem pedra, o +4 → +5 refina (26/11/2026, o pedido
+  // A Pedra pedida onde ela não serve é ignorada: sem pedra, o +8 → +9 refina (26/11/2026, o pedido
   // preso de outro item travava o refino com "sem pedra").
   const noStone = ok(refineItem({ ...h, stones: 0 }, sword.uid, rng(9), true));
   assert.equal(noStone.hero.stones, 0);
   assert.equal(stoneMatters(it), false);
-  // Do +8 em diante ela serve: pedir sem ter recusa (não refina sem a proteção pedida).
-  const high = { ...it, refine: 8 };
+  // Do +15 em diante ela serve: pedir sem ter recusa (não refina sem a proteção pedida).
+  const high = { ...it, refine: 15 };
   assert.equal(stoneMatters(high), true);
   assert.deepEqual(
     refineItem({ ...h, stones: 0, bag: [high] }, sword.uid, rng(), true),
@@ -461,7 +462,7 @@ test("regra de item que mudou (27/11/2026): a peça que não cabe sai para a moc
 
 test("D64: o herói de antes da faixa por raridade tem os afixos de épico e lendário levados uma vez; o novo já nasce na regra", () => {
   const fresh = createHero("guerreiro", id);
-  assert.equal(fresh.itemRules, 1);
+  assert.equal(fresh.itemRules, ITEM_RULES);
   assert.equal(fitItemRules(fresh, B).hero, fresh);
   const epic = (uid: string) => ({
     uid,
@@ -475,13 +476,13 @@ test("D64: o herói de antes da faixa por raridade tem os afixos de épico e len
   const old: HeroV5 = {
     ...fresh,
     itemRules: undefined,
-    equipment: { ...fresh.equipment, colar: epic("vestido") },
+    equipment: { colar: epic("vestido") },
     bag: [epic("mochila"), rare],
     vault: { gold: 0, expansions: 0, items: [epic("cofre")] },
   };
   const r = fitItemRules(old, B);
   assert.equal(r.rescaled, 3);
-  assert.equal(r.hero.itemRules, 1);
+  assert.equal(r.hero.itemRules, ITEM_RULES);
   const vit = (it: OwnedItem | undefined) => it!.affixes[0]!.value;
   assert.equal(vit(r.hero.equipment.colar), 1.9);
   assert.equal(vit(r.hero.bag[0]), 1.9);
@@ -491,7 +492,75 @@ test("D64: o herói de antes da faixa por raridade tem os afixos de épico e len
   assert.equal(fitItemRules(r.hero, B).rescaled, 0);
   // A leitura do servidor faz o mesmo (com o ajuste do que está vestido).
   const read = checkHero(JSON.parse(JSON.stringify(old)), B, { fitGear: true });
-  assert.ok(read.ok && read.itemsRescaled === 3 && read.hero.itemRules === 1);
+  assert.ok(read.ok && read.itemsRescaled === 3 && read.hero.itemRules === ITEM_RULES);
+});
+
+test("D158: o item da escada de 10 dobra o número uma vez, com a mesma força; a conta do Reencantar sai; o que já era da D64 não sobe de faixa de novo", () => {
+  const fresh = createHero("guerreiro", id);
+  const was = (uid: string, refine: number, more: object = {}) =>
+    ({
+      ...own({ slot: "elmo", weight: "pesada" }, 40, "epico"),
+      uid,
+      refine,
+      ...more,
+    }) as OwnedItem;
+  const worn = was("vestido", 7);
+  const zero = was("sem-refino", 0);
+  const other = createHero("mago", id);
+  const old: HeroV5 = {
+    ...fresh,
+    itemRules: 1,
+    equipment: { ...fresh.equipment, elmo: worn as never },
+    bag: [was("mochila", 10, { reenchants: 3 }), zero],
+    vault: { gold: 0, expansions: 0, items: [was("cofre", 4)] },
+    roster: {
+      mago: {
+        job: 1,
+        jobXp: 0,
+        proficiency: 0,
+        proficiencyXp: 0,
+        attrs: other.attrs,
+        attrPoints: 0,
+        skills: other.skills,
+        equipment: { colar: { ...own({ slot: "colar" }, 1), uid: "do-mago", refine: 0 } },
+        belt: other.belt,
+      },
+    } as unknown as HeroV5["roster"],
+  };
+  const r = fitItemRules(old, B);
+  assert.equal(r.hero.itemRules, 2);
+  assert.equal(r.hero.equipment.elmo!.refine, 14);
+  assert.deepEqual(
+    r.hero.equipment.elmo!.affixes,
+    worn.affixes,
+    "o afixo já estava na faixa da D64",
+  );
+  assert.equal(r.hero.bag[0]!.refine, 20);
+  assert.ok(!("reenchants" in r.hero.bag[0]!));
+  assert.equal(r.hero.bag[1], zero, "sem refino, o item é o mesmo");
+  assert.equal(r.hero.vault!.items[0]!.refine, 8);
+  assert.equal(fitItemRules(r.hero, B).rescaled, 0);
+  const doc = JSON.parse(JSON.stringify({ ...old, roster: undefined }));
+  const read = checkHero(doc, B, { fitGear: true });
+  assert.ok(read.ok, read.ok ? "" : read.reason);
+  assert.equal(read.hero.equipment.elmo!.refine, 14);
+  assert.equal(read.hero.bag[0]!.refine, 20);
+  // As falhas guardadas passam no esquema; uma chave fora da escada não.
+  const kept = (fails: object) =>
+    checkHero(
+      JSON.parse(
+        JSON.stringify({
+          ...fresh,
+          bag: [{ ...zero, refine: 16, fails }],
+        }),
+      ),
+      B,
+    );
+  const good = kept({ 17: 2, 18: 1 });
+  assert.ok(good.ok, good.ok ? "" : good.reason);
+  assert.deepEqual(good.hero.bag[0]!.fails, { 17: 2, 18: 1 });
+  assert.ok(!kept({ 21: 1 }).ok);
+  assert.ok(!kept({ 18: 0 }).ok);
 });
 
 test("um herói por classe (28/11/2026): nível, ouro, mochila e cofre são da conta; job, proficiência, atributos, skills e o kit vestido são de cada classe", () => {
@@ -642,7 +711,7 @@ test("um herói por classe (28/11/2026): nível, ouro, mochila e cofre são da c
 test("venda e desmanche em lote: a soma dos itens, numa gravação só, tudo ou nada", () => {
   const a = own({ slot: "anel" }, 50);
   const b = own({ slot: "colar" }, 50);
-  const c = { ...own({ slot: "elmo", weight: "media" }, 50), refine: 7 };
+  const c = { ...own({ slot: "elmo", weight: "media" }, 50), refine: 14 };
   const h: HeroV5 = {
     ...createHero("guerreiro", id),
     level: 50,
@@ -656,7 +725,7 @@ test("venda e desmanche em lote: a soma dos itens, numa gravação só, tudo ou 
     s.hero.bag.map((x) => x.uid),
     [c.uid],
   );
-  // O +7 pede a confirmação; sem ela, nada sai (nem os outros).
+  // O +14 pede a confirmação; sem ela, nada sai (nem os outros).
   assert.deepEqual(sellItems(h, [a.uid, c.uid], false), {
     ok: false,
     error: "confirmacao",

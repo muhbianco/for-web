@@ -65,7 +65,7 @@ test("Mercador: a poção segue o ouro do lacaio do tier em todo nível, sem mul
   });
 });
 
-test("Mercador: compra por 10% do preço base, que sobe com a raridade; +7 pede confirmação", () => {
+test("Mercador: compra por 10% do preço base, que sobe com a raridade; +14 pede confirmação", () => {
   assert.equal(
     buyBackPrice(item({ rarity: "comum" })),
     Math.floor(0.1 * 20 * 163),
@@ -75,11 +75,11 @@ test("Mercador: compra por 10% do preço base, que sobe com a raridade; +7 pede 
     Math.floor(0.1 * 20 * 163 * 4),
   );
   assert.equal(
-    buyBackPrice(item({ rarity: "raro", refine: 9 })),
+    buyBackPrice(item({ rarity: "raro", refine: 18 })),
     buyBackPrice(item({ rarity: "raro" })),
   );
-  assert.ok(!sellNeedsConfirm(item({ refine: 6 })));
-  assert.ok(sellNeedsConfirm(item({ refine: 7 })));
+  assert.ok(!sellNeedsConfirm(item({ refine: 13 })));
+  assert.ok(sellNeedsConfirm(item({ refine: 14 })));
 });
 
 test("Banqueiro: taxa de 2% no ouro (mínimo 1) e 5 × ouro do lacaio por item", () => {
@@ -100,7 +100,7 @@ test("Banqueiro: taxa de 2% no ouro (mínimo 1) e 5 × ouro do lacaio por item",
   });
 });
 
-test("Banqueiro: recusa para si, valor inválido, sem ouro, e +7 sem a 2ª confirmação", () => {
+test("Banqueiro: recusa para si, valor inválido, sem ouro, e +14 sem a 2ª confirmação", () => {
   const base = {
     from: "a",
     to: "b",
@@ -125,7 +125,7 @@ test("Banqueiro: recusa para si, valor inválido, sem ouro, e +7 sem a 2ª confi
     ok: false,
     error: "sem-ouro",
   });
-  const risky = { ...base, gold: 0, items: [item({ refine: 7 })] };
+  const risky = { ...base, gold: 0, items: [item({ refine: 14 })] };
   assert.deepEqual(planTransfer(risky), {
     ok: false,
     error: "confirmacao-dupla",

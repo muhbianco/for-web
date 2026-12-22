@@ -4,7 +4,7 @@
 // passa do 500; fechar o 600, nenhuma comp nem com os melhores conjuntos de build deve conseguir. Mede
 // com o maior número de variações possíveis, não deixe escapar nenhuma").
 //
-// Todos no topo: nível 500, Lendário iL 500 +10, afixos do plano no teto e perks no valor máximo; com
+// Todos no topo: nível 500, Lendário iL 500 +20, afixos do plano no teto e perks no valor máximo; com
 // `--perks 1` cada item tem 1 perk, com `--perks 2`, 2. Cada herói escolhe uma opção = build (arma,
 // secundária, peso da armadura, atributos, kit) × plano de perks (todos os itens nas mesmas skills, ou
 // metade dos itens num par e metade no outro). A busca, para cada composição (todas as de 4 e 5 das 7
@@ -215,7 +215,7 @@ function topItem(cls: ClassId, base: Partial<ItemInstance> & { slot: string }, p
   const n = affixCount(base.slot as never, "lendario");
   const affixes = (plan[base.slot] ?? []).slice(0, n).map((id) => ({ id: id as never, value: affixRange(id as never, L, "lendario", B).max }));
   const it = { ilvl: L, rarity: "lendario", refine: 0, affixes, ...base } as ItemInstance;
-  return { ...it, refine: refinable(it) ? 10 : 0, perks: perks.map((skill) => ({ skill, value: PERKS[skill]!.max })) } as ItemInstance;
+  return { ...it, refine: refinable(it) ? B.cfg.refine.max : 0, perks: perks.map((skill) => ({ skill, value: PERKS[skill]!.max })) } as ItemInstance;
 }
 
 const dealsDamage = (cls: ClassId, id: string) =>

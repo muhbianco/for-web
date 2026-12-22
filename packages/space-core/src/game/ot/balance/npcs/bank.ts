@@ -38,7 +38,7 @@ export interface TransferPlan {
 
 /**
  * Confere e calcula uma transferência. `confirmations` = quantas vezes quem manda confirmou; item com
- * refino a partir do +7 pede duas.
+ * refino a partir do +14 pede duas.
  */
 export function planTransfer(
   req: {

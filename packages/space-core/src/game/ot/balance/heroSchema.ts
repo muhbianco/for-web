@@ -46,7 +46,7 @@ const common = {
   uid: z.string().min(1).max(64),
   ilvl: z.number().int().min(1).max(500),
   rarity: z.enum(RARITY_IDS),
-  refine: z.number().int().min(0).max(10),
+  refine: z.number().int().min(0).max(20),
   affixes: z
     .array(z.object({ id: z.enum(AFFIX_IDS), value: z.number().finite() }))
     .max(6),
@@ -66,8 +66,13 @@ const common = {
     )
     .max(2)
     .optional(),
-  // Fase 6: as trocas de afixo já feitas no Ferreiro (o preço dobra a cada uma).
-  reenchants: z.number().int().min(0).max(64).optional(),
+  // D158: as falhas do refino por nível tentado (cada uma soma na chance daquele nível).
+  fails: z
+    .partialRecord(
+      z.string().regex(/^([1-9]|1[0-9]|20)$/),
+      z.number().int().min(1).max(99),
+    )
+    .optional(),
 };
 const item = z.union([
   z.object({

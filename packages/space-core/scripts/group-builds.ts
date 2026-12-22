@@ -11,7 +11,7 @@
 //   regiao — a Região do nível com 4 no limite (apertada).
 // "classe" é a build de referência; "solo" troca arma, mão secundária, armadura, atributos e kit pela
 // vencedora do solo, no mesmo equipamento do perfil (raridade, refino e afixos), sem lendário (o perfil
-// do limite não veste lendário). No fim, o topo: nível 500, Lendário +10 com afixos no teto e o melhor
+// do limite não veste lendário). No fim, o topo: nível 500, Lendário +20 com afixos no teto e o melhor
 // par de perks em todas as peças, nas duas builds.
 import type { FighterInput } from "../src/game/ot/balance/combat/types.ts";
 import {
@@ -91,13 +91,13 @@ function withItems(h: BalanceHero, s: Spec): BalanceHero {
   return { ...h, equipment: eq as Equipment };
 }
 
-/** O item no topo (como em solo-ceiling.ts): Lendário iL 500, +10, afixos do plano no teto, os perks no máximo. */
+/** O item no topo (como em solo-ceiling.ts): Lendário iL 500, +20, afixos do plano no teto, os perks no máximo. */
 function topItem(cls: ClassId, base: Partial<ItemInstance> & { slot: string }, perks: string[]): ItemInstance {
   const plan = (B.cfg.limit.affixPlan as Record<string, Record<string, string[]>>)[cls] ?? {};
   const n = affixCount(base.slot as never, "lendario");
   const affixes = (plan[base.slot] ?? []).slice(0, n).map((id) => ({ id: id as never, value: affixRange(id as never, 500, "lendario", B).max }));
   const it = { ilvl: 500, rarity: "lendario", refine: 0, affixes, ...base } as ItemInstance;
-  return { ...it, refine: refinable(it) ? 10 : 0, perks: perks.map((skill) => ({ skill, value: PERKS[skill]!.max })) } as ItemInstance;
+  return { ...it, refine: refinable(it) ? B.cfg.refine.max : 0, perks: perks.map((skill) => ({ skill, value: PERKS[skill]!.max })) } as ItemInstance;
 }
 
 function topHero(cls: ClassId, s: Spec): BalanceHero {
@@ -201,7 +201,7 @@ for (const [ctx, comp, dgs, what] of DUOS) {
 }
 
 // 3) O topo (nível 500, tudo no máximo, com perks): a PT toda da classe × a PT toda do solo.
-console.log("\n## 3. Topo: nível 500, Lendário +10, afixos no teto, perks no máximo");
+console.log("\n## 3. Topo: nível 500, Lendário +20, afixos no teto, perks no máximo");
 const TOP_DGS = [...MASMORRAS.filter((d) => d.level >= 410), ...REGIOES.filter((d) => d.level >= 400)];
 for (const comp of [
   ["guerreiro", "padre", "mago", "cacador", "assassino"],

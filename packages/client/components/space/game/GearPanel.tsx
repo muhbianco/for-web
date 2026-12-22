@@ -9,6 +9,7 @@ import {
   type RpgHeroState,
   BUILD_GOALS,
   FAMILIES,
+  KEEP_REFINE_FROM,
   MATERIALS,
   balance,
   buildGoal,
@@ -101,7 +102,7 @@ const MARK_RANK: Record<BagMark, number> = {
 /**
  * Equipamento e mochila (§9, D36): o que veste nos 8 lugares, a mochila sem limite (28/11/2026;
  * busca e páginas de 60) com ▲/▼ pela nota do papel, o detalhe com antes/depois e as ações; "escolher o melhor sozinho"
- * com a prévia do que vai trocar e a confirmação, um a um, do que esbarra num item +7 (§9.8); o
+ * com a prévia do que vai trocar e a confirmação, um a um, do que esbarra num item +14 (§9.8); o
  * cinto com os 3 tamanhos de poção (D35) e quando beber.
  */
 export function GearPanel(props: {
@@ -359,7 +360,7 @@ export function GearPanel(props: {
                       </Btn>
                       <Confirm
                         tone="danger"
-                        steps={p().item.refine >= 7 ? 2 : 1}
+                        steps={p().item.refine >= KEEP_REFINE_FROM ? 2 : 1}
                         disabled={cmd.busy()}
                         label={t`Descartar`}
                         confirm={t`Descartar para sempre?`}
@@ -427,7 +428,7 @@ export function GearPanel(props: {
               {goalText(goal().goal)} {goalFrom()}
             </Muted>
             <Muted>
-              {t`Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os ${balance.cfg.autoEquip.maxPerSlot} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também, e o Lendário cuja Terceira via troca uma opção de bifurcação que você escolheu. A arma entra na conta junto com a mão secundária da mochila que combina com ela.`}
+              {t`Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os ${balance.cfg.autoEquip.maxPerSlot} itens de maior nível de cada espaço, colar e anel também. Um item +${KEEP_REFINE_FROM} ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também, e o Lendário cuja Terceira via troca uma opção de bifurcação que você escolheu. A arma entra na conta junto com a mão secundária da mochila que combina com ela.`}
             </Muted>
             <Show when={auto()}>
               {(a) => (

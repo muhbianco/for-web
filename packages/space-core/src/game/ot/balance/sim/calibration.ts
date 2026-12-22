@@ -177,7 +177,7 @@ export interface LimitStep {
 }
 
 export const LIMIT_STEPS: readonly LimitStep[] = [
-  { id: "refino", label: "refino −3" },
+  { id: "refino", label: "refino −6" },
   { id: "raridade", label: "raridade −1" },
   { id: "nivel", label: "nível −5" },
   { id: "atributos", label: "atributos iguais" },
@@ -204,7 +204,7 @@ export function limitFighter(
   const band = bands.find((b) => L <= b.upTo) ?? bands[bands.length - 1]!;
   const ref: ReferenceOptions =
     opts.step === "refino"
-      ? { refine: Math.max(0, band.refine - 3) }
+      ? { refine: Math.max(0, band.refine - 6) }
       : opts.step === "raridade"
         ? {
             rarity:

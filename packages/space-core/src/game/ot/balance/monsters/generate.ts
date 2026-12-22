@@ -37,7 +37,7 @@ export const MONSTER_REFERENCE_V1: SimOptions = {
 
 /**
  * Uma linha da tabela, medida nos heróis do perfil do LIMITE (D41: item da faixa do `limit` do config,
- * com os afixos da classe), não no Raro +4 do spec; o aperto de cada DG vem por cima
+ * com os afixos da classe), não no Raro +8 (o +4 do spec); o aperto de cada DG vem por cima
  * (dungeons/edge.generated.ts).
  */
 export interface MonsterRow {

@@ -15,7 +15,7 @@ import {
   onClass,
   startDojo,
   stopDojo,
-  upgradeAffixesToD64,
+  upgradeItem,
   withCleared,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -119,7 +119,8 @@ export function newRpgHero(
 /**
  * Confere o documento lido do banco; o motivo vai para o log (nada é consertado em silêncio). A única
  * correção é a da regra de item que mudou (27/11/2026): a peça vestida que a classe não usa mais vai
- * para a mochila (`gearMoved`) e o afixo de épico e lendário vai para a faixa da raridade (D64,
+ * para a mochila (`gearMoved`) e o item vai para a regra de agora (o afixo na faixa da raridade, D64; o
+ * refino na escada de 20, D158;
  * `itemsRescaled`, também nos itens da fila de transferência). E o ouro do cofre de antes vai para a mão
  * (`vaultGold`, `vaultFit`: o cofre voltou em 28/11/2026, da conta e só de itens). Quem lê grava e
  * registra no log.
@@ -143,9 +144,8 @@ export function checkHeroDoc(
   if (typeof d._id !== "string" || typeof d.rev !== "number")
     return { ok: false, reason: "cabeçalho" };
   // A regra de item em que o documento estava antes do ajuste (a fila de transferência acompanha).
-  const oldRules =
-    ((d.hero as { itemRules?: number } | undefined)?.itemRules ?? 0) <
-    ITEM_RULES;
+  const rules =
+    (d.hero as { itemRules?: number } | undefined)?.itemRules ?? 0;
   const h = checkHero(d.hero, undefined, { fitGear: true });
   if (!h.ok) return { ok: false, reason: `herói: ${h.reason}` };
   if (!Array.isArray(d.outbox) || !Array.isArray(d.inbox))
@@ -158,11 +158,11 @@ export function checkHeroDoc(
   )
     return { ok: false, reason: "concluídas" };
   let rescaled = h.itemsRescaled;
-  const outbox = oldRules
+  const outbox = rules < ITEM_RULES
     ? (d.outbox as RpgTransfer[]).map((t) => ({
         ...t,
         items: t.items.map((it) => {
-          const up = upgradeAffixesToD64(it);
+          const up = upgradeItem(it, rules);
           if (up !== it) rescaled++;
           return up;
         }),
@@ -389,7 +389,7 @@ export function transferIn(d: RpgHeroDoc, t: RpgTransfer): RpgOutcome {
 /**
  * Põe itens da mochila e ouro da mão no baú do servidor (28/11/2026): saem para a fila de saída, sem
  * taxa, e o baú credita pelo id. Vale na corrida, como vender: o que está vestido não sai, e a corrida
- * usa a cópia do herói da largada. +7 e Lendário pedem `confirmed`.
+ * usa a cópia do herói da largada. +14 e Lendário pedem `confirmed`.
  */
 export function chestOut(
   d: RpgHeroDoc,

@@ -35,15 +35,15 @@ const hero = (bag: OwnedItem[]): HeroV5 => ({ ...createHero("guerreiro", id), le
 test("Suprema: 3 lendárias iguais; a base fica (afixos, 1º perk), ganha o poder e o 2º perk; as outras 2 somem", () => {
   assert.equal(B.cfg.supreme.inputs, 3);
   const three = [1, 2, 3].map((s) => sword(200, s));
-  const base = { ...three[0]!, refine: 7, perks: [{ skill: "grito-de-guerra", value: 0.5 }] } as OwnedItem;
+  const base = { ...three[0]!, refine: 14, perks: [{ skill: "grito-de-guerra", value: 0.5 }] } as OwnedItem;
   const h = hero([base, ...three.slice(1), sword(200, 9, "epico")]);
   const r = ok(forgeSupreme(h, base.uid, three.slice(1).map((x) => x.uid), rng(3)));
   assert.equal(r.hero.bag.length, 2, "a mochila não perdeu exatamente as 2");
   const got = r.hero.bag.find((x) => x.uid === base.uid)! as WeaponItem;
   assert.ok(isSupreme(got));
   assert.deepEqual(got.affixes, base.affixes);
-  // O refino: o maior das 3 (+7, a base) menos 30%, para baixo: +4.
-  assert.equal(got.refine, 4);
+  // O refino: o maior das 3 (+14, a base) menos 30%, para baixo: +9.
+  assert.equal(got.refine, 9);
   // A arma guarda quantas a forja consumiu (é o que ela vale no desmonte e na venda).
   assert.equal(got.supreme!.inputs, 3);
   const p = itemPerks(got);
@@ -70,16 +70,16 @@ test("Suprema: 3 lendárias iguais; a base fica (afixos, 1º perk), ganha o pode
   assert.notEqual(again[1]!.skill, again[0]!.skill);
 });
 
-test("Suprema: o refino é o maior das 3 menos 30% (+10 → +7, +9 → +6), venha da base ou das que somem", () => {
+test("Suprema: o refino é o maior das 3 menos 30% (+20 → +14, +18 → +12), venha da base ou das que somem", () => {
   const three = [1, 2, 3].map((s) => sword(200, s));
   const forge = (refines: number[]) => {
     const items = three.map((x, i) => ({ ...x, refine: refines[i]! }) as OwnedItem);
     const r = ok(forgeSupreme(hero(items), items[0]!.uid, items.slice(1).map((x) => x.uid), rng(9)));
     return r.hero.bag.find((x) => x.uid === items[0]!.uid)!.refine;
   };
-  assert.equal(forge([0, 10, 0]), 7, "a de +10 era das que somem");
-  assert.equal(forge([10, 0, 0]), 7, "a de +10 era a base");
-  assert.equal(forge([2, 9, 3]), 6);
+  assert.equal(forge([0, 20, 0]), 14, "a de +20 era das que somem");
+  assert.equal(forge([20, 0, 0]), 14, "a de +20 era a base");
+  assert.equal(forge([4, 18, 6]), 12);
   assert.equal(forge([0, 0, 0]), 0);
   assert.equal(forge([1, 1, 1]), 0);
 });

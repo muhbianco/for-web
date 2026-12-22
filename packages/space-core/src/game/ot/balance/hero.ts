@@ -26,7 +26,7 @@ import {
   type Material,
   type RandomSource,
   generateItem,
-  upgradeAffixesToD64,
+  upgradeItem,
 } from "./items/generate.ts";
 import { itemPerks } from "./items/legendary.ts";
 import { perkKind, rollPerk } from "./items/perks.ts";
@@ -37,12 +37,11 @@ import {
 } from "./items/supreme.ts";
 import {
   dismantle,
-  reenchant,
-  reenchantCost,
   refineAttempt,
   refineCostOf,
   reforge,
   reforgeCost,
+  validLocks,
   stoneMatters,
 } from "./items/smith.ts";
 import {
@@ -197,13 +196,17 @@ export interface HeroV5 {
   dojo: { since: number } | null;
   /**
    * A versão das regras de item em que os itens do herói estão (D64: a faixa do afixo pela
-   * raridade). Sem o campo, 0: a leitura do servidor leva os itens para a regra de agora uma vez.
+   * raridade; D158: o refino na escada de 20). Sem o campo, 0: a leitura do servidor leva os itens
+   * para a regra de agora uma vez.
    */
   itemRules?: number;
 }
 
-/** D64 (27/11/2026): a faixa do afixo sobe com a raridade. */
-export const ITEM_RULES = 1;
+/**
+ * 1, D64 (27/11/2026): a faixa do afixo sobe com a raridade. 2, D158 (22/12/2026): o refino vai até
+ * +20 e o número gravado antes dobra (a força é a mesma). As mudanças estão em `upgradeItem`.
+ */
+export const ITEM_RULES = 2;
 
 export type HeroResult<E extends string, X = object> =
   | ({ ok: true; hero: HeroV5 } & X)
@@ -244,7 +247,7 @@ export function usesAmmo(h: HeroV5): boolean {
 
 /**
  * Jogador novo (D37): nível 1, atributos em 1, as skills do T1 e o equipamento do perfil de referência do
- * L1 (Raro +4 com os afixos do perfil, na família e no peso da classe; o conteúdo é calibrado nele),
+ * L1 (Raro +8 com os afixos do perfil, na família e no peso da classe; o conteúdo é calibrado nele),
  * 100 poções pequenas de vida e 100 de mana e, no caçador, 500 flechas comuns (`items.starterAmmo`,
  * D75: 100 não cobriam duas corridas). Com o kit Comum e 10
  * poções nenhuma classe vencia a primeira Caçada (medido em 25/11/2026).
@@ -418,18 +421,19 @@ export function switchClass(
 }
 
 /**
- * Os itens do herói na regra de item de agora (D64): o afixo de épico e de lendário sorteado antes da
- * faixa por raridade vai para a faixa nova, no mesmo ponto do sorteio. Uma vez por herói
- * (`itemRules`); o servidor chama ao ler e grava se mudou.
+ * Os itens do herói na regra de item de agora: o afixo de épico e de lendário sorteado antes da faixa
+ * por raridade vai para a faixa nova, no mesmo ponto do sorteio (D64), e o refino da escada de 10 vai
+ * para a de 20 (D158). Uma vez por herói (`itemRules`); o servidor chama ao ler e grava se mudou.
  */
 export function fitItemRules(
   h: HeroV5,
   B: Balance = gameBalance,
 ): { hero: HeroV5; rescaled: number } {
-  if ((h.itemRules ?? 0) >= ITEM_RULES) return { hero: h, rescaled: 0 };
+  const from = h.itemRules ?? 0;
+  if (from >= ITEM_RULES) return { hero: h, rescaled: 0 };
   let rescaled = 0;
   const up = (it: OwnedItem): OwnedItem => {
-    const next = upgradeAffixesToD64(it, B);
+    const next = upgradeItem(it, from, B);
     if (next !== it) rescaled++;
     return next;
   };
@@ -888,7 +892,7 @@ export function unequipItem(h: HeroV5, slot: GearSlot) {
 }
 
 /**
- * "Escolher o melhor sozinho" (§9.8): troca o que melhora; o que esbarra num +7, ou num Lendário com
+ * "Escolher o melhor sozinho" (§9.8): troca o que melhora; o que esbarra num +14, ou num Lendário com
  * perk que a luta de prova não mede, volta para confirmar.
  */
 export function autoEquipBag(
@@ -1048,7 +1052,7 @@ export function buyCommonItem(
   );
 }
 
-/** Vender da mochila: 10% do preço base; refinado do +7 pede confirmação (P20). */
+/** Vender da mochila: 10% do preço base; refinado do +14 pede confirmação (P20). */
 export function sellItem(
   h: HeroV5,
   uid: string,
@@ -1082,7 +1086,7 @@ function eachItem<E extends string, X extends object>(
   return { ok: true, hero: cur, each };
 }
 
-/** Vender vários de uma vez (a venda em lote numa gravação só): o +7 só com `confirmed`. */
+/** Vender vários de uma vez (a venda em lote numa gravação só): o +14 só com `confirmed`. */
 export function sellItems(
   h: HeroV5,
   uids: string[],
@@ -1149,15 +1153,22 @@ export function refineItem(
   });
 }
 
+/**
+ * Reforjar com travas (D159): sorteia de novo os afixos que não estão em `locks` (as posições na peça);
+ * cada trava encarece a tentativa. A peça vestida espera a corrida acabar (quem confere é o servidor).
+ */
 export function reforgeItem(
   h: HeroV5,
   uid: string,
   rng: RandomSource,
+  locks: readonly number[] = [],
   B: Balance = gameBalance,
 ) {
   const item = findItem(h, uid);
   if (!item) return fail("item-nao-encontrado" as const);
-  const cost = reforgeCost(item, B);
+  if (item.affixes.length === 0) return fail("sem-afixo" as const);
+  if (!validLocks(item, locks)) return fail("travas-invalidas" as const);
+  const cost = reforgeCost(item, locks.length, B);
   if (cost.gold > h.gold) return fail("sem-ouro" as const);
   const ore = h.ores[cost.ore.material] ?? 0;
   if (ore < cost.ore.count) return fail("sem-minerio" as const);
@@ -1166,37 +1177,7 @@ export function reforgeItem(
     gold: h.gold - cost.gold,
     ores: { ...h.ores, [cost.ore.material]: ore - cost.ore.count },
   };
-  return done(replaceItem(paid, uid, { ...reforge(item, rng, B), uid }));
-}
-
-/**
- * Reencantar (Fase 6): troca o afixo `index` do item por outro sorteado. Cobra ouro e minério, e o
- * ouro dobra a cada troca na mesma peça. Como o Reforjar, a peça vestida espera a corrida acabar
- * (quem confere é o servidor).
- */
-export function reenchantItem(
-  h: HeroV5,
-  uid: string,
-  index: number,
-  rng: RandomSource,
-  B: Balance = gameBalance,
-) {
-  const item = findItem(h, uid);
-  if (!item) return fail("item-nao-encontrado" as const);
-  const cost = reenchantCost(item, B);
-  if (!cost) return fail("reencanto-no-maximo" as const);
-  if (!item.affixes[index]) return fail("sem-afixo" as const);
-  if (cost.gold > h.gold) return fail("sem-ouro" as const);
-  const ore = h.ores[cost.ore.material] ?? 0;
-  if (ore < cost.ore.count) return fail("sem-minerio" as const);
-  const r = reenchant(item, index, rng, B);
-  if (!r.ok) return fail(r.error);
-  const paid: HeroV5 = {
-    ...h,
-    gold: h.gold - cost.gold,
-    ores: { ...h.ores, [cost.ore.material]: ore - cost.ore.count },
-  };
-  return done(replaceItem(paid, uid, { ...r.item, uid }));
+  return done(replaceItem(paid, uid, { ...reforge(item, rng, locks, B), uid }));
 }
 
 /**
@@ -1243,7 +1224,7 @@ export function rerollPerk(
 /**
  * D68 Forjar a Arma Suprema (27/11/2026; items/supreme.ts): a base (vestida ou na mochila) e as outras
  * `supreme.inputs − 1` lendárias da mesma família e iL, na mochila. A base fica com afixos, nome e o
- * 1º perk; o refino é o maior das armas da forja menos 30%; ganha o poder sorteado e o 2º perk (de
+ * 1º perk; o refino é o maior das armas da forja menos 30% (+20 → +14); ganha o poder sorteado e o 2º perk (de
  * um tipo diferente do 1º, D148). As outras somem. A arma guarda quantas a forja consumiu (D111).
  * Sem custo além das armas. Tudo ou nada.
  */

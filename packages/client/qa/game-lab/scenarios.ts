@@ -193,7 +193,7 @@ function basesOf(cls: ClassId): ItemBase[] {
   return out;
 }
 
-/** Veste o herói com Raros do próprio nível (+4, a arma +7), como o perfil de referência. */
+/** Veste o herói com Raros do próprio nível (+8, a arma +14), como o perfil de referência. */
 export function dress(h: HeroV5, seed = 3): HeroV5 {
   const rng = seeded(seed);
   const eq: Record<string, OwnedItem> = {};
@@ -201,16 +201,16 @@ export function dress(h: HeroV5, seed = 3): HeroV5 {
     const it = own(generateItem(base, h.level, "raro", rng));
     it.refine =
       base.slot === "arma"
-        ? 7
+        ? 14
         : base.slot === "colar" || base.slot === "anel"
           ? 0
-          : 4;
+          : 8;
     eq[base.slot] = it;
   }
   return { ...h, equipment: eq as HeroV5["equipment"] };
 }
 
-/** Uma mochila cheia de escolhas: melhores, piores, de outra classe, um lendário, um +9. */
+/** Uma mochila cheia de escolhas: melhores, piores, de outra classe, um lendário, um +18. */
 export function stuffBag(h: HeroV5, count: number, seed = 11): HeroV5 {
   const rng = seeded(seed);
   const mine = basesOf(h.cls);
@@ -234,8 +234,8 @@ export function stuffBag(h: HeroV5, count: number, seed = 11): HeroV5 {
       i % 4 === 3 ? others[i % others.length]! : mine[i % mine.length]!;
     const ilvl = Math.max(1, h.level + ((i * 7) % 11) - 6);
     const it = own(generateItem(base, ilvl, rar[i % rar.length]!, rng));
-    if (i === 5) it.refine = 9;
-    if (i === 8) it.refine = 3;
+    if (i === 5) it.refine = 18;
+    if (i === 8) it.refine = 6;
     bag.push(it);
   }
   const leg = own(
@@ -312,7 +312,7 @@ export function mage45Perks(): HeroV5 {
   const heavy = own(
     generateItem({ slot: "armadura", weight: "media" }, 45, "epico", seeded(77)),
   );
-  heavy.refine = 7;
+  heavy.refine = 14;
   return {
     ...h,
     bag: [heavy, ...h.bag],
@@ -350,7 +350,7 @@ export function planHero(
         seeded(7),
       ),
     );
-    arma.refine = 7;
+    arma.refine = 14;
     const equipment = { ...h.equipment, arma };
     if (plan.wield !== "escudo") delete equipment.secundaria;
     h = { ...h, equipment };

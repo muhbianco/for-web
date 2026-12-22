@@ -7,6 +7,7 @@ import {
   type RpgHeroState,
   AMMO_GRADES,
   FAMILIES,
+  KEEP_REFINE_FROM,
   ammoPackPrice,
   buyBackPrice,
   commonItemPrice,
@@ -60,7 +61,7 @@ type Tab = "pocoes" | "municao" | "itens" | "vender";
 /**
  * O Mercador (§10): poções por tamanho (D35), munição em pacotes de 100, equipamento Comum do tier
  * e a compra dos itens do jogador por 10% do preço base. Toda compra mostra o total e o ouro que
- * sobra antes do toque; vender pede confirmação, e o item +7 duas.
+ * sobra antes do toque; vender pede confirmação, e o item +14 duas.
  */
 export function MerchantPanel(props: {
   link: GameLink;
@@ -544,7 +545,7 @@ function Sell(props: {
           </Show>
           <Show when={risky().length > 0}>
             <Muted role="note">
-              ⚠ {t`${risky().length} item é +7 ou mais.`}
+              ⚠ {t`${risky().length} item é +${KEEP_REFINE_FROM} ou mais.`}
             </Muted>
           </Show>
           <Confirm
@@ -553,7 +554,7 @@ function Sell(props: {
             disabled={cmd.busy()}
             label={t`Vender por ${gold(total())}`}
             confirm={t`Vender ${sel().length} itens? Não dá para desfazer`}
-            confirm2={t`Tem item +7: toque mais uma vez`}
+            confirm2={t`Tem item +${KEEP_REFINE_FROM}: toque mais uma vez`}
             onConfirm={sell}
           />
           <Notice error={cmd.error()} />

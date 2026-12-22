@@ -29,7 +29,7 @@ import { affixRange } from "./items/generate.ts";
 
 /**
  * O perfil de referência (spec §9.4 e §11.2): cada classe no nível L com a build de referência,
- * equipamento Raro +4 de iL = L (5 afixos no atributo principal e 3 no secundário), proficiência
+ * equipamento Raro +8 de iL = L (5 afixos no atributo principal e 3 no secundário), proficiência
  * 10 × L e a Potência esperada. Todo o conteúdo é calibrado nele, e o gerador de monstros parte dele.
  */
 
@@ -65,7 +65,7 @@ export interface ReferenceVersus {
 }
 
 /**
- * "referencia": o perfil do spec (Raro +4, 5 + 3 afixos de atributo), que dá o kit inicial, as poções
+ * "referencia": o perfil do spec (Raro +8, 5 + 3 afixos de atributo), que dá o kit inicial, as poções
  * e o "escolher o melhor sozinho". "limite" (D41): o item da faixa do `limit` do config, com os
  * afixos da classe; é dele que os monstros saem.
  */

@@ -8,6 +8,7 @@ import {
   type RpgHeroState,
   buyBackPrice,
   itemTooltip,
+  KEEP_REFINE_FROM,
   planTransfer,
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
@@ -226,7 +227,7 @@ function TransferBox(props: {
   const [amount, setAmount] = createSignal(0);
   const [sel, setSel] = createSignal<string[]>([]);
   const items = () => h().bag.filter((x) => sel().includes(x.uid));
-  const risky = () => items().some((x) => x.refine >= 7);
+  const risky = () => items().some((x) => x.refine >= KEEP_REFINE_FROM);
   const plan = createMemo(() =>
     planTransfer({
       from: "eu",
@@ -330,7 +331,7 @@ function TransferBox(props: {
             disabled={props.busy || !to() || !plan().ok}
             label={t`Transferir`}
             confirm={t`Mandar para ${who()}? Não dá para desfazer`}
-            confirm2={t`Tem item +7: confirme mais uma vez`}
+            confirm2={t`Tem item +${KEEP_REFINE_FROM}: confirme mais uma vez`}
             onConfirm={() =>
               void props
                 .run(

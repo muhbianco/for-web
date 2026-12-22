@@ -189,9 +189,9 @@ test("bag marks follow the goal of the build, like the auto-equip (D112)", () =>
   assert.equal(plan!.changes.find((c) => c.slot === "armadura")?.to.uid, "atk");
 });
 
-test("auto-equip preview never swaps a +7 without asking", () => {
+test("auto-equip preview never swaps a +14 without asking", () => {
   const h = at("guerreiro", 30, 10);
-  const worn = { ...h.equipment.arma!, refine: 8 };
+  const worn = { ...h.equipment.arma!, refine: 14 };
   const better = {
     ...generateItem({ slot: "arma", family: "espada" }, 30, "lendario", half),
     uid: "leg",

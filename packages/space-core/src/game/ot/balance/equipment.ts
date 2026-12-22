@@ -48,8 +48,11 @@ interface ItemCommon {
   legendary?: string;
   /** Os perks rolados no Ferreiro (items/perks.ts); sem eles, vale o de origem do lendário. */
   perks?: ItemPerk[];
-  /** Quantas vezes a peça já foi reencantada no Ferreiro (Fase 6): o preço dobra a cada uma. */
-  reenchants?: number;
+  /**
+   * As falhas do refino por nível tentado (D158): `{ 18: 2 }` são duas falhas do +17 para o +18. Cada
+   * uma soma na chance daquele nível, neste item. Só guarda os níveis por onde o item ainda pode passar.
+   */
+  fails?: Record<string, number>;
 }
 
 export interface WeaponItem extends ItemCommon {

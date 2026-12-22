@@ -127,7 +127,7 @@ const AFFIX_ROWS: AffixId[][] = [
   ...AFFIX_IDS.filter((id) => AFFIXES[id].scale === "pct").map((id) => [id]),
 ];
 const AFFIX_RARITIES: RarityId[] = ["incomum", "raro", "epico", "lendario"];
-const REFINES = [0, 4, 7, 9, 10] as const;
+const REFINES = [0, 8, 14, 18, 20] as const;
 const still = { next: () => 0.5 };
 
 /** O item da base no material e na raridade, sem afixos (o que importa aqui é a base). */
@@ -602,7 +602,7 @@ export function ArsenalView(props: {
         <GroupHead>
           <h4>{t`Arma Suprema`}</h4>
           <Muted>
-            {t`No Ferreiro, ${B.cfg.supreme.inputs} armas Lendárias da mesma família e do mesmo nível de item viram uma Arma Suprema: a base fica (afixos, nome e o 1º perk), o refino é o maior das ${B.cfg.supreme.inputs} menos 30% (+10 vira +7), ganha de +${Math.round(B.cfg.supreme.power.min * 100)}% a +${Math.round(B.cfg.supreme.power.max * 100)}% de poder no dano da arma (média de 15%) e um 2º perk sorteado, que rola como o 1º. É o único item com 2 perks. Desmontar ou vender rende as lendárias que a forja consumiu.`}
+            {t`No Ferreiro, ${B.cfg.supreme.inputs} armas Lendárias da mesma família e do mesmo nível de item viram uma Arma Suprema: a base fica (afixos, nome e o 1º perk), o refino é o maior das ${B.cfg.supreme.inputs} menos 30% (+20 vira +14), ganha de +${Math.round(B.cfg.supreme.power.min * 100)}% a +${Math.round(B.cfg.supreme.power.max * 100)}% de poder no dano da arma (média de 15%) e um 2º perk sorteado, que rola como o 1º. É o único item com 2 perks. Desmontar ou vender rende as lendárias que a forja consumiu.`}
           </Muted>
         </GroupHead>
       </Group>

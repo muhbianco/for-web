@@ -408,7 +408,7 @@ export interface AutoPlan {
   /** O que troca: o que sai (ou nada) e o que entra. */
   changes: { slot: GearSlot; from?: OwnedItem; to: OwnedItem }[];
   /**
-   * Trocas que só saem com confirmação, uma a uma (§9.8): o item de agora é +7 ou mais (`refino`),
+   * Trocas que só saem com confirmação, uma a uma (§9.8): o item de agora é +14 ou mais (`refino`),
    * é um Lendário com perk que a luta de prova não mede (`perk`), a arma nova tira a mão
    * secundária vestida (`empunhadura`, D117), ou o item novo traz uma Terceira via que tomaria o
    * lugar de uma opção de bifurcação escolhida (`via`, D148). `partner`: a mão secundária da

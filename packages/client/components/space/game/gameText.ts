@@ -25,6 +25,7 @@ import {
   balance as B,
   CLASSES,
   FAMILIES,
+  KEEP_REFINE_FROM,
   KITS_V2,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -1102,14 +1103,14 @@ export function errorText(code?: string, reason?: string): string {
     case "nao-refinavel":
       return t`Este item não pode ser refinado.`;
     case "sem-afixo":
-      return t`Esse afixo não existe nesta peça.`;
-    case "reencanto-no-maximo":
-      return t`Esta peça já foi reencantada o máximo de vezes.`;
+      return t`Esta peça não tem afixos.`;
+    case "travas-invalidas":
+      return t`Deixe pelo menos um afixo solto para o sorteio.`;
     case "no-maximo":
-      return t`O item já está no +10.`;
+      return t`O item já está no +${B.cfg.refine.max}.`;
     case "confirmacao":
     case "confirmacao-dupla":
-      return t`Este item é +7 ou mais: confirme de novo.`;
+      return t`Este item é +${KEEP_REFINE_FROM} ou mais: confirme de novo.`;
     case "classe-nao-usa":
       return t`Sua classe não usa este item.`;
     case "peso-acima-da-classe":

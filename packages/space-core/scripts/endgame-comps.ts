@@ -5,7 +5,7 @@
 //
 //   node scripts/endgame-comps.ts [--sizes 3,4,5] [--out arquivo.json]
 //
-// Todos no topo: nível 500, Lendário iL 500 +10, afixos do plano no teto, perks no valor máximo em
+// Todos no topo: nível 500, Lendário iL 500 +20, afixos do plano no teto, perks no valor máximo em
 // todas as peças. Cada grupo sobe a escada dos chefes de Região (do 400 ao 600) e a das Masmorras do
 // fim (490 a 590) até a 1ª derrota.
 //   A) toda composição de 3, 4 e 5 heróis (as 7 classes, com repetição), com todos na build da classe e
@@ -120,7 +120,7 @@ function topItem(cls: ClassId, base: Partial<ItemInstance> & { slot: string }, p
   const n = affixCount(base.slot as never, "lendario");
   const affixes = (plan[base.slot] ?? []).slice(0, n).map((id) => ({ id: id as never, value: affixRange(id as never, L, "lendario", B).max }));
   const it = { ilvl: L, rarity: "lendario", refine: 0, affixes, ...base } as ItemInstance;
-  return { ...it, refine: refinable(it) ? 10 : 0, perks: perks.map((skill) => ({ skill, value: PERKS[skill]!.max })) } as ItemInstance;
+  return { ...it, refine: refinable(it) ? B.cfg.refine.max : 0, perks: perks.map((skill) => ({ skill, value: PERKS[skill]!.max })) } as ItemInstance;
 }
 
 const fighters = new Map<string, FighterInput>();

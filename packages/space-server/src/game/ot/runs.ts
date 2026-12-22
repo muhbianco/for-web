@@ -1,8 +1,9 @@
-import type {
-  GainRunRow,
-  HeroV5,
-  RunOutcome,
-  RunSpoils,
+import {
+  type GainRunRow,
+  type HeroV5,
+  type RunOutcome,
+  type RunSpoils,
+  fitItemRules,
 } from "@muchat/space-core/game/ot/balance";
 import type { MongoClient } from "mongodb";
 
@@ -47,6 +48,14 @@ export interface RpgRunDoc {
   auto?: boolean;
   /** Quem saiu antes do fim (não levou nada desta corrida); gravado no fechamento desde 27/11/2026. */
   left?: string[];
+}
+
+/** A corrida com os itens da cópia de cada herói na regra de item de agora (`ITEM_RULES`). */
+export function runToRules(doc: RpgRunDoc): RpgRunDoc {
+  return {
+    ...doc,
+    members: doc.members.map((m) => ({ ...m, hero: fitItemRules(m.hero).hero })),
+  };
 }
 
 export const RUNS_COLLECTION = "rpg_runs5";

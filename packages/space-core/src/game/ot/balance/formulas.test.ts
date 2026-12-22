@@ -65,7 +65,7 @@ test("§2: proficiência efetiva, multiplicador e Dojô com bônus social", () =
   assert.equal(B.proficiencyXpToNext(5000), 0);
 });
 
-test("§4.4: crítico no teto de 70% com a build extrema (tudo em SOR, katar, Lendário +10, nível 500)", () => {
+test("§4.4: crítico no teto de 70% com a build extrema (tudo em SOR, katar, Lendário +20, nível 500)", () => {
   const L = 500;
   const v = B.attributeAffix(L);
   const attrs = B.allocateByWeights(B.attributePoints(L), [["SOR", 1]]);
@@ -73,7 +73,7 @@ test("§4.4: crítico no teto de 70% com a build extrema (tudo em SOR, katar, Le
   attrs.FOR += 3 * v;
   const h = R.referenceHero("assassino", L, {
     proficiency: 5000,
-    refine: 10,
+    refine: 20,
     rarity: "lendario",
     attrs,
     gearAttrs: false,
@@ -92,7 +92,7 @@ test("§4.4: evasão total abaixo de 60% (tudo em AGI + Esquiva Sombria) e esqui
   const attrs = B.allocateByWeights(B.attributePoints(L), [["AGI", 1]]);
   const h = R.referenceHero("assassino", L, {
     proficiency: 5000,
-    refine: 10,
+    refine: 20,
     rarity: "lendario",
     attrs,
   });
@@ -121,10 +121,10 @@ test("§4.4: evasão total abaixo de 60% (tudo em AGI + Esquiva Sombria) e esqui
   );
 });
 
-test("§4.4: redução física do guerreiro Lendário +10 abaixo de 75%, e os tetos de redução", () => {
+test("§4.4: redução física do guerreiro Lendário +20 abaixo de 75%, e os tetos de redução", () => {
   const g = R.referenceHero("guerreiro", 500, {
     proficiency: 5000,
-    refine: 10,
+    refine: 20,
     rarity: "lendario",
   });
   const red = B.heroPhysicalReduction(g.def, 500);
@@ -195,17 +195,35 @@ test("§13: XP por diferença de nível, escala do grupo e XP por criatura", () 
   );
 });
 
-test("§9.6: refino do spec (decisão do dono de 25/11/2026)", () => {
-  near(B.refineMult(10, true), 1.65, 1e-12, "arma +10");
-  near(B.refineMult(10, false), 1.5, 1e-12, "armadura +10");
-  near(B.refineMult(4, true), 1.2, 1e-12, "arma +4");
-  assert.equal(B.refineChance(3), 1);
-  assert.equal(B.refineChance(4), 0.9);
-  assert.equal(B.refineChance(9), 0.2);
-  assert.equal(B.refineChance(10), 0);
-  assert.equal(B.refineFailure(6), "custo");
-  assert.equal(B.refineFailure(7), "cai");
-  assert.deepEqual(B.refineCost(100, 5), { gold: 7500, ore: 5 });
+test("§9.6: o refino na escada de 20 (D158) vale exatamente a força da de 10", () => {
+  // A escada de antes: arma +5%/+8%, armadura +4%/+6%, a virada no +5.
+  const old = (r: number, low: number, high: number) =>
+    1 + low * Math.min(r, 5) + high * Math.max(0, r - 5);
+  for (let r = 0; r <= 10; r++) {
+    assert.equal(B.refineMult(r * 2, true), old(r, 0.05, 0.08), `arma +${r}`);
+    assert.equal(B.refineMult(r * 2, false), old(r, 0.04, 0.06), `armadura +${r}`);
+  }
+  near(B.refineMult(20, true), 1.65, 1e-12, "arma +20");
+  near(B.refineMult(20, false), 1.5, 1e-12, "armadura +20");
+  const f = BALANCE.refine;
+  assert.equal(f.max, 20);
+  assert.equal(f.chance.length, f.max);
+  assert.equal(f.costWeight.length, f.max);
+  for (let i = 1; i < f.max; i++) {
+    assert.ok(f.chance[i]! <= f.chance[i - 1]!, `chance +${i + 1}`);
+    assert.ok(f.costWeight[i]! > f.costWeight[i - 1]!, `preço +${i + 1}`);
+  }
+  assert.equal(B.refineChance(7), 1);
+  assert.equal(B.refineChance(8), 0.95);
+  assert.equal(B.refineChance(19), 0.5);
+  assert.equal(B.refineChance(20), 0);
+  near(B.refineChance(19, 3), 0.65, 1e-12, "+20 depois de 3 falhas");
+  assert.equal(B.refineChance(19, 50), 1);
+  assert.equal(B.refineChance(20, 50), 0);
+  assert.equal(B.refineFailure(14), "custo");
+  assert.equal(B.refineFailure(15), "cai");
+  assert.deepEqual(B.refineCost(100, 10), { gold: 4_200, ore: 1 });
+  assert.deepEqual(B.refineCost(500, 20), { gold: 1_235_000, ore: 2 });
 });
 
 test("§9 e §10: base de equipamento, requisito e preço de poção", () => {

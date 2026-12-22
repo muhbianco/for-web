@@ -9,7 +9,7 @@ import {
   checkItems,
   itemName,
   legendaryOf,
-  upgradeAffixesToD64,
+  upgradeItem,
 } from "@muchat/space-core/game/ot/balance";
 import type { MongoClient } from "mongodb";
 
@@ -340,10 +340,11 @@ export function checkChestDoc(
   ];
   if (new Set(uids).size !== uids.length)
     return { ok: false, reason: "item repetido" };
-  if (doc.item_rules >= ITEM_RULES) return { ok: true, doc, rescaled: 0 };
+  const from = doc.item_rules;
+  if (from >= ITEM_RULES) return { ok: true, doc, rescaled: 0 };
   let rescaled = 0;
   const up = (it: OwnedItem): OwnedItem => {
-    const next = upgradeAffixesToD64(it);
+    const next = upgradeItem(it, from);
     if (next !== it) rescaled++;
     return next;
   };
@@ -354,6 +355,14 @@ export function checkChestDoc(
       item_rules: ITEM_RULES,
       items: doc.items.map(up),
       outbox: doc.outbox.map((t) => ({ ...t, items: t.items.map(up) })),
+      // O histórico cita o refino da peça: na mesma escada dela (D158).
+      log: doc.log.map((row) => ({
+        ...row,
+        items: row.items.map((x) => ({
+          ...x,
+          refine: from < 2 ? x.refine * 2 : x.refine,
+        })),
+      })),
     },
     rescaled,
   };

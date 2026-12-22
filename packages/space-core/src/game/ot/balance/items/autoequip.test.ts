@@ -266,10 +266,10 @@ test("auto-equipar: o Lendário com perk que a luta de prova não mede só sai c
   assert.equal(swapped.needsConfirmation.length, 0);
   assert.equal(swapped.equipment.elmo, better);
 
-  // O +7 segue pedindo o ok, com o motivo dele.
-  const refined = { ...helm, refine: 7 } as ItemInstance;
+  // O +14 segue pedindo o ok, com o motivo dele.
+  const refined = { ...helm, refine: 14 } as ItemInstance;
   const kept = autoEquip(wear(b.hero, "elmo", refined), b.skills, [
-    { ...stronger(helm as ItemInstance), refine: 7 } as ItemInstance,
+    { ...stronger(helm as ItemInstance), refine: 14 } as ItemInstance,
   ]);
   assert.deepEqual(
     kept.needsConfirmation.map((x) => x.why),

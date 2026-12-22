@@ -60,7 +60,6 @@ import {
   raiseAttributes,
   randomSource,
   refineItem,
-  reenchantItem,
   reforgeItem,
   rerollPerk,
   forgeSupreme,
@@ -143,6 +142,7 @@ import {
   type RunStore,
   MemoryRunStore,
   RUNS_RESUME_LIMIT,
+  runToRules,
 } from "./runs.ts";
 import { type RunSimulator, type SimRun, LocalSimulator } from "./sim.ts";
 import {
@@ -550,7 +550,9 @@ export class RpgService {
    * em seguida, e quem entrou nesse meio recebe a foto de novo, com ela.
    */
   async resumeRuns(): Promise<number> {
-    const docs = await this.runStore.running(RUNS_RESUME_LIMIT);
+    // A corrida que atravessou uma mudança de regra de item volta com os itens na de agora: sem isso, a
+    // luta refeita sairia mais fraca que a gravada (D158: o refino da escada de 10 na de 20).
+    const docs = (await this.runStore.running(RUNS_RESUME_LIMIT)).map(runToRules);
     const back = docs
       .filter((doc) => !this.active.has(doc._id))
       .map((doc) => this.activate(doc, null, 0));
@@ -1004,8 +1006,8 @@ export class RpgService {
       case "rpg.smith": {
         if (!near(cmd.d.npc, "ferreiro")) return;
         const roll = drawn();
-        // Refinar, reforjar e reencantar a peça vestida mexem no poder e esperam a corrida; da
-        // mochila, valem (28/11/2026). Desmontar é só da mochila.
+        // Refinar e reforjar a peça vestida mexem no poder e esperam a corrida; da mochila, valem
+        // (28/11/2026). Desmontar é só da mochila.
         return act(
           (d) =>
             cmd.d.action !== "desmontar" && wornInRun(d, cmd.d.uid)
@@ -1015,10 +1017,8 @@ export class RpgService {
                   cmd.d.action === "refinar"
                     ? refineItem(d.hero, cmd.d.uid, roll(), cmd.d.protect ?? false)
                     : cmd.d.action === "reforjar"
-                      ? reforgeItem(d.hero, cmd.d.uid, roll())
-                      : cmd.d.action === "reencantar"
-                        ? reenchantItem(d.hero, cmd.d.uid, cmd.d.affix ?? 0, roll())
-                        : dismantleItem(d.hero, cmd.d.uid),
+                      ? reforgeItem(d.hero, cmd.d.uid, roll(), cmd.d.locks ?? [])
+                      : dismantleItem(d.hero, cmd.d.uid),
                 ),
           "rpg smith",
         );

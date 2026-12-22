@@ -154,10 +154,35 @@ export function upgradeAffixesToD64<T extends ItemInstance>(item: T, B: Balance 
   };
 }
 
+/**
+ * D158 (22/12/2026): o item gravado na escada de refino de 10 levado para a de 20. O número dobra e a
+ * força fica igual (cada nível vale metade de um de antes). A contagem do Reencantar sai (D159).
+ */
+export function upgradeRefineTo20<T extends ItemInstance>(item: T): T {
+  if (item.refine === 0 && !("reenchants" in item)) return item;
+  const { reenchants: _was, ...rest } = item as T & { reenchants?: number };
+  return { ...rest, refine: item.refine * 2 } as T;
+}
+
+/** O item gravado na regra `from` levado, em ordem, por cada mudança até a de agora (`ITEM_RULES`). */
+export function upgradeItem<T extends ItemInstance>(
+  item: T,
+  from: number,
+  B: Balance = gameBalance,
+): T {
+  let out = item;
+  if (from < 1) out = upgradeAffixesToD64(out, B);
+  if (from < 2) out = upgradeRefineTo20(out);
+  return out;
+}
+
 const round2 = (v: number) => Math.round(v * 100) / 100;
 const round4 = (v: number) => Math.round(v * 10_000) / 10_000;
 
-/** Sorteia `count` afixos distintos entre os permitidos no slot (na faixa da raridade, D64). */
+/**
+ * Sorteia `count` afixos distintos entre os permitidos no slot (na faixa da raridade, D64), menos os
+ * de `except` (os que a peça mantém travados no Reforjar).
+ */
 export function rollAffixes(
   slot: GearSlot,
   ilvl: number,
@@ -166,8 +191,9 @@ export function rollAffixes(
   offhand?: OffhandId,
   B: Balance = gameBalance,
   rarity: RarityId = "raro",
+  except: readonly AffixId[] = [],
 ): Affix[] {
-  const pool = allowedAffixes(slot, offhand);
+  const pool = allowedAffixes(slot, offhand).filter((id) => !except.includes(id));
   const out: Affix[] = [];
   for (let i = 0; i < count && pool.length > 0; i++) {
     const k = Math.floor(rng.next() * pool.length);

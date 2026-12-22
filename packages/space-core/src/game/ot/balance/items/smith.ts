@@ -2,23 +2,20 @@ import type { RarityId } from "../content.ts";
 import type { ItemInstance } from "../equipment.ts";
 import { type Balance, balance as gameBalance } from "../formulas.ts";
 import { supremeWorth } from "./supreme.ts";
-import type { AffixId } from "../content.ts";
 import {
   type Material,
   type RandomSource,
   affixCount,
-  allowedAffixes,
   materialOf,
-  rollAffixValue,
   rollAffixes,
 } from "./generate.ts";
 
 /**
- * O Ferreiro (spec §9.6 e §10), com a regra do spec inteira (decisão do dono de 25/11/2026, D3):
- * refina arma, armadura e escudo; até o +4 é certo; a falha do +5 ao +7 perde só o ouro e o minério;
- * do +8 ao +10 a falha também derruba 1 nível, a não ser que se gaste uma Pedra de Proteção. Nunca
- * destrói o item. Reforjar sorteia os afixos de novo; Reencantar troca um só (Fase 6); desmontar
- * vira minério.
+ * O Ferreiro (spec §9.6 e §10), com o refino na escada de 20 (D158, 22/12/2026): refina arma, armadura
+ * e escudo; até o +8 é certo; a falha até o +15 perde só o ouro e o minério; do +16 ao +20 ela também
+ * derruba 1 nível, a não ser que se gaste uma Pedra de Proteção. Nunca destrói o item, e cada falha
+ * num nível deixa aquele nível mais fácil naquele item. Reforjar sorteia de novo os afixos que não
+ * estão travados (D159); desmontar vira minério.
  */
 
 export interface RefineCost {
@@ -60,6 +57,43 @@ export function stoneMatters(
   );
 }
 
+/** As falhas que o item já tem no nível que vai tentar agora (D158). */
+export function refineFails(item: ItemInstance): number {
+  return item.fails?.[item.refine + 1] ?? 0;
+}
+
+/** A chance da próxima tentativa deste item, já com o que as falhas dele somaram. */
+export function refineChanceOf(
+  item: ItemInstance,
+  B: Balance = gameBalance,
+): number {
+  return refinable(item) ? B.refineChance(item.refine, refineFails(item)) : 0;
+}
+
+/**
+ * O item com o refino `refine` e a falha de agora (no nível `failed`) contada. As falhas dos níveis por
+ * onde ele não passa mais saem: abaixo do primeiro que derruba, o refino não volta atrás.
+ */
+function withRefine<T extends ItemInstance>(
+  item: T,
+  refine: number,
+  failed: number | null,
+  B: Balance,
+): T {
+  const { fails: old, ...rest } = item;
+  const fails = { ...old };
+  if (failed !== null) fails[failed] = (fails[failed] ?? 0) + 1;
+  const safe = B.cfg.refine.dropFromTarget - 2;
+  const floor = refine >= B.cfg.refine.max ? refine : Math.min(refine, safe);
+  for (const target of Object.keys(fails))
+    if (Number(target) <= floor) delete fails[target];
+  return {
+    ...rest,
+    refine,
+    ...(Object.keys(fails).length > 0 ? { fails } : {}),
+  } as T;
+}
+
 export type RefineOutcome =
   | { kind: "subiu"; item: ItemInstance }
   | { kind: "falhou"; item: ItemInstance }
@@ -70,7 +104,8 @@ export type RefineError = "nao-refinavel" | "no-maximo" | "sem-pedra";
 
 /**
  * Uma tentativa. Quem chama já cobrou o custo (refineCostOf) e, se `protect`, a Pedra de Proteção.
- * A Pedra só faz diferença quando a falha derrubaria o nível; antes disso ela não é gasta (P48).
+ * A Pedra só faz diferença quando a falha derrubaria o nível; antes disso ela não é gasta (P48). A
+ * falha conta para o nível tentado, com Pedra ou sem (D158).
  */
 export function refineAttempt(
   item: ItemInstance,
@@ -82,103 +117,96 @@ export function refineAttempt(
   | { ok: false; error: RefineError } {
   if (!refinable(item)) return { ok: false, error: "nao-refinavel" };
   if (item.refine >= B.cfg.refine.max) return { ok: false, error: "no-maximo" };
-  const chance = B.refineChance(item.refine);
-  if (rng.next() < chance)
+  const from = item.refine;
+  const target = from + 1;
+  if (rng.next() < refineChanceOf(item, B))
     return {
       ok: true,
-      outcome: { kind: "subiu", item: { ...item, refine: item.refine + 1 } },
+      outcome: { kind: "subiu", item: withRefine(item, target, null, B) },
       stoneUsed: false,
     };
-  if (B.refineFailure(item.refine) === "custo")
-    return { ok: true, outcome: { kind: "falhou", item }, stoneUsed: false };
+  const stay = withRefine(item, from, target, B);
+  if (B.refineFailure(from) === "custo")
+    return {
+      ok: true,
+      outcome: { kind: "falhou", item: stay },
+      stoneUsed: false,
+    };
   if (opts.protect)
-    return { ok: true, outcome: { kind: "protegido", item }, stoneUsed: true };
+    return {
+      ok: true,
+      outcome: { kind: "protegido", item: stay },
+      stoneUsed: true,
+    };
   return {
     ok: true,
-    outcome: { kind: "caiu", item: { ...item, refine: item.refine - 1 } },
+    outcome: { kind: "caiu", item: withRefine(item, from - 1, target, B) },
     stoneUsed: false,
   };
 }
 
-/** Reforjar: sorteia os afixos de novo, mantendo raridade, refino e o efeito lendário. */
+/**
+ * As travas do Reforjar servem nesta peça? Posições de afixos que ela tem, sem repetir, e sobra pelo
+ * menos um afixo solto para sortear (D159).
+ */
+export function validLocks(
+  item: ItemInstance,
+  locks: readonly number[],
+): boolean {
+  const n = item.affixes.length;
+  return (
+    n > 0 &&
+    locks.length < n &&
+    new Set(locks).size === locks.length &&
+    locks.every((i) => Number.isInteger(i) && i >= 0 && i < n)
+  );
+}
+
+/** O custo de reforjar com `locks` afixos travados: cada trava multiplica o ouro (D159). */
 export function reforgeCost(
   item: ItemInstance,
+  locks = 0,
   B: Balance = gameBalance,
 ): RefineCost {
+  const r = B.cfg.reforge;
   return {
-    gold: 30 * B.lacaioGold(item.ilvl),
-    ore: { material: materialOf(item.ilvl), count: 5 },
-  };
-}
-
-export function reforge(
-  item: ItemInstance,
-  rng: RandomSource,
-  B: Balance = gameBalance,
-): ItemInstance {
-  const offhand = item.slot === "secundaria" ? item.offhand : undefined;
-  const affixes = rollAffixes(
-    item.slot,
-    item.ilvl,
-    affixCount(item.slot, item.rarity),
-    rng,
-    offhand,
-    B,
-    item.rarity,
-  );
-  return { ...item, affixes };
-}
-
-/**
- * Reencantar (Fase 6, 09-rework-itens.md seção 4): troca UM afixo da peça por outro, sorteado entre
- * os que o slot aceita e a peça não tem (o que sai não volta na mesma troca). Os outros afixos, a
- * raridade, o refino e os perks ficam. Cada troca na mesma peça custa o dobro da anterior: é a
- * saída para quem achou a peça quase certa, não um jeito de escolher os afixos todos.
- */
-export function reenchantOptions(item: ItemInstance): AffixId[] {
-  const have = new Set(item.affixes.map((a) => a.id));
-  const offhand = item.slot === "secundaria" ? item.offhand : undefined;
-  return allowedAffixes(item.slot, offhand).filter((id) => !have.has(id));
-}
-
-/** O custo da próxima troca nesta peça; `null` quando ela já chegou ao teto de trocas. */
-export function reenchantCost(
-  item: ItemInstance,
-  B: Balance = gameBalance,
-): RefineCost | null {
-  const r = B.cfg.reenchant;
-  const done = item.reenchants ?? 0;
-  if (done >= r.max) return null;
-  return {
-    gold: Math.round(r.gold * B.lacaioGold(item.ilvl) * r.growth ** done),
+    gold: r.gold * B.lacaioGold(item.ilvl) * r.lockGrowth ** locks,
     ore: { material: materialOf(item.ilvl), count: r.ore },
   };
 }
 
-export type ReenchantError = "sem-afixo" | "reencanto-no-maximo";
-
-/** A troca do afixo `index`. Quem chama já cobrou o custo (reenchantCost). */
-export function reenchant(
+/**
+ * Reforjar: sorteia de novo os afixos soltos, mantendo os travados (no lugar deles), a raridade, o
+ * refino e o efeito lendário. O afixo que sai pode voltar, com outro valor: é assim que se melhora o
+ * número de um afixo certo. Sem trava, é o sorteio da peça inteira.
+ */
+export function reforge(
   item: ItemInstance,
-  index: number,
   rng: RandomSource,
+  locks: readonly number[] = [],
   B: Balance = gameBalance,
-): { ok: true; item: ItemInstance } | { ok: false; error: ReenchantError } {
-  if ((item.reenchants ?? 0) >= B.cfg.reenchant.max)
-    return { ok: false, error: "reencanto-no-maximo" };
-  const pool = reenchantOptions(item);
-  if (!item.affixes[index] || pool.length === 0)
-    return { ok: false, error: "sem-afixo" };
-  const id = pool[Math.floor(rng.next() * pool.length)]!;
-  const value = rollAffixValue(id, item.ilvl, rng, B, item.rarity);
-  return {
-    ok: true,
-    item: {
-      ...item,
-      affixes: item.affixes.map((a, i) => (i === index ? { id, value } : a)),
-      reenchants: (item.reenchants ?? 0) + 1,
-    },
-  };
+): ItemInstance {
+  const offhand = item.slot === "secundaria" ? item.offhand : undefined;
+  const count = affixCount(item.slot, item.rarity);
+  const kept = new Map(locks.map((i) => [i, item.affixes[i]!]));
+  // Quem trava paga por pelo menos um afixo novo, mesmo na peça antiga com mais afixos que a raridade dá.
+  const free = kept.size > 0 ? Math.max(1, count - kept.size) : count;
+  const rolled = rollAffixes(
+    item.slot,
+    item.ilvl,
+    free,
+    rng,
+    offhand,
+    B,
+    item.rarity,
+    [...kept.values()].map((a) => a.id),
+  );
+  const affixes: ItemInstance["affixes"] = [];
+  for (let i = 0; i < Math.max(count, item.affixes.length); i++) {
+    const a = kept.get(i) ?? rolled.shift();
+    if (a) affixes.push(a);
+  }
+  return { ...item, affixes };
 }
 
 /**

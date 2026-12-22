@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  ITEM_RULES,
   type OwnedItem,
   balance as B,
   generateItem,
@@ -74,14 +75,14 @@ test("D64: documento de antes da faixa por raridade — épico e lendário da mo
   const old = JSON.parse(
     JSON.stringify({
       ...d,
-      hero: { ...d.hero, itemRules: undefined, bag: [epic("mochila")] },
+      hero: { ...d.hero, itemRules: undefined, equipment: {}, bag: [epic("mochila")] },
       outbox: [{ id: "t1", to: "U2", gold: 0, items: [epic("saindo")], at: 1 }],
     }),
   );
   const r = checkHeroDoc(old);
   assert.ok(r.ok);
   assert.equal(r.itemsRescaled, 2);
-  assert.equal(r.doc.hero.itemRules, 1);
+  assert.equal(r.doc.hero.itemRules, ITEM_RULES);
   assert.equal(r.doc.hero.bag[0]!.affixes[0]!.value, 1.9);
   assert.equal(r.doc.outbox[0]!.items[0]!.affixes[0]!.value, 1.9);
   // Já na regra: nada muda (a fila também não).
@@ -89,6 +90,41 @@ test("D64: documento de antes da faixa por raridade — épico e lendário da mo
   assert.ok(again.ok);
   assert.equal(again.itemsRescaled, 0);
   assert.equal(again.doc.outbox[0]!.items[0]!.affixes[0]!.value, 1.9);
+});
+
+test("D158: documento da escada de refino de 10 — o número dobra uma vez, na mochila e na fila de transferência", () => {
+  const d = hero();
+  const helm = (uid: string, refine: number) =>
+    ({
+      uid,
+      slot: "elmo",
+      weight: "leve",
+      ilvl: 40,
+      rarity: "epico",
+      refine,
+      affixes: [{ id: "VIT", value: 1.7 }],
+    }) as OwnedItem;
+  const old = JSON.parse(
+    JSON.stringify({
+      ...d,
+      hero: { ...d.hero, itemRules: 1, equipment: {}, bag: [helm("mochila", 10)] },
+      outbox: [{ id: "t1", to: "U2", gold: 0, items: [helm("saindo", 7)], at: 1 }],
+    }),
+  );
+  const r = checkHeroDoc(old);
+  assert.ok(r.ok);
+  assert.equal(r.itemsRescaled, 2);
+  assert.equal(r.doc.hero.bag[0]!.refine, 20);
+  assert.equal(r.doc.outbox[0]!.items[0]!.refine, 14);
+  assert.equal(
+    r.doc.outbox[0]!.items[0]!.affixes[0]!.value,
+    1.7,
+    "a faixa da D64 não sobe de novo",
+  );
+  const again = checkHeroDoc(JSON.parse(JSON.stringify(r.doc)));
+  assert.ok(again.ok);
+  assert.equal(again.itemsRescaled, 0);
+  assert.equal(again.doc.hero.bag[0]!.refine, 20);
 });
 
 test("Dojô: abre ao lado do boneco, fecha creditando a Proficiência; a corrida fecha o treino", () => {

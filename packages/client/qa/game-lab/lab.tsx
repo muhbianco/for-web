@@ -31,6 +31,9 @@ import {
   materialOf,
 } from "@muchat/space-core/game/ot/balance";
 
+// Antes das telas: a barra da janela do jogo (HuntScreen) puxa um pedaço da biblioteca que depende do resto.
+import "@revolt/ui";
+
 import { I18nProvider } from "../../components/i18n";
 import HeroSheet from "../../components/space/game/HeroSheet";
 import HuntScreen, {
@@ -275,13 +278,13 @@ const shieldAndHammer = () => {
       seeded(11),
     ),
     uid: newUid(),
-    refine: 4,
+    refine: 8,
   };
   return {
     ...h,
     equipment: {
       ...h.equipment,
-      arma: { ...old.arma!, refine: 4 },
+      arma: { ...old.arma!, refine: 8 },
       secundaria: old.secundaria!,
     },
     bag: [...h.bag, hammer],
@@ -297,7 +300,7 @@ const spearTank = () => {
   const lance = {
     ...generateItem({ slot: "arma", family: "lanca" }, 60, "raro", seeded(12)),
     uid: newUid(),
-    refine: 4,
+    refine: 8,
   };
   return {
     ...h,
@@ -319,7 +322,7 @@ const oldBowHunter = () => {
   const dagger = {
     ...generateItem({ slot: "arma", family: "adaga" }, 40, "raro", seeded(13)),
     uid: newUid(),
-    refine: 4,
+    refine: 8,
   };
   const shield = {
     ...generateItem(
@@ -329,7 +332,7 @@ const oldBowHunter = () => {
       seeded(14),
     ),
     uid: newUid(),
-    refine: 4,
+    refine: 8,
   };
   return {
     ...h,
@@ -355,7 +358,7 @@ const shieldDuelist = (level: number, job: number) => {
       seeded(7),
     ),
     uid: newUid(),
-    refine: 7,
+    refine: 14,
   };
   const shield = {
     ...generateItem(
@@ -365,7 +368,7 @@ const shieldDuelist = (level: number, job: number) => {
       seeded(9),
     ),
     uid: newUid(),
-    refine: 4,
+    refine: 8,
   };
   return {
     ...h,
@@ -884,7 +887,7 @@ const SCENARIOS: Scenario[] = [
     label: "Ferreiro (Arma Suprema: espadas iguais e uma de antes)",
     screen: "npc",
     npc: "ferreiro",
-    // D68 (27/11/2026): 5 espadas Lendárias do iL 200 (uma vestida, de +9, e uma de +7 na mochila) e
+    // D68 (27/11/2026): 5 espadas Lendárias do iL 200 (uma vestida, de +18, e uma de +14 na mochila) e
     // 2 do iL 190 (grupo incompleto), para a forja da Suprema. D111: a receita é de 3, então o grupo
     // do iL 200 sobra (dá para escolher quais somem) e o do 190 fica em "2 de 3"; a Suprema de antes
     // (sem `inputs`) está na mochila para a aba Desmontar mostrar que ela segue valendo 5.
@@ -906,11 +909,11 @@ const SCENARIOS: Scenario[] = [
         refine,
         uid: `lab-espada-${k++}`,
       });
-      const worn = sword(200, 9);
+      const worn = sword(200, 18);
       const bag = [
         sword(200, 0),
-        sword(200, 7),
-        sword(200, 2),
+        sword(200, 14),
+        sword(200, 4),
         sword(200, 0),
         sword(190, 0),
         sword(190, 3),
@@ -955,11 +958,11 @@ const SCENARIOS: Scenario[] = [
     id: "bau",
     label: "Baú compartilhado (com itens)",
     screen: "bau",
-    // O baú do servidor (28/11/2026): itens de outras classes, um +7 e um Lendário na mochila de Ana.
+    // O baú do servidor (28/11/2026): itens de outras classes, um +14 e um Lendário na mochila de Ana.
     build: () => {
       const h = mage45();
       const bag = h.bag.map((x, i) =>
-        i === 0 ? { ...x, refine: 7 } : i === 1 ? { ...x, rarity: "lendario" as const } : x,
+        i === 0 ? { ...x, refine: 14 } : i === 1 ? { ...x, rarity: "lendario" as const } : x,
       );
       return world(stateOf({ ...h, bag }));
     },
@@ -2048,7 +2051,6 @@ function Lab() {
   // Com o app de computador (ou o falso do hunt-check.mjs), as telas da conta vão para a janela do
   // jogo, como na página do Espaço.
   const hunt = createHuntWindow();
-  const [here, setHere] = createSignal(false);
   const [said, setSaid] = createSignal("");
   const closeScreen = () => {
     setOpen(false);
@@ -2056,7 +2058,7 @@ function Lab() {
   };
   const huntPlace = createMemo<HuntPlace | null>(
     () => {
-      if (!open() || here() || !hunt.screensOn()) return null;
+      if (!open() || !hunt.app) return null;
       const place = (route: HuntPlace["route"], instance: string, title = "") => ({
         key: `${params().s}:${route}`,
         route,
@@ -2155,7 +2157,6 @@ function Lab() {
             type="button"
             class="reopen"
             onClick={() => {
-              setHere(false);
               setOpen(true);
               if (screen() === "npc") askNpc(npc());
             }}
@@ -2172,7 +2173,8 @@ function Lab() {
             <Match when={huntPlace()} keyed>
               {(place) => (
                 <HuntScreen
-                  session={hunt.screens!}
+                  session={hunt.screens}
+                  behind={hunt.behind}
                   link={server}
                   rpg={w().rpg}
                   place={place}
@@ -2182,15 +2184,6 @@ function Lab() {
                   peers={params().peers}
                   calm={false}
                   onClose={closeScreen}
-                  onLegacy={(name) => {
-                    setSaid(`legado: ${name}`);
-                    setHere(true);
-                  }}
-                  onHere={() => setHere(true)}
-                  onFailed={() => {
-                    setSaid("falhou");
-                    hunt.markBroken();
-                  }}
                   onNotice={setSaid}
                 />
               )}

@@ -86,8 +86,8 @@ msgstr "({0} marcados em {1} subidas)"
 
 #. placeholder {0}: done()
 #: components/space/game/SmithPanel.tsx
-msgid "({0} trocas já feitas nesta peça)"
-msgstr "({0} trocas já feitas nesta peça)"
+#~ msgid "({0} trocas já feitas nesta peça)"
+#~ msgstr "({0} trocas já feitas nesta peça)"
 
 #. placeholder {0}: num(hero()!.proficiency - d()!.proficiencyEffective)
 #: components/space/game/HeroSheet.tsx
@@ -95,8 +95,8 @@ msgid "(+{0} guardada)"
 msgstr "(+{0} guardada)"
 
 #: components/space/game/SmithPanel.tsx
-msgid "(1 troca já feita nesta peça)"
-msgstr "(1 troca já feita nesta peça)"
+#~ msgid "(1 troca já feita nesta peça)"
+#~ msgstr "(1 troca já feita nesta peça)"
 
 #: components/space/game/SkillsPanel.tsx
 msgid "(a padrão da skill)"
@@ -450,8 +450,15 @@ msgstr "{0} is typing…"
 #. placeholder {0}: risky().length
 #: components/space/game/MerchantPanel.tsx
 #: components/space/game/SmithPanel.tsx
-msgid "{0} item é +7 ou mais."
-msgstr "{0} item é +7 ou mais."
+msgid "{0} item é +{KEEP_REFINE_FROM} ou mais."
+msgstr "{0} item é +{KEEP_REFINE_FROM} ou mais."
+
+#. placeholder {0}: risky()
+#. placeholder {0}: risky().length
+#: components/space/game/MerchantPanel.tsx
+#: components/space/game/SmithPanel.tsx
+#~ msgid "{0} item é +7 ou mais."
+#~ msgstr "{0} item é +7 ou mais."
 
 #. placeholder {0}: h().bag.length
 #. placeholder {0}: items().length
@@ -541,9 +548,7 @@ msgid "{0} min"
 msgstr "{0} min"
 
 #. placeholder {0}: c().ore.count
-#. placeholder {0}: cost().ore.count
 #. placeholder {1}: c().ore.material
-#. placeholder {1}: cost().ore.material
 #: components/space/game/SmithPanel.tsx
 msgid "{0} minério de {1}"
 msgstr "{0} minério de {1}"
@@ -1799,6 +1804,12 @@ msgstr "A cada segundo, {c} de chance de atordoar lacaios e elites por {sd}."
 msgid "A chamada está saudável"
 msgstr "A chamada está saudável"
 
+#. placeholder {0}: o.from + 1
+#. placeholder {1}: pct(o.next)
+#: components/space/game/SmithPanel.tsx
+msgid "A chance do +{0} nesta peça agora é {1}."
+msgstr "A chance do +{0} nesta peça agora é {1}."
+
 #. placeholder {0}: v.who
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "A conexão de {0} está instável"
@@ -2272,8 +2283,12 @@ msgid "Afixo"
 msgstr "Afixo"
 
 #: components/space/game/SmithPanel.tsx
-msgid "Afixo trocado"
-msgstr "Afixo trocado"
+#~ msgid "Afixo trocado"
+#~ msgstr "Afixo trocado"
+
+#: components/space/game/SmithPanel.tsx
+msgid "Afixos da peça"
+msgstr "Afixos da peça"
 
 #: components/space/game/SmithPanel.tsx
 msgid "Afixos novos"
@@ -2709,6 +2724,11 @@ msgstr "As explosões desta build ficam soltas."
 msgid "As explosões voltam a segurar pelo tanque."
 msgstr "As explosões voltam a segurar pelo tanque."
 
+#: components/space/game/huntAccount.ts
+#: components/space/game/SmithPanel.tsx
+msgid "As falhas neste nível já deixaram esta tentativa certa."
+msgstr "As falhas neste nível já deixaram esta tentativa certa."
+
 #: components/space/game/statusView.ts
 msgid "as habilidades do Alquimista aproveitam o alvo Corroído"
 msgstr "as habilidades do Alquimista aproveitam o alvo Corroído"
@@ -2903,8 +2923,13 @@ msgstr "até a Postura quebrar"
 
 #: components/space/game/huntAccount.ts
 #: components/space/game/SmithPanel.tsx
-msgid "Até o +4 é certo."
-msgstr "Até o +4 é certo."
+msgid "Até o +{sure} é certo."
+msgstr "Até o +{sure} é certo."
+
+#: components/space/game/huntAccount.ts
+#: components/space/game/SmithPanel.tsx
+#~ msgid "Até o +4 é certo."
+#~ msgstr "Até o +4 é certo."
 
 #. placeholder {0}: loss().join("; ")
 #: components/space/game/SmithPanel.tsx
@@ -3414,6 +3439,19 @@ msgstr "Cada efeito tirado volta para quem o pôs: {per} de dano sagrado por seg
 msgid "cada esquiva rende {x} de {r}, sem o limite por segundo"
 msgstr "cada esquiva rende {x} de {r}, sem o limite por segundo"
 
+#. placeholder {0}: perFail()
+#: components/space/game/SmithPanel.tsx
+msgid "Cada falha soma {0} à chance do nível em que ela aconteceu, para sempre nesta peça."
+msgstr "Cada falha soma {0} à chance do nível em que ela aconteceu, para sempre nesta peça."
+
+#: components/space/game/huntAccount.ts
+#~ msgid "Cada falha soma {perFail} à chance deste nível, para sempre nesta peça."
+#~ msgstr "Cada falha soma {perFail} à chance deste nível, para sempre nesta peça."
+
+#: components/space/game/huntAccount.ts
+msgid "Cada falha soma {perFail} à chance deste nível."
+msgstr "Cada falha soma {perFail} à chance deste nível."
+
 #: components/space/game/skillText.ts
 msgid "cada golpe básico que acerta tem {p} de chance de dar 1 de {r}"
 msgstr "cada golpe básico que acerta tem {p} de chance de dar 1 de {r}"
@@ -3445,13 +3483,18 @@ msgstr "Cada inimigo atingido dá {gain} de {r}."
 
 #. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
 #: components/space/game/GearPanel.tsx
+msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +{KEEP_REFINE_FROM} ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também, e o Lendário cuja Terceira via troca uma opção de bifurcação que você escolheu. A arma entra na conta junto com a mão secundária da mochila que combina com ela."
+msgstr "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +{KEEP_REFINE_FROM} ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também, e o Lendário cuja Terceira via troca uma opção de bifurcação que você escolheu. A arma entra na conta junto com a mão secundária da mochila que combina com ela."
+
+#. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
+#: components/space/game/GearPanel.tsx
 #~ msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação."
 #~ msgstr "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação."
 
 #. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
 #: components/space/game/GearPanel.tsx
-msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também, e o Lendário cuja Terceira via troca uma opção de bifurcação que você escolheu. A arma entra na conta junto com a mão secundária da mochila que combina com ela."
-msgstr "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também, e o Lendário cuja Terceira via troca uma opção de bifurcação que você escolheu. A arma entra na conta junto com a mão secundária da mochila que combina com ela."
+#~ msgid "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também, e o Lendário cuja Terceira via troca uma opção de bifurcação que você escolheu. A arma entra na conta junto com a mão secundária da mochila que combina com ela."
+#~ msgstr "Cada item passa por uma luta curta contra um chefe do seu nível, que bate. Entram os {0} itens de maior nível de cada espaço, colar e anel também. Um item +7 ou mais, ou um Lendário com perk que essa luta não mede, só sai com a sua confirmação. A arma que tira o que está na mão secundária também, e o Lendário cuja Terceira via troca uma opção de bifurcação que você escolheu. A arma entra na conta junto com a mão secundária da mochila que combina com ela."
 
 #. placeholder {0}: balance.cfg.autoEquip.maxPerSlot
 #: components/space/game/GearPanel.tsx
@@ -3653,6 +3696,11 @@ msgstr "chance de crítico no teto"
 #: components/space/game/DungeonDetail.tsx
 msgid "Chance de item:"
 msgstr "Chance de item:"
+
+#. placeholder {0}: from + 1
+#: components/space/game/huntActions.ts
+msgid "Chance do +{0} nesta peça: {next}."
+msgstr "Chance do +{0} nesta peça: {next}."
 
 #: components/space/game/DungeonDetail.tsx
 #~ msgid "Chances por corrida"
@@ -3890,8 +3938,12 @@ msgid "Client Settings"
 msgstr "Client Settings"
 
 #: components/space/game/ChestDialog.tsx
-msgid "Clique duplo num item move na hora (o +7 e o Lendário pedem confirmação)."
-msgstr "Clique duplo num item move na hora (o +7 e o Lendário pedem confirmação)."
+msgid "Clique duplo num item move na hora (o +{KEEP_REFINE_FROM} e o Lendário pedem confirmação)."
+msgstr "Clique duplo num item move na hora (o +{KEEP_REFINE_FROM} e o Lendário pedem confirmação)."
+
+#: components/space/game/ChestDialog.tsx
+#~ msgid "Clique duplo num item move na hora (o +7 e o Lendário pedem confirmação)."
+#~ msgstr "Clique duplo num item move na hora (o +7 e o Lendário pedem confirmação)."
 
 #: components/space/game/BankPanel.tsx
 #~ msgid "Clique duplo num item move na hora; Shift + clique escolhe um trecho."
@@ -5104,6 +5156,10 @@ msgstr "Definir o que os objetos interativos mostram (link, nota, imagem, págin
 msgid "Degraded Performance"
 msgstr "Degraded Performance"
 
+#: components/space/game/gameText.ts
+msgid "Deixe pelo menos um afixo solto para o sorteio."
+msgstr "Deixe pelo menos um afixo solto para o sorteio."
+
 #: components/modal/modals/DeleteBot.tsx
 #: components/modal/modals/DeleteCategory.tsx
 #: components/modal/modals/DeleteChannel.tsx
@@ -6298,8 +6354,8 @@ msgid "Essa pessoa não pode entrar nessa sala."
 msgstr "Essa pessoa não pode entrar nessa sala."
 
 #: components/space/game/gameText.ts
-msgid "Esse afixo não existe nesta peça."
-msgstr "Esse afixo não existe nesta peça."
+#~ msgid "Esse afixo não existe nesta peça."
+#~ msgstr "Esse afixo não existe nesta peça."
 
 #: components/space/game/gameText.ts
 msgid "Esse grupo não existe mais."
@@ -6391,18 +6447,36 @@ msgstr "Esta mecânica libera num tier acima."
 msgid "Esta peça está vestida: refinar, reforjar e rolar perk nela ficam para quando a corrida acabar. As da mochila valem agora."
 msgstr "Esta peça está vestida: refinar, reforjar e rolar perk nela ficam para quando a corrida acabar. As da mochila valem agora."
 
+#. placeholder {0}: fails()
+#. placeholder {1}: r() + 1
+#. placeholder {2}: pct(added())
+#: components/space/game/SmithPanel.tsx
+msgid "Esta peça já falhou {0} vezes no +{1}: a chance está {2} maior."
+msgstr "Esta peça já falhou {0} vezes no +{1}: a chance está {2} maior."
+
+#. placeholder {0}: r() + 1
+#. placeholder {1}: pct(added())
+#: components/space/game/SmithPanel.tsx
+msgid "Esta peça já falhou 1 vez no +{0}: a chance está {1} maior."
+msgstr "Esta peça já falhou 1 vez no +{0}: a chance está {1} maior."
+
 #. placeholder {0}: done()
 #: components/space/game/SmithPanel.tsx
-msgid "Esta peça já foi reencantada {0} vezes: chegou ao limite."
-msgstr "Esta peça já foi reencantada {0} vezes: chegou ao limite."
+#~ msgid "Esta peça já foi reencantada {0} vezes: chegou ao limite."
+#~ msgstr "Esta peça já foi reencantada {0} vezes: chegou ao limite."
 
 #: components/space/game/huntAccount.ts
-msgid "Esta peça já foi reencantada {done} vezes: chegou ao limite."
-msgstr "Esta peça já foi reencantada {done} vezes: chegou ao limite."
+#~ msgid "Esta peça já foi reencantada {done} vezes: chegou ao limite."
+#~ msgstr "Esta peça já foi reencantada {done} vezes: chegou ao limite."
 
 #: components/space/game/gameText.ts
-msgid "Esta peça já foi reencantada o máximo de vezes."
-msgstr "Esta peça já foi reencantada o máximo de vezes."
+#~ msgid "Esta peça já foi reencantada o máximo de vezes."
+#~ msgstr "Esta peça já foi reencantada o máximo de vezes."
+
+#: components/space/game/gameText.ts
+#: components/space/game/SmithPanel.tsx
+msgid "Esta peça não tem afixos."
+msgstr "Esta peça não tem afixos."
 
 #: components/space/SmartTv.tsx
 msgid "Esta sala não tem uma TV."
@@ -6421,12 +6495,21 @@ msgid "Este dano contínuo também vale por ponto gasto."
 msgstr "Este dano contínuo também vale por ponto gasto."
 
 #: components/space/game/gameText.ts
-msgid "Este item é +7 ou mais: confirme de novo."
-msgstr "Este item é +7 ou mais: confirme de novo."
+msgid "Este item é +{KEEP_REFINE_FROM} ou mais: confirme de novo."
+msgstr "Este item é +{KEEP_REFINE_FROM} ou mais: confirme de novo."
+
+#: components/space/game/gameText.ts
+#~ msgid "Este item é +7 ou mais: confirme de novo."
+#~ msgstr "Este item é +7 ou mais: confirme de novo."
+
+#. placeholder {0}: B.cfg.refine.max
+#: components/space/game/SmithPanel.tsx
+msgid "Este item já está no +{0}."
+msgstr "Este item já está no +{0}."
 
 #: components/space/game/SmithPanel.tsx
-msgid "Este item já está no +10."
-msgstr "Este item já está no +10."
+#~ msgid "Este item já está no +10."
+#~ msgstr "Este item já está no +10."
 
 #: components/space/game/gameText.ts
 msgid "Este item não pode ser refinado."
@@ -7448,6 +7531,26 @@ msgstr "Itens para mandar"
 msgid "Já está no máximo."
 msgstr "Já está no máximo."
 
+#. placeholder {0}: r + 1
+#: components/space/game/huntAccount.ts
+#~ msgid "Já falhou {failed} vezes no +{0}: chance {added} maior nesta peça."
+#~ msgstr "Já falhou {failed} vezes no +{0}: chance {added} maior nesta peça."
+
+#. placeholder {0}: r + 1
+#: components/space/game/huntAccount.ts
+msgid "Já falhou {failed} vezes no +{0}: chance {added} maior."
+msgstr "Já falhou {failed} vezes no +{0}: chance {added} maior."
+
+#. placeholder {0}: r + 1
+#: components/space/game/huntAccount.ts
+#~ msgid "Já falhou 1 vez no +{0}: chance {added} maior nesta peça."
+#~ msgstr "Já falhou 1 vez no +{0}: chance {added} maior nesta peça."
+
+#. placeholder {0}: r + 1
+#: components/space/game/huntAccount.ts
+msgid "Já falhou 1 vez no +{0}: chance {added} maior."
+msgstr "Já falhou 1 vez no +{0}: chance {added} maior."
+
 #: components/space/game/gameText.ts
 msgid "Já tem um grupo se formando nesta TV. Entre nele ou espere."
 msgstr "Já tem um grupo se formando nesta TV. Entre nele ou espere."
@@ -7582,8 +7685,14 @@ msgstr "Junta {need} armas Lendárias iguais ({name}, nível {0}). Faltam {missi
 #. placeholder {0}: range()
 #. placeholder {1}: need - 1
 #: components/space/game/SmithPanel.tsx
-msgid "Junte {need} armas Lendárias da mesma família e do mesmo nível de item. A base fica (afixos, nome e o 1º perk) e ganha de +{0} de poder no dano da arma, mais um 2º perk sorteado, de um tipo diferente do 1º, que depois rola como o 1º. O refino é o maior das {need} menos 30% (+10 vira +7). As outras {1} somem."
-msgstr "Junte {need} armas Lendárias da mesma família e do mesmo nível de item. A base fica (afixos, nome e o 1º perk) e ganha de +{0} de poder no dano da arma, mais um 2º perk sorteado, de um tipo diferente do 1º, que depois rola como o 1º. O refino é o maior das {need} menos 30% (+10 vira +7). As outras {1} somem."
+#~ msgid "Junte {need} armas Lendárias da mesma família e do mesmo nível de item. A base fica (afixos, nome e o 1º perk) e ganha de +{0} de poder no dano da arma, mais um 2º perk sorteado, de um tipo diferente do 1º, que depois rola como o 1º. O refino é o maior das {need} menos 30% (+10 vira +7). As outras {1} somem."
+#~ msgstr "Junte {need} armas Lendárias da mesma família e do mesmo nível de item. A base fica (afixos, nome e o 1º perk) e ganha de +{0} de poder no dano da arma, mais um 2º perk sorteado, de um tipo diferente do 1º, que depois rola como o 1º. O refino é o maior das {need} menos 30% (+10 vira +7). As outras {1} somem."
+
+#. placeholder {0}: range()
+#. placeholder {1}: need - 1
+#: components/space/game/SmithPanel.tsx
+msgid "Junte {need} armas Lendárias da mesma família e do mesmo nível de item. A base fica (afixos, nome e o 1º perk) e ganha de +{0} de poder no dano da arma, mais um 2º perk sorteado, de um tipo diferente do 1º, que depois rola como o 1º. O refino é o maior das {need} menos 30% (+20 vira +14). As outras {1} somem."
+msgstr "Junte {need} armas Lendárias da mesma família e do mesmo nível de item. A base fica (afixos, nome e o 1º perk) e ganha de +{0} de poder no dano da arma, mais um 2º perk sorteado, de um tipo diferente do 1º, que depois rola como o 1º. O refino é o maior das {need} menos 30% (+20 vira +14). As outras {1} somem."
 
 #. placeholder {0}: range()
 #. placeholder {1}: need - 1
@@ -9197,8 +9306,16 @@ msgstr "no Ferreiro"
 #. placeholder {2}: Math.round(B.cfg.supreme.power.min * 100)
 #. placeholder {3}: Math.round(B.cfg.supreme.power.max * 100)
 #: components/space/game/ArsenalView.tsx
-msgid "No Ferreiro, {0} armas Lendárias da mesma família e do mesmo nível de item viram uma Arma Suprema: a base fica (afixos, nome e o 1º perk), o refino é o maior das {1} menos 30% (+10 vira +7), ganha de +{2}% a +{3}% de poder no dano da arma (média de 15%) e um 2º perk sorteado, que rola como o 1º. É o único item com 2 perks. Desmontar ou vender rende as lendárias que a forja consumiu."
-msgstr "No Ferreiro, {0} armas Lendárias da mesma família e do mesmo nível de item viram uma Arma Suprema: a base fica (afixos, nome e o 1º perk), o refino é o maior das {1} menos 30% (+10 vira +7), ganha de +{2}% a +{3}% de poder no dano da arma (média de 15%) e um 2º perk sorteado, que rola como o 1º. É o único item com 2 perks. Desmontar ou vender rende as lendárias que a forja consumiu."
+#~ msgid "No Ferreiro, {0} armas Lendárias da mesma família e do mesmo nível de item viram uma Arma Suprema: a base fica (afixos, nome e o 1º perk), o refino é o maior das {1} menos 30% (+10 vira +7), ganha de +{2}% a +{3}% de poder no dano da arma (média de 15%) e um 2º perk sorteado, que rola como o 1º. É o único item com 2 perks. Desmontar ou vender rende as lendárias que a forja consumiu."
+#~ msgstr "No Ferreiro, {0} armas Lendárias da mesma família e do mesmo nível de item viram uma Arma Suprema: a base fica (afixos, nome e o 1º perk), o refino é o maior das {1} menos 30% (+10 vira +7), ganha de +{2}% a +{3}% de poder no dano da arma (média de 15%) e um 2º perk sorteado, que rola como o 1º. É o único item com 2 perks. Desmontar ou vender rende as lendárias que a forja consumiu."
+
+#. placeholder {0}: B.cfg.supreme.inputs
+#. placeholder {1}: B.cfg.supreme.inputs
+#. placeholder {2}: Math.round(B.cfg.supreme.power.min * 100)
+#. placeholder {3}: Math.round(B.cfg.supreme.power.max * 100)
+#: components/space/game/ArsenalView.tsx
+msgid "No Ferreiro, {0} armas Lendárias da mesma família e do mesmo nível de item viram uma Arma Suprema: a base fica (afixos, nome e o 1º perk), o refino é o maior das {1} menos 30% (+20 vira +14), ganha de +{2}% a +{3}% de poder no dano da arma (média de 15%) e um 2º perk sorteado, que rola como o 1º. É o único item com 2 perks. Desmontar ou vender rende as lendárias que a forja consumiu."
+msgstr "No Ferreiro, {0} armas Lendárias da mesma família e do mesmo nível de item viram uma Arma Suprema: a base fica (afixos, nome e o 1º perk), o refino é o maior das {1} menos 30% (+20 vira +14), ganha de +{2}% a +{3}% de poder no dano da arma (média de 15%) e um 2º perk sorteado, que rola como o 1º. É o único item com 2 perks. Desmontar ou vender rende as lendárias que a forja consumiu."
 
 #: components/space/game/skillText.ts
 msgid "No fim, {p} da mana gasta pelo escudo de mana volta."
@@ -9626,9 +9743,14 @@ msgstr "O inimigo que morre com o dano contínuo desta skill explode: {a} de dan
 msgid "O inimigo que morre queimando explode: {a} de dano {kind} em todos os outros."
 msgstr "O inimigo que morre queimando explode: {a} de dano {kind} em todos os outros."
 
+#. placeholder {0}: B.cfg.refine.max
 #: components/space/game/gameText.ts
-msgid "O item já está no +10."
-msgstr "O item já está no +10."
+msgid "O item já está no +{0}."
+msgstr "O item já está no +{0}."
+
+#: components/space/game/gameText.ts
+#~ msgid "O item já está no +10."
+#~ msgstr "O item já está no +10."
 
 #: components/space/game/ChestDialog.tsx
 msgid "O item some 5 dias depois de entrar no baú (o canto diz quanto falta). O ouro não some."
@@ -9740,8 +9862,8 @@ msgid "O pior momento foi aos {when}, {where}: o grupo com {group} da vida."
 msgstr "O pior momento foi aos {when}, {where}: o grupo com {group} da vida."
 
 #: components/space/game/huntAccount.ts
-msgid "O preço dobra a cada troca na mesma peça."
-msgstr "O preço dobra a cada troca na mesma peça."
+#~ msgid "O preço dobra a cada troca na mesma peça."
+#~ msgstr "O preço dobra a cada troca na mesma peça."
 
 #: components/space/game/MasterPanel.tsx
 #~ msgid "O preço é o job e a Proficiência: os dois voltam ao 1, e as habilidades da classe nova começam no tier 1. Ficam o nível, a experiência, o ouro, os itens, as poções, a munição e o minério. Os atributos voltam para você distribuir de novo, sem gastar a redistribuição."
@@ -10512,6 +10634,10 @@ msgstr "pegou"
 #: components/space/game/ChestDialog.tsx
 #~ msgid "Pegou {0}: {vault} foram para o cofre (a mochila encheu)."
 #~ msgstr "Pegou {0}: {vault} foram para o cofre (a mochila encheu)."
+
+#: components/space/game/SmithPanel.tsx
+msgid "Pelo menos um afixo fica solto para o sorteio."
+msgstr "Pelo menos um afixo fica solto para o sorteio."
 
 #: src/interface/Friends.tsx
 msgid "Pending"
@@ -11744,8 +11870,8 @@ msgid "Reduced"
 msgstr "Reduced"
 
 #: components/space/game/SmithPanel.tsx
-msgid "Reencantar"
-msgstr "Reencantar"
+#~ msgid "Reencantar"
+#~ msgstr "Reencantar"
 
 #: components/space/DecorPanel.tsx
 msgid "Refazer"
@@ -12224,9 +12350,15 @@ msgstr "Saiu a Arma Suprema: +{power} de poder. 2º perk: {0}"
 msgid "Saiu antes e abriu mão da recompensa."
 msgstr "Saiu antes e abriu mão da recompensa."
 
+#. placeholder {0}: loose(item)
+#. placeholder {1}: loose(old)
 #: components/space/game/huntActions.ts
-msgid "Saiu: {now}. Era: {was}."
-msgstr "Saiu: {now}. Era: {was}."
+msgid "Saiu: {0}. Era: {1}."
+msgstr "Saiu: {0}. Era: {1}."
+
+#: components/space/game/huntActions.ts
+#~ msgid "Saiu: {now}. Era: {was}."
+#~ msgstr "Saiu: {now}. Era: {was}."
 
 #. placeholder {0}: room() + 1
 #. placeholder {0}: st + 1
@@ -13139,6 +13271,10 @@ msgstr "sobra {0}"
 msgid "software"
 msgstr "software"
 
+#: components/space/game/SmithPanel.tsx
+msgid "Solto"
+msgstr "Solto"
+
 #: components/space/game/skillText.ts
 msgid "Soma {p} da DEF do seu escudo ao ataque do golpe."
 msgstr "Soma {p} da DEF do seu escudo ao ataque do golpe."
@@ -13183,10 +13319,19 @@ msgstr "Something went wrong! {error}"
 msgid "Sorte: crítico, esquiva perfeita e um pouco de tudo."
 msgstr "Sorte: crítico, esquiva perfeita e um pouco de tudo."
 
+#. placeholder {0}: times()
+#: components/space/game/SmithPanel.tsx
+msgid "Sorteia de novo os afixos soltos. Trave os que quer manter: cada trava multiplica o ouro por {0}. A raridade, o refino e o efeito lendário ficam."
+msgstr "Sorteia de novo os afixos soltos. Trave os que quer manter: cada trava multiplica o ouro por {0}. A raridade, o refino e o efeito lendário ficam."
+
+#: components/space/game/huntAccount.ts
+msgid "Sorteia de novo os afixos soltos. Trave os que quer manter: cada trava multiplica o ouro por {times}. O resto da peça não muda."
+msgstr "Sorteia de novo os afixos soltos. Trave os que quer manter: cada trava multiplica o ouro por {times}. O resto da peça não muda."
+
 #: components/space/game/huntAccount.ts
 #: components/space/game/SmithPanel.tsx
-msgid "Sorteia os afixos de novo. A raridade, o refino e o efeito lendário ficam; os afixos de agora se perdem."
-msgstr "Sorteia os afixos de novo. A raridade, o refino e o efeito lendário ficam; os afixos de agora se perdem."
+#~ msgid "Sorteia os afixos de novo. A raridade, o refino e o efeito lendário ficam; os afixos de agora se perdem."
+#~ msgstr "Sorteia os afixos de novo. A raridade, o refino e o efeito lendário ficam; os afixos de agora se perdem."
 
 #: components/space/game/gameText.ts
 msgid "Sou o alvo"
@@ -13486,17 +13631,30 @@ msgid "Tell us what's wrong with this user"
 msgstr "Tell us what's wrong with this user"
 
 #: components/space/game/ChestDialog.tsx
-msgid "Tem item +7 ou Lendário na escolha: confirme, porque qualquer pessoa pode pegar."
-msgstr "Tem item +7 ou Lendário na escolha: confirme, porque qualquer pessoa pode pegar."
+msgid "Tem item +{KEEP_REFINE_FROM} ou Lendário na escolha: confirme, porque qualquer pessoa pode pegar."
+msgstr "Tem item +{KEEP_REFINE_FROM} ou Lendário na escolha: confirme, porque qualquer pessoa pode pegar."
 
 #: components/space/game/BankPanel.tsx
-msgid "Tem item +7: confirme mais uma vez"
-msgstr "Tem item +7: confirme mais uma vez"
+msgid "Tem item +{KEEP_REFINE_FROM}: confirme mais uma vez"
+msgstr "Tem item +{KEEP_REFINE_FROM}: confirme mais uma vez"
 
 #: components/space/game/MerchantPanel.tsx
 #: components/space/game/SmithPanel.tsx
-msgid "Tem item +7: toque mais uma vez"
-msgstr "Tem item +7: toque mais uma vez"
+msgid "Tem item +{KEEP_REFINE_FROM}: toque mais uma vez"
+msgstr "Tem item +{KEEP_REFINE_FROM}: toque mais uma vez"
+
+#: components/space/game/ChestDialog.tsx
+#~ msgid "Tem item +7 ou Lendário na escolha: confirme, porque qualquer pessoa pode pegar."
+#~ msgstr "Tem item +7 ou Lendário na escolha: confirme, porque qualquer pessoa pode pegar."
+
+#: components/space/game/BankPanel.tsx
+#~ msgid "Tem item +7: confirme mais uma vez"
+#~ msgstr "Tem item +7: confirme mais uma vez"
+
+#: components/space/game/MerchantPanel.tsx
+#: components/space/game/SmithPanel.tsx
+#~ msgid "Tem item +7: toque mais uma vez"
+#~ msgstr "Tem item +7: toque mais uma vez"
 
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsEditor.tsx
 msgid "Temporarily prevent lower-ranking members from interacting"
@@ -13971,6 +14129,10 @@ msgstr "Transformar em Espaço"
 msgid "Transparência do chat"
 msgstr "Transparência do chat"
 
+#: components/space/game/SmithPanel.tsx
+msgid "Travado"
+msgstr "Travado"
+
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "Travamentos"
 msgstr "Travamentos"
@@ -14012,13 +14174,13 @@ msgid "Troca as duas mãos de uma vez."
 msgstr "Troca as duas mãos de uma vez."
 
 #: components/space/game/huntAccount.ts
-msgid "Troca só o afixo marcado, por um dos {options} que esta peça aceita e ainda não tem."
-msgstr "Troca só o afixo marcado, por um dos {options} que esta peça aceita e ainda não tem."
+#~ msgid "Troca só o afixo marcado, por um dos {options} que esta peça aceita e ainda não tem."
+#~ msgstr "Troca só o afixo marcado, por um dos {options} que esta peça aceita e ainda não tem."
 
 #. placeholder {0}: options()
 #: components/space/game/SmithPanel.tsx
-msgid "Troca um afixo só, por outro sorteado entre os {0} que esta peça aceita e ainda não tem. Os outros afixos ficam. O preço dobra a cada troca na mesma peça."
-msgstr "Troca um afixo só, por outro sorteado entre os {0} que esta peça aceita e ainda não tem. Os outros afixos ficam. O preço dobra a cada troca na mesma peça."
+#~ msgid "Troca um afixo só, por outro sorteado entre os {0} que esta peça aceita e ainda não tem. Os outros afixos ficam. O preço dobra a cada troca na mesma peça."
+#~ msgstr "Troca um afixo só, por outro sorteado entre os {0} que esta peça aceita e ainda não tem. Os outros afixos ficam. O preço dobra a cada troca na mesma peça."
 
 #: components/space/game/GearPanel.tsx
 msgid "troca uma bifurcação"
@@ -14039,8 +14201,8 @@ msgid "Trocado."
 msgstr "Trocado."
 
 #: components/space/game/SmithPanel.tsx
-msgid "Trocar"
-msgstr "Trocar"
+#~ msgid "Trocar"
+#~ msgstr "Trocar"
 
 #: components/space/game/TvMenu.tsx
 msgid "Trocar a dungeon"
@@ -14071,16 +14233,20 @@ msgid "Trocar este perk? Toque de novo"
 msgstr "Trocar este perk? Toque de novo"
 
 #: components/space/game/SmithPanel.tsx
-msgid "Trocar este? Toque de novo"
-msgstr "Trocar este? Toque de novo"
+#~ msgid "Trocar este? Toque de novo"
+#~ msgstr "Trocar este? Toque de novo"
 
 #: components/space/game/GearPanel.tsx
 msgid "Trocar mesmo assim"
 msgstr "Trocar mesmo assim"
 
 #: components/space/game/SmithPanel.tsx
-msgid "Trocar os afixos de agora? Toque de novo"
-msgstr "Trocar os afixos de agora? Toque de novo"
+#~ msgid "Trocar os afixos de agora? Toque de novo"
+#~ msgstr "Trocar os afixos de agora? Toque de novo"
+
+#: components/space/game/SmithPanel.tsx
+msgid "Trocar os afixos soltos? Toque de novo"
+msgstr "Trocar os afixos soltos? Toque de novo"
 
 #. placeholder {0}: c().titles[1]
 #: components/space/game/MasterPanel.tsx
@@ -14096,8 +14262,8 @@ msgid "Trocas aplicadas."
 msgstr "Trocas aplicadas."
 
 #: components/space/game/huntAccount.ts
-msgid "Trocas já feitas: {done}. O preço dobra a cada uma."
-msgstr "Trocas já feitas: {done}. O preço dobra a cada uma."
+#~ msgid "Trocas já feitas: {done}. O preço dobra a cada uma."
+#~ msgstr "Trocas já feitas: {done}. O preço dobra a cada uma."
 
 #: components/ui/components/design/LoadingScreen.tsx
 msgid "Troubleshooting"

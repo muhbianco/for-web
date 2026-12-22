@@ -600,7 +600,7 @@ export const BALANCE = {
     /**
      * O refino da Suprema (27/11/2026, o dono: "o refino maior entre as armas consumidas deve ser
      * levado para a suprema, mas com uma punição de 30%: +10 volta pra +7"): o maior das armas da
-     * forja × isto, para baixo.
+     * forja × isto, para baixo. Na escada de 20 (D158), +20 → +14.
      */
     refineKeep: 0.7,
   },
@@ -651,12 +651,17 @@ export const BALANCE = {
   },
 
   /**
-   * Reencantar (Fase 6, D104): trocar UM afixo da peça por outro sorteado. O ouro é `gold` × o ouro
-   * de um lacaio do nível do item (o Reforjar, que troca todos, custa 30) e dobra (`growth`) a
-   * cada troca na mesma peça; `max` é o teto de trocas por peça (na 12ª o preço já é 2.048 vezes
-   * o da primeira).
+   * Reforjar com travas (D159, 22/12/2026, o dono: "se o player quiser rolar só 1 status, ele locka os
+   * outros dois; quanto mais atributos lockados no reroll, mais caro é a tentativa"): sorteia de novo
+   * os afixos soltos da peça e mantém os travados. O ouro é `gold` × o ouro de um lacaio do nível do
+   * item × `lockGrowth` por trava. Tomou o lugar do Reencantar (D104), que dobrava o preço a cada
+   * troca na mesma peça e parava na 12ª: aqui o preço é só o das travas, sem contagem e sem teto.
+   *
+   * Por que 3: acertar os três afixos que se quer numa arma de 18 possíveis, travando cada um que
+   * sai, custa em média 4.800 lacaios (umas 7 horas de caçada sozinho no nível 500), na ordem do
+   * que custa o +20 da mesma peça.
    */
-  reenchant: { gold: 60, ore: 5, growth: 2, max: 12 },
+  reforge: { gold: 30, ore: 5, lockGrowth: 3 },
 
   /**
    * O afixo Roubo de vida (Fase 6, D104): `ofDamage` do dano que o herói causa vira vida, mas no
@@ -687,7 +692,7 @@ export const BALANCE = {
     goldFeeMin: 1,
     itemFeeOfGold: 5,
     /** Item com refino a partir deste pede confirmação dupla. */
-    confirmRefineFrom: 7,
+    confirmRefineFrom: 14,
   },
 
   /**
@@ -1076,22 +1081,49 @@ export const BALANCE = {
     } as Record<string, number>,
   },
 
-  /** §9.6: refino (Ferreiro). Decisão do dono de 25/11/2026: a regra do spec inteira. */
+  /**
+   * §9.6: refino (Ferreiro), na escada de 20 (D158, 22/12/2026, o dono: "refino vai até +20, sem
+   * adicionar força aos bonecos, somente distribuir o que já dá pra 20 refinos"; "quero que seja mais
+   * caro do que difícil em probabilidade"). Cada nível vale metade de um de antes: o +20 é o +10 da
+   * escada velha, o +14 é o +7. O item gravado antes dobra o número na leitura (`ITEM_RULES` 2).
+   *
+   * O preço faz o papel que era da sorte. O ouro médio até cada degrau de força é o de antes sem Pedra
+   * (em unidades de `costBase` × (1 + iL/20): +16 430, +18 1.290, +20 5.160; antes +8 430, +9 1.260,
+   * +10 5.110), mas o azarado de 1 em 20 paga 2 vezes a média, não 2,8, e são 31 tentativas, não 84.
+   */
   refine: {
-    max: 10,
+    max: 20,
     /** Chance de subir de r para r + 1 (índice r). */
-    chance: [1, 1, 1, 1, 0.9, 0.75, 0.6, 0.45, 0.3, 0.2],
-    /** A partir de qual alvo a falha derruba 1 nível (+8, +9, +10); abaixo, perde só ouro e minério. */
-    dropFromTarget: 8,
-    /** Bônus por nível: até +5 e acima do +5. Arma +5%/+8% (+10 = +65%); armadura e escudo +4%/+6% (+10 = +50%). */
-    lowUpTo: 5,
-    weaponLow: 0.05,
-    weaponHigh: 0.08,
-    armorLow: 0.04,
-    armorHigh: 0.06,
-    /** Custo: 50 × (1 + iL/20) × r² em ouro + r minérios da região. */
+    chance: [
+      1, 1, 1, 1, 1, 1, 1, 1, 0.95, 0.95, 0.9, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65,
+      0.6, 0.55, 0.5,
+    ],
+    /**
+     * Cada falha num nível soma isto à chance daquele nível, naquele item, para sempre (o item que cai
+     * e volta a passar por ali encontra a chance que deixou). Vai até 100%: do +19 ao +20 são no
+     * máximo 11 tentativas.
+     */
+    failBonus: 0.05,
+    /** A partir de qual alvo a falha derruba 1 nível (+16 a +20); abaixo, perde só ouro e minério. */
+    dropFromTarget: 16,
+    /** Bônus por nível: até +10 e acima do +10. Arma +2,5%/+4% (+20 = +65%); armadura e escudo +2%/+3% (+20 = +50%). */
+    lowUpTo: 10,
+    weaponLow: 0.025,
+    weaponHigh: 0.04,
+    armorLow: 0.02,
+    armorHigh: 0.03,
+    /** O ouro da tentativa de r para r + 1: `costBase` × (1 + iL/`costIlvlDiv`) × `costWeight[r]`. */
     costBase: 50,
     costIlvlDiv: 20,
+    costWeight: [
+      0.2, 0.6, 1.4, 2.4, 3.6, 5.2, 7.2, 9.4, 12, 14, 20, 24, 32, 40, 60, 90,
+      150, 250, 480, 950,
+    ],
+    /**
+     * Minérios da região por tentativa: 1 até o +10, 2 daí em diante. Eram `r` por tentativa (640 até
+     * o +10, em média); o freio passou a ser só o ouro.
+     */
+    ore: { low: 1, high: 2, highFrom: 11 },
   },
 
   /**
@@ -1104,15 +1136,15 @@ export const BALANCE = {
   limit: {
     /**
      * O item de cada faixa, até o nível `upTo` (curva escolhida pelo dono). Até o 39 fica o kit
-     * inicial (Raro +4, hero.ts): a Épica quase só cai das Masmorras, que abrem no 40 (D19).
+     * inicial (Raro +8, hero.ts): a Épica quase só cai das Masmorras, que abrem no 40 (D19).
      */
     /**
      * D53 (26/11/2026, o dono: "em farm de Masmorra do mesmo nível, comp abaixo do limite e com equips
-     * mínimos do level +3, é necessário tanque, dano e cura"): o herói abaixo do limite usa os itens
+     * mínimos do level +3 (o +6 de hoje, D158), é necessário tanque, dano e cura"): o herói abaixo do limite usa os itens
      * do nível na raridade de referência com este refino, os afixos e o kit de referência e nenhum
      * up de mecânica. É ele quem calibra as Masmorras (o trio tanque + cura + dano vence ~9 em 10).
      */
-    farmRefine: 3,
+    farmRefine: 6,
     /**
      * D95: quem acaba de chegar à Caçada. Sozinho se farma a Caçada 10 níveis abaixo (D53), e o que
      * cai dela é do nível dela: o herói chega à Caçada seguinte vestindo os itens da de baixo, `itemsBelow`
@@ -1122,7 +1154,7 @@ export const BALANCE = {
      * Cataclismo vinha antes de o herói de equipamento atrasado matar o chefe e a jornada solo empacava
      * (medido em 04/12/2026: cinco das sete classes paravam entre o 50 e o 90).
      */
-    arriving: { itemsBelow: 10, refine: 4 },
+    arriving: { itemsBelow: 10, refine: 8 },
     /**
      * D53: a Região é o desafio do limite — a margem do golpe e a do tempo são menores que as das outras
      * DGs (os 4 no limite vencem; um degrau abaixo, bem menos).
@@ -1138,11 +1170,11 @@ export const BALANCE = {
       // A faixa de entrada é o perfil de referência inteiro, com os afixos dele: com os afixos da
       // classe, os monstros do começo ficavam fortes demais para o equipamento de quem está subindo (o
       // mago solo empacava no L11 na jornada; antes do D41, no L30). Medido em 26/11/2026.
-      { upTo: 39, rarity: "raro", refine: 4, referenceAffixes: true },
-      { upTo: 150, rarity: "epico", refine: 5 },
-      { upTo: 300, rarity: "epico", refine: 7 },
-      { upTo: 450, rarity: "lendario", refine: 8 },
-      { upTo: 500, rarity: "lendario", refine: 10 },
+      { upTo: 39, rarity: "raro", refine: 8, referenceAffixes: true },
+      { upTo: 150, rarity: "epico", refine: 10 },
+      { upTo: 300, rarity: "epico", refine: 14 },
+      { upTo: 450, rarity: "lendario", refine: 16 },
+      { upTo: 500, rarity: "lendario", refine: 20 },
     ],
     /**
      * Os afixos de cada peça, na ordem de escolha (a peça leva os primeiros que a raridade dá; colar e
@@ -1271,7 +1303,7 @@ export const BALANCE = {
   /** O perfil de referência que calibra o conteúdo (§9.4, §11.2). */
   reference: {
     rarity: "raro",
-    refine: 4,
+    refine: 8,
     /** Afixos de atributo: 5 no principal e 3 no secundário da build. */
     mainAttrAffixes: 5,
     secondaryAttrAffixes: 3,

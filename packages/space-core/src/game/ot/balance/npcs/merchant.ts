@@ -70,7 +70,7 @@ export function buyBackPrice(
   );
 }
 
-/** Vender pede confirmação quando o item é refinado a partir do +7 (§9.8, P20). */
+/** Vender pede confirmação quando o item é refinado a partir do +14 (§9.8, P20). */
 export function sellNeedsConfirm(
   item: ItemInstance,
   B: Balance = gameBalance,
@@ -79,7 +79,7 @@ export function sellNeedsConfirm(
 }
 
 /**
- * Pôr no baú compartilhado (28/11/2026) pede confirmação no +7 (como vender) e no Lendário: o que entra
+ * Pôr no baú compartilhado (28/11/2026) pede confirmação no +14 (como vender) e no Lendário: o que entra
  * lá qualquer pessoa do servidor pode pegar.
  */
 export function chestNeedsConfirm(

@@ -4,7 +4,7 @@
 //
 //   node scripts/endgame-600.ts [--out arquivo.json] [--near 60]
 //
-// Todos no topo (nível 500, Lendário +10, afixos no teto, perks no máximo). Uma corrida por grupo na
+// Todos no topo (nível 500, Lendário +20, afixos no teto, perks no máximo). Uma corrida por grupo na
 // Região 12, guardando: venceu, sala em que caiu, vida que sobrou no chefe, 1ª morte (classe, causa,
 // segundo), mortes, se a luta passou do Cataclismo.
 //   Etapa 1: as 756 composições de 3 a 5 (as 7 classes, com repetição), com todos na build da classe,
@@ -123,7 +123,7 @@ function topItem(cls: ClassId, base: Partial<ItemInstance> & { slot: string }, p
   const n = affixCount(base.slot as never, "lendario");
   const affixes = (plan[base.slot] ?? []).slice(0, n).map((id) => ({ id: id as never, value: affixRange(id as never, L, "lendario", B).max }));
   const it = { ilvl: L, rarity: "lendario", refine: 0, affixes, ...base } as ItemInstance;
-  return { ...it, refine: refinable(it) ? 10 : 0, perks: perks.map((skill) => ({ skill, value: PERKS[skill]!.max })) } as ItemInstance;
+  return { ...it, refine: refinable(it) ? B.cfg.refine.max : 0, perks: perks.map((skill) => ({ skill, value: PERKS[skill]!.max })) } as ItemInstance;
 }
 
 const fighters = new Map<string, FighterInput>();

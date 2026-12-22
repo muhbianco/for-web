@@ -28,7 +28,7 @@ const PENALTY = /−4% de velocidade de ataque, −4% de recarga e −7,5% de MA
 await page.goto(`${BASE}#s=ficha-perks`);
 await page.reload();
 await page.getByRole("tab", { name: /Equipamento/ }).click();
-const cell = page.locator('[aria-label="Mochila"] [aria-label^="Épico Armadura +7"]').first();
+const cell = page.locator('[aria-label="Mochila"] [aria-label^="Épico Armadura +14"]').first();
 await cell.waitFor({ timeout: 20000 });
 await cell.hover();
 const tip = page.locator("[role=tooltip]").first();

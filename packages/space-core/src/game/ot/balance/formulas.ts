@@ -294,7 +294,7 @@ export function createBalance(cfg: BalanceConfig = BALANCE) {
     return cfg.items.shieldDefBase + cfg.items.shieldDefPerIlvl * ilvl;
   }
 
-  /** Multiplicador do refino `r`: arma +5% até o +5 e +8% acima (+10 = +65%); armadura +4%/+6% (+50%). */
+  /** Multiplicador do refino `r`: arma +2,5% até o +10 e +4% acima (+20 = +65%); armadura +2%/+3% (+50%). */
   function refineMult(refine: number, weapon: boolean): number {
     const f = cfg.refine;
     const r = Math.max(0, Math.min(f.max, Math.floor(refine)));
@@ -304,17 +304,23 @@ export function createBalance(cfg: BalanceConfig = BALANCE) {
     return 1 + low * Math.min(r, f.lowUpTo) + high * Math.max(0, r - f.lowUpTo);
   }
 
-  /** Chance de subir de `from` para `from + 1`. */
-  function refineChance(from: number): number {
-    return cfg.refine.chance[from] ?? 0;
+  /**
+   * Chance de subir de `from` para `from + 1`; `fails`: quantas vezes o item já falhou neste nível
+   * (cada uma soma `refine.failBonus`, até 100%).
+   */
+  function refineChance(from: number, fails = 0): number {
+    const base = cfg.refine.chance[from];
+    return base === undefined
+      ? 0
+      : Math.min(1, base + cfg.refine.failBonus * fails);
   }
 
-  /** O que a falha faz ao tentar `from → from + 1`: só custa (até o +7) ou derruba 1 nível (+8 a +10). */
+  /** O que a falha faz ao tentar `from → from + 1`: só custa (até o +15) ou derruba 1 nível (+16 a +20). */
   function refineFailure(from: number): "custo" | "cai" {
     return from + 1 >= cfg.refine.dropFromTarget ? "cai" : "custo";
   }
 
-  /** Custo de uma tentativa para o refino `target`: 50 × (1 + iL/20) × r² em ouro + r minérios. */
+  /** Custo de uma tentativa para o refino `target`: 50 × (1 + iL/20) × o peso do nível em ouro, e o minério. */
   function refineCost(
     ilvl: number,
     target: number,
@@ -322,9 +328,11 @@ export function createBalance(cfg: BalanceConfig = BALANCE) {
     const f = cfg.refine;
     return {
       gold: Math.round(
-        f.costBase * (1 + ilvl / f.costIlvlDiv) * target * target,
+        f.costBase *
+          (1 + ilvl / f.costIlvlDiv) *
+          (f.costWeight[target - 1] ?? 0),
       ),
-      ore: target,
+      ore: target >= f.ore.highFrom ? f.ore.high : f.ore.low,
     };
   }
 

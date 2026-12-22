@@ -5,7 +5,7 @@
 //
 //   node scripts/endgame-ceiling.ts
 //
-// Heróis no nível 500 (o teto), Lendário iL 500 +10, afixos do plano no teto da faixa do Lendário,
+// Heróis no nível 500 (o teto), Lendário iL 500 +20, afixos do plano no teto da faixa do Lendário,
 // perks no valor máximo em todas as peças. Duas montagens por classe:
 //   classe — a build de referência (arma, armadura e atributos da classe, kit de grupo) com os 2
 //            primeiros perks do kit;
@@ -72,7 +72,7 @@ function topItem(cls: ClassId, base: Partial<ItemInstance> & { slot: string }, p
   const n = affixCount(base.slot as never, "lendario");
   const affixes = (plan[base.slot] ?? []).slice(0, n).map((id) => ({ id: id as never, value: affixRange(id as never, L, "lendario", B).max }));
   const it = { ilvl: L, rarity: "lendario", refine: 0, affixes, ...base } as ItemInstance;
-  return { ...it, refine: refinable(it) ? 10 : 0, perks: perks.map((skill) => ({ skill, value: PERKS[skill]!.max })) } as ItemInstance;
+  return { ...it, refine: refinable(it) ? B.cfg.refine.max : 0, perks: perks.map((skill) => ({ skill, value: PERKS[skill]!.max })) } as ItemInstance;
 }
 
 function specOf(cls: ClassId, b: Build, solo: boolean): Spec {

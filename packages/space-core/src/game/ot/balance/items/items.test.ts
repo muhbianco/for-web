@@ -30,6 +30,7 @@ import {
   dismantle,
   refinable,
   refineAttempt,
+  refineChanceOf,
   refineCostOf,
   reforge,
 } from "./smith.ts";
@@ -154,14 +155,19 @@ test("refino: o que refina, custo em ouro + minério da região", () => {
       affixes: [],
     }),
   );
-  assert.deepEqual(refineCostOf(sword(4)), {
-    gold: 50 * 6 * 25,
-    ore: { material: "Bronze", count: 5 },
+  // Nível 100: a unidade é 50 × (1 + 100/20) = 300 de ouro.
+  assert.deepEqual(refineCostOf(sword(8)), {
+    gold: 300 * 12,
+    ore: { material: "Bronze", count: 1 },
   });
-  assert.equal(refineCostOf(sword(10)), null);
+  assert.deepEqual(refineCostOf(sword(19)), {
+    gold: 300 * 950,
+    ore: { material: "Bronze", count: 2 },
+  });
+  assert.equal(refineCostOf(sword(20)), null);
 });
 
-test("refino: chances do spec; até o +7 a falha só custa; do +8 ao +10 cai 1 (ou gasta a Pedra)", () => {
+test("refino (D158): até o +8 é certo; até o +15 a falha só custa; do +16 ao +20 cai 1 (ou gasta a Pedra)", () => {
   const r = rng(99);
   const rate = (from: number) => {
     let up = 0;
@@ -171,35 +177,114 @@ test("refino: chances do spec; até o +7 a falha só custa; do +8 ao +10 cai 1 (
     }
     return up / 20_000;
   };
-  assert.equal(rate(3), 1);
-  assert.ok(Math.abs(rate(4) - 0.9) < 0.01);
-  assert.ok(Math.abs(rate(9) - 0.2) < 0.01);
+  assert.equal(rate(7), 1);
+  assert.ok(Math.abs(rate(8) - 0.95) < 0.01);
+  assert.ok(Math.abs(rate(19) - 0.5) < 0.015);
   let sawFail = false;
   let sawDrop = false;
   let sawProtect = false;
   for (let i = 0; i < 200; i++) {
-    const six = refineAttempt(sword(6), r);
-    if (six.ok && six.outcome.kind === "falhou") {
+    const safe = refineAttempt(sword(14), r);
+    if (safe.ok && safe.outcome.kind === "falhou") {
       sawFail = true;
-      assert.equal(six.outcome.item.refine, 6);
+      assert.equal(safe.outcome.item.refine, 14);
     }
-    const seven = refineAttempt(sword(7), r);
-    if (seven.ok && seven.outcome.kind === "caiu") {
+    const risky = refineAttempt(sword(15), r);
+    if (risky.ok && risky.outcome.kind === "caiu") {
       sawDrop = true;
-      assert.equal(seven.outcome.item.refine, 6);
+      assert.equal(risky.outcome.item.refine, 14);
     }
-    const prot = refineAttempt(sword(8), r, { protect: true });
+    const prot = refineAttempt(sword(16), r, { protect: true });
     if (prot.ok && prot.outcome.kind === "protegido") {
       sawProtect = true;
       assert.ok(prot.stoneUsed);
-      assert.equal(prot.outcome.item.refine, 8);
+      assert.equal(prot.outcome.item.refine, 16);
     }
   }
   assert.ok(sawFail && sawDrop && sawProtect);
-  assert.deepEqual(refineAttempt(sword(10), r), {
+  assert.deepEqual(refineAttempt(sword(20), r), {
     ok: false,
     error: "no-maximo",
   });
+});
+
+test("refino (D158): cada falha deixa aquele nível mais fácil naquele item, e o +20 zera a conta", () => {
+  const lose = { next: () => 0.999999 };
+  const win = { next: () => 0 };
+  const go = (it: ItemInstance, r: typeof lose, protect = false) => {
+    const out = refineAttempt(it, r, { protect });
+    assert.ok(out.ok);
+    return out.outcome;
+  };
+  const near = (a: number, b: number) =>
+    assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
+  // +17 → +18 falha duas vezes com a Pedra: a chance sobe 5 pontos por vez.
+  let it = sword(17);
+  near(refineChanceOf(it), 0.6);
+  it = go(it, lose, true).item;
+  near(refineChanceOf(it), 0.65);
+  it = go(it, lose, true).item;
+  near(refineChanceOf(it), 0.7);
+  assert.deepEqual(it.fails, { 18: 2 });
+  // Sem Pedra cai para o +16, onde ainda não falhou; ao voltar, a chance do +18 está maior.
+  it = go(it, lose).item;
+  assert.equal(it.refine, 16);
+  near(refineChanceOf(it), 0.65);
+  it = go(it, win).item;
+  assert.equal(it.refine, 17);
+  near(refineChanceOf(it), 0.75);
+  assert.deepEqual(it.fails, { 18: 3 });
+  // Do +19 ao +20, a 11ª tentativa é certa.
+  let last = sword(19);
+  for (let i = 0; i < 10; i++) last = go(last, lose, true).item;
+  near(refineChanceOf(last), 1);
+  const top = go(last, lose, true);
+  assert.equal(top.kind, "subiu");
+  assert.equal(top.item.refine, 20);
+  assert.ok(!("fails" in top.item));
+  // O nível por onde o item não volta mais sai da conta: o +10 não cai.
+  let low = go(sword(9), lose).item;
+  assert.deepEqual(low.fails, { 10: 1 });
+  low = go(low, win).item;
+  assert.equal(low.refine, 10);
+  assert.ok(!("fails" in low));
+});
+
+test("refino (D158): o ouro médio até cada degrau de força é o da escada de 10, com bem menos azar", () => {
+  // Em unidades de 50 × (1 + iL/20). A escada velha, sem Pedra: +5 58, +6 106, +7 188, +8 430,
+  // +9 1.264, +10 5.112 (84 tentativas; 1 em 20 gastava 14.442, 2,8 vezes a média).
+  const r = rng(158);
+  const N = 6_000;
+  const steps = [10, 12, 14, 16, 18, 20];
+  const spent = steps.map(() => [] as number[]);
+  let tries = 0;
+  const cost = Array.from({ length: 20 }, (_, i) => refineCostOf(sword(i))!.gold / 300);
+  for (let n = 0; n < N; n++) {
+    let it = sword(0);
+    let gold = 0;
+    let next = 0;
+    while (it.refine < 20) {
+      gold += cost[it.refine]!;
+      tries++;
+      const out = refineAttempt(it, r);
+      assert.ok(out.ok);
+      it = out.outcome.item;
+      while (next < steps.length && it.refine >= steps[next]!)
+        spent[next++]!.push(gold);
+    }
+  }
+  const mean = spent.map((x) => x.reduce((a, b) => a + b, 0) / N);
+  const old = [58, 106, 188, 430, 1_264, 5_112];
+  mean.forEach((m, i) =>
+    assert.ok(
+      Math.abs(m / old[i]! - 1) < 0.06,
+      `+${steps[i]}: ${m.toFixed(0)} contra ${old[i]}`,
+    ),
+  );
+  assert.ok(tries / N < 35, `${(tries / N).toFixed(1)} tentativas até o +20`);
+  const sorted = [...spent[5]!].sort((a, b) => a - b);
+  const p95 = sorted[Math.floor(N * 0.95)]!;
+  assert.ok(p95 / mean[5]! < 2.2, `p95 ${p95.toFixed(0)}`);
 });
 
 test("reforja mantém raridade, refino e lendário; desmonte dá minério pela raridade", () => {
@@ -328,7 +413,7 @@ test("Cajado da Aurora: a chance de não gastar mana dá mais Curar quando a man
   assert.ok(casts(true) > casts(false));
 });
 
-test("auto-equipar: troca pelo que dá mais dano; colar e anel entram (D112); +7 só com confirmação", () => {
+test("auto-equipar: troca pelo que dá mais dano; colar e anel entram (D112); +14 só com confirmação", () => {
   const hero: BalanceHero = R.referenceBalanceHero("cacador", 100);
   const hs = referenceSkills("cacador", 4, 49, false, B);
   const weak: ItemInstance = {
@@ -344,7 +429,7 @@ test("auto-equipar: troca pelo que dá mais dano; colar e anel entram (D112); +7
     family: "arco",
     ilvl: 100,
     rarity: "epico",
-    refine: 6,
+    refine: 12,
     affixes: [],
   };
   const ring: ItemInstance = {
@@ -362,10 +447,10 @@ test("auto-equipar: troca pelo que dá mais dano; colar e anel entram (D112); +7
 
   const keep = {
     ...hero,
-    equipment: { ...hero.equipment, arma: { ...weak, refine: 7 } },
+    equipment: { ...hero.equipment, arma: { ...weak, refine: 14 } },
   };
   const k = autoEquip(keep, hs, [strong]);
-  assert.equal(k.equipment.arma!.refine, 7);
+  assert.equal(k.equipment.arma!.refine, 14);
   assert.equal(k.needsConfirmation.length, 1);
   assert.equal(
     autoEquip(hero, hs, [weak]).changes.length,
@@ -387,7 +472,7 @@ test("auto-equipar: o Alquimista não cura por magia, e a nota dele sobe com o d
     0,
     "trocou a adaga por um cetro igual",
   );
-  const better: ItemInstance = { ...dagger, refine: dagger.refine + 2 };
+  const better: ItemInstance = { ...dagger, refine: dagger.refine + 4 };
   assert.equal(autoEquip(hero, b.skills, [better]).equipment.arma, better);
 
   const helm = hero.equipment.elmo!;
@@ -416,7 +501,7 @@ test("tooltip e visual: base, refino, afixos com diferença para o vestido", () 
     family: "cajado",
     ilvl: 100,
     rarity: "epico",
-    refine: 9,
+    refine: 18,
     affixes: [
       { id: "INT", value: 4 },
       { id: "matkPct", value: 0.03 },

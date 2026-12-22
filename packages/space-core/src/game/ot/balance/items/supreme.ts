@@ -51,7 +51,7 @@ export function rollSupremePower(rng: RandomSource, B: Balance = gameBalance): n
   return Math.round((p.min + k * p.step) * 1e6) / 1e6;
 }
 
-/** O refino da Suprema: o maior entre as armas da forja, menos 30% (para baixo): +10 → +7, +9 → +6. */
+/** O refino da Suprema: o maior entre as armas da forja, menos 30% (para baixo): +20 → +14, +18 → +12. */
 export function supremeRefine(
   items: readonly ItemInstance[],
   B: Balance = gameBalance,

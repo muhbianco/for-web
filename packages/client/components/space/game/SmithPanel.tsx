@@ -18,13 +18,14 @@ import {
   isWorn,
   itemPerks,
   itemTooltip,
+  KEEP_REFINE_FROM,
   perkClass,
   perkRangeText,
   perkText,
-  reenchantCost,
-  reenchantOptions,
   refinable,
+  refineChanceOf,
   refineCostOf,
+  refineFails,
   reforgeCost,
   stoneMatters,
   supremeIngredient,
@@ -48,7 +49,7 @@ import {
   Tabs,
   useCommands,
 } from "./gameUi";
-import { bagMarks, findItem, gold, pct } from "./heroModel";
+import { bagMarks, findItem, gold, num1, pct } from "./heroModel";
 
 type Tab = "refinar" | "reforjar" | "perk" | "suprema" | "desmontar";
 
@@ -65,16 +66,18 @@ type Outcome =
       kind: "subiu" | "falhou" | "caiu" | "protegido";
       from: number;
       to: number;
+      /** A chance da próxima tentativa do mesmo nível nesta peça, depois da falha (D158). */
+      next: number;
     }
-  | { kind: "reforjou"; before: Affix[] }
-  | { kind: "reencantou"; before: Affix; index: number }
+  | { kind: "reforjou"; before: Affix[]; locks: number[] }
   | null;
 
 /**
- * O Ferreiro (§9.6, §10, D3): refinar mostra a chance, o que acontece se falhar (perde o custo, ou
- * cai 1 nível do +8 em diante), o custo com o que você tem, e a Pedra de Proteção só quando ela
- * serve (P48: só é gasta se a falha derrubaria). O resultado aparece na hora, com o antes e o
- * depois. Reforjar e desmontar não voltam atrás: confirmação, e o +7 pede duas. Desmontar é em lote,
+ * O Ferreiro (§9.6, §10, D3): refinar mostra a chance (com o que as falhas da peça já somaram, D158),
+ * o que acontece se falhar (perde o custo, ou cai 1 nível do +16 em diante), o custo com o que você
+ * tem, e a Pedra de Proteção só quando ela serve (P48: só é gasta se a falha derrubaria). O resultado
+ * aparece na hora, com o antes e o depois. Reforjar (com as travas, D159) e desmontar não voltam
+ * atrás: confirmação, e o +14 pede duas. Desmontar é em lote,
  * como a venda no Mercador: marca vários (ou tudo) e vê o minério e a Essência antes (26/11/2026).
  */
 export function SmithPanel(props: {
@@ -91,6 +94,7 @@ export function SmithPanel(props: {
   const [tab, setTab] = createSignal<Tab>("refinar");
   const [sel, setSel] = createSignal<string | null>(null);
   const [protect, setProtect] = createSignal(false);
+  const [locks, setLocks] = createSignal<number[]>([]);
   const [outcome, setOutcome] = createSignal<Outcome>(null);
   const [many, setMany] = createSignal<string[]>([]);
   const [broke, setBroke] = createSignal<string | null>(null);
@@ -167,12 +171,13 @@ export function SmithPanel(props: {
   const wornInRun = () => inRun() && !!item() && isWorn(h(), item()!.uid);
   const pick = (uid: string) => {
     setOutcome(null);
-    // A Pedra é escolha de cada item: trocar de item desmarca (26/11/2026).
+    // A Pedra e as travas são de cada item: trocar de item desmarca (26/11/2026).
     setProtect(false);
+    setLocks([]);
     setSel(sel() === uid ? null : uid);
   };
   // O que vai no pedido: a Pedra só quando ela serve (item na faixa que cai) e há pedra na mão. A
-  // caixa marcada sozinha não basta: ela some abaixo do +8 e fica travada quando a pedra acaba.
+  // caixa marcada sozinha não basta: ela some abaixo do +15 e fica travada quando a pedra acaba.
   const useStone = () => {
     const it = item();
     return protect() && h().stones > 0 && !!it && stoneMatters(it);
@@ -192,7 +197,8 @@ export function SmithPanel(props: {
     });
     if (!r?.ok) return;
     if (h().stones < 1) setProtect(false);
-    const now = findItem(h(), it.uid)?.item.refine ?? from;
+    const after = findItem(h(), it.uid)?.item;
+    const now = after?.refine ?? from;
     setOutcome({
       kind:
         now > from
@@ -204,6 +210,7 @@ export function SmithPanel(props: {
               : "falhou",
       from,
       to: now,
+      next: B.refineChance(from, after?.fails?.[from + 1] ?? 0),
     });
   };
 
@@ -222,6 +229,7 @@ export function SmithPanel(props: {
           setOutcome(null);
           setSel(null);
           setProtect(false);
+          setLocks([]);
           setMany([]);
           setPerkRoll(null);
           setForged(null);
@@ -295,7 +303,9 @@ export function SmithPanel(props: {
               setMany(
                 h()
                   .bag.filter(
-                    (x) => marks()[x.uid]?.mark === "blocked" && x.refine < 7,
+                    (x) =>
+                      marks()[x.uid]?.mark === "blocked" &&
+                      x.refine < KEEP_REFINE_FROM,
                   )
                   .map((x) => x.uid),
               )
@@ -349,32 +359,20 @@ export function SmithPanel(props: {
                   item={it()}
                   gold={h().gold}
                   ore={ore(reforgeCost(it()).ore.material)}
+                  locks={locks()}
+                  setLocks={setLocks}
                   busy={cmd.busy()}
                   onConfirm={async () => {
                     const before = it().affixes;
+                    const held = [...locks()].sort((a, b) => a - b);
                     const r = await cmd.run("rpg.smith", {
                       npc: props.npc,
                       action: "reforjar",
                       uid: it().uid,
+                      ...(held.length > 0 ? { locks: held } : {}),
                     });
-                    if (r?.ok) setOutcome({ kind: "reforjou", before });
-                  }}
-                />
-                <ReenchantBox
-                  item={it()}
-                  gold={h().gold}
-                  ore={ore(reforgeCost(it()).ore.material)}
-                  busy={cmd.busy()}
-                  onPick={async (index) => {
-                    const before = it().affixes[index];
-                    if (!before) return;
-                    const r = await cmd.run("rpg.smith", {
-                      npc: props.npc,
-                      action: "reencantar",
-                      uid: it().uid,
-                      affix: index,
-                    });
-                    if (r?.ok) setOutcome({ kind: "reencantou", before, index });
+                    if (r?.ok)
+                      setOutcome({ kind: "reforjou", before, locks: held });
                   }}
                 />
               </Show>
@@ -456,21 +454,28 @@ function RefineBox(props: {
   const { t } = useLingui();
   const cost = () => refineCostOf(props.item);
   const r = () => props.item.refine;
-  const chance = () => B.refineChance(r());
+  const chance = () => refineChanceOf(props.item);
+  /** As falhas que a peça já tem neste nível, e quanto elas somaram à chance (D158). */
+  const fails = () => refineFails(props.item);
+  const added = () => chance() - B.refineChance(r());
+  const perFail = () => pct(B.cfg.refine.failBonus);
+  /** Até este refino a tentativa é certa. */
+  const sure = B.cfg.refine.chance.filter((x) => x >= 1).length;
   const drops = () => B.refineFailure(r()) === "cai";
   const weapon = () => props.item.slot === "arma";
   const mult = (x: number) => B.refineMult(x, weapon());
   const goldOk = () => (cost()?.gold ?? 0) <= props.gold;
   const oreOk = () => (cost()?.ore.count ?? 0) <= props.ore;
-  /** O primeiro refino em que falhar derruba o item (+7 → +8): daí a Pedra serve. */
+  /** O primeiro refino em que falhar derruba o item (+15 → +16): daí a Pedra serve. */
   const stoneFrom = () => B.cfg.refine.dropFromTarget - 1;
   // As três frases do "se falhar" ficam no mesmo lugar e a caixa tem a altura da maior: a troca de
-  // frase (+4, +7) não muda a altura em nenhuma largura de tela.
-  const consequence = () => (chance() >= 1 ? 0 : drops() ? 1 : 2);
+  // frase (+8, +15) não muda a altura em nenhuma largura de tela.
+  const consequence = () =>
+    r() < sure ? 0 : chance() >= 1 ? 3 : drops() ? 1 : 2;
   return (
     <Show
       when={cost()}
-      fallback={<Muted>{t`Este item já está no +10.`}</Muted>}
+      fallback={<Muted>{t`Este item já está no +${B.cfg.refine.max}.`}</Muted>}
     >
       {(c) => (
         <Panel>
@@ -491,15 +496,16 @@ function RefineBox(props: {
             <Delta
               a={mult(r()) - 1}
               b={mult(r() + 1) - 1}
-              fmt={(x) => `+${Math.round(x * 100)}%`}
+              fmt={(x) => `+${num1(x * 100)}%`}
             />
           </Muted>
           <Consequence data-bad={drops() ? "" : undefined}>
             <For
               each={[
-                t`Até o +4 é certo.`,
+                t`Até o +${sure} é certo.`,
                 t`Se falhar: perde o ouro e o minério e o item cai para +${r() - 1}. Nunca quebra.`,
                 t`Se falhar: perde o ouro e o minério; o item continua +${r()}. Nunca quebra.`,
+                t`As falhas neste nível já deixaram esta tentativa certa.`,
               ]}
             >
               {(text, i) => (
@@ -512,6 +518,23 @@ function RefineBox(props: {
               )}
             </For>
           </Consequence>
+          {/* Também no mesmo lugar: a primeira falha troca a frase sem empurrar o botão. */}
+          <Stack>
+            <Muted
+              data-off={fails() > 0 ? "" : undefined}
+              aria-hidden={fails() > 0 ? "true" : undefined}
+            >
+              {t`Cada falha soma ${perFail()} à chance do nível em que ela aconteceu, para sempre nesta peça.`}
+            </Muted>
+            <Muted
+              data-off={fails() > 0 ? undefined : ""}
+              aria-hidden={fails() > 0 ? undefined : "true"}
+            >
+              {fails() === 1
+                ? t`Esta peça já falhou 1 vez no +${r() + 1}: a chance está ${pct(added())} maior.`
+                : t`Esta peça já falhou ${fails()} vezes no +${r() + 1}: a chance está ${pct(added())} maior.`}
+            </Muted>
+          </Stack>
           <Costs>
             <span data-ok={goldOk() ? "" : undefined}>
               {goldOk() ? "✓" : "✗"} <Gold n={gold(c().gold)} />
@@ -524,7 +547,7 @@ function RefineBox(props: {
             </span>
           </Costs>
           {/*
-           * A Pedra fica sempre no lugar (antes ela só aparecia do +7 em diante e empurrava o botão):
+           * A Pedra fica sempre no lugar (antes ela só aparecia onde servia e empurrava o botão):
            * abaixo disso, a caixa fica apagada e diz a partir de quando serve.
            */}
           <Toggle data-off={drops() ? undefined : ""}>
@@ -579,123 +602,88 @@ function RefineBox(props: {
   );
 }
 
+/**
+ * Reforjar com travas (D159): os afixos da peça, cada um com a sua trava. O travado fica; os soltos são
+ * sorteados de novo, e cada trava multiplica o ouro. A trava fica marcada depois da tentativa: quem
+ * procura um afixo clica em série sem marcar tudo de novo.
+ */
 function ReforgeBox(props: {
   item: OwnedItem;
   gold: number;
   ore: number;
+  locks: number[];
+  setLocks: (v: number[]) => void;
   busy: boolean;
   onConfirm: () => void;
 }) {
   const { t } = useLingui();
-  const c = () => reforgeCost(props.item);
+  const n = () => props.item.affixes.length;
+  const c = () => reforgeCost(props.item, props.locks.length);
   const ok = () => c().gold <= props.gold && c().ore.count <= props.ore;
+  const locked = (i: number) => props.locks.includes(i);
+  /** O último solto não trava: sem nenhum solto não há o que sortear. */
+  const last = (i: number) => !locked(i) && props.locks.length >= n() - 1;
+  const toggle = (i: number) =>
+    props.setLocks(
+      locked(i) ? props.locks.filter((x) => x !== i) : [...props.locks, i],
+    );
+  const times = () => B.cfg.reforge.lockGrowth;
   return (
     <Panel>
       <strong>{t`Reforjar`}</strong>
       <Muted>
-        {t`Sorteia os afixos de novo. A raridade, o refino e o efeito lendário ficam; os afixos de agora se perdem.`}
+        {t`Sorteia de novo os afixos soltos. Trave os que quer manter: cada trava multiplica o ouro por ${times()}. A raridade, o refino e o efeito lendário ficam.`}
       </Muted>
-      <Costs>
-        <span data-ok={c().gold <= props.gold ? "" : undefined}>
-          {c().gold <= props.gold ? "✓" : "✗"} <Gold n={gold(c().gold)} />
-        </span>
-        <span data-ok={c().ore.count <= props.ore ? "" : undefined}>
-          {c().ore.count <= props.ore ? "✓" : "✗"}{" "}
-          {t`${c().ore.count} minério de ${c().ore.material}`}
-          <Muted> {t`(você tem ${props.ore})`}</Muted>
-        </span>
-      </Costs>
-      <Confirm
-        tone="primary"
-        steps={props.item.refine >= 7 ? 2 : 1}
-        disabled={props.busy || !ok() || props.item.affixes.length === 0}
-        label={t`Reforjar`}
-        confirm={t`Trocar os afixos de agora? Toque de novo`}
-        confirm2={t`É +${props.item.refine}: toque mais uma vez`}
-        onConfirm={props.onConfirm}
-      />
+      <Show
+        when={n() > 0}
+        fallback={<Muted role="note">{t`Esta peça não tem afixos.`}</Muted>}
+      >
+        <div role="group" aria-label={t`Afixos da peça`}>
+          <For each={itemTooltip(props.item).affixes}>
+            {(a, i) => (
+              <AffixLock
+                type="button"
+                aria-pressed={locked(i()) ? "true" : "false"}
+                disabled={props.busy || last(i())}
+                title={
+                  last(i())
+                    ? t`Pelo menos um afixo fica solto para o sorteio.`
+                    : undefined
+                }
+                onClick={() => toggle(i())}
+              >
+                <span aria-hidden="true">{locked(i()) ? "🔒" : "🔓"}</span>
+                <span>{a.text}</span>
+                <small>{locked(i()) ? t`Travado` : t`Solto`}</small>
+              </AffixLock>
+            )}
+          </For>
+        </div>
+        <Costs>
+          <span data-ok={c().gold <= props.gold ? "" : undefined}>
+            {c().gold <= props.gold ? "✓" : "✗"} <Gold n={gold(c().gold)} />
+            <Show when={c().gold > props.gold}>
+              {" "}
+              {t`(você tem ${gold(props.gold)})`}
+            </Show>
+          </span>
+          <span data-ok={c().ore.count <= props.ore ? "" : undefined}>
+            {c().ore.count <= props.ore ? "✓" : "✗"}{" "}
+            {t`${c().ore.count} minério de ${c().ore.material}`}
+            <Muted> {t`(você tem ${props.ore})`}</Muted>
+          </span>
+        </Costs>
+        <Confirm
+          tone="primary"
+          steps={props.item.refine >= KEEP_REFINE_FROM ? 2 : 1}
+          disabled={props.busy || !ok()}
+          label={t`Reforjar`}
+          confirm={t`Trocar os afixos soltos? Toque de novo`}
+          confirm2={t`É +${props.item.refine}: toque mais uma vez`}
+          onConfirm={props.onConfirm}
+        />
+      </Show>
     </Panel>
-  );
-}
-
-/**
- * Reencantar (Fase 6): troca um afixo só. Cada afixo da peça tem o seu botão; o preço é o mesmo
- * para qualquer um deles e dobra a cada troca na mesma peça.
- */
-function ReenchantBox(props: {
-  item: OwnedItem;
-  gold: number;
-  ore: number;
-  busy: boolean;
-  onPick: (index: number) => void;
-}) {
-  const { t } = useLingui();
-  const c = () => reenchantCost(props.item);
-  const lines = () => itemTooltip(props.item).affixes;
-  const options = () => reenchantOptions(props.item).length;
-  const done = () => props.item.reenchants ?? 0;
-  const ok = () => {
-    const x = c();
-    return (
-      !!x && x.gold <= props.gold && x.ore.count <= props.ore && options() > 0
-    );
-  };
-  return (
-    <Show when={props.item.affixes.length > 0}>
-      <Panel>
-        <strong>{t`Reencantar`}</strong>
-        <Muted>
-          {t`Troca um afixo só, por outro sorteado entre os ${options()} que esta peça aceita e ainda não tem. Os outros afixos ficam. O preço dobra a cada troca na mesma peça.`}
-        </Muted>
-        <Show
-          when={c()}
-          fallback={
-            <Muted role="note">
-              {t`Esta peça já foi reencantada ${done()} vezes: chegou ao limite.`}
-            </Muted>
-          }
-        >
-          {(cost) => (
-            <>
-              <Costs>
-                <span data-ok={cost().gold <= props.gold ? "" : undefined}>
-                  {cost().gold <= props.gold ? "✓" : "✗"}{" "}
-                  <Gold n={gold(cost().gold)} />
-                  <Show when={done() > 0}>
-                    <Muted>
-                      {" "}
-                      {done() === 1
-                        ? t`(1 troca já feita nesta peça)`
-                        : t`(${done()} trocas já feitas nesta peça)`}
-                    </Muted>
-                  </Show>
-                </span>
-                <span data-ok={cost().ore.count <= props.ore ? "" : undefined}>
-                  {cost().ore.count <= props.ore ? "✓" : "✗"}{" "}
-                  {t`${cost().ore.count} minério de ${cost().ore.material}`}
-                  <Muted> {t`(você tem ${props.ore})`}</Muted>
-                </span>
-              </Costs>
-              <For each={lines()}>
-                {(a, i) => (
-                  <AffixRow>
-                    <span>{a.text}</span>
-                    <Confirm
-                      tone="primary"
-                      size="sm"
-                      disabled={props.busy || !ok()}
-                      label={t`Trocar`}
-                      confirm={t`Trocar este? Toque de novo`}
-                      onConfirm={() => props.onPick(i())}
-                    />
-                  </AffixRow>
-                )}
-              </For>
-            </>
-          )}
-        </Show>
-      </Panel>
-    </Show>
   );
 }
 
@@ -804,7 +792,7 @@ function PerkBox(props: {
  * D68 A forja da Arma Suprema: as armas Lendárias (vestida e mochila) agrupadas por família e iL, com
  * o quanto falta para a receita (`supreme.inputs`; 3 desde a D111, eram 5). No grupo escolhido, a base
  * (fica, com afixos, nome e o 1º perk) e as que somem ficam em grades separadas, para não haver dúvida
- * de qual é qual. O refino da Suprema é o maior das armas da forja menos 30% (+10 → +7): a prévia
+ * de qual é qual. O refino da Suprema é o maior das armas da forja menos 30% (+20 → +14): a prévia
  * mostra o número antes de forjar. A escolha começa pronta (base: a vestida, senão a de mais refino; a
  * de mais refino do grupo sempre entra; o resto, as de menos refino) e o aviso aponta lendário com
  * nome entre as que somem. Forjar pede o segundo toque.
@@ -897,7 +885,7 @@ function SupremeForge(props: {
     <Panel>
       <strong>{t`Arma Suprema`}</strong>
       <Muted>
-        {t`Junte ${need} armas Lendárias da mesma família e do mesmo nível de item. A base fica (afixos, nome e o 1º perk) e ganha de +${range()} de poder no dano da arma, mais um 2º perk sorteado, de um tipo diferente do 1º, que depois rola como o 1º. O refino é o maior das ${need} menos 30% (+10 vira +7). As outras ${need - 1} somem.`}
+        {t`Junte ${need} armas Lendárias da mesma família e do mesmo nível de item. A base fica (afixos, nome e o 1º perk) e ganha de +${range()} de poder no dano da arma, mais um 2º perk sorteado, de um tipo diferente do 1º, que depois rola como o 1º. O refino é o maior das ${need} menos 30% (+20 vira +14). As outras ${need - 1} somem.`}
       </Muted>
       <Show
         when={groups().length > 0}
@@ -1083,7 +1071,7 @@ function DismantleBox(props: {
 }) {
   const { t } = useLingui();
   const sum = () => dismantleTotals(props.items);
-  const risky = () => props.items.filter((x) => x.refine >= 7).length;
+  const risky = () => props.items.filter((x) => x.refine >= KEEP_REFINE_FROM).length;
   const n = () => props.items.length;
   const ores = () =>
     sum()
@@ -1102,7 +1090,7 @@ function DismantleBox(props: {
         </Muted>
       </Show>
       <Show when={risky() > 0}>
-        <Muted role="note">⚠ {t`${risky()} item é +7 ou mais.`}</Muted>
+        <Muted role="note">⚠ {t`${risky()} item é +${KEEP_REFINE_FROM} ou mais.`}</Muted>
       </Show>
       <Confirm
         tone="danger"
@@ -1110,7 +1098,7 @@ function DismantleBox(props: {
         disabled={props.busy}
         label={t`Desmontar ${n()} itens`}
         confirm={t`Os itens somem para sempre. Toque de novo`}
-        confirm2={t`Tem item +7: toque mais uma vez`}
+        confirm2={t`Tem item +${KEEP_REFINE_FROM}: toque mais uma vez`}
         onConfirm={props.onConfirm}
       />
     </Panel>
@@ -1123,32 +1111,17 @@ function Result(props: {
 }) {
   const { t } = useLingui();
   const o = props.outcome;
-  if (o.kind === "reencantou") {
-    const was = () =>
-      itemTooltip({ ...(props.item as OwnedItem), affixes: [o.before] })
-        .affixes[0]?.text;
-    const now = () =>
-      props.item ? itemTooltip(props.item).affixes[o.index]?.text : undefined;
-    return (
-      <Flash data-kind="ok" role="status">
-        <strong>{t`Afixo trocado`}</strong>
-        <Pair>
-          <div>
-            <Muted>{t`Antes`}</Muted>
-            <span>{was()}</span>
-          </div>
-          <div>
-            <Muted>{t`Agora`}</Muted>
-            <span>{now()}</span>
-          </div>
-        </Pair>
-      </Flash>
-    );
-  }
   if (o.kind === "reforjou") {
-    const now = () => (props.item ? itemTooltip(props.item).affixes : []);
+    // Só o que foi sorteado: o travado não mudou.
+    const loose = <T,>(list: readonly T[]) =>
+      list.filter((_, i) => !o.locks.includes(i));
+    const now = () =>
+      props.item ? loose(itemTooltip(props.item).affixes) : [];
     const was = () =>
-      itemTooltip({ ...(props.item as OwnedItem), affixes: o.before }).affixes;
+      loose(
+        itemTooltip({ ...(props.item as OwnedItem), affixes: o.before })
+          .affixes,
+      );
     return (
       <Flash data-kind="ok" role="status">
         <strong>{t`Afixos novos`}</strong>
@@ -1176,6 +1149,11 @@ function Result(props: {
   return (
     <Flash data-kind={o.kind === "subiu" ? "ok" : "bad"} role="status">
       <strong>{text}</strong>
+      <Show when={o.kind !== "subiu"}>
+        <Muted>
+          {t`A chance do +${o.from + 1} nesta peça agora é ${pct(o.next)}.`}
+        </Muted>
+      </Show>
     </Flash>
   );
 }
@@ -1274,17 +1252,28 @@ const Flash = styled("div", {
     },
   },
 });
-const AffixRow = styled("div", {
+const AffixLock = styled("button", {
   base: {
     display: "flex",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: "8px",
+    gap: "10px",
+    width: "100%",
     minHeight: "44px",
+    padding: "4px 8px",
     fontSize: "0.92em",
+    textAlign: "left",
+    color: "inherit",
+    background: "transparent",
     borderTop: "1px solid rgba(255, 255, 255, 0.08)",
-    paddingTop: "6px",
-    "& > span": { flex: 1, minWidth: 0 },
+    cursor: "pointer",
+    "& > span:nth-child(2)": { flex: 1, minWidth: 0 },
+    "& > small": { opacity: 0.7 },
+    "&[aria-pressed=true]": {
+      background: "rgba(217, 180, 90, 0.14)",
+      color: "#f2d58a",
+    },
+    "&:disabled": { cursor: "default" },
+    "&:focus-visible": { outline: "2px solid #d9b45a", outlineOffset: "-2px" },
   },
 });
 const Pair = styled("div", {

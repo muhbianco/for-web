@@ -1,7 +1,7 @@
 /* global console, process */
 // A luta do chefe do 600 segundo a segundo (27/11/2026, o dono: "destrincha"): o que mata o mago na
 // abertura e o tanque perto dos 30 s. Corridas gravadas (record) de grupos que perdem e que vencem, no
-// topo (nível 500, Lendário +10, afixos no teto, perks), mostrando na sala do chefe:
+// topo (nível 500, Lendário +20, afixos no teto, perks), mostrando na sala do chefe:
 //   - cada segundo: mecânica anunciada (e em quem), golpe grande (≥ 15% da vida máxima do alvo), queda
 //     e a vida de cada herói no fim do segundo;
 //   - o resumo: dano recebido por fonte até a 1ª queda e o maior golpe em % da vida máxima.
@@ -64,7 +64,7 @@ function topItem(cls: ClassId, base: Partial<ItemInstance> & { slot: string }, p
   const n = affixCount(base.slot as never, "lendario");
   const affixes = (plan[base.slot] ?? []).slice(0, n).map((id) => ({ id: id as never, value: affixRange(id as never, L, "lendario", B).max }));
   const it = { ilvl: L, rarity: "lendario", refine: 0, affixes, ...base } as ItemInstance;
-  return { ...it, refine: refinable(it) ? 10 : 0, perks: perks.map((skill) => ({ skill, value: PERKS[skill]!.max })) } as ItemInstance;
+  return { ...it, refine: refinable(it) ? B.cfg.refine.max : 0, perks: perks.map((skill) => ({ skill, value: PERKS[skill]!.max })) } as ItemInstance;
 }
 
 function fighter(cls: ClassId, variant?: string): FighterInput {
