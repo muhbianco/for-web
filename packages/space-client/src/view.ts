@@ -46,7 +46,7 @@ import { CLASS_IDS, offeredClasses } from "@muchat/space-core/game/ot/balance";
 import { type ConnStatus, SpaceConnection } from "./connection.ts";
 import { type EditorState, Editor } from "./editor.ts";
 import { myHeroOf, dojoPeers } from "./hero.ts";
-import { type Prompt, nearestInteractive } from "./interact.ts";
+import { type Prompt, nearestInteractive, withinReach } from "./interact.ts";
 import {
   type ListWing,
   type ZoneOption,
@@ -1326,6 +1326,11 @@ export class SpaceView {
 
   closeInteraction() {
     if (this.state.interaction) this.patch({ interaction: null });
+  }
+
+  /** Whether we still stand beside this object (a screen of it may be open in another window). */
+  isBeside(instanceId: string): boolean {
+    return withinReach(this.world, instanceId);
   }
 
   /** The app closed the TV menu (stage O4). */

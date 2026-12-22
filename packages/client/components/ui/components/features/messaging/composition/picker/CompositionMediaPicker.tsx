@@ -19,6 +19,7 @@ import { cva } from "styled-system/css";
 import { styled } from "styled-system/jsx";
 
 import { Button } from "@revolt/ui/components/design";
+import { trackOverlay } from "@revolt/ui/components/floating/overlay";
 import { Row } from "@revolt/ui/components/layout";
 
 import { EmojiPicker } from "./EmojiPicker";
@@ -56,6 +57,7 @@ export function CompositionMediaPicker(props: Props) {
   const [anchor, setAnchor] = createSignal<HTMLElement>();
   const [show, setShow] = createSignal<"gif" | "emoji">();
   let altRef: HTMLDivElement | undefined;
+  trackOverlay(() => !!show());
 
   return (
     <CompositionMediaPickerContext.Provider

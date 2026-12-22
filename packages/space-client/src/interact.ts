@@ -31,6 +31,23 @@ export const VERBS: Record<InteractionKind, string> = {
   chest: "Abrir",
 };
 
+/** Tiles between us and an instance, 0 on it: what the server measures before a command. */
+const tilesTo = (r: ReturnType<typeof instanceRect>, tx: number, ty: number) => ({
+  dx: Math.max(r.x0 - tx, 0, tx - r.x1),
+  dy: Math.max(r.y0 - ty, 0, ty - r.y1),
+});
+
+/** Whether this instance is still within reach, even with another one closer. */
+export function withinReach(world: World, instanceId: string): boolean {
+  const { me, decor, zones } = world;
+  const inst = decor?.items.find((i) => i.id === instanceId);
+  const item = inst && itemOf(CATALOG, inst.item);
+  const zone = inst && zones?.byKey.get(inst.zone);
+  if (!me || !inst || !item || !zone) return false;
+  const { dx, dy } = tilesTo(instanceRect(zone, item, inst), Math.floor(me.x / TILE), Math.floor(me.y / TILE));
+  return Math.max(dx, dy) <= 1;
+}
+
 /** The closest interactive instance within one tile of us, if any. */
 export function nearestInteractive(world: World): Prompt | null {
   const { me, decor, zones } = world;
@@ -47,8 +64,7 @@ export function nearestInteractive(world: World): Prompt | null {
     // A TV only works inside a room (ADR 0008); one elsewhere is decoration.
     if (item.smartTv && zone.kind !== "room") continue;
     const r = instanceRect(zone, item, inst);
-    const dx = Math.max(r.x0 - tx, 0, tx - r.x1);
-    const dy = Math.max(r.y0 - ty, 0, ty - r.y1);
+    const { dx, dy } = tilesTo(r, tx, ty);
     if (Math.max(dx, dy) > 1) continue;
     const cx = ((r.x0 + r.x1 + 1) / 2) * TILE;
     const cy = ((r.y0 + r.y1 + 1) / 2) * TILE;

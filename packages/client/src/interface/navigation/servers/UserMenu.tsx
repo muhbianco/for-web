@@ -26,6 +26,7 @@ import { useClient, useUser } from "@revolt/client";
 import { useModals } from "@revolt/modal";
 import { useState } from "@revolt/state";
 import { Avatar, Column, Row, Text, UserStatus, iconSize } from "@revolt/ui";
+import { trackOverlay } from "@revolt/ui/components/floating/overlay";
 
 import MdContactPage from "@material-design-icons/svg/outlined/contact_page.svg?component-solid";
 import MdDelete from "@material-design-icons/svg/outlined/delete.svg?component-solid";
@@ -58,6 +59,7 @@ export function UserMenu(props: Props) {
 
   const [show, setShow] = createSignal(false);
   const [ref, setRef] = createSignal<HTMLDivElement>();
+  trackOverlay(show);
 
   const position = useFloating(() => props.anchor(), ref, {
     placement: "right-start",

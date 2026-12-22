@@ -20,6 +20,7 @@ import { FloatingElement, floatingElements } from "../../directives";
 
 import { dismissFloatingElements } from ".";
 import { AutoComplete } from "./AutoComplete";
+import { trackOverlay } from "./overlay";
 import { TooltipBase } from "./Tooltip";
 import { UserCard } from "./UserCard";
 
@@ -53,6 +54,13 @@ export function FloatingManager() {
   function anyVisible() {
     return floatingElements().find((el) => el.show());
   }
+
+  trackOverlay(() =>
+    floatingElements().some((el) => {
+      const shown = el.show();
+      return !!shown?.contextMenu || !!shown?.userCard;
+    }),
+  );
 
   return (
     <Portal mount={document.getElementById("floating")!}>

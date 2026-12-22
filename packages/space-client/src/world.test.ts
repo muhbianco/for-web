@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { generateLayout, MAX_SPEED, MOVE_SEND_HZ, applyMove, cellIndex, initialMoveState, indexMap, setSolid, tileCenter, type CompiledMapWire } from "@muchat/space-core";
+import { generateLayout, MAX_SPEED, MOVE_SEND_HZ, applyMove, cellIndex, initialMoveState, indexMap, setSolid, TILE, tileCenter, type CompiledMapWire } from "@muchat/space-core";
 
+import { nearestInteractive, withinReach } from "./interact.ts";
 import { announceRoomChange, buildList, locationText, wingHeading } from "./list.ts";
 import { type MoveCommand, Mover } from "./mover.ts";
 import { dojoPeers, heroLabel } from "./hero.ts";
@@ -198,4 +199,23 @@ test("caminhada de clique: o móvel que chega depois do caminho planejado é con
     mover.step(1000 / 60, now);
   }
   assert.equal(w.me!.room, ROOM_A, "chegou por outro caminho");
+});
+
+test("ao lado de dois objetos, o que está aberto continua ao alcance mesmo com o outro mais perto", () => {
+  const w = world();
+  const zone = [...w.zones!.byKey.values()].find((z) => z.kind === "room")!;
+  const npc = (id: string, x: number, item: string) => ({ id, zone: zone.key, item, x, y: 1, rot: 0 as const });
+  w.setDecor({ rev: 1, items: [npc("mercador", 1, "npc-mercador"), npc("mula", 3, "npc-banqueiro")] } as never);
+  const at = (x: number, y = 1) => {
+    w.me!.x = (zone.rect.x0 + x + 0.5) * TILE;
+    w.me!.y = (zone.rect.y0 + y + 0.5) * TILE;
+  };
+  at(2, 2);
+  assert.ok(withinReach(w, "mercador") && withinReach(w, "mula"));
+  w.me!.x += 4;
+  assert.equal(nearestInteractive(w)?.inst.id, "mula");
+  assert.ok(withinReach(w, "mercador"));
+  at(4, 2);
+  assert.ok(!withinReach(w, "mercador") && withinReach(w, "mula"));
+  assert.ok(!withinReach(w, "apagado"));
 });

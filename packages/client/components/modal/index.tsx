@@ -12,6 +12,7 @@ import type { MFA, MFATicket } from "stoat.js";
 
 import { Keybind, KeybindAction } from "@revolt/keybinds";
 import { dismissFloatingElements } from "@revolt/ui";
+import { trackOverlay } from "@revolt/ui/components/floating/overlay";
 
 import { RenderModal } from "./modals";
 import { Modals } from "./types";
@@ -272,6 +273,7 @@ export function useModals() {
  */
 export function ModalRenderer() {
   const modalController = useModals();
+  trackOverlay(() => modalController.isOpen());
 
   return (
     <>

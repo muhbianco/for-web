@@ -5,6 +5,7 @@ import type { Interaction } from "@muchat/space-client";
 import { styled } from "styled-system/jsx";
 
 import { Button } from "@revolt/ui";
+import { trackOverlay } from "@revolt/ui/components/floating/overlay";
 
 /**
  * What an interactive object does when used (ADR 0007): a link asks before
@@ -19,6 +20,7 @@ export function InteractionDialog(props: {
   onClose: () => void;
 }) {
   const { t } = useLingui();
+  trackOverlay();
   const kind = () => props.interaction.item.interaction;
   const config = () => props.interaction.config;
   const title = () => config().title?.trim() || props.interaction.item.name;

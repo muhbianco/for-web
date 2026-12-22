@@ -6,6 +6,7 @@ import { styled } from "styled-system/jsx";
 import { useClient } from "@revolt/client";
 import { useVoice } from "@revolt/rtc";
 import { Avatar, Button } from "@revolt/ui/components/design";
+import { trackOverlay } from "@revolt/ui/components/floating/overlay";
 
 /**
  * Global incoming/outgoing private-call chrome. Lives outside the DM view
@@ -15,6 +16,7 @@ export function IncomingCallOverlay() {
   const voice = useVoice();
   const client = useClient();
   const ring = () => voice.ring();
+  trackOverlay(() => !!ring());
   const peer = () => {
     const current = ring();
     if (!current) return undefined;

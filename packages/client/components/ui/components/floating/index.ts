@@ -1,4 +1,5 @@
 export { FloatingManager } from "./FloatingManager";
+export { overlayOpen, trackOverlay } from "./overlay";
 export { Tooltip } from "./Tooltip";
 export { UserCard } from "./UserCard";
 
