@@ -73,6 +73,8 @@ steps:
       - pnpm --filter @muchat/space-server typecheck
       - pnpm --filter @muchat/space-client test
       - pnpm --filter @muchat/space-client typecheck
+      # A janela do Idle Hunt no app: quanto o jogo vive, o painel e o que vai para as telas.
+      - pnpm --filter client exec node --test "components/space/game/hunt*.test.ts"
 
   # O main ainda não passa no tsc (22 erros, parte herdada do upstream): relatório até zerar.
   typecheck:

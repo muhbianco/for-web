@@ -2183,6 +2183,9 @@ function Lab() {
                   inGroup={!!mine()}
                   peers={params().peers}
                   calm={false}
+                  watch={(id) => server.watchRun(id)}
+                  knows={(id) => server.knowsRun(id)}
+                  over={!!w().runs[w().rpg.hero?.run?.id ?? ""]?.end}
                   onClose={closeScreen}
                   onNotice={setSaid}
                 />
