@@ -11,14 +11,14 @@ import { styled } from "styled-system/jsx";
 
 import { Symbol } from "@revolt/ui/components/utils/Symbol";
 
-import { statusViews } from "./statusView";
+import { type StatusCast, statusViews } from "./statusView";
 
 /**
  * Os efeitos ativos de um herói ou monstro na corrida (26/11/2026). As referências (Last Epoch,
  * as nameplates do WoW) separam o bom do ruim pela forma, não só pela cor: círculo é bom (buff,
  * cura, escudo), quadrado é ruim (veneno, fogo, maldição, lentidão). O tempo que falta fica
  * embaixo à direita e as camadas em cima, em cantos diferentes para não se cobrirem. O detalhe
- * (nome, de quem, quanto falta) vai no title e no rótulo para leitor de tela.
+ * (o que é, quanto falta e de onde veio) vai no title; o leitor de tela lê em uma frase.
  */
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
@@ -27,13 +27,15 @@ export function StatusIcons(props: {
   list: readonly FrameStatus[] | undefined;
   members: readonly Pick<RpgRunMemberView, "cls" | "name">[];
   own: ClassId | null;
+  /** Quem carrega e o nome dos inimigos, para dizer a origem. */
+  cast?: StatusCast;
   label: string;
   max?: number;
   size?: "sm" | "md";
 }) {
   const { t } = useLingui();
   const views = createMemo(() =>
-    statusViews(props.list, props.members, props.own),
+    statusViews(props.list, props.members, props.own, props.cast),
   );
   const max = () => props.max ?? 8;
   return (
@@ -44,7 +46,7 @@ export function StatusIcons(props: {
             <Tile
               role="listitem"
               aria-label={v.text}
-              title={v.text}
+              title={v.tip}
               data-good={statusGood(v.tone) ? "" : undefined}
               style={{ "--tone": hex(STATUS_COLOR[v.tone]) }}
             >
@@ -61,8 +63,8 @@ export function StatusIcons(props: {
             role="listitem"
             title={views()
               .slice(max())
-              .map((v) => v.text)
-              .join("\n")}
+              .map((v) => v.tip)
+              .join("\n\n")}
             aria-label={t`Mais ${views().length - max()} efeitos`}
           >
             +{views().length - max()}

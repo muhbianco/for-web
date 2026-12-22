@@ -1085,6 +1085,26 @@ test("a corrida na janela: a barra, o medidor, o fim de cada um e o que pode ser
   assert.equal(moment.heroes.length, 2);
   assert.equal(moment.foes.length, live.frame!.x.length);
   assert.ok(moment.flasks.length === 2 && moment.bars.level[0] === "Nível 1");
+  // The icons of the effects go with the art, the colour and the explanation of each one.
+  assert.deepEqual(
+    [moment.fx.heroes.length, moment.fx.foes.length],
+    [2, moment.foes.length],
+  );
+  const chips = frames.flatMap((_, i) => {
+    const { fx } = R.projectMoment(
+      applyFrames(runStateFrom({ run }), frames.slice(0, i + 1)),
+      "ana",
+      party[0]!,
+    );
+    return [...fx.heroes, ...fx.foes].flat();
+  });
+  assert.ok(chips.length > 0, "no effect in the whole run");
+  for (const c of chips) {
+    assert.match(c.hue, /^#[0-9a-f]{6}$/);
+    assert.ok(c.icon && c.t > 0 && c.n >= 1 && typeof c.good === "boolean");
+    assert.ok(c.tip.split("\n").length >= 3, c.tip);
+    assert.match(c.tip, /\nOrigem: /);
+  }
   const meter = R.projectMeter(live, "ana");
   assert.ok(meter.dmg.length === 2 && meter.dmg.some((x) => x.mine));
   assert.ok(meter.dmg[0]!.part >= meter.dmg[1]!.part);

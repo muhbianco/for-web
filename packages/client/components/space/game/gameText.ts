@@ -174,11 +174,14 @@ export function weaponSourceName(s: string): string | undefined {
   if (s === "gelo") return t`Sequência de gelo`;
   if (s === "arcano") return t`Sequência arcana`;
   // O que um nó de trilha faz sozinho na luta leva o nome do nó (Escudo de Todos, Corpo Fechado).
-  return trackNodeName(s);
+  return trackNodeOf(s)?.name;
 }
 
-let nodeNames: Map<string, string> | null = null;
-function trackNodeName(id: string): string | undefined {
+let nodeNames: Map<string, { name: string; track: string }> | null = null;
+/** O nó de trilha e a trilha dele, pelo id. */
+export function trackNodeOf(
+  id: string,
+): { name: string; track: string } | undefined {
   if (!nodeNames) {
     nodeNames = new Map();
     for (const kit of Object.values(KITS_V2))
@@ -189,7 +192,7 @@ function trackNodeName(id: string): string | undefined {
           tr.special,
           tr.final,
         ])
-          nodeNames.set(n.id, n.name);
+          nodeNames.set(n.id, { name: n.name, track: tr.name });
   }
   return nodeNames.get(id);
 }

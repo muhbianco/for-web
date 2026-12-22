@@ -21,7 +21,6 @@ import {
   FOE_BASE,
   buyBackPrice,
   dungeonById,
-  skillInfoOf,
 } from "@muchat/space-core/game/ot/balance";
 import { styled } from "styled-system/jsx";
 
@@ -41,7 +40,6 @@ import {
   potionShareText,
   rarityName,
   slotName,
-  weaponSourceName,
 } from "./gameText";
 import { type GameLink, Gold, Grip, ItemIcon, useCommands } from "./gameUi";
 import { BOSS_ARCHETYPES, ammoState, bagMarks, gold, num } from "./heroModel";
@@ -185,6 +183,8 @@ export default function RunPanel(props: {
         setTarget(null);
     }),
   );
+  /** O inimigo na sala do quadro, para a origem dos efeitos. */
+  const foeName = (i: number) => cast().striker(frame()?.st ?? 0, i);
   const targetView = () => {
     const tg = target();
     const f = frame();
@@ -372,6 +372,7 @@ export default function RunPanel(props: {
                 list={frame()?.u?.h[i()]}
                 members={run().members}
                 own={m.cls}
+                cast={{ self: m.name, foe: foeName }}
                 label={t`Efeitos em ${m.name}`}
                 size="sm"
                 max={7}
@@ -445,6 +446,7 @@ export default function RunPanel(props: {
                 list={v().statuses?.filter((s) => s.s !== "vulneravel")}
                 members={run().members}
                 own={null}
+                cast={{ foe: foeName }}
                 label={t`Efeitos em ${v().name}`}
                 size="sm"
                 max={6}
@@ -568,6 +570,7 @@ export default function RunPanel(props: {
                 list={frame()?.u?.h[focus()]}
                 members={run().members}
                 own={focusMember().cls}
+                cast={{ self: focusMember().name, foe: foeName }}
                 label={t`Efeitos em ${focusMember().name}`}
                 max={10}
               />

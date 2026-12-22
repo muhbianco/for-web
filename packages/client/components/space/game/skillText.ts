@@ -114,7 +114,8 @@ function schoolName(s: School): string {
   }
 }
 
-function buffText(stat: BuffStat, v: number, res?: string): string {
+/** O que um bônus faz, com o valor dele. */
+export function buffText(stat: BuffStat, v: number, res?: string): string {
   const up = plus(v);
   const down = minus(v);
   const p = pct(v);
@@ -222,7 +223,8 @@ function resName(res: string | undefined): string {
   return res ?? t`recurso da classe`;
 }
 
-function debuffText(stat: DebuffStat, v: number): string {
+/** O que uma redução faz no inimigo, com o valor dela. */
+export function debuffText(stat: DebuffStat, v: number): string {
   const up = plus(v);
   const down = minus(v);
   const p = pct(v);

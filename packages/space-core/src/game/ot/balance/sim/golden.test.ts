@@ -110,11 +110,16 @@ import {
  * 55 (D155): a Onda de Luz (a Terceira via do Padre) só salta para aliado abaixo de metade da vida.
  * Os dois hashes são os do 54: nenhum herói da bateria veste perk, e a regra só muda a luta de quem
  * veste esse.
+ *
+ * 22/12/2026 (a versão segue 55): só o hash dos quadros mudou. Os efeitos passaram a levar o valor
+ * (`p`), a origem do atordoamento e do estado com nome (`o`) e quem pôs (`a`) no efeito negativo do
+ * herói, no escudo que veio de outro e no atordoamento: é o que a explicação do ícone escreve. Sem
+ * esses campos os quadros dão o hash de antes (`0cc38670ae0c80b7`).
  */
 const GOLDEN = {
   engine: 55,
   runs: "588dc74ea04f68eb",
-  frames: "0cc38670ae0c80b7",
+  frames: "3780f44f58ee3902",
 };
 
 const num = (x: number): number => Number(x.toPrecision(10));

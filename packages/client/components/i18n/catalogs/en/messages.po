@@ -859,6 +859,10 @@ msgstr "{b} do que apagou vira dano físico em todos os inimigos."
 msgid "{base}, a cada {every} durante {dur}."
 msgstr "{base}, a cada {every} durante {dur}."
 
+#: components/space/game/statusView.ts
+msgid "{by} recupera {p} da vida máxima ao bater neste alvo, uma vez por segundo"
+msgstr "{by} recupera {p} da vida máxima ao bater neste alvo, uma vez por segundo"
+
 #: components/space/game/skillText.ts
 msgid "{c} de chance de atordoar {whom} por {dur}."
 msgstr "{c} de chance de atordoar {whom} por {dur}."
@@ -1092,6 +1096,18 @@ msgstr "{p} do dano causado cura você."
 #: components/space/game/skillText.ts
 msgid "{p} do dano causado vira cura, dividida entre os heróis vivos."
 msgstr "{p} do dano causado vira cura, dividida entre os heróis vivos."
+
+#: components/space/game/statusView.ts
+msgid "{p} do dano recebido sai da mana em vez da vida"
+msgstr "{p} do dano recebido sai da mana em vez da vida"
+
+#: components/space/game/statusView.ts
+msgid "{p} do dano recebido vai para {by}"
+msgstr "{p} do dano recebido vai para {by}"
+
+#: components/space/game/statusView.ts
+msgid "{p} do dano recebido vai para quem protege"
+msgstr "{p} do dano recebido vai para quem protege"
 
 #: components/space/game/skillText.ts
 msgid "{p} do escudo vai também para o aliado com menos vida."
@@ -2167,6 +2183,11 @@ msgstr "Abrir o Arsenal"
 msgid "Abrir o canal {0} na tela cheia"
 msgstr "Abrir o canal {0} na tela cheia"
 
+#. placeholder {0}: st.t
+#: components/space/game/statusView.ts
+msgid "Acaba em {0} s"
+msgstr "Acaba em {0} s"
+
 #: components/space/game/GearPanel.tsx
 #~ msgid "Acabando a que está em uso, entra a mais barata que você tiver."
 #~ msgstr "Acabando a que está em uso, entra a mais barata que você tiver."
@@ -2687,6 +2708,22 @@ msgstr "As explosões desta build ficam soltas."
 #: components/space/game/BuildPanel.tsx
 msgid "As explosões voltam a segurar pelo tanque."
 msgstr "As explosões voltam a segurar pelo tanque."
+
+#: components/space/game/statusView.ts
+msgid "as habilidades do Alquimista aproveitam o alvo Corroído"
+msgstr "as habilidades do Alquimista aproveitam o alvo Corroído"
+
+#: components/space/game/statusView.ts
+msgid "as habilidades do Caçador aproveitam o alvo Marcado"
+msgstr "as habilidades do Caçador aproveitam o alvo Marcado"
+
+#: components/space/game/statusView.ts
+msgid "as habilidades do Paladino aproveitam o alvo Julgado"
+msgstr "as habilidades do Paladino aproveitam o alvo Julgado"
+
+#: components/space/game/statusView.ts
+msgid "as magias de gelo do Mago aproveitam o alvo Gelado"
+msgstr "as magias de gelo do Mago aproveitam o alvo Gelado"
 
 #. placeholder {0}: props.place
 #: components/space/chat/ChatComposer.tsx
@@ -5309,6 +5346,10 @@ msgstr "Devolve {n} de {r} por estado diferente no alvo."
 msgid "Devolve {p} do dano recebido enquanto dura."
 msgstr "Devolve {p} do dano recebido enquanto dura."
 
+#: components/space/game/statusView.ts
+msgid "devolve um golpe quando bloqueia"
+msgstr "devolve um golpe quando bloqueia"
+
 #: components/app/interface/settings/user/voice/CallDiagnosticsOptions.tsx
 msgid "Diagnóstico da chamada"
 msgstr "Diagnóstico da chamada"
@@ -5486,6 +5527,18 @@ msgstr "Dungeons em grupo"
 #: components/space/DecorPanel.tsx
 msgid "Duplicar"
 msgstr "Duplicar"
+
+#: components/space/game/statusView.ts
+msgid "Dura até a Postura quebrar"
+msgstr "Dura até a Postura quebrar"
+
+#: components/space/game/statusView.ts
+msgid "Dura enquanto a causa estiver no alvo"
+msgstr "Dura enquanto a causa estiver no alvo"
+
+#: components/space/game/statusView.ts
+msgid "Dura enquanto a sequência continuar"
+msgstr "Dura enquanto a sequência continuar"
 
 #: components/space/game/huntRun.ts
 #: components/space/game/SkillTip.tsx
@@ -5925,6 +5978,10 @@ msgstr "Enter your invite code."
 #: components/auth/src/flows/Form.tsx
 msgid "Enter your preferred username."
 msgstr "Enter your preferred username."
+
+#: components/space/game/statusView.ts
+msgid "entra na frente do golpe que iria num aliado"
+msgstr "entra na frente do golpe que iria num aliado"
 
 #: components/space/game/huntTv.ts
 #: components/space/game/TvMenu.tsx
@@ -8751,6 +8808,14 @@ msgstr "Nada vestido."
 msgid "Name"
 msgstr "Name"
 
+#: components/space/game/statusView.ts
+msgid "não age enquanto durar"
+msgstr "não age enquanto durar"
+
+#: components/space/game/statusView.ts
+msgid "não age; {what}"
+msgstr "não age; {what}"
+
 #: components/space/game/huntRun.ts
 #: components/space/game/RunHud.tsx
 msgid "Não bebe poção de mana"
@@ -9467,9 +9532,18 @@ msgstr "O Espaço não respondeu. Tente de novo."
 msgid "O focus só vai com arma mágica de uma mão."
 msgstr "O focus só vai com arma mágica de uma mão."
 
+#. placeholder {0}: st.t
+#: components/space/game/statusView.ts
+msgid "O golpe cai em {0} s"
+msgstr "O golpe cai em {0} s"
+
 #: components/space/game/skillText.ts
 msgid "O golpe desviado não é esquivado; o golpe em todos e o dano contínuo não são desviados."
 msgstr "O golpe desviado não é esquivado; o golpe em todos e o dano contínuo não são desviados."
+
+#: components/space/game/statusView.ts
+msgid "o golpe que mataria deixa com {p} da vida"
+msgstr "o golpe que mataria deixa com {p} da vida"
 
 #: components/space/game/statusView.ts
 msgid "o golpe que mataria deixa de pé"
@@ -9937,6 +10011,69 @@ msgstr "Ordem do baú"
 msgid "Ordem dos itens"
 msgstr "Ordem dos itens"
 
+#. placeholder {0}: node.name
+#. placeholder {1}: node.track
+#: components/space/game/statusView.ts
+msgid "Origem: {0}, da trilha {1}, de {by}"
+msgstr "Origem: {0}, da trilha {1}, de {by}"
+
+#: components/space/game/statusView.ts
+msgid "Origem: {by}"
+msgstr "Origem: {by}"
+
+#: components/space/game/statusView.ts
+msgid "Origem: {res}, recurso de {by}"
+msgstr "Origem: {res}, recurso de {by}"
+
+#: components/space/game/statusView.ts
+msgid "Origem: arma de {by}"
+msgstr "Origem: arma de {by}"
+
+#: components/space/game/statusView.ts
+msgid "Origem: ataque de {foe}"
+msgstr "Origem: ataque de {foe}"
+
+#: components/space/game/statusView.ts
+msgid "Origem: ataque do chefe"
+msgstr "Origem: ataque do chefe"
+
+#: components/space/game/statusView.ts
+msgid "Origem: ataque do inimigo"
+msgstr "Origem: ataque do inimigo"
+
+#: components/space/game/statusView.ts
+msgid "Origem: defesa do próprio chefe"
+msgstr "Origem: defesa do próprio chefe"
+
+#: components/space/game/statusView.ts
+msgid "Origem: habilidade {skill}, de {by}"
+msgstr "Origem: habilidade {skill}, de {by}"
+
+#: components/space/game/statusView.ts
+msgid "Origem: habilidade de {by}"
+msgstr "Origem: habilidade de {by}"
+
+#: components/space/game/statusView.ts
+msgid "Origem: poção de {by}"
+msgstr "Origem: poção de {by}"
+
+#: components/space/game/statusView.ts
+msgid "Origem: Postura quebrada"
+msgstr "Origem: Postura quebrada"
+
+#: components/space/game/statusView.ts
+msgid "Origem: Postura quebrada por {by}"
+msgstr "Origem: Postura quebrada por {by}"
+
+#: components/space/game/statusView.ts
+msgid "Origem: provocação de {by}"
+msgstr "Origem: provocação de {by}"
+
+#. placeholder {0}: node.track
+#: components/space/game/statusView.ts
+msgid "Origem: trilha {0}, de {by}"
+msgstr "Origem: trilha {0}, de {by}"
+
 #: components/space/ServerTypeSettings.tsx
 msgid "Os canais de voz viram salas do mapa. Quem estiver numa chamada vai para a sala do mesmo canal."
 msgstr "Os canais de voz viram salas do mapa. Quem estiver numa chamada vai para a sala do mesmo canal."
@@ -10247,6 +10384,10 @@ msgid "Pare o treino no Dojô antes de trocar de classe."
 msgstr "Pare o treino no Dojô antes de trocar de classe."
 
 #: components/space/game/statusView.ts
+msgid "parte do dano recebido sai da mana em vez da vida"
+msgstr "parte do dano recebido sai da mana em vez da vida"
+
+#: components/space/game/statusView.ts
 msgid "parte do dano vai para o paladino"
 msgstr "parte do dano vai para o paladino"
 
@@ -10400,6 +10541,26 @@ msgstr "Perde {0}"
 #: components/space/game/skillText.ts
 msgid "perde {p} da vida máxima por segundo (não morre disso)"
 msgstr "perde {p} da vida máxima por segundo (não morre disso)"
+
+#: components/space/game/statusView.ts
+msgid "perde mana a cada segundo"
+msgstr "perde mana a cada segundo"
+
+#: components/space/game/statusView.ts
+msgid "perde vida a cada segundo"
+msgstr "perde vida a cada segundo"
+
+#: components/space/game/statusView.ts
+msgid "perde vida a cada segundo (dano físico); a purificação tira"
+msgstr "perde vida a cada segundo (dano físico); a purificação tira"
+
+#: components/space/game/statusView.ts
+msgid "perde vida a cada segundo (dano mágico); a purificação tira"
+msgstr "perde vida a cada segundo (dano mágico); a purificação tira"
+
+#: components/space/game/statusView.ts
+msgid "perde vida a cada segundo, junta camadas e pula para outro herói se ninguém purificar"
+msgstr "perde vida a cada segundo, junta camadas e pula para outro herói se ninguém purificar"
 
 #: components/space/game/gameText.ts
 msgid "Perdi o monstro"
@@ -10566,6 +10727,7 @@ msgstr "Please select a reason"
 #: components/space/game/huntRun.ts
 #: components/space/game/RunMeter.tsx
 #: components/space/game/runText.ts
+#: components/space/game/statusView.ts
 msgid "Poção"
 msgstr "Poção"
 
@@ -11531,6 +11693,10 @@ msgstr "recupera mana"
 msgid "recupera vida"
 msgstr "recupera vida"
 
+#: components/space/game/statusView.ts
+msgid "recupera vida a cada segundo"
+msgstr "recupera vida a cada segundo"
+
 #: components/space/game/gameText.ts
 #: components/space/game/RunHud.tsx
 #: components/space/game/skillText.ts
@@ -12258,6 +12424,10 @@ msgstr "segue assim até o nível {to}"
 msgid "segura {0}"
 msgstr "segura {0}"
 
+#: components/space/game/statusView.ts
+msgid "segura mais {v} de dano antes da vida"
+msgstr "segura mais {v} de dano antes da vida"
+
 #: components/space/game/gameText.ts
 msgid "Segura os monstros com muita vida e cura um pouco a cada golpe."
 msgstr "Segura os monstros com muita vida e cura um pouco a cada golpe."
@@ -12388,6 +12558,10 @@ msgstr "Sem poção de vida no estoque, não sai."
 #: components/space/game/gameText.ts
 msgid "Sem pontos livres."
 msgstr "Sem pontos livres."
+
+#: components/space/game/statusView.ts
+msgid "Sem prazo para acabar"
+msgstr "Sem prazo para acabar"
 
 #: components/space/game/huntRun.ts
 #: components/space/game/RunPanel.tsx
@@ -12826,6 +13000,14 @@ msgstr "Só a padrão inclui: {0}. Uma regra sua fica sem esse caso."
 #: components/space/game/ArsenalView.tsx
 msgid "só arma: Lendário com +{supremeMin}% a +{supremeMax}% no dano e 2 perks"
 msgstr "só arma: Lendário com +{supremeMin}% a +{supremeMax}% no dano e 2 perks"
+
+#: components/space/game/statusView.ts
+msgid "só ataca {by}"
+msgstr "só ataca {by}"
+
+#: components/space/game/statusView.ts
+msgid "só ataca quem provocou"
+msgstr "só ataca quem provocou"
 
 #: components/space/game/skillText.ts
 msgid "Só colhe o efeito que ainda tem pelo menos metade do tempo pela frente."

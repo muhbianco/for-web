@@ -26,24 +26,31 @@ export interface RunCast {
   heroName: (i: number) => string;
   enemyName: (room: number, i: number) => string;
   enemyOf: (room: number, i: number) => EnemyInput | null;
+  /** O inimigo numa frase: null no chefe, que cada tela chama pelo nome dela. */
+  striker: (room: number, i: number) => string | null;
 }
 
 export function runCast(st: RunState): RunCast {
   const rooms = runRooms(st.run.dungeon, st.run.members.length);
   const enemyOf = (room: number, i: number) => rooms[room]?.[i] ?? null;
+  const enemyName = (room: number, i: number) => {
+    const e = enemyOf(room, i);
+    if (!e) return t`Lacaio invocado`;
+    const fam = familyName(e.family);
+    return BOSS_ARCHETYPES.has(e.archetype)
+      ? archetypeName(e.archetype)
+      : fam
+        ? `${archetypeName(e.archetype)} ${fam}`
+        : archetypeName(e.archetype);
+  };
   return {
     rooms,
     heroName: (i) => st.run.members[i]?.name ?? "?",
     enemyOf,
-    enemyName: (room, i) => {
+    enemyName,
+    striker: (room, i) => {
       const e = enemyOf(room, i);
-      if (!e) return t`Lacaio invocado`;
-      const fam = familyName(e.family);
-      return BOSS_ARCHETYPES.has(e.archetype)
-        ? archetypeName(e.archetype)
-        : fam
-          ? `${archetypeName(e.archetype)} ${fam}`
-          : archetypeName(e.archetype);
+      return e && BOSS_ARCHETYPES.has(e.archetype) ? null : enemyName(room, i);
     },
   };
 }
@@ -103,12 +110,12 @@ export function feedLine(
         const name = isFoeMechanic(ev.s)
           ? mechanicName(ev.s)
           : ev.s === "cataclismo"
-              ? t`Cataclismo`
-              : ev.s === "intervencao-divina"
-                ? t`Devoção`
-                : ev.s === "divida"
-                  ? t`Dívida`
-                  : ev.s;
+            ? t`Cataclismo`
+            : ev.s === "intervencao-divina"
+              ? t`Devoção`
+              : ev.s === "divida"
+                ? t`Dívida`
+                : ev.s;
         return {
           text: t`${who(ev.a)}: ${name} em ${who(ev.b)} (${num(ev.v)})`,
           tone: "bad",

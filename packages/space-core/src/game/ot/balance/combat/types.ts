@@ -2017,10 +2017,17 @@ export interface FrameStatus {
   t: number;
   /** Camadas (DoT ou HoT da mesma skill e do mesmo autor). */
   n?: number;
-  /** Quem pôs: o herói (índice), nos efeitos dos inimigos e nos de grupo. */
+  /**
+   * Quem pôs: o herói (índice), nos efeitos dos inimigos e nos de grupo; o inimigo
+   * (`FOE_BASE` + índice), no efeito negativo do herói.
+   */
   a?: number;
   /** O que o escudo ainda segura. */
   v?: number;
+  /** O valor do bônus ou da redução, em fração (0,15 = 15%): a explicação do ícone escreve. */
+  p?: number;
+  /** De onde veio o atordoamento ou o estado com nome: a skill, o nó ou "arma". */
+  o?: string;
   /**
    * No DoT: o tipo dele, o mesmo do número (`dt`). A marca pinta por ele e não pelo elemento da
    * skill: a Nevasca e os Espinhos (DoT mágico) apareciam como queimadura e a Queimadura da

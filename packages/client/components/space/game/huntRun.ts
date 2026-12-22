@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { RunState } from "@muchat/space-client";
+import { type RunState, STATUS_COLOR, statusGood } from "@muchat/space-client";
 import {
   type HeroV5,
   type MechanicEvent,
@@ -58,7 +58,7 @@ import { runCast } from "./runUi";
 import { runSkillInfo } from "./skillInfo";
 import { diffSkillLines } from "./skillPerkDiff";
 import { longestEffectMs, skillLines } from "./skillText";
-import { statusViews } from "./statusView";
+import { type StatusView, statusViews } from "./statusView";
 
 /**
  * The run as the game's window draws it around the fight (`hud` of the snapshot, visual/run.gd): the
@@ -257,6 +257,20 @@ function projectBars(m: RpgRunMemberView, hero: HeroV5 | null, gained: number) {
   };
 }
 
+/** The icons of the effects on one unit: the skill or the kind picks the art, `tip` is the hint. */
+const chips = (list: readonly StatusView[]) =>
+  list.map(({ st, tone, icon, tip }) => ({
+    s: st.s,
+    k: st.k,
+    dk: st.dk ?? "",
+    icon,
+    hue: `#${STATUS_COLOR[tone].toString(16).padStart(6, "0")}`,
+    good: statusGood(tone),
+    t: st.t,
+    n: st.n ?? 1,
+    tip,
+  }));
+
 /** The fight of this second in words: who is who, what each one carries, the boss. */
 export function projectMoment(
   st: RunState,
@@ -268,10 +282,17 @@ export function projectMoment(
   const cast = runCast(st);
   const m = run.members[focus]!;
   const room = f?.st ?? 0;
-  const effects = (
-    list: Parameters<typeof statusViews>[0],
-    own: HeroV5["cls"] | null,
-  ) => statusViews(list, run.members, own).map((v) => `• ${v.text}`);
+  const foe = (i: number) => cast.striker(room, i);
+  // The effects on each unit: the icons of the arena, and the same in lines on the unit itself.
+  const fx = {
+    heroes: run.members.map((x, i) =>
+      statusViews(f?.u?.h[i], run.members, x.cls, { self: x.name, foe }),
+    ),
+    foes: (f?.x ?? []).map((_, i) =>
+      statusViews(f?.u?.x[i], run.members, null, { foe }),
+    ),
+  };
+  const lines = (list: readonly StatusView[]) => list.map((v) => `• ${v.text}`);
   const heroes = run.members.map((x, i) => {
     const hp = Math.round(f?.h[i] ?? x.hp_max);
     const mp = Math.round(f?.m[i] ?? x.mp_max);
@@ -294,7 +315,7 @@ export function projectMoment(
       t`Poções no cinto: ${flasks.hp} de vida e ${flasks.mp} de mana`,
       ...(x.ammo !== undefined ? [t`Munição: ${rounds}`] : []),
       ...(owed > 0 ? [t`Dívida do Dano Adiado: ${debt}`] : []),
-      ...effects(f?.u?.h[i], x.cls),
+      ...lines(fx.heroes[i]!),
     ].join("\n");
   });
   const aim = (i: number) => {
@@ -314,7 +335,7 @@ export function projectMoment(
             t`Postura: todo dano enche a barra e o impacto das skills enche mais. Cheia, o chefe fica Vulnerável.`,
           ]
         : []),
-      ...effects(f?.u?.x[i], null),
+      ...lines(fx.foes[i]!),
     ].join("\n");
   });
   const bossAt =
@@ -340,6 +361,7 @@ export function projectMoment(
     room,
     heroes,
     foes,
+    fx: { heroes: fx.heroes.map(chips), foes: fx.foes.map(chips) },
     // Struck in this second; the window keeps it while the foe stands.
     target,
     foe_max: (f?.x ?? []).map((hp, i) => cast.enemyOf(room, i)?.hp ?? hp),

@@ -160,6 +160,8 @@ interface HeroDebuff {
   until: number;
   value: number;
   by?: number;
+  /** O chefe que pôs, quando o efeito não tem `by` (Drenar Mana): só a tela lê. */
+  from?: number;
   raw?: boolean;
   magic?: boolean;
   /** Peste (Fase 4): as camadas, e os segundos que ela dura em quem a recebe no pulo. */
@@ -208,6 +210,8 @@ interface StateMark {
   all: number;
   /** + no dano sagrado que o alvo sofre de qualquer herói (Juízo Coletivo). */
   holy: number;
+  /** A skill ou o nó que pôs (só a tela lê). */
+  src: string;
 }
 
 /** Abaixo de que fração da vida vale a redução de dano de quem está ferido (`reducaoFerido`). */
@@ -484,6 +488,8 @@ interface Enemy {
   forced: Hero | null;
   forcedUntil: number;
   stunnedUntil: number;
+  /** De quem e de que veio o atordoamento que vale agora (só a tela lê). */
+  stunnedBy: { a: number; o: string } | null;
   /** Postura: o que já encheu, o tamanho da barra agora e até quando está Vulnerável. */
   posture: number;
   postureMax: number;
@@ -878,6 +884,7 @@ export function fight(
     forced: null,
     forcedUntil: 0,
     stunnedUntil: 0,
+    stunnedBy: null,
     posture: 0,
     postureMax: input.posture?.max ?? 0,
     vulnerableUntil: 0,
@@ -1191,6 +1198,7 @@ export function fight(
     const left = (until: number) =>
       Math.min(999, Math.max(1, Math.ceil(until - now - 1e-9)));
     const srcOf = (key: string) => key.split(":")[0]!;
+    const part = (v: number) => Math.round(v * 1e4) / 1e4;
     let any = false;
     const push = (out: FrameStatus[], st: FrameStatus) => {
       out.push(st);
@@ -1206,6 +1214,7 @@ export function fight(
             k: "buff",
             st: b.stat,
             t: left(b.until),
+            p: part(b.value),
             // O buff que outro herói pôs neste (Carvalho Solitário) diz de quem é.
             ...(b.by !== undefined && b.by !== q.i ? { a: b.by } : {}),
           });
@@ -1216,6 +1225,7 @@ export function fight(
             k: "buff",
             st: b.stat,
             t: left(b.until),
+            p: part(b.value),
             ...(b.by !== undefined ? { a: b.by } : {}),
           });
       const hots = new Map<string, FrameStatus>();
@@ -1231,30 +1241,40 @@ export function fight(
           hots.set(id, { s: srcOf(x.key), k: "hot", t: left(x.until), a: by });
       }
       for (const st of hots.values()) push(out, st);
-      for (const [key, d] of q.debuffs)
+      for (const [key, d] of q.debuffs) {
+        const from = d.by ?? d.from;
         if (d.until > now)
           push(out, {
             s: key,
             k: "debuff",
             t: left(d.until),
+            ...(from !== undefined ? { a: FOE_BASE + from } : {}),
             ...(d.stacks && d.stacks > 1 ? { n: d.stacks } : {}),
           });
+      }
       // Fase 4: o marcado para a Execução (o tempo que falta para o golpe).
       for (const e of enemies)
         if (e.alive && e.execTarget === q)
-          push(out, { s: "marca", k: "debuff", t: left(now + e.execTimer) });
+          push(out, {
+            s: "marca",
+            k: "debuff",
+            t: left(now + e.execTimer),
+            a: FOE_BASE + e.i,
+          });
       if (q.shield > 0 && q.shieldUntil > now)
         push(out, {
           s: q.shieldSrc ?? "escudo",
           k: "escudo",
           t: left(q.shieldUntil),
           v: Math.round(q.shield),
+          ...(q.shieldBy && q.shieldBy !== q ? { a: who(q.shieldBy) } : {}),
         });
       if (q.manaShield && q.manaShield.until > now)
         push(out, {
           s: q.manaShield.src ?? "escudo-de-mana",
           k: "mana",
           t: left(q.manaShield.until),
+          p: part(q.manaShield.pct),
         });
       // A sequência do recurso (a Sintonia): a escola e quantas seguidas já saíram.
       if (q.school && q.res > 0 && q.input.resource?.streak)
@@ -1271,6 +1291,7 @@ export function fight(
           k: "buff",
           st: "anjo",
           t: left(q.ward.until),
+          p: part(q.ward.hpPct),
           a: who(q.ward.by),
         });
       if (q.thorns && q.thorns.until > now && q.thorns.by.alive)
@@ -1287,6 +1308,7 @@ export function fight(
           k: "buff",
           st: "devocao",
           t: left(q.devotion.until),
+          p: part(q.devotion.pct),
           a: who(q.devotion.by),
         });
       else if (devoters.length > 0 && q.input.role !== "tanque") {
@@ -1303,6 +1325,7 @@ export function fight(
             k: "buff",
             st: "devocao",
             t: 999,
+            p: part(p.input.talents!.devotion!.pct),
             a: who(p),
           });
       }
@@ -1333,7 +1356,13 @@ export function fight(
       if (!e.alive) return out;
       // Carapaça (Fase 4): à mostra no chefe até a primeira quebra da Postura.
       if (e.input.armor && e.broken === 0)
-        push(out, { s: "carapaca", k: "buff", st: "reducao", t: 999 });
+        push(out, {
+          s: "carapaca",
+          k: "buff",
+          st: "reducao",
+          t: 999,
+          p: part(e.input.armor.reduction),
+        });
       for (const [key, b] of e.debuffs)
         if (b.until > now)
           push(out, {
@@ -1341,14 +1370,30 @@ export function fight(
             k: "debuff",
             st: b.stat,
             t: left(b.until),
+            p: part(b.value),
             ...(b.by !== undefined ? { a: b.by } : {}),
           });
       for (const st of dots.get(e.i)?.values() ?? []) push(out, st);
       for (const [name, m] of e.states)
         if (m.until > now)
-          push(out, { s: name, k: "estado", t: left(m.until), a: m.by });
+          push(out, {
+            s: name,
+            k: "estado",
+            t: left(m.until),
+            a: m.by,
+            o: m.src,
+            // A cura de quem pôs a marca, quando ela cura (Julgado).
+            ...(m.own > 0 || m.all > 0
+              ? { p: part(Math.max(m.own, m.all)) }
+              : {}),
+          });
       if (e.stunnedUntil > now)
-        push(out, { s: "atordoado", k: "atordoado", t: left(e.stunnedUntil) });
+        push(out, {
+          s: "atordoado",
+          k: "atordoado",
+          t: left(e.stunnedUntil),
+          ...e.stunnedBy,
+        });
       if (e.forced && e.forcedUntil > now)
         push(out, {
           s: "provocar",
@@ -2408,9 +2453,12 @@ export function fight(
     return Math.max(0, amount - real);
   };
 
-  const stun = (e: Enemy, ms: number) => {
+  const stun = (h: Hero, e: Enemy, ms: number, src: string) => {
     if (!e.alive || isBoss(e)) return;
-    e.stunnedUntil = Math.max(e.stunnedUntil, t + ms / 1000);
+    const until = t + ms / 1000;
+    if (until <= e.stunnedUntil) return;
+    e.stunnedUntil = until;
+    e.stunnedBy = { a: who(h), o: src };
   };
 
   /**
@@ -2524,7 +2572,7 @@ export function fight(
     const ws = h.input.weaponStun;
     if (!ws || !e.alive || isBoss(e)) return;
     const chance = 1 - Math.pow(1 - ws.chance, hits);
-    if (proc(h, "arma:atordoar", chance)) stun(e, ws.durationMs);
+    if (proc(h, "arma:atordoar", chance)) stun(h, e, ws.durationMs, "arma");
   };
 
   /** O especial do machado (§9.2): × no dano de um efeito que cai na sala inteira. */
@@ -3147,7 +3195,7 @@ export function fight(
               skill: true,
             });
             deal(h, x, y.value, { crit: y.crit ?? false });
-            if (hk.stunMs) stun(x, hk.stunMs);
+            if (hk.stunMs) stun(h, x, hk.stunMs, source);
             if (hk.impact) addImpact(h, x, hk.impact);
           }
           source = was;
@@ -3177,6 +3225,7 @@ export function fight(
         ss.state,
         ss.seconds,
         isBoss(e) && !tl?.slowBoss ? ss.bossSlow : ss.slow,
+        "armadura-de-gelo",
       );
     const red = magic
       ? B.magicReduction(ch.mdef, m)
@@ -5246,7 +5295,7 @@ export function fight(
             !proc(h, `${s.id}:atordoar`, eff.chance)
           )
             continue;
-          stun(x, eff.durationMs);
+          stun(h, x, eff.durationMs, s.id);
           n++;
         }
         return;
@@ -5395,6 +5444,7 @@ export function fight(
             eff.state,
             (eff.durationMs / 1000) * longer,
             eff.healPct ?? 0,
+            s.id,
           );
         return;
       }
@@ -5607,6 +5657,7 @@ export function fight(
     state: EnemyState,
     seconds: number,
     own: number,
+    src: string,
   ) => {
     const cur = x.states.get(state);
     x.states.set(state, {
@@ -5619,6 +5670,7 @@ export function fight(
         h.input.talents?.stateHoly ?? 0,
         cur && cur.until > t ? cur.holy : 0,
       ),
+      src,
     });
     tracksStates = true;
   };
@@ -5633,8 +5685,9 @@ export function fight(
     state: EnemyState,
     seconds: number,
     slow: number,
+    src: string,
   ) => {
-    mark_(h, x, state, seconds, 0);
+    mark_(h, x, state, seconds, 0, src);
     if (slow <= 0) return;
     const cur = x.debuffs.get(state);
     if (cur && cur.until > t && cur.value > slow) return;
@@ -5687,7 +5740,8 @@ export function fight(
     ex: StreakExtra,
   ): void => {
     if (ex.manaPct) h.mp = Math.min(h.ch.mp, h.mp + ex.manaPct * h.ch.mp);
-    if (ex.stunMs) for (const x of reached(s, e)) stun(x, ex.stunMs);
+    if (ex.stunMs)
+      for (const x of reached(s, e)) stun(h, x, ex.stunMs, s.id);
     if (ex.impact && e) addImpact(h, e, ex.impact);
     if (ex.spread && e) {
       const others = aliveEnemies().filter((x) => x !== e);
@@ -5836,7 +5890,7 @@ export function fight(
     const fs = h.input.talents?.fullSpend;
     if (fs && h.spendWide && s.resourceSpend)
       for (const x of aliveEnemies())
-        mark_(h, x, fs.state, fs.seconds, fs.healPct ?? 0);
+        mark_(h, x, fs.state, fs.seconds, fs.healPct ?? 0, s.id);
     for (const hook of s.hooks ?? []) {
       if (hook.on === "repete") {
         const again: Ctx = { landed: true, scale: hook.pct };
@@ -6421,6 +6475,7 @@ export function fight(
                 kind: "drenar",
                 until: t + md.durationSeconds * effectTime(q),
                 value: md.pctPerSecond,
+                from: e.i,
               });
           e.drainTimer += md.everySeconds;
         }
@@ -6537,9 +6592,11 @@ export function fight(
             // Muralha de Espinhos: os invocados nascem presos.
             for (const p of rooters)
               if (p.alive)
-                add.stunnedUntil = Math.max(
-                  add.stunnedUntil,
-                  t + p.input.talents!.summonRoot!,
+                stun(
+                  p,
+                  add,
+                  p.input.talents!.summonRoot! * 1000,
+                  "muralha-de-espinhos",
                 );
             // D71: nasce no pescoço de um não tanque (um para cada, depois repete); fica nele até alguém
             // passar a ameaça (o tanque puxa com ameaça em área ou provocação).
@@ -7013,7 +7070,7 @@ export function fight(
           if (x.tickStun && t >= x.nextPulse) {
             x.nextPulse += 1;
             if (proc(h, `${x.key}:pulso`, x.tickStun.chance))
-              stun(e, x.tickStun.durationMs);
+              stun(h, e, x.tickStun.durationMs, x.key.split(":")[0]!);
           }
           source = "auto";
         }
