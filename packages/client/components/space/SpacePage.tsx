@@ -286,9 +286,15 @@ function ServerSpace(props: { serverId: string }) {
     const id = u?.rpg?.hero?.run?.id;
     return !!id && !!u.runs[id]?.end;
   };
-  /** A click to see a run, which may be already there, behind the chat or out of sight. */
-  function watchRun(id: string) {
+  /** A click to see a run, which may be already there, behind the chat or under a screen. */
+  function showRun() {
+    const place = untrack(huntPlace);
+    if (hunt.panel && place) closeHuntPlace(place);
+    if (hunt.panel) view()?.closeTvMenu();
     hunt.front();
+  }
+  function watchRun(id: string) {
+    showRun();
     view()?.watchRun(id);
   }
   const huntPlace = createMemo<HuntPlace | null>(
@@ -1853,7 +1859,7 @@ function ServerSpace(props: { serverId: string }) {
                           // A corrida (a que acabou mostra a largada por cima); sem ela, a largada.
                           const r = myRun();
                           if (r) return watchRun(r.run.id);
-                          hunt.front();
+                          showRun();
                           view()?.watchStage();
                         }
                       : undefined

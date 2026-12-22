@@ -25,7 +25,7 @@ export interface NativeHunt {
   }): void;
   send?(message: Record<string, unknown>): Promise<boolean>;
   onMessage?(fn: (message: HuntMessage) => void): () => void;
-  /** 1: the window is a panel of the app itself (from 1.0.36), and it answers the two below. */
+  /** 1: the window is a panel of the app itself (from 1.0.37), and it answers the two below. */
   panel?: number;
   /** Puts the panel away while something of the page is over it; no screen or run closes. */
   cover?(on: boolean): void;
@@ -45,8 +45,17 @@ type HuntMessage =
   | (HuntIntent & { type: "action"; gen: number })
   // `stay`: the player goes on in the window, in the run ("Batalha"). For the page it is over anyway.
   | { type: "return"; gen: number; stay?: boolean }
-  /** A text field of the screen took or left the keyboard. */
-  | { type: "typing"; gen: number; on: boolean };
+  /**
+   * `text`: a text field of the game is on. `own`: its window has a keyboard, there is nothing to hand
+   * over. `click`: the player went to the game; without it, only the state changed.
+   */
+  | {
+      type: "keyboard";
+      gen: number;
+      text: boolean;
+      own: boolean;
+      click: boolean;
+    };
 
 export type ViewerStatus = "idle" | "opening" | "active" | "error";
 
@@ -78,6 +87,8 @@ export const SCREENS = 3;
 const SHOW_MS = 4_000;
 /** Out of the Space, the game waits this long for the player to come back; then it leaves the memory. */
 const AWAY_MS = 30 * 60_000;
+/** The same without the panel, where the waiting game is a button on the taskbar. */
+const AWAY_WINDOW_MS = 3 * 60_000;
 /** One thing closes and another opens (a menu, then its dialog): the panel does not blink in between. */
 const UNCOVER_MS = 120;
 /** A side panel sliding moves the map at each frame: this often is enough. */
@@ -86,6 +97,7 @@ const DOCK_MS = 60;
 interface HuntTimes {
   show: number;
   away: number;
+  awayWindow: number;
   uncover: number;
   dock: number;
 }
@@ -113,7 +125,6 @@ export class HuntSession {
     gen: number;
     handlers: HuntScreenHandlers;
     route: string;
-    typing?: boolean;
     answer?: (shown: boolean) => void;
   } | null = null;
   private starting: Promise<boolean> | null = null;
@@ -127,6 +138,10 @@ export class HuntSession {
   /** Pages of the Space on screen (going from one server to the other, both for an instant). */
   private pages = 0;
   private covered = false;
+  /** Where the last click was, and what the game does with the keys. */
+  private keys = { game: false, text: false, own: false };
+  /** The player went to the game: the page lets go of what had the keyboard. */
+  onKeys?: () => void;
   private uncovering: ReturnType<typeof setTimeout> | undefined;
   private spot: HuntRect | null = null;
   private docking: ReturnType<typeof setTimeout> | undefined;
@@ -141,6 +156,7 @@ export class HuntSession {
     this.times = {
       show: SHOW_MS,
       away: AWAY_MS,
+      awayWindow: AWAY_WINDOW_MS,
       uncover: UNCOVER_MS,
       dock: DOCK_MS,
       ...times,
@@ -207,6 +223,7 @@ export class HuntSession {
     this.alive = ok;
     if (ok) {
       // A new process knows nothing of what came before it.
+      this.keys.own = false;
       if (this.spot) this.host.dock?.(this.spot);
       if (this.covered) this.host.cover?.(true);
     }
@@ -356,8 +373,10 @@ export class HuntSession {
       if (!mine()) return "dropped";
       this.at!.answer = undefined;
     }
-    if (shown) this.screen = { shown: true };
-    else this.hide();
+    if (shown) {
+      this.screen = { shown: true };
+      this.grab(false);
+    } else this.hide();
     this.changed();
     return shown ? "shown" : "failed";
   }
@@ -400,7 +419,10 @@ export class HuntSession {
     if (this.pages > 0 || this.at) return;
     if (this.viewer !== "idle" && this.viewer !== "error") return;
     if (this.alive || this.starting)
-      this.away = setTimeout(() => this.stop(), this.times.away);
+      this.away = setTimeout(
+        () => this.stop(),
+        this.panel ? this.times.away : this.times.awayWindow,
+      );
   }
 
   // ---------------------------------------------------------- the panel
@@ -408,9 +430,24 @@ export class HuntSession {
   /** Who takes the keys that the page does not use for itself (huntKeys.ts). */
   get keysFor(): HuntKeysFor {
     if (!this.panel || !this.alive || this.covered) return null;
-    if (this.at)
-      return this.screen?.shown ? (this.at.typing ? "text" : "screen") : null;
-    return this.viewer === "active" ? "run" : null;
+    if (this.keys.own) return null;
+    if (this.at && !this.screen?.shown) return null;
+    if (!this.at && this.viewer !== "active") return null;
+    if (!this.keys.game || !this.at) return "exit";
+    return this.keys.text ? "text" : "screen";
+  }
+
+  private grab(text: boolean) {
+    this.keys.game = true;
+    this.keys.text = text;
+    if (this.panel && !this.keys.own) this.onKeys?.();
+  }
+
+  /** A click on the page takes the keyboard back; the text field of the game closes with it. */
+  pageClicked(): void {
+    if (this.keysFor === "text") this.key("Enter", false, false);
+    this.keys.game = false;
+    this.keys.text = false;
   }
 
   key(key: string, shift: boolean, ctrl: boolean): void {
@@ -426,14 +463,22 @@ export class HuntSession {
       this.covered = true;
       this.host.cover?.(true);
     } else
-      this.uncovering = setTimeout(() => this.reveal(), this.times.uncover);
+      this.uncovering = setTimeout(() => this.uncover(), this.times.uncover);
   }
 
-  /** The panel back in sight as it was: same tab, same selection. */
-  reveal(): void {
+  private uncover() {
     clearTimeout(this.uncovering);
     this.covered = false;
-    if (this.panel) this.host.cover?.(false);
+    this.host.cover?.(false);
+  }
+
+  /** The player asked to see it: in sight as it was, same tab and selection, wherever it is. */
+  reveal(): void {
+    if (!this.panel || !this.alive) return;
+    this.uncover();
+    const gen = this.at ? this.at.gen : this.runGeneration;
+    void this.send({ type: "front", gen });
+    this.grab(false);
   }
 
   /** Where the map is now. Only what changed goes, and not at each frame of a sliding side. */
@@ -461,6 +506,13 @@ export class HuntSession {
   }
 
   private receive(m: HuntMessage) {
+    if (m.type === "keyboard") {
+      const text = m.text && m.gen === this.at?.gen;
+      this.keys.own = m.own;
+      if (m.click) this.grab(text);
+      else this.keys.text = text && this.keys.game;
+      return;
+    }
     if (m.gen === this.runGeneration) {
       const { run } = this;
       if (this.viewer !== "active" || this.at) return;
@@ -480,9 +532,6 @@ export class HuntSession {
         return;
       case "action":
         at.handlers.onAction(m);
-        return;
-      case "typing":
-        at.typing = m.on;
         return;
       case "return":
         this.drop();

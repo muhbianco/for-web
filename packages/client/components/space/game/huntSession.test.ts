@@ -66,7 +66,7 @@ function desktop(screens?: number, panel = false) {
   }
   return { host, lab };
 }
-const times = { show: 40, away: 60, uncover: 15, dock: 15 };
+const times = { show: 40, away: 60, awayWindow: 60, uncover: 15, dock: 15 };
 const rect = (x: number, y: number, width: number, height: number) => ({
   x,
   y,
@@ -402,20 +402,26 @@ test("sair do Espaço com o jogo ainda abrindo não o deixa para sempre na memó
   s.dispose();
 });
 
-test("fora do Espaço o jogo espera 30 minutos", async (t) => {
+test("fora do Espaço o jogo espera 30 minutos; sem o painel, 3, que ele fica na barra de tarefas", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
-  const { host, lab } = desktop(3);
-  const s = new HuntSession(host, () => {});
-  s.enter();
-  await s.followRun(run().h);
-  t.mock.timers.tick(3 * 60 * 60_000);
-  assert.equal(lab.log.at(-1), "run");
-  s.leave();
-  t.mock.timers.tick(29 * 60_000);
-  assert.equal(lab.log.at(-1), "run");
-  t.mock.timers.tick(60_000);
-  assert.equal(lab.log.at(-1), "close");
-  s.dispose();
+  for (const [panel, minutes] of [
+    [true, 30],
+    [false, 3],
+  ] as const) {
+    const { host, lab } = desktop(3, panel);
+    const s = new HuntSession(host, () => {});
+    const closed = () => lab.log.at(-1) === "close";
+    s.enter();
+    await s.followRun(run().h);
+    t.mock.timers.tick(3 * 60 * 60_000);
+    assert.equal(closed(), false);
+    s.leave();
+    t.mock.timers.tick((minutes - 1) * 60_000);
+    assert.equal(closed(), false);
+    t.mock.timers.tick(60_000);
+    assert.equal(closed(), true);
+    s.dispose();
+  }
 });
 
 test("a sessão é uma por pessoa: sair da conta fecha o jogo na hora, e a próxima começa do zero", async () => {
@@ -464,22 +470,38 @@ test("a página do app indo embora fecha o jogo, e ele abre de novo se ela volta
   keeper.close();
 });
 
-test("a tecla vai para o que está no painel, e nada vai quando ele não está à vista", async () => {
+test("a tecla vai para onde foi o último clique, e nada vai com o painel fora de vista", async () => {
   const { host, lab } = desktop(3, true);
   const s = new HuntSession(host, () => {}, times);
+  let letGo = 0;
+  s.onKeys = () => ++letGo;
   assert.equal(s.keysFor, null);
+  // A run that comes up by itself only listens to Esc, and nobody loses the text box.
   await s.followRun(run().h);
-  assert.equal(s.keysFor, "run");
+  assert.deepEqual([s.keysFor, letGo], ["exit", 0]);
   s.key("Escape", false, false);
-  assert.equal(lab.sent.at(-1)!.gen, lab.sent.find((m) => m.type === "run")!.gen);
+  assert.equal(
+    lab.sent.at(-1)!.gen,
+    lab.sent.find((m) => m.type === "run")!.gen,
+  );
+  // A screen was opened by a click.
   const { h } = handlers();
   await s.present(ask(), h);
   const gen = lab.sent.findLast((m) => m.type === "present")!.gen as number;
+  assert.deepEqual([s.keysFor, letGo], ["screen", 1]);
+  const click = (more: object) =>
+    lab.say({
+      type: "keyboard",
+      gen,
+      text: false,
+      own: false,
+      click: true,
+      ...more,
+    });
+  click({ text: true, gen: gen - 1 });
   assert.equal(s.keysFor, "screen");
-  lab.say({ type: "typing", gen: gen - 1, on: true });
-  assert.equal(s.keysFor, "screen");
-  lab.say({ type: "typing", gen, on: true });
-  assert.equal(s.keysFor, "text");
+  click({ text: true });
+  assert.deepEqual([s.keysFor, letGo], ["text", 3]);
   s.key("ç", false, false);
   assert.deepEqual(lab.sent.at(-1), {
     v: 3,
@@ -489,12 +511,30 @@ test("a tecla vai para o que está no painel, e nada vai quando ele não está �
     shift: false,
     ctrl: false,
   });
+  // Back to the page: the search closes there too, and only Esc still goes.
+  s.pageClicked();
+  assert.equal(lab.sent.at(-1)!.key, "Enter");
+  assert.equal(s.keysFor, "exit");
+  // The game answers that its field closed: that is not the player going back to it.
+  const before = letGo;
+  click({ click: false });
+  assert.deepEqual([s.keysFor, letGo], ["exit", before]);
+  const n = lab.sent.length;
+  s.pageClicked();
+  assert.equal(lab.sent.length, n);
+  click({});
   s.cover(true);
   assert.equal(s.keysFor, null);
   s.reveal();
-  // Another screen starts with no field.
-  await s.present(ask("ferreiro"), h);
+  assert.deepEqual(lab.log.slice(-2), ["uncover", "front"]);
   assert.equal(s.keysFor, "screen");
+  // Loose, or in the window of before: it has a keyboard of its own.
+  const kept = letGo;
+  click({ own: true });
+  assert.deepEqual([s.keysFor, letGo], [null, kept]);
+  await s.present(ask("ferreiro"), h);
+  assert.equal(s.keysFor, null);
+  click({ own: false });
   lab.state("error");
   assert.equal(s.keysFor, null);
   s.dispose();
@@ -512,31 +552,27 @@ test("cada tecla tem um dono: o jogo só recebe as que usa", () => {
     metaKey: false,
     ...more,
   });
-  // Nothing on the panel, or only the run: the map and the call keep their keys.
-  assert.equal(huntKey(e("Escape"), null, false), null);
-  assert.equal(huntKey(e("Escape"), "run", false), "send");
-  for (const key of ["w", "ArrowUp", "m", "Enter", "1"])
-    assert.equal(huntKey(e(key), "run", false), null, key);
+  assert.equal(huntKey(e("Escape"), null), null);
+  assert.equal(huntKey(e("Escape"), "exit"), "send");
+  for (const key of ["w", "ArrowUp", "m", "Enter", "1", "PageUp"])
+    assert.equal(huntKey(e(key), "exit"), null, key);
   // A screen: what the old dialog took, never the microphone nor the walking.
   for (const key of ["Escape", "Tab", "Enter", " ", "ArrowUp", "PageDown", "1"])
-    assert.equal(huntKey(e(key), "screen", false), "send", key);
+    assert.equal(huntKey(e(key), "screen"), "send", key);
   for (const key of ["m", "M", "w", "e", "0", "F5"])
-    assert.equal(huntKey(e(key), "screen", false), null, key);
-  assert.equal(huntKey(e("z", { ctrlKey: true }), "screen", false), "send");
-  assert.equal(huntKey(e("1", { ctrlKey: true }), "screen", false), null);
-  // A button of the page answers to its own keys; Esc still leaves the screen.
-  assert.equal(huntKey(e("Enter"), "screen", true), null);
-  assert.equal(huntKey(e("Escape"), "screen", true), "send");
+    assert.equal(huntKey(e(key), "screen"), null, key);
+  assert.equal(huntKey(e("z", { ctrlKey: true }), "screen"), "send");
+  assert.equal(huntKey(e("1", { ctrlKey: true }), "screen"), null);
   // A text field: every character, with the accent of the keyboard and AltGr; no chord.
   for (const key of ["m", "ç", "Dead", " ", "7"])
-    assert.equal(huntKey(e(key), "text", false), "text", key);
+    assert.equal(huntKey(e(key), "text"), "text", key);
   assert.equal(
-    huntKey(e("/", { ctrlKey: true, altKey: true }), "text", false),
+    huntKey(e("/", { ctrlKey: true, altKey: true }), "text"),
     "text",
   );
-  assert.equal(huntKey(e("Backspace"), "text", false), "send");
-  assert.equal(huntKey(e("v", { ctrlKey: true }), "text", false), null);
-  assert.equal(huntKey(e("ArrowUp"), "text", false), null);
+  assert.equal(huntKey(e("Backspace"), "text"), "send");
+  assert.equal(huntKey(e("v", { ctrlKey: true }), "text"), null);
+  assert.equal(huntKey(e("ArrowUp"), "text"), null);
 });
 
 test("sem o painel (app de antes), nada de esconder nem de encaixar", async () => {
@@ -583,7 +619,7 @@ test("o painel sai da frente na hora e volta sem piscar entre um menu e o diálo
   ]);
   // "Ver" only brings it back: nothing is presented again, so the tab and the selection stay.
   s.reveal();
-  assert.equal(lab.log.at(-1), "uncover");
+  assert.deepEqual(lab.log.slice(-2), ["uncover", "front"]);
   assert.equal(lab.log.filter((x) => x === "present").length, 1);
   s.dispose();
 });

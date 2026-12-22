@@ -4,7 +4,7 @@
 //
 //   node qa/game-lab/hunt-check.mjs [--base http://127.0.0.1:5203/qa/game-lab/index.html]
 //
-// O que tem de valer: com o painel (app 1.0.36 em diante) nada cobre o mapa, só uma barra no canto;
+// O que tem de valer: com o painel (app 1.0.37 em diante) nada cobre o mapa, só uma barra no canto;
 // "Ver" traz de volta sem apresentar de novo; o que não abriu mostra o cartão; "Batalha" leva para a
 // corrida. Com o app de antes, o cartão de sempre. Sair da página do Espaço não fecha o jogo; sair da
 // conta fecha. Precisa do vite do client no ar (e do `scripts/copyAssets.mjs` rodado uma vez).
@@ -95,7 +95,8 @@ const button = (page, name) =>
   expect((await presents()) === 1, "uma apresentação só");
   await button(page, "Ver").click();
   expect(
-    (await log(page)).at(-1) === "uncover" && (await presents()) === 1,
+    (await log(page)).slice(-2).join(" ") === "uncover front" &&
+      (await presents()) === 1,
     "Ver: traz de volta sem apresentar de novo",
   );
   // O teclado fica na página: ela repassa o que a tela usa, e o acento chega pronto.
@@ -113,8 +114,9 @@ const button = (page, name) =>
   await lab(page, () => {
     const { sent, say } = globalThis.__hunt;
     const { gen } = sent.findLast((m) => m.type === "present");
+    globalThis.__huntGen = { gen };
     sent.length = 0;
-    say({ type: "typing", gen, on: true });
+    say({ type: "keyboard", gen, text: true, own: false, click: true });
   });
   // O Playwright cola o que não existe no teclado americano; o Chromium recebe a tecla com o texto.
   const cdp = await page.context().newCDPSession(page);
@@ -131,6 +133,59 @@ const button = (page, name) =>
     (await keys()) === "m a ç ã   7 Backspace",
     `busca do jogo: "${await keys()}"`,
   );
+  await lab(page, () => {
+    const box = globalThis.document.createElement("textarea");
+    box.id = "conversa";
+    box.style.cssText = "position:fixed;left:8px;top:8px;z-index:99";
+    globalThis.document.body.append(box);
+    globalThis.__hunt.sent.length = 0;
+  });
+  await page.locator("#conversa").click();
+  // O jogo responde que o campo dele fechou; a conversa não pode perder o cursor por isso.
+  await lab(page, () =>
+    globalThis.__hunt.say({
+      type: "keyboard",
+      gen: globalThis.__huntGen.gen,
+      text: false,
+      own: false,
+      click: false,
+    }),
+  );
+  await page.keyboard.type("oi");
+  const talk = () => page.locator("#conversa").inputValue();
+  expect(
+    (await talk()) === "oi" && (await keys()) === "Enter",
+    `clicou na conversa: ela escreve, a busca do jogo fecha ("${await keys()}")`,
+  );
+  await lab(page, () => {
+    const { sent, say } = globalThis.__hunt;
+    sent.length = 0;
+    const { gen } = globalThis.__huntGen;
+    say({ type: "keyboard", gen, text: true, own: false, click: true });
+  });
+  await page.keyboard.type("espada");
+  await page.keyboard.press("Enter");
+  expect(
+    (await talk()) === "oi" && (await keys()) === "e s p a d a Enter",
+    `clicou na busca do jogo: nada sai na conversa ("${await talk()}")`,
+  );
+  await lab(page, () => {
+    const { sent, say } = globalThis.__hunt;
+    sent.length = 0;
+    say({ type: "keyboard", gen: 1, text: false, own: true, click: true });
+  });
+  await page.keyboard.press("ArrowUp");
+  expect((await keys()) === "", "solto, o jogo tem o teclado dele");
+  await lab(page, () => {
+    globalThis.document.getElementById("conversa").remove();
+    globalThis.__hunt.say({
+      type: "keyboard",
+      gen: 1,
+      text: false,
+      own: false,
+      click: false,
+    });
+  });
   await button(page, "Fechar").click();
   await page.waitForTimeout(100);
   expect((await log(page)).at(-1) === "hide", "Fechar: a tela sai da janela");
@@ -255,7 +310,14 @@ const button = (page, name) =>
     );
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const { log } = globalThis.__hunt;
-    const take = async (ms = 300) => (await wait(ms), log.splice(0).join(" "));
+    // A conta da ficha aberta segue se atualizando no meio.
+    const take = async (ms = 300) => {
+      await wait(ms);
+      return log
+        .splice(0)
+        .filter((x) => x !== "update")
+        .join(" ");
+    };
     const map = document.createElement("div");
     map.style.cssText =
       "position:fixed;left:100px;top:50px;width:600px;height:400px";

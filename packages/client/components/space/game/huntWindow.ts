@@ -9,7 +9,7 @@ import {
   untrack,
 } from "solid-js";
 
-import { handKeys } from "./huntKeys";
+import { handKeys, letGo } from "./huntKeys";
 import {
   type HuntRect,
   type HuntRunHandlers,
@@ -72,13 +72,16 @@ export function createHuntWindow(owner?: HuntOwner) {
   if (session) {
     session.enter();
     onCleanup(() => session.leave());
-    if (session.panel)
+    if (session.panel) {
+      session.onKeys = letGo;
       onCleanup(
-        handKeys(
-          () => session.keysFor,
-          (key, shift, ctrl) => session.key(key, shift, ctrl),
-        ),
+        handKeys({
+          keysFor: () => session.keysFor,
+          send: (key, shift, ctrl) => session.key(key, shift, ctrl),
+          page: () => session.pageClicked(),
+        }),
       );
+    }
   }
   return {
     tvOpen: () => {
@@ -98,7 +101,7 @@ export function createHuntWindow(owner?: HuntOwner) {
     send: (data: Parameters<HuntSession["push"]>[0]) => session?.push(data),
     /** The desktop app: the whole game lives in its window. */
     app: !!native,
-    /** The window is a panel over the map (app 1.0.36 on). */
+    /** The window is a panel over the map (app 1.0.37 on). */
     panel: !!session?.panel,
     /** Something of the page is over the panel, which the page cannot draw over. */
     cover: (on: boolean) => session?.cover(on),
