@@ -4,6 +4,7 @@ import {
   Show,
   Suspense,
   Switch,
+  batch,
   createEffect,
   createMemo,
   createSignal,
@@ -49,6 +50,8 @@ import { createSpaceChat } from "./chat/spaceChat";
 import { ttsSpeaking } from "./spaceTts";
 import { clientKind, sessionToken } from "./config";
 import { DecorPanel } from "./DecorPanel";
+import type { HuntPlace } from "./game/HuntScreen";
+import { createHuntWindow } from "./game/huntWindow";
 import { InteractionDialog } from "./InteractionDialog";
 import {
   type StageMode,
@@ -72,6 +75,8 @@ const HeroSheet = lazy(() => import("./game/HeroSheet"));
 const ClassesDialog = lazy(() => import("./game/ClassesDialog"));
 const NpcDialog = lazy(() => import("./game/NpcDialog"));
 const ChestDialog = lazy(() => import("./game/ChestDialog"));
+/** As telas do herói e dos NPCs na janela do Idle Hunt (só no app de computador, 22/12/2026). */
+const HuntScreen = lazy(() => import("./game/HuntScreen"));
 const NewsPanel = lazy(() => import("./NewsPanel"));
 /** O menu da TV com o jogo ligado e a faixa do grupo da dungeon (etapa O4). */
 const TvMenu = lazy(() => import("./game/TvMenu"));
@@ -244,6 +249,83 @@ function ServerSpace(props: { serverId: string }) {
             seen.set(p.userId, p.name);
     return [...seen].map(([id, name]) => ({ id, name }));
   });
+
+  // ---- As telas do Idle Hunt na janela do jogo (22/12/2026) ----
+  // Com o app de computador, a ficha, as classes, os NPCs, o baú e o boneco abrem lá; no lugar do
+  // diálogo fica um cartão. Sem a janela (navegador, celular, app antigo, falha), abre o diálogo.
+  const hunt = createHuntWindow();
+  /** O balão do mapa diz "Falar · Mercador"; na janela o nome vai sem o verbo. */
+  const named = (title: string) => title.replace(/^(Falar|Treinar) · /, "");
+  /** O que o `<Switch>` dos diálogos abriria agora, na mesma ordem. */
+  const huntPlace = createMemo<HuntPlace | null>(
+    () => {
+      const u = ui();
+      if (!hunt.screens || !view() || !u?.rpg || u.tvMenu) return null;
+      if (classesOpen() && u.rpg.hero)
+        return {
+          key: "classes",
+          route: "classes",
+          instance: "classes",
+          title: "",
+        };
+      if (heroOpen())
+        return { key: "heroi", route: "perfil", instance: "heroi", title: "" };
+      if (u.npcRequest) {
+        const { instance, title, npc, n } = u.npcRequest;
+        return { key: `npc:${n}`, route: npc, instance, title: named(title) };
+      }
+      if (u.newsRequest || u.arsenalRequest) return null;
+      if (u.chestRequest) {
+        const { instance, title, n } = u.chestRequest;
+        return { key: `bau:${n}`, route: "bau", instance, title };
+      }
+      if (u.trainRequest) {
+        const { instance, title, n } = u.trainRequest;
+        return {
+          key: `treino:${n}`,
+          route: "treino",
+          instance,
+          title: named(title),
+        };
+      }
+      return null;
+    },
+    null,
+    { equals: (a, b) => a?.key === b?.key },
+  );
+  /** A abertura que a pessoa quis (ou teve de) ver aqui no chat. */
+  const [hereKey, setHereKey] = createSignal<string | null>(null);
+  const [heroTab, setHeroTab] = createSignal<"skills" | undefined>();
+  createEffect(
+    on(huntPlace, (p) => {
+      if (p && p.key === untrack(hereKey)) return;
+      setHereKey(null);
+      setHeroTab(undefined);
+    }),
+  );
+  const huntScreen = createMemo(() => {
+    const p = huntPlace();
+    return p && hunt.screensOn() && hereKey() !== p.key ? p : null;
+  });
+  /** A tela completa do chat que a janela pediu ("Mais opções"). */
+  function openHere(screen: string) {
+    batch(() => {
+      if (screen === "perfil" || screen === "skills") {
+        setHereKey("heroi");
+        setHeroTab(screen === "skills" ? "skills" : undefined);
+        setClassesOpen(false);
+        setHeroOpen(true);
+      } else setHereKey(huntPlace()?.key ?? null);
+    });
+  }
+  function closeHuntPlace(place: HuntPlace) {
+    if (place.route === "classes") setClassesOpen(false);
+    else if (place.route === "perfil") setHeroOpen(false);
+    else if (place.route === "bau") view()?.closeChestRequest();
+    else if (place.route === "treino") view()?.closeTrainRequest();
+    else view()?.closeNpcRequest();
+    host?.focus();
+  }
 
   // A dungeon group started in our room (stage O4): the room hears about it. The dungeon's
   // name comes with the game's chunk, not this page's. Keyed on a memo: `ui()` changes on
@@ -1021,6 +1103,22 @@ function ServerSpace(props: { serverId: string }) {
           {t`Classes`}
         </PromptChip>
       </Show>
+      <Show when={hunt.screens && view() && ui()?.rpg}>
+        <PromptChip
+          type="button"
+          data-quiet=""
+          aria-pressed={hunt.screensOn()}
+          title={
+            hunt.screensOn()
+              ? t`O herói e os NPCs abrem na janela do Idle Hunt. Clique para abrir aqui no chat.`
+              : t`O herói e os NPCs abrem aqui no chat. Clique para abrir na janela do Idle Hunt.`
+          }
+          onClick={() => hunt.setScreensOn(!hunt.screensOn())}
+        >
+          <Symbol size={16}>desktop_windows</Symbol>
+          {t`Janela do jogo`}
+        </PromptChip>
+      </Show>
       <Show when={view() && ui()?.rpg?.hero?.dojo ? ui()!.rpg : null}>
         {(rpg) => (
           <Suspense>
@@ -1380,6 +1478,37 @@ function ServerSpace(props: { serverId: string }) {
                 </Suspense>
               )}
             </Match>
+            <Match when={huntScreen()} keyed>
+              {(place) => (
+                <Suspense>
+                  <HuntScreen
+                    session={hunt.screens!}
+                    link={view()!}
+                    rpg={ui()!.rpg!}
+                    place={place}
+                    name={
+                      client().user?.displayName ??
+                      client().user?.username ??
+                      ""
+                    }
+                    people={npcPeople()}
+                    inGroup={!!myGroup()}
+                    peers={ui()?.dojoPeers ?? 0}
+                    calm={reducedMotion}
+                    onClose={() => closeHuntPlace(place)}
+                    onLegacy={openHere}
+                    onHere={() => setHereKey(place.key)}
+                    onFailed={() => {
+                      hunt.markBroken();
+                      setNotice(
+                        t`A janela do Idle Hunt não abriu. A tela segue aqui no chat.`,
+                      );
+                    }}
+                    onNotice={setNotice}
+                  />
+                </Suspense>
+              )}
+            </Match>
             <Match
               when={
                 classesOpen() && view() && ui()?.rpg?.hero
@@ -1413,6 +1542,7 @@ function ServerSpace(props: { serverId: string }) {
                       ""
                     }
                     inGroup={!!myGroup()}
+                    tab={heroTab()}
                     onClose={() => {
                       setHeroOpen(false);
                       host?.focus();
@@ -1535,6 +1665,7 @@ function ServerSpace(props: { serverId: string }) {
                   serverNow={serverNow}
                   meterOpen={meterOpen()}
                   onMeter={() => setMeterOpen(!meterOpen())}
+                  viewer={hunt}
                   onClose={() => {
                     view()?.closeRun();
                     host?.focus();

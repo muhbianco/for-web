@@ -14,7 +14,7 @@ import type { DungeonRun, DungeonScene } from "@muchat/space-client/game";
 import { defaultPalette } from "@muchat/space-core";
 import { styled } from "styled-system/jsx";
 
-import type { createHuntWindow } from "./huntWindow";
+import type { HuntWindow } from "./huntWindow";
 import { type VoiceLoad, calmUntil } from "./sceneYield";
 
 /** Uma tarefa nova (o import, o init do Pixi e a 1ª corrida não cabem numa tarefa só). */
@@ -29,7 +29,7 @@ const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
  */
 export function RunScene(props: {
   state: RunState;
-  viewer?: ReturnType<typeof createHuntWindow>;
+  viewer?: HuntWindow;
   myId: string | null;
   paletteOf?: (userId: string) => number;
   /** A carga da voz, lida pela página do Espaço (o jogo não importa a chamada). */

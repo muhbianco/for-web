@@ -36,6 +36,8 @@ export default function HeroSheet(props: {
   name: string;
   /** Estou num grupo: a ficha aberta segura a largada (26/11/2026). */
   inGroup?: boolean;
+  /** A aba em que abre; sem ela, a que tem pendência. */
+  tab?: Tab;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -48,7 +50,7 @@ export default function HeroSheet(props: {
     if (p?.skillPoints) return "skills";
     return "equip";
   };
-  const [tab, setTab] = createSignal<Tab>(first());
+  const [tab, setTab] = createSignal<Tab>(props.tab ?? first());
   const bars = createMemo(() => (hero() ? heroBars(hero()!) : null));
   const d = createMemo(() => (hero() ? derivedOf(hero()!) : null));
   const inRun = () => !!state()?.run;

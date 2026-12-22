@@ -11,6 +11,7 @@ import type {
   DungeonKind,
   Family,
   GearSlot,
+  ItemBase,
   MechanicEvent,
   OffhandId,
   PartyReadiness,
@@ -23,6 +24,7 @@ import type {
 import {
   balance as B,
   CLASSES,
+  FAMILIES,
   KITS_V2,
 } from "@muchat/space-core/game/ot/balance";
 
@@ -338,6 +340,15 @@ export function offhandName(o: OffhandId): string {
     case "punhal":
       return t`Punhal`;
   }
+}
+
+/** Uma peça que o Mercador vende: a família da arma, a mão secundária ou o lugar com o peso. */
+export function baseName(b: ItemBase): string {
+  if (b.slot === "arma") return FAMILIES[b.family].name;
+  if (b.slot === "secundaria") return offhandName(b.offhand);
+  return "weight" in b
+    ? `${slotName(b.slot)} (${weightName(b.weight)})`
+    : slotName(b.slot);
 }
 
 /** "Caçada 40", "Masmorra 40"; o Chefe de Região pelo nome dele (o catálogo da TV). */

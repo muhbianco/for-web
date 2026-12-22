@@ -33,6 +33,10 @@ import {
 
 import { I18nProvider } from "../../components/i18n";
 import HeroSheet from "../../components/space/game/HeroSheet";
+import HuntScreen, {
+  type HuntPlace,
+} from "../../components/space/game/HuntScreen";
+import { createHuntWindow } from "../../components/space/game/huntWindow";
 import LobbyChip from "../../components/space/game/LobbyChip";
 import ChestDialog from "../../components/space/game/ChestDialog";
 import ClassesDialog from "../../components/space/game/ClassesDialog";
@@ -2041,6 +2045,42 @@ function Lab() {
   const askNpc = (kind: NpcKind) =>
     setNpcReq({ instance: `npc-${kind}`, title: "", npc: kind });
   const [meter, setMeter] = createSignal(false);
+  // Com o app de computador (ou o falso do hunt-check.mjs), as telas da conta vão para a janela do
+  // jogo, como na página do Espaço.
+  const hunt = createHuntWindow();
+  const [here, setHere] = createSignal(false);
+  const [said, setSaid] = createSignal("");
+  const closeScreen = () => {
+    setOpen(false);
+    setNpcReq(null);
+  };
+  const huntPlace = createMemo<HuntPlace | null>(
+    () => {
+      if (!open() || here() || !hunt.screensOn()) return null;
+      const place = (route: HuntPlace["route"], instance: string, title = "") => ({
+        key: `${params().s}:${route}`,
+        route,
+        instance,
+        title,
+      });
+      switch (screen()) {
+        case "hero":
+          return place("perfil", "heroi");
+        case "classes":
+          return place("classes", "classes");
+        case "npc":
+          return npcReq() ? place(npc(), `npc-${npc()}`) : null;
+        case "bau":
+          return place("bau", "bau-1", "Baú compartilhado");
+        case "dojo":
+          return place("treino", "boneco-1", "Boneco de treino");
+        default:
+          return null;
+      }
+    },
+    null,
+    { equals: (a, b) => a?.key === b?.key },
+  );
   const server = new LabServer(w(), setW, params().speed);
   // Para os testes pelo navegador: `labServer.chestOther()` simula outra pessoa pegando do baú.
   (globalThis as { labServer?: LabServer }).labServer = server;
@@ -2115,6 +2155,7 @@ function Lab() {
             type="button"
             class="reopen"
             onClick={() => {
+              setHere(false);
               setOpen(true);
               if (screen() === "npc") askNpc(npc());
             }}
@@ -2125,8 +2166,35 @@ function Lab() {
         <Show when={w().notice}>
           <p class="notice">{w().notice}</p>
         </Show>
+        <p data-testid="said">{said()}</p>
         <Show when={open()}>
           <Switch>
+            <Match when={huntPlace()} keyed>
+              {(place) => (
+                <HuntScreen
+                  session={hunt.screens!}
+                  link={server}
+                  rpg={w().rpg}
+                  place={place}
+                  name="Ana"
+                  people={PEOPLE}
+                  inGroup={!!mine()}
+                  peers={params().peers}
+                  calm={false}
+                  onClose={closeScreen}
+                  onLegacy={(name) => {
+                    setSaid(`legado: ${name}`);
+                    setHere(true);
+                  }}
+                  onHere={() => setHere(true)}
+                  onFailed={() => {
+                    setSaid("falhou");
+                    hunt.markBroken();
+                  }}
+                  onNotice={setSaid}
+                />
+              )}
+            </Match>
             <Match when={screen() === "hero"}>
               <HeroSheet
                 link={server}
@@ -2243,6 +2311,7 @@ function Lab() {
                 onClose={() => setOpen(false)}
                 meterOpen={meter()}
                 onMeter={() => setMeter(!meter())}
+                viewer={hunt}
               />
               <Show when={meter()}>
                 <RunMeter

@@ -4,13 +4,11 @@ import {
   createMemo,
   createSignal,
   onCleanup,
-  onMount,
 } from "solid-js";
 
 import { useLingui } from "@lingui/solid/macro";
 import {
   type OwnedItem,
-  type RpgChestEvent,
   type RpgChestLogRow,
   type RpgHeroState,
   chestNeedsConfirm,
@@ -39,7 +37,8 @@ import {
   searchText,
 } from "./BankPanel";
 import { ClassPicker } from "./ClassPicker";
-import { errorText, rarityName } from "./gameText";
+import { createChest } from "./createChest";
+import { rarityName } from "./gameText";
 import { RARITY } from "./gameTheme";
 import {
   type GameLink,
@@ -55,7 +54,6 @@ import {
 } from "./gameUi";
 import { bagMarks, gold } from "./heroModel";
 
-type Chest = RpgChestEvent["d"];
 type Sort = "novos" | "raridade" | "nivel";
 
 const RANK: Record<OwnedItem["rarity"], number> = {
@@ -133,17 +131,17 @@ function ChestPanel(props: {
 }) {
   const { t } = useLingui();
   const cmd = useCommands(() => props.link);
-  const sync = useCommands(() => props.link);
   const h = () => props.state.hero;
-  const [chest, setChest] = createSignal<Chest | null>(null);
+  const { chest, error: loadError, load } = createChest(
+    props.link,
+    props.chest,
+  );
   const [tab, setTab] = createSignal<"bau" | "historico">("bau");
   const [query, setQuery] = createSignal("");
   const [sort, setSort] = createSignal<Sort>("novos");
   const [pickChest, setPickChest] = createSignal<string[]>([]);
   const [pickBag, setPickBag] = createSignal<string[]>([]);
   const [done, setDone] = createSignal<string | null>(null);
-  /** A leitura do baú falhou (longe, jogo desligado…): o motivo fica até a próxima tentativa. */
-  const [loadError, setLoadError] = createSignal<string | null>(null);
   const [coins, setCoins] = createSignal(0);
   /** Quantos itens do baú a grade mostra (CHEST_PAGE por vez). */
   const [shown, setShown] = createSignal(CHEST_PAGE);
@@ -151,41 +149,6 @@ function ChestPanel(props: {
   const [now, setNow] = createSignal(Date.now());
   const tick = setInterval(() => setNow(Date.now()), 60_000);
   onCleanup(() => clearInterval(tick));
-
-  const accept = (d: Chest) => {
-    const cur = chest();
-    if (!cur || d.rev >= cur.rev) setChest(d);
-  };
-  let loading = false;
-  let again = false;
-  /** Pede o baú; um pedido por vez (o aviso que chega no meio pede mais uma vez no fim). */
-  const load = async () => {
-    if (loading) {
-      again = true;
-      return;
-    }
-    loading = true;
-    do {
-      again = false;
-      const r = await sync.run("rpg.chest", { chest: props.chest });
-      if (r?.ok) {
-        setLoadError(null);
-        accept(r.e.d as unknown as Chest);
-      } else if (r) setLoadError(errorText(r.code, r.reason));
-    } while (again);
-    loading = false;
-  };
-  onMount(() => {
-    void load();
-    const off = props.link.onGame((e) => {
-      if (e.t === "rpg.chest" && !e.re) accept(e.d as unknown as Chest);
-      else if (e.t === "rpg.chest.changed") {
-        const rev = (e.d as { rev?: number }).rev ?? 0;
-        if (rev > (chest()?.rev ?? -1)) void load();
-      }
-    });
-    onCleanup(off);
-  });
 
   const items = () => chest()?.items ?? [];
   const list = createMemo(() => {

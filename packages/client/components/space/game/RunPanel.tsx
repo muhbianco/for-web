@@ -45,7 +45,7 @@ import {
 } from "./gameText";
 import { type GameLink, Gold, Grip, ItemIcon, useCommands } from "./gameUi";
 import { BOSS_ARCHETYPES, ammoState, bagMarks, gold, num } from "./heroModel";
-import { createHuntWindow } from "./huntWindow";
+import type { HuntWindow } from "./huntWindow";
 import {
   dungeonName,
   loopStopText,
@@ -85,6 +85,8 @@ export default function RunPanel(props: {
   /** O medidor (janela à parte): aberto? e o botão que abre e fecha. */
   meterOpen?: boolean;
   onMeter?: () => void;
+  /** A janela do jogo no app de computador (a página tem uma só). */
+  viewer?: HuntWindow;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -97,11 +99,12 @@ export default function RunPanel(props: {
    */
   const layout = () => (wide() ? "faixa" : "abaixo");
   const [sceneFailed, setSceneFailed] = createSignal(false);
-  const viewer = createHuntWindow();
+  // Sem a tela da corrida no chat, a janela também para de mostrá-la.
+  onCleanup(() => props.viewer?.closeViewer());
   const viewerLabel = () =>
-    viewer.active()
+    props.viewer?.active()
       ? t`Voltar à cena do MuChat`
-      : viewer.status() === "opening"
+      : props.viewer?.status() === "opening"
         ? t`Abrindo Idle Hunt…`
         : t`Abrir Idle Hunt em outra janela`;
   const [confirmLeave, setConfirmLeave] = createSignal(false);
@@ -534,7 +537,7 @@ export default function RunPanel(props: {
         data-failed={sceneFailed() ? "" : undefined}
       >
         <RunScene
-          viewer={viewer}
+          viewer={props.viewer}
           state={st()}
           myId={props.myId}
           paletteOf={props.paletteOf}
@@ -636,18 +639,18 @@ export default function RunPanel(props: {
                 <span>{t`Resumo`}</span>
               </Pill>
             </Show>
-            <Show when={viewer.supported && !confirmLeave()}>
+            <Show when={props.viewer?.supported && !confirmLeave()}>
               <Pill
                 type="button"
                 data-round=""
-                disabled={viewer.status() === "opening"}
-                aria-pressed={viewer.active()}
+                disabled={props.viewer?.status() === "opening"}
+                aria-pressed={!!props.viewer?.active()}
                 aria-label={viewerLabel()}
                 title={viewerLabel()}
-                onClick={() => void viewer.toggle()}
+                onClick={() => void props.viewer?.toggle()}
               >
                 <Symbol size={20}>
-                  {viewer.active() ? "close_fullscreen" : "open_in_new"}
+                  {props.viewer?.active() ? "close_fullscreen" : "open_in_new"}
                 </Symbol>
               </Pill>
             </Show>
@@ -709,7 +712,7 @@ export default function RunPanel(props: {
               <Symbol size={20}>close</Symbol>
             </Pill>
           </Corner>
-          <Show when={viewer.status() === "error" && !cmd.error()}>
+          <Show when={props.viewer?.status() === "error" && !cmd.error()}>
             <ErrorLine role="status">{t`A janela do Idle Hunt não abriu. A corrida continua aqui.`}</ErrorLine>
           </Show>
           <Show when={cmd.error()}>

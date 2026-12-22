@@ -12,6 +12,7 @@ import {
   type HeroSkillsV2,
   type HeroStats,
   type HeroV5,
+  type ItemBase,
   type ItemInstance,
   type OwnedItem,
   type PotionSize,
@@ -28,6 +29,7 @@ import {
   activeBuildSlot,
   AMMO_BY_PRICE,
   AMMO_GRADES,
+  ARMOR_SLOTS,
   ammoInUse,
   ammoTotal,
   AUTO_SLOTS,
@@ -48,6 +50,7 @@ import {
   equipItem,
   evolve,
   evolveV2,
+  FAMILIES,
   finalTrack,
   freshBuild,
   GEAR_SLOTS,
@@ -62,6 +65,7 @@ import {
   KITS_V2,
   legendaryOf,
   levelProgress,
+  OFFHAND_IDS,
   perkClass,
   perkFork,
   perkKind,
@@ -456,6 +460,20 @@ export function cannotWear(h: HeroV5, item: ItemInstance): string | null {
 }
 
 export const GEAR_ORDER = GEAR_SLOTS;
+
+/** O que a classe veste, primeiro (o resto atrás de "mostrar tudo"). */
+export function basesFor(cls: ClassId, all = false): ItemBase[] {
+  const c = CLASSES[cls];
+  const fams = all
+    ? (Object.keys(FAMILIES) as (keyof typeof FAMILIES)[])
+    : c.weapons;
+  const out: ItemBase[] = fams.map((family) => ({ slot: "arma", family }));
+  for (const off of all ? OFFHAND_IDS : c.offhands)
+    out.push({ slot: "secundaria", offhand: off });
+  for (const slot of ARMOR_SLOTS) out.push({ slot, weight: c.armor });
+  out.push({ slot: "colar" }, { slot: "anel" });
+  return out;
+}
 
 // ------------------------------------------------------------ cinto (D35)
 

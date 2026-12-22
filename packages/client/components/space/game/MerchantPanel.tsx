@@ -3,14 +3,10 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 import { useLingui } from "@lingui/solid/macro";
 import {
   type AmmoGrade,
-  type ItemBase,
   type PotionSize,
   type RpgHeroState,
   AMMO_GRADES,
-  ARMOR_SLOTS,
-  CLASSES,
   FAMILIES,
-  OFFHAND_IDS,
   ammoPackPrice,
   buyBackPrice,
   commonItemPrice,
@@ -28,11 +24,9 @@ import {
 import {
   ammoName,
   ammoWarnText,
-  offhandName,
+  baseName,
   sizeName,
-  slotName,
   supplyShopText,
-  weightName,
 } from "./gameText";
 import {
   batches,
@@ -52,6 +46,7 @@ import {
   ammoOptions,
   ammoState,
   bagMarks,
+  basesFor,
   beltOptions,
   gold,
   num,
@@ -375,20 +370,6 @@ function Ammo(props: {
   );
 }
 
-/** O que a classe veste, primeiro (o resto atrás de "mostrar tudo"). */
-function basesFor(cls: RpgHeroState["hero"]["cls"], all: boolean): ItemBase[] {
-  const c = CLASSES[cls];
-  const fams = all
-    ? (Object.keys(FAMILIES) as (keyof typeof FAMILIES)[])
-    : c.weapons;
-  const out: ItemBase[] = fams.map((family) => ({ slot: "arma", family }));
-  for (const off of all ? OFFHAND_IDS : c.offhands)
-    out.push({ slot: "secundaria", offhand: off });
-  for (const slot of ARMOR_SLOTS) out.push({ slot, weight: c.armor });
-  out.push({ slot: "colar" }, { slot: "anel" });
-  return out;
-}
-
 function Commons(props: { state: RpgHeroState; busy: boolean; onBuy: BuyFn }) {
   const { t } = useLingui();
   const h = () => props.state.hero;
@@ -397,14 +378,6 @@ function Commons(props: { state: RpgHeroState; busy: boolean; onBuy: BuyFn }) {
   const price = () => commonItemPrice(h().level);
   const bases = () => basesFor(h().cls, all());
   const base = () => bases()[Math.min(i(), bases().length - 1)]!;
-  const label = (b: ItemBase) =>
-    b.slot === "arma"
-      ? FAMILIES[b.family].name
-      : b.slot === "secundaria"
-        ? offhandName(b.offhand)
-        : "weight" in b
-          ? `${slotName(b.slot)} (${weightName(b.weight)})`
-          : slotName(b.slot);
   const sample = createMemo(() =>
     generateItem(base(), price().ilvl, "comum", { next: () => 0.5 }),
   );
@@ -421,7 +394,7 @@ function Commons(props: { state: RpgHeroState; busy: boolean; onBuy: BuyFn }) {
             onChange={(e) => setI(Number(e.currentTarget.value))}
           >
             <For each={bases()}>
-              {(b, j) => <option value={j()}>{label(b)}</option>}
+              {(b, j) => <option value={j()}>{baseName(b)}</option>}
             </For>
           </Select>
         </label>
