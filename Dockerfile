@@ -1,5 +1,22 @@
 # ============================================
+# What this build can see, one line per file: docker/build-if-changed.sh hashes it to tell whether
+# the image has to be built again. Only runs with --target inputs; nothing here reaches the image.
+# ============================================
+FROM node:24-alpine AS inputs-list
+RUN --mount=type=bind,target=/ctx cd /ctx \
+  && find . -type f -exec sha256sum {} + > /list \
+  && find . ! -type d -exec stat -c '%a %N' {} + >> /list \
+  && LC_ALL=C sort /list > /inputs
+
+FROM scratch AS inputs
+COPY --from=inputs-list /inputs /inputs
+
+# ============================================
 # Stage 1: Build the web client
+#
+# Ordered from what changes least to what changes in every push, so a push that only touches the
+# client reuses the downloaded packages and the two SDKs. The daily prune on the host drops cache
+# unused for 24 h; then everything runs again, with the same result.
 # ============================================
 FROM node:24-alpine AS builder
 
@@ -8,13 +25,24 @@ RUN apk add --no-cache git python3 make g++ patch
 # Install pnpm
 RUN corepack enable && corepack prepare pnpm@11.3.0 --activate
 
+# Otherwise every `pnpm exec` below sees the copied files as newer than the install and repeats it
+# (and the client's panda codegen with it).
+ENV pnpm_config_verify_deps_before_run=false
+
 WORKDIR /build
 
-# Copy workspace config files for dependency resolution
+# Packages: only the lockfile decides them.
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
-
-COPY packages/ packages/
 COPY patches/ patches/
+RUN pnpm fetch
+
+# The two SDKs (submodules).
+COPY packages/client/package.json packages/client/
+COPY packages/space-client/package.json packages/space-client/
+COPY packages/space-core/package.json packages/space-core/
+COPY packages/space-server/package.json packages/space-server/
+COPY packages/stoat.js/ packages/stoat.js/
+COPY packages/solid-livekit-components/ packages/solid-livekit-components/
 
 # VoiceCallUpdate lives in our fork overlay: packages/stoat.js is still the
 # upstream submodule, which VPS `git submodule update` resets to a clean SHA.
@@ -22,21 +50,21 @@ COPY docker/overlays/stoat.js-voice.patch /tmp/stoat.js-voice.patch
 RUN grep -q 'voiceCallUpdate' packages/stoat.js/src/Client.ts || \
   patch -p1 -d packages/stoat.js < /tmp/stoat.js-voice.patch
 
-# Copy panda config needed by client's "prepare" lifecycle script (panda codegen)
-COPY packages/client/panda.config.ts packages/client/
+RUN pnpm install --offline --frozen-lockfile --filter "stoat.js" --filter "solid-livekit-components" && \
+  pnpm --filter stoat.js build && \
+  pnpm --filter solid-livekit-components build
 
-# Install dependencies
-RUN pnpm install --frozen-lockfile
+# The client and the Espaço packages. The install links them and runs the client's "prepare"
+# (panda codegen).
+COPY packages/client/ packages/client/
+COPY packages/space-client/ packages/space-client/
+COPY packages/space-core/ packages/space-core/
+RUN pnpm install --offline --frozen-lockfile --filter "client..." && \
+  pnpm --filter client exec node scripts/copyAssets.mjs
 
-# Build sub-dependencies (stoat.js, livekit-components, lingui plugins, panda css etc)
-RUN pnpm --filter stoat.js build && \
-  pnpm --filter solid-livekit-components build && \
-  pnpm --filter client exec lingui compile --typescript && \
-  pnpm --filter client exec node scripts/copyAssets.mjs && \
-  pnpm --filter client exec panda codegen
-
-RUN pnpm --filter client exec lingui extract
-RUN pnpm --filter client exec lingui compile --typescript
+# Without the extract, a new message shows up as its hash in production.
+RUN pnpm --filter client exec lingui extract && \
+  pnpm --filter client exec lingui compile --typescript
 
 # Build the client with placeholder env vars for runtime injection 
 # these are replaced by inject.js at container run startup
@@ -70,6 +98,10 @@ RUN npm install --omit=dev
 
 # Copy built static assets stage 1
 COPY --from=builder /build/packages/client/dist ./dist
+
+# The hash of the inputs above. Built by hand it stays "unknown", which matches nothing.
+ARG INPUTS=unknown
+LABEL br.com.muhbianco.inputs=${INPUTS}
 
 EXPOSE 5000
 

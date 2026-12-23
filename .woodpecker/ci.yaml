@@ -80,8 +80,9 @@ steps:
   # do limite de CPU (packages/space-core/scripts/balance-budget.json).
   # O que já passou com exatamente os mesmos arquivos não roda de novo: o carimbo fica na hel1, em
   # /var/lib/hel1-ci/balance, e vale por 14 dias. Apagar a pasta só faz tudo rodar uma vez.
-  # Nada de filtro por path aqui: ele olha o push, e não o que já passou (ver o space-build no
-  # deploy.yaml). O Node é o mesmo da imagem do space-server, preso pelo digest.
+  # Nada de filtro por path aqui: ele olha só os arquivos do push. Se o pipeline de um push falha, o
+  # push seguinte não traz mais aqueles arquivos, e o que falhou passaria sem prova.
+  # O Node é o mesmo da imagem do space-server, preso pelo digest.
   # Três processos, como o `node --test` já usava: a hel1 divide os núcleos com a voz.
   balance:
     image: &balance_node node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5

@@ -6,6 +6,9 @@ tmp-dfn
 
 *.log
 
+# A imagem que o deploy escolheu (docker/build-if-changed.sh).
+.image-*
+
 .env*
 !.env.example
 .vercel

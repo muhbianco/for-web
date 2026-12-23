@@ -1,4 +1,6 @@
 # Contexto mínimo da imagem muchat-space (lido pelo BuildKit no lugar do .dockerignore da raiz).
+# O deploy decide se constrói de novo pela lista destes arquivos (docker/build-if-changed.sh), e
+# imagem nova reinicia o Espaço: o que não entra no servidor empacotado fica de fora.
 *
 !package.json
 !pnpm-workspace.yaml
@@ -13,4 +15,8 @@
 **/node_modules
 **/dist
 **/*.test.ts
+packages/space-*/README.md
+packages/space-core/scripts
+packages/space-core/src/testing
 packages/space-server/lab
+packages/space-server/Dockerfile*

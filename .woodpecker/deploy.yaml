@@ -1,6 +1,19 @@
-# Push no main = deploy do web do Muchat (chat.muhbianco.com.br). Imagem LOCAL no host
-# (muchat-web:<sha12> + :latest; compose usa pull_policy: never) → `docker compose -p stoat up web`
-# em /usr/src/stoat. Rollback: `docker tag muchat-web:<sha anterior> muchat-web:latest` e o mesmo up.
+# Push no main = deploy do Muchat web (chat.muhbianco.com.br) e do servidor do Espaço. Imagens LOCAIS
+# no host (:<sha12> + :latest; o compose usa pull_policy: never), em /usr/src/stoat.
+#
+# Só constrói e só reinicia o que mudou: docker/build-if-changed.sh compara os arquivos que entram em
+# cada imagem com os das imagens que o host já tem. Sem mudança, o container continua no ar como está,
+# com a imagem do commit que a construiu.
+#
+# Rollback: git revert + push. Se a imagem de antes ainda está no host, volta sem construir. À mão:
+# `docker tag muchat-web:<tag> muchat-web:latest` e `docker compose -p stoat up -d --no-deps web`, com
+# uma tag que apareça em `docker image ls muchat-web` (uma por versão, as 5 mais novas). A tag é o
+# commit que construiu a imagem, que pode não ser o do push anterior, e a do site e a do Espaço
+# (muchat-space) andam separadas. Depois de um rollback à mão, o próximo push sobe de novo o que está
+# no main, nas duas imagens: reverta o commit também.
+#
+# Reiniciar o pipeline não recria container cuja imagem não mudou. Para reiniciar o processo:
+# `docker compose -p stoat up -d --no-deps --force-recreate web` (ou space).
 when:
   - event: push
     branch: main
@@ -21,9 +34,10 @@ steps:
     pull: true
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/hel1-deploy:/var/lib/hel1-deploy
     commands:
       - git submodule update --init --depth 1 packages/stoat.js packages/solid-livekit-components
-      - hel1-build --image muchat-web --tag ${CI_COMMIT_SHA:0:12} --extra-tag latest --local
+      - docker/build-if-changed.sh muchat-web Dockerfile
 
   deploy:
     image: muhrilobianco/ci-deployer:1
@@ -33,47 +47,34 @@ steps:
       - /usr/src/stoat:/usr/src/stoat:ro
     commands:
       - >-
-        hel1-deploy exec --app muchat-web --tag ${CI_COMMIT_SHA:0:12}
+        hel1-deploy exec --app muchat-web --tag "$(cat .image-muchat-web)"
         --smoke https://chat.muhbianco.com.br/login
-        -- sh -ec 'cd /usr/src/stoat && docker compose -p stoat up -d --no-deps web'
+        -- docker/up-image.sh muchat-web web
 
-  # Muchat Espaço: servidor do espaço (packages/space-server). Imagem LOCAL muchat-space:<sha12>
-  # + :latest, como o web. Só sobe quando o overlay já tem o serviço ligado (COMPOSE_PROFILES
-  # com `space` no .env de /usr/src/stoat); antes disso a imagem fica pronta e nada muda.
-  # Rollback: `docker tag muchat-space:<sha anterior> muchat-space:latest` e o mesmo up.
-  # Armadilha do filtro de path: ele olha só os arquivos do push, não o que está no ar. Se o
-  # pipeline de um push que mexeu no space falhar antes do deploy, o push seguinte que só mexe
-  # no web sobe só o web, e o space fica para trás (25/11/2026: #59 falhou no lint, #60 pulou o
-  # space). Nesse caso, mandar a correção junto com uma mudança neste arquivo ou num pacote do space.
+  # Muchat Espaço: servidor do espaço (packages/space-server).
   space-build:
     image: muhrilobianco/ci-deployer:1
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-    when:
-      - path:
-          include: ["packages/space-core/**", "packages/space-server/**", "pnpm-lock.yaml", ".woodpecker/deploy.yaml"]
+      - /var/lib/hel1-deploy:/var/lib/hel1-deploy
     commands:
-      - >-
-        hel1-build --image muchat-space --tag ${CI_COMMIT_SHA:0:12} --extra-tag latest --local
-        --file packages/space-server/Dockerfile
+      - docker/build-if-changed.sh muchat-space packages/space-server/Dockerfile
 
+  # O smoke só vale com o serviço ligado no overlay (COMPOSE_PROFILES com `space`).
+  # hel1-deploy confere o commit no clone do CI: rode-o no workspace, nunca depois de um
+  # `cd /usr/src/stoat` (a pasta do overlay não tem o histórico do for-web).
   space-deploy:
     image: muhrilobianco/ci-deployer:1
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /var/lib/hel1-deploy:/var/lib/hel1-deploy
       - /usr/src/stoat:/usr/src/stoat:ro
-    when:
-      - path:
-          include: ["packages/space-core/**", "packages/space-server/**", "pnpm-lock.yaml", ".woodpecker/deploy.yaml"]
     commands:
-      # hel1-deploy confere o commit no clone do CI: rode-o no workspace, nunca depois de um
-      # `cd /usr/src/stoat` (a pasta do overlay não tem o histórico do for-web).
       - |
-        if ! (cd /usr/src/stoat && docker compose -p stoat config --services) | grep -qx space; then
-          echo "space: serviço ainda desligado no overlay (COMPOSE_PROFILES); imagem pronta, nada a subir"
-          exit 0
+        services=$(cd /usr/src/stoat && docker compose -p stoat config --services)
+        smoke=
+        if echo "$services" | grep -qx space; then
+          smoke=https://chat.muhbianco.com.br/_muchat/space/health/live
         fi
-        hel1-deploy exec --app muchat-space --tag ${CI_COMMIT_SHA:0:12} \
-          --smoke https://chat.muhbianco.com.br/_muchat/space/health/live \
-          -- sh -ec 'cd /usr/src/stoat && docker compose -p stoat up -d --no-deps space'
+        hel1-deploy exec --app muchat-space --tag "$(cat .image-muchat-space)" --smoke "$smoke" \
+          -- docker/up-image.sh muchat-space space

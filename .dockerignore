@@ -1,13 +1,39 @@
-node_modules
-.git
-*.md
-!README.md
+# O que o build do site (Dockerfile) enxerga. O deploy decide se constrói de novo pela lista destes
+# arquivos (docker/build-if-changed.sh): o que não muda o site fica de fora, senão um teste ou um
+# README refaz a imagem à toa. A última regra que casa vale.
+*
+!package.json
+!pnpm-workspace.yaml
+!pnpm-lock.yaml
+!patches
+!docker/package.json
+!docker/inject.js
+!docker/overlays
+!packages
+
+# Só o manifesto: o lockfile cita o servidor do Espaço, mas o site não usa o código dele.
+packages/space-server
+!packages/space-server/package.json
+
+# Provas, bancadas e ferramentas.
+**/*.test.ts
+**/*.test.tsx
+packages/client/qa
+packages/client/e2e
+packages/client/playwright.config.ts
+packages/space-core/scripts
+packages/space-core/src/testing
+packages/space-client/dev
+packages/space-*/README.md
+
+# Gerados: no CI não existem; na máquina de quem desenvolve, não podem entrar no lugar dos do build.
+**/.git
+**/node_modules
+packages/stoat.js/lib
+packages/solid-livekit-components/dist
 packages/client/dist
 packages/client/dist_injected
+packages/client/styled-system
+packages/client/public/assets
 packages/client/playwright-report
 packages/client/test-results
-.mise
-.vscode
-.github
-docs
-packages/space-server/lab
