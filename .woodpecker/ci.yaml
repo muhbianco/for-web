@@ -84,17 +84,28 @@ steps:
   # deploy.yaml). O Node é o mesmo da imagem do space-server, preso pelo digest.
   # Três processos, como o `node --test` já usava: a hel1 divide os núcleos com a voz.
   balance:
-    image: node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+    image: &balance_node node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
     depends_on: [deps]
+    when:
+      - event: [push, manual]
     directory: packages/space-core
     volumes:
       - /var/lib/hel1-ci/balance:/stamps
     commands:
-      # Pull request usa os carimbos, mas não grava: só o que rodou na main vale para o deploy.
-      - >-
-        if [ "$CI_PIPELINE_EVENT" = pull_request ];
-        then node scripts/balance-gate.ts --stamps /stamps --read-only;
-        else node scripts/balance-gate.ts --stamps /stamps; fi
+      - node scripts/balance-gate.ts --stamps /stamps
+
+  # O mesmo num pull request, com a pasta montada só para leitura: ele aproveita os carimbos, mas o
+  # código dele não consegue gravar um que a main aceitaria.
+  balance-pr:
+    image: *balance_node
+    depends_on: [deps]
+    when:
+      - event: pull_request
+    directory: packages/space-core
+    volumes:
+      - /var/lib/hel1-ci/balance:/stamps:ro
+    commands:
+      - node scripts/balance-gate.ts --stamps /stamps --read-only
 
   # O main ainda não passa no tsc (22 erros, parte herdada do upstream): relatório até zerar.
   typecheck:

@@ -67,7 +67,11 @@ test("portão: teste rápido e prova pesada cobrem todos os testes, sem repetir 
 test("portão: o CI roda os rápidos e o portão (os rápidos deixam as provas pesadas de fora)", () => {
   const ci = readFileSync(join(ROOT, "../../.woodpecker/ci.yaml"), "utf8");
   assert.match(ci, /space-core test:quick/);
-  assert.match(ci, /node scripts\/balance-gate\.ts --stamps/);
+  assert.match(ci, /node scripts\/balance-gate\.ts --stamps \/stamps\r?\n/);
+  // Pull request não grava carimbo: a pasta entra só para leitura.
+  const pr = ci.split(/\r?\n(?=  [a-z-]+:\r?\n)/).filter((step) => /balance-gate/.test(step) && /event: pull_request/.test(step));
+  assert.equal(pr.length, 1);
+  assert.match(pr[0]!, /:\/stamps:ro\r?\n/);
 });
 
 test("portão: cada parte do relatório é uma prova, e toda prova tem orçamento", () => {
