@@ -13,7 +13,8 @@ import type {
  * cada acontecimento vira uma lista curta de números (e o id da skill):
  *
  *   golpe       [t, 0, a, b, v, marcas?]      marcas: 1 errou · 2 bloqueado · 4 crítico
- *   magia       [t, 1, a, b, v, s, marcas?]   marcas: 1 errou · 4 crítico · 8 cura · 16 contínuo ·
+ *   magia       [t, 1, a, b, v, s, marcas?]   marcas: 1 errou · 2 roubo de vida (só com a 8) ·
+ *                                             4 crítico · 8 cura · 16 contínuo ·
  *                                             32 × o tipo de DoT (1 veneno, 2 queimadura,
  *                                             3 sangramento, 4 dot)
  *   lanca       [t, 2, a, s, c?]
@@ -32,6 +33,8 @@ import type {
 
 const MISS = 1;
 const BLOCK = 2;
+/** A mesma marca do bloqueio, que só o golpe tem: a tela de antes a ignora na magia. */
+const LEECH = 2;
 const CRIT = 4;
 const HEAL = 8;
 const FLOW = 16;
@@ -56,6 +59,7 @@ export function packTimeline(ev: readonly TimelineEvent[]): PackedTimeline {
           (e.bl === "erro" ? MISS : 0) |
           (e.cr ? CRIT : 0) |
           (e.cura ? HEAL : 0) |
+          (e.cura && e.rv ? LEECH : 0) |
           (e.fl ? FLOW : 0) |
           (e.dt ? DOT_SHIFT * (DOTS.indexOf(e.dt) + 1) : 0);
         out.push(
@@ -138,6 +142,7 @@ function unpackEvent(p: PackedEvent): TimelineEvent | null {
         v: x3,
         s: x4,
         ...(f & HEAL ? { cura: true as const } : {}),
+        ...(f & HEAL && f & LEECH ? { rv: true as const } : {}),
         ...(f & MISS ? { bl: "erro" as const } : {}),
         ...(f & CRIT ? { cr: true as const } : {}),
         ...(dt ? { dt } : {}),

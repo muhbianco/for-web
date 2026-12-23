@@ -88,6 +88,8 @@ interface Timed {
 interface HitTag {
   crit?: boolean;
   dot?: DotKind;
+  /** A cura que se repete a cada golpe (roubo de vida); só a linha do tempo leva (`TimelineEvent.rv`). */
+  rv?: boolean;
 }
 
 interface Dot {
@@ -960,17 +962,23 @@ export function fight(
             v: number;
             cura: boolean;
             dot: DotKind | null;
+            rv: boolean;
           }
         >(),
       }
     : null;
   /** A cura que está saindo agora é tique de HoT (na linha do tempo vai somada, não golpe a golpe). */
   let flowing = false;
+  /**
+   * A cura que está saindo agora vem de um tique, ou de uma taxa por segundo: na linha do tempo vai
+   * somada, como a de `flowing`. Só a gravação lê (`flowing` também decide o Solo Fértil na luta).
+   */
+  let summed = false;
   /** O décimo de segundo de agora dentro do quadro (0–9). */
   const tickNow = (): number =>
     Math.min(9, Math.max(0, Math.round((t - Math.floor(t + 1e-9)) * 10)));
   /** Só na linha do tempo (o quadro de sempre não muda). */
-  const mark = (ev: TimelineBody) => {
+  const mark = (ev: TimelineBody & Pick<TimelineEvent, "rv">) => {
     if (rec?.line) rec.line.push({ ...ev, t: tickNow() });
   };
   /** De onde vem o dano ou a cura que está saindo agora ("auto" = ataque básico). */
@@ -997,12 +1005,13 @@ export function fight(
     if (!rec || !(v > 0)) return;
     const crit = tag.crit ?? false;
     const dot = tag.dot ?? null;
+    const rv = tag.rv ?? false;
     if (rec.line) {
-      if (dot || flowing) {
-        const fk = `${a}|${b}|${s}|${cura ? 1 : 0}|${dot ?? ""}`;
+      if (dot || flowing || summed) {
+        const fk = `${a}|${b}|${s}|${cura ? 1 : 0}|${dot ?? ""}|${rv ? 1 : 0}`;
         const f = rec.flow.get(fk);
         if (f) f.v += v;
-        else rec.flow.set(fk, { a, b, s, v, cura, dot });
+        else rec.flow.set(fk, { a, b, s, v, cura, dot, rv });
       } else {
         const tv = Math.round(v * 10) / 10;
         if (!cura && (s === "auto" || s === "golpe"))
@@ -1022,6 +1031,7 @@ export function fight(
             v: tv,
             s,
             ...(cura ? { cura: true as const } : {}),
+            ...(rv ? { rv: true as const } : {}),
             ...(crit ? { cr: true as const } : {}),
           });
       }
@@ -1084,6 +1094,7 @@ export function fight(
           v,
           s: f.s,
           ...(f.cura ? { cura: true as const } : {}),
+          ...(f.rv ? { rv: true as const } : {}),
           ...(f.dot ? { dt: f.dot } : {}),
           t: 9,
           fl: true,
@@ -1811,7 +1822,7 @@ export function fight(
    * A cura que vem do dano do herói (o gancho de cura por dano, o DoT que cura): vai para o aliado
    * com menos vida. Sanguessuga: a que cai nele mesmo vale mais, e com a vida baixa ela é dele.
    */
-  const leechHeal = (h: Hero, amount: number): void => {
+  const leechHeal = (h: Hero, amount: number, rv = false): void => {
     if (amount <= 0) return;
     amount *= 1 + (h.input.leechBonus ?? 0);
     let target = lowest(Infinity) ?? h;
@@ -1820,7 +1831,7 @@ export function fight(
       target = h;
       amount *= 1 + own.bonus;
     }
-    heal(target, amount, h);
+    heal(target, amount, h, rv);
   };
   /** Praga Viva: os DoTs de quem tem o nó pulam do inimigo que morreu para outro vivo, inteiros. */
   const plague = (dead: Enemy): void => {
@@ -1915,7 +1926,12 @@ export function fight(
    * O que o golpe sofrido solta em quem ficou de pé: a cura da Casca Viva, o que as Raízes Fundas
    * guardaram e as Sementes.
    */
-  const afterBlow = (h: Hero, lost: number, th: Thorns | null): void => {
+  const afterBlow = (
+    h: Hero,
+    lost: number,
+    th: Thorns | null,
+    tick: boolean,
+  ): void => {
     const was = source;
     if (th && th.heal > 0 && th.healAt <= t + 1e-9) {
       th.healAt = t + 1;
@@ -1928,13 +1944,17 @@ export function fight(
           pmOf(th.by) *
           healMult(th.by),
         th.by,
+        true,
       );
     }
     if (h.bank > 0) {
       const v = h.bank;
       h.bank = 0;
       source = "raizes-fundas";
-      heal(h, v, h.bankBy && h.bankBy.alive ? h.bankBy : null);
+      // Sob um DoT do chefe com cura contínua por cima, guarda e devolve a cada tique.
+      summed = tick;
+      heal(h, v, h.bankBy && h.bankBy.alive ? h.bankBy : null, true);
+      summed = false;
     }
     if (
       seeds &&
@@ -2130,7 +2150,12 @@ export function fight(
     const owner = heroes[m.by];
     const was = source;
     source = "julgado";
-    heal(h, pct * maxHp(h), owner && owner !== h && owner.alive ? owner : null);
+    heal(
+      h,
+      pct * maxHp(h),
+      owner && owner !== h && owner.alive ? owner : null,
+      true,
+    );
     source = was;
   };
   /** Chama do Juízo: o inimigo com o estado que morre explode nos outros, por quem tem a janela aberta. */
@@ -2330,14 +2355,18 @@ export function fight(
       const flow = flowing;
       source = "flagelo";
       if (tag.dot) flowing = true;
-      for (const q of alive) heal(q, scourge / alive.length, h);
+      for (const q of alive) heal(q, scourge / alive.length, h, true);
       flowing = flow;
       source = was;
     }
-    if (stealBuffs) {
-      const steal = (h.input.lifesteal ?? 0) + buffOf(h, "rouboVida");
-      if (steal > 0) heal(h, amount * steal, null);
-    } else if (h.input.lifesteal) heal(h, amount * h.input.lifesteal, null);
+    const steal =
+      (h.input.lifesteal ?? 0) + (stealBuffs ? buffOf(h, "rouboVida") : 0);
+    if (steal > 0) {
+      // O do tique de DoT vem somado no segundo, como o próprio tique.
+      if (tag.dot) summed = true;
+      heal(h, amount * steal, null, true);
+      summed = false;
+    }
     // Roubo de vida do equipamento (Fase 6): o dano devolve vida até uma fração da vida MÁXIMA por
     // segundo. O balde enche nessa taxa e guarda alguns segundos dela (a arma lenta não perde).
     const leech = h.input.gear?.leech;
@@ -2351,9 +2380,13 @@ export function fight(
       const give = Math.min(amount * cfg.gearLeech.ofDamage, h.leech);
       if (give > 0) {
         h.leech -= give;
+        // A regra é uma taxa por segundo, e a tela a recebe assim: somada no segundo. Solta, vinha uma
+        // cura de menos de 1 ponto a cada tique de DoT (umas 12 por segundo no Alquimista).
         const was = source;
         source = "equipamento";
-        heal(h, give, null);
+        summed = true;
+        heal(h, give, null, true);
+        summed = false;
         source = was;
       }
     }
@@ -2382,11 +2415,19 @@ export function fight(
     const give = Math.min(dealt * fl.ofDamage, h.fireLeech);
     if (give <= 0) return;
     h.fireLeech -= give;
-    heal(h, give, null);
+    heal(h, give, null, true);
   };
 
-  /** Cura (capada no HP máximo, com a cura recebida do alvo); devolve quanto sobrou. */
-  const heal = (h: Hero, amount: number, src: Hero | null): number => {
+  /**
+   * Cura (capada no HP máximo, com a cura recebida do alvo); devolve quanto sobrou. `rv`: a que se
+   * repete a cada golpe dado ou recebido, sem ninguém lançar (muda só o que a tela desenha).
+   */
+  const heal = (
+    h: Hero,
+    amount: number,
+    src: Hero | null,
+    rv = false,
+  ): number => {
     if (!h.alive) return 0;
     const allyCut = h.input.talents?.allyHealCut;
     if (allyCut && src && src !== h) amount *= 1 - allyCut;
@@ -2422,7 +2463,7 @@ export function fight(
     const real = Math.min(amount, maxHp(h) - h.hp);
     h.hp += real;
     if (source !== "pocao" && (src || source !== "auto"))
-      add(who(src ?? h), who(h), source, real, true);
+      add(who(src ?? h), who(h), source, real, true, false, { rv });
     if (src) {
       src.healed += real;
       const share =
@@ -2445,7 +2486,7 @@ export function fight(
         const was = source;
         source = "elo-sagrado";
         echoing = true;
-        heal(other, real * echo, h);
+        heal(other, real * echo, h, rv);
         echoing = false;
         source = was;
       }
@@ -2893,7 +2934,7 @@ export function fight(
     if (!v || !h.alive) return;
     const was = source;
     source = "equipamento";
-    heal(h, v * maxHp(h), null);
+    heal(h, v * maxHp(h), null, true);
     source = was;
   };
 
@@ -3111,7 +3152,7 @@ export function fight(
         if (tl?.dodgeHeal) {
           const was = source;
           source = "sangue-por-sangue";
-          heal(h, tl.dodgeHeal * maxHp(h), null);
+          heal(h, tl.dodgeHeal * maxHp(h), null, true);
           source = was;
         }
         guardHeal(h);
@@ -3245,7 +3286,7 @@ export function fight(
           continue;
         const was = source;
         source = b.src;
-        heal(q, saved * b.heal, h);
+        heal(q, saved * b.heal, h, true);
         source = was;
       }
     }
@@ -3399,7 +3440,7 @@ export function fight(
       return;
     }
     if (lost > 0) {
-      afterBlow(h, lost, th && thorny ? th : null);
+      afterBlow(h, lost, th && thorny ? th : null, !!o.dot);
       tryAutoCast(h);
     }
   };
@@ -7064,7 +7105,7 @@ export function fight(
           // O DoT que cura (Seiva Roubada, Raízes Sugadoras, Predador): parte do tique vira cura.
           if (x.leech) {
             flowing = true;
-            leechHeal(h, dealt * x.leech);
+            leechHeal(h, dealt * x.leech, true);
             flowing = false;
           }
           if (x.tickStun && t >= x.nextPulse) {

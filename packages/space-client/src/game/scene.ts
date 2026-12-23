@@ -39,6 +39,7 @@ import {
   summonedFoe,
   type Plan,
   planSecond,
+  withSteals,
   planTimeline,
   type Telegraph,
   nextTelegraphs,
@@ -644,7 +645,8 @@ export class DungeonScene {
     this.finishPlan();
     // A luta em ordem, quando o quadro traz a linha do tempo. Sem movimento fica o roteiro dos
     // eventos somados: um número por autor e alvo, parado até o próximo segundo.
-    const line = !this.reduced && frame.tl ? unpackTimeline(frame.tl) : null;
+    const told = frame.tl ? unpackTimeline(frame.tl) : null;
+    const line = this.reduced ? null : told;
     // Em ordem os números vivem o tempo deles (o golpe do fim do segundo não some no começo do
     // seguinte); no roteiro somado, os do segundo anterior saem.
     if (!line) this.clearFloaters();
@@ -655,7 +657,7 @@ export class DungeonScene {
     this.syncClassFx();
     this.syncTelegraph(frame);
     const cast = { gears: this.gears, classes: this.run!.members.map((m) => m.cls), foes: this.foes, delay };
-    const plan = line ? planTimeline({ ...cast, events: line }) : planSecond({ ...cast, events: frame.e });
+    const plan = line ? planTimeline({ ...cast, events: line }) : planSecond({ ...cast, events: told ? withSteals(frame.e, told) : frame.e });
     if (this.reduced) {
       // Tudo de uma vez, sem movimento: o estado do quadro e os números parados até o próximo.
       const now = performance.now();
@@ -844,6 +846,15 @@ export class DungeonScene {
         const b = this.unit(c.who);
         if (!b || b.gone) return;
         b.hp = afterHit(b.hp, b.max, c);
+        // O roubo de vida vem com cada golpe: uma gota ao lado do corpo, sem número nem faíscas por cima
+        // do herói. O quanto ele rende está na barra e no medidor.
+        if (c.steal) {
+          if (motion && this.fx.length <= FX_MAX) {
+            const from = { x: b.pos.x + b.size / 2 + 2, y: b.pos.y - 3 };
+            this.fx.push({ s: this.fxSprite("faisca", ELEMENT_COLOR.fisico), kind: "spark", t0: now, dur: 320, from, to: { x: from.x, y: from.y - 7 } });
+          }
+          return;
+        }
         const head = { x: b.pos.x, y: b.pos.y - b.size };
         const up = c.how === "cura" || c.how === "mana";
         if (up) this.floater(`+${c.v}`, ELEMENT_COLOR[c.el], head, now);

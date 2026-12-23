@@ -59,6 +59,18 @@ test("rede: cada tipo e cada marca, um por um", () => {
     { k: "magia", a: 2, b: 100, v: 500, s: "meteoro", cr: true, t: 4 },
     { k: "magia", a: 1, b: 0, v: 80, s: "cura", cura: true, t: 4 },
     { k: "magia", a: 1, b: 0, v: 40, s: "renovar", cura: true, t: 9, fl: true },
+    { k: "magia", a: 0, b: 0, v: 6, s: "talho", cura: true, rv: true, t: 4 },
+    {
+      k: "magia",
+      a: 0,
+      b: 0,
+      v: 3.2,
+      s: "equipamento",
+      cura: true,
+      rv: true,
+      t: 9,
+      fl: true,
+    },
     {
       k: "magia",
       a: 4,

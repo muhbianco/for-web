@@ -246,6 +246,8 @@ export type Cue =
       /** Crítico (número amarelo e maior) e tique de DoT (a cor do tipo); 26/11/2026. */
       crit?: boolean;
       dot?: DotKind;
+      /** Cura que se repete a cada golpe (roubo de vida): um sinal discreto no lugar do efeito de cura. */
+      steal?: true;
     }
   | { k: "burst"; at: number; who: number; el: Element }
   | { k: "slash"; at: number; who: number; el: Element }
@@ -402,6 +404,24 @@ interface Clock {
  * janela na ordem em que a simulação as fez; o ataque em área do chefe sai de uma vez em todos. A
  * queda e o abate esperam o golpe que matou chegar.
  */
+/**
+ * Os eventos somados do segundo com o roubo de vida marcado. O quadro somado não leva a marca; quem diz
+ * é a linha do tempo do mesmo segundo. Quando o mesmo autor, alvo e origem também têm cura lançada, a
+ * soma fica como cura comum.
+ */
+export function withSteals<E extends { k: string }>(events: readonly E[], line: readonly TimelineEvent[]): (E & { rv?: true })[] {
+  const only = new Map<string, boolean>();
+  for (const e of line)
+    if (e.k === "magia" && e.cura) {
+      const key = `${e.a}|${e.b}|${e.s}`;
+      only.set(key, (only.get(key) ?? true) && e.rv === true);
+    }
+  return events.map((ev) => {
+    const e = ev as { k: string } as FightEvent;
+    return e.k === "magia" && e.cura && only.get(`${e.a}|${e.b}|${e.s}`) ? { ...ev, rv: true as const } : ev;
+  });
+}
+
 export function planSecond(p: PlanInput): Plan {
   const start = Math.max(0, p.delay ?? 0);
   const actions = p.events.filter((e) => e.k === "golpe" || e.k === "magia" || e.k === "pocao").length;
@@ -503,14 +523,14 @@ function script(p: PlanInput, clock: Clock): Plan {
     v: number,
     el: Element | "cura" | "mana",
     how: HitHow,
-    tag: { crit?: boolean; dot?: DotKind } = {},
+    tag: { crit?: boolean; dot?: DotKind; steal?: boolean } = {},
   ) => {
-    push({ k: "hit", at, who, v, el, how, ...(tag.crit ? { crit: true } : {}), ...(tag.dot ? { dot: tag.dot } : {}) }, 120);
+    push({ k: "hit", at, who, v, el, how, ...(tag.crit ? { crit: true } : {}), ...(tag.dot ? { dot: tag.dot } : {}), ...(tag.steal ? { steal: true } : {}) }, 120);
     if (how !== "cura" && how !== "mana") landed.set(who, at);
   };
 
   for (let i = 0; i < p.events.length; i++) {
-    const e = p.events[i] as TimelineBody & { fl?: true };
+    const e = p.events[i] as TimelineBody & { fl?: true; rv?: true };
     // O número que não vem de golpe. O contínuo (somado no segundo) já chega com o lugar dele na
     // janela e não entra na fila dos impactos.
     const flow = clock.early && e.fl === true;
@@ -554,7 +574,7 @@ function script(p: PlanInput, clock: Clock): Plan {
       case "magia": {
         if (e.cura) {
           area = null;
-          hit(e.b, numberAt(clock.take(i)), e.v, "cura", "cura");
+          hit(e.b, numberAt(clock.take(i)), e.v, "cura", "cura", { steal: e.rv === true });
           break;
         }
         if (e.a < FOE_BASE) {

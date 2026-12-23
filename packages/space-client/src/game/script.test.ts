@@ -30,6 +30,7 @@ import {
   nextTelegraphs,
   ORDER_MS,
   planSecond,
+  withSteals,
   planTimeline,
   ROOM_H,
   ROOM_W,
@@ -308,6 +309,53 @@ test("poção: vida em verde, mana em azul sem mexer na vida; o Cataclismo é um
   // Em área: os dois heróis no mesmo instante.
   const area = hits.filter((h) => h.v >= 200);
   assert.equal(area[0]!.at, area[1]!.at);
+});
+
+test("roubo de vida: a vida sobe igual, com a marca do sinal discreto; a cura lançada e a poção não têm", () => {
+  const p = planTimeline({
+    events: [
+      { k: "magia", a: 0, b: 0, v: 6, s: "equipamento", cura: true, rv: true, t: 3 },
+      { k: "magia", a: 0, b: 0, v: 80, s: "curar", cura: true, t: 5 },
+      { k: "pocao", a: 0, v: 40, t: 7 },
+    ],
+    gears: [heroGear("adaga", null)],
+    classes: ["alquimista"],
+    foes: [{ magic: false }],
+  });
+  assert.deepEqual(
+    hitsOf(p).map((c) => [c.how, c.v, c.steal ?? false]),
+    [
+      ["cura", 6, true],
+      ["cura", 80, false],
+      ["cura", 40, false],
+    ],
+  );
+});
+
+test("roubo de vida sem movimento: a soma do segundo leva a marca pela linha do tempo, menos a que junta cura lançada", () => {
+  const heal = (s: string, v: number) => ({ k: "magia" as const, a: 0, b: 0, v, s, cura: true as const });
+  const events = withSteals(
+    [heal("equipamento", 6), heal("elo-sagrado", 90), heal("curar", 80), { k: "golpe", a: 0, b: 100, v: 12 }],
+    [
+      { ...heal("equipamento", 6), rv: true, t: 9, fl: true },
+      { ...heal("elo-sagrado", 10), rv: true, t: 2 },
+      { ...heal("elo-sagrado", 80), t: 5 },
+      { ...heal("curar", 80), t: 5 },
+    ],
+  );
+  assert.deepEqual(
+    events.map((e) => e.rv ?? false),
+    [true, false, false, false],
+  );
+  const p = planSecond({ events, gears: [heroGear("adaga", null)], classes: ["alquimista"], foes: [{ magic: false }] });
+  assert.deepEqual(
+    hitsOf(p).filter((c) => c.how === "cura").map((c) => [c.v, c.steal ?? false]),
+    [
+      [6, true],
+      [90, false],
+      [80, false],
+    ],
+  );
 });
 
 test("vida mostrada: dano e bloqueio tiram, cura põe, esquiva não mexe, nos limites", () => {

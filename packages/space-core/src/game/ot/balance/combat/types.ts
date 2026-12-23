@@ -1985,13 +1985,16 @@ export interface AbsorbEvent {
  * que ela foi. É o mesmo `FightEvent`, mas um por acontecimento (nada somado por segundo) e com `t`,
  * o décimo de segundo dentro do quadro (0–9). O que é contínuo (tique de DoT, de HoT e de DoT de
  * chefe) vem somado no segundo, com `fl`. O `lanca` de skill com conjuração traz `c`, o tempo dela
- * em décimos.
+ * em décimos. `rv` marca a cura que se repete a cada golpe dado ou recebido, sem ninguém lançar (o
+ * roubo de vida do item, da classe e do DoT, a vida ao bloquear ou esquivar): a tela a mostra com um
+ * sinal discreto, no lugar do efeito das skills de cura.
  */
 export type TimelineBody = FightEvent | WarnEvent | AbsorbEvent;
 export type TimelineEvent = TimelineBody & {
   t: number;
   fl?: true;
   c?: number;
+  rv?: true;
 };
 
 /**

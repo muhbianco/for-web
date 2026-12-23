@@ -277,3 +277,79 @@ test("contribuição: recebido, escudo segurado, esquivas e bloqueios saem do re
     `${seen} × ${sum}`,
   );
 });
+
+test("linha do tempo: o roubo de vida do item vem somado no segundo e marcado, mesmo com DoT", () => {
+  // O Alquimista deixa DoT em todos: solta, a cura do anel dele vinha umas 12 vezes por segundo e o
+  // efeito de cura da tela não apagava.
+  const d = dungeonById("cacada-110")!;
+  const me = limitFighter("alquimista", 110);
+  const r = simulateRun(d, [{ ...me, gear: { ...me.gear, leech: 0.003 } }], {
+    ...opts("aleatorio", 7),
+    record: true,
+    timeline: true,
+  });
+  let seconds = 0;
+  let ticks = 0;
+  for (const f of r.frames!) {
+    const mine = f.ev!.filter(
+      (ev) => ev.k === "magia" && ev.s === "equipamento",
+    );
+    assert.ok(
+      mine.length <= 1,
+      `${mine.length} curas do item no segundo ${f.s}`,
+    );
+    assert.ok(mine.every((ev) => ev.fl === true && ev.rv === true));
+    if (mine.length > 0) seconds++;
+    ticks += f.ev!.filter((ev) => ev.k === "magia" && ev.dt).length;
+    // A marca é da linha do tempo: o quadro de sempre não muda.
+    assert.ok(f.e.every((ev) => !("rv" in ev)));
+  }
+  assert.ok(ticks > 0, "nenhum DoT na corrida de teste");
+  assert.ok(seconds > 5, `roubo de vida em ${seconds} segundos`);
+});
+
+test("linha do tempo: só a cura que se repete a cada golpe leva a marca", () => {
+  const d = dungeonById("masmorra-110")!;
+  const r = simulateRun(d, party(["guerreiro", "padre", "mago"], 110), {
+    ...opts("aleatorio", 9),
+    record: true,
+    timeline: true,
+  });
+  const heals = r.frames!.flatMap((f) =>
+    f.ev!.flatMap((ev) => (ev.k === "magia" && ev.cura ? [ev] : [])),
+  );
+  // A Sede de Batalha do guerreiro sai com o id da skill que bateu, nele mesmo.
+  const thirst = heals.filter((ev) => ev.a === 0 && ev.b === 0 && ev.rv);
+  assert.ok(thirst.length > 0, "nenhum roubo de vida do guerreiro");
+  const cast = heals.filter((ev) => ev.a === 1 && ev.s === "curar");
+  assert.ok(cast.length > 0, "nenhum Curar do padre");
+  assert.ok(cast.every((ev) => !ev.rv));
+  assert.ok(
+    r.frames!.every((f) =>
+      f.ev!.every((ev) => !ev.rv || (ev.k === "magia" && ev.cura)),
+    ),
+  );
+});
+
+test("linha do tempo: as Raízes Fundas sob um DoT do chefe saem somadas no segundo e marcadas", () => {
+  // O veneno bate a cada décimo; cada tique devolvia o que a cura contínua guardou, solto.
+  const d = dungeonById("masmorra-110")!;
+  let ticked = 0;
+  for (const seed of [9, 11]) {
+    const r = simulateRun(d, party(["guerreiro", "druida", "alquimista"], 110), {
+      ...opts("aleatorio", seed),
+      record: true,
+      timeline: true,
+    });
+    for (const f of r.frames!) {
+      const roots = f.ev!.filter((ev) => ev.k === "magia" && ev.s === "raizes-fundas");
+      assert.ok(roots.every((ev) => ev.rv === true));
+      const flows = roots.flatMap((ev) => (ev.fl && ev.k === "magia" ? [`${ev.a}|${ev.b}`] : []));
+      assert.equal(new Set(flows).size, flows.length, `segundo ${f.s}`);
+      ticked += flows.length;
+      // Soltas ficam só as dos golpes inteiros.
+      assert.ok(roots.length - flows.length <= 6, `${roots.length} no segundo ${f.s}`);
+    }
+  }
+  assert.ok(ticked > 0, "nenhuma cura das Raízes em tique nas corridas de teste");
+});
