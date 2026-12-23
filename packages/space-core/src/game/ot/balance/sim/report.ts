@@ -48,20 +48,10 @@ const BUILD: SimOptions = { source: "build" };
 const short = (c: Comp) => c.map((x) => x.slice(0, 3)).join("+");
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-export function balanceReport(
-  opts: ReportOptions = {},
-  B: Balance = gameBalance,
-): ReportLine[] {
+/** O que as partes dividem: heróis e monstros de referência, as Masmorras e as Regiões. */
+function reportContext(B: Balance) {
   const E = createEncounters(B, "limite");
   const M = createMonsters(B);
-  const lines: ReportLine[] = [];
-  const add = (
-    section: string,
-    label: string,
-    status: LineStatus,
-    detail: string,
-  ) => lines.push({ section, label, status, detail });
-
   const masmorras = DUNGEONS.filter((d) => d.kind === "masmorra");
   const party = (c: Comp, L: number, extra: SimOptions = {}) =>
     c.map((x) => E.fighter(x, L, { ...BUILD, ...extra }));
@@ -92,10 +82,26 @@ export function balanceReport(
       M,
     );
   const regioes = DUNGEONS.filter((d) => d.kind === "regional");
-  const clean = (r: RunResult) =>
-    r.outcome === "vitoria" && r.heroes.every((h) => h.alive);
+  return { B, E, M, masmorras, regioes, run, runBelow };
+}
+type ReportContext = ReturnType<typeof reportContext>;
 
-  // ------------------------------------------------------------ §14.1
+/** As linhas de uma parte, na ordem em que ela as escreve. */
+function collector() {
+  const lines: ReportLine[] = [];
+  const add = (
+    section: string,
+    label: string,
+    status: LineStatus,
+    detail: string,
+  ) => lines.push({ section, label, status, detail });
+  return { lines, add };
+}
+
+// -------------------------------------------------------------- §14.1 e §14.8
+function compositionLines(ctx: ReportContext): ReportLine[] {
+  const { B, M, masmorras, regioes, run, runBelow } = ctx;
+  const { lines, add } = collector();
   // D53 (26/11/2026, o dono): a Masmorra é o farm — o trio tanque + cura + dano ABAIXO do limite vence a
   // do próprio nível; a Região é o desafio — 4 heróis no limite perfeito vencem, apertado. Perto do
   // limite a composição pesa menos (o grupo de 5 no limite passa com folga). Nada engessado: são
@@ -213,10 +219,18 @@ export function balanceReport(
     "info",
     `vence ${lowWon}/${low.length} (D41: o treino faz parte do limite)`,
   );
+  return lines;
+}
 
-  // ------------------------------------------------------------ §14.9 e §14.10
-  const n = opts.mcRuns ?? 200;
-  const S9 = `§14.9 Monte Carlo (modo aleatório, ${n} corridas por cenário)`;
+// -------------------------------------------------------------- §14.9 e §14.10
+const S10 = "§14.10 Sala de lacaios";
+
+/** [o que é, composição, deve vencer, abaixo do limite?, onde] */
+type Scenario = [string, Comp, boolean, boolean, DungeonDef[]];
+
+/** Os cenários do Monte Carlo. Cada um semeia as próprias corridas, então roda sozinho. */
+function monteCarloScenarios(ctx: ReportContext): Scenario[] {
+  const { masmorras, regioes } = ctx;
   const mcLevels = [40, 70, 100, 150, 200, 300, 400, 500].map((L) =>
     masmorras.reduce((a, d) =>
       Math.abs(d.level - L) < Math.abs(a.level - L) ? d : a,
@@ -225,6 +239,23 @@ export function balanceReport(
   const regionLevels = [100, 200, 300, 400, 500].map(
     (L) => regioes.find((d) => d.level === L) ?? regioes.at(-1)!,
   );
+  return [
+    ...FARM_TRIOS.map((c): Scenario => ["farm", [...c], true, true, mcLevels]),
+    ...REGION_PARTIES.map(
+      (c): Scenario => ["Região", [...c], true, false, regionLevels],
+    ),
+    ["sem tanque", ["padre", "mago", "cacador"], false, true, mcLevels],
+  ];
+}
+
+function monteCarloLines(
+  ctx: ReportContext,
+  scenarios: Scenario[],
+  n: number,
+): ReportLine[] {
+  const { B, run, runBelow } = ctx;
+  const { lines, add } = collector();
+  const S9 = `§14.9 Monte Carlo (modo aleatório, ${n} corridas por cenário)`;
   const mc = (d: DungeonDef, c: Comp, below: boolean) => {
     const out: RunResult[] = [];
     for (let s = 1; s <= n; s++) {
@@ -233,16 +264,6 @@ export function balanceReport(
     }
     return out;
   };
-  // [o que é, composição, deve vencer, abaixo do limite?, onde]
-  const scenarios: [string, Comp, boolean, boolean, DungeonDef[]][] = [
-    ...FARM_TRIOS.map(
-      (c) => ["farm", [...c], true, true, mcLevels] as [string, Comp, boolean, boolean, DungeonDef[]],
-    ),
-    ...REGION_PARTIES.map(
-      (c) => ["Região", [...c], true, false, regionLevels] as [string, Comp, boolean, boolean, DungeonDef[]],
-    ),
-    ["sem tanque", ["padre", "mago", "cacador"], false, true, mcLevels],
-  ];
   // D41: "vence 9 em 10" (decisão do dono) no grupo de calibração; o gerador confere com 20 corridas,
   // aqui são `n`: até 5 p.p. abaixo fica aceito pelo sorteio.
   const WIN = B.cfg.limit.winTarget;
@@ -290,7 +311,6 @@ export function balanceReport(
     );
     if (what === "sem tanque") roomLine = rates;
   }
-  const S10 = "§14.10 Sala de lacaios";
   if (roomLine) {
     const weak = roomLine.filter((x) => x.roomDeath < 0.5);
     add(
@@ -304,6 +324,12 @@ export function balanceReport(
           : ""),
     );
   }
+  return lines;
+}
+
+function mechanicsLines(ctx: ReportContext): ReportLine[] {
+  const { B, E, M } = ctx;
+  const { lines, add } = collector();
   add(
     S10,
     "a PT de referência limpa cada sala em 25–40 s",
@@ -422,8 +448,13 @@ export function balanceReport(
       .join(" · ") +
       " de mana aos 100 s, sem a Harmonia (D84: o Arcanista devolve a própria mana; o dreno tira dano dele, não as magias)",
   );
+  return lines;
+}
 
-  // ------------------------------------------------------------ §14.7 ritmo
+// -------------------------------------------------------------- §14.7 ritmo
+function paceLines(ctx: ReportContext): ReportLine[] {
+  const { B, E, M } = ctx;
+  const { lines, add } = collector();
   const S7 = "§14.7 Ritmo";
   const cacadas = DUNGEONS.filter((d) => d.kind === "cacada");
   const ratioAt = new Map<number, { ratio: number; seconds: number }>();
@@ -499,8 +530,14 @@ export function balanceReport(
       .join(" · ") +
       " (horas de DG da Caçada solo do mago; tempo só informa, D21)",
   );
+  return lines;
+}
 
-  // ------------------------------------------------------------ §13 economia
+// -------------------------------------------------------------- §13 economia
+function economyLines(ctx: ReportContext): ReportLine[] {
+  const { B, M, masmorras } = ctx;
+  const { lines, add } = collector();
+  const ref: Comp = [...LIMIT_GROUP_PARTIES[0]!];
   const S13 = "§13 Economia";
   const eco = masmorras.map((d) => {
     const ps = ref.map((c) => limitFighter(c, d.level, {}, B));
@@ -545,6 +582,41 @@ export function balanceReport(
   );
 
   return lines;
+}
+
+/** Um pedaço do relatório que roda sozinho: não lê nada do que as outras partes calculam. */
+export interface ReportPart {
+  id: string;
+  lines(): ReportLine[];
+}
+
+/**
+ * As partes, na ordem em que o relatório as escreve. O CI roda cada uma num processo
+ * (scripts/balance-gate.ts); juntas, nesta ordem, são o relatório inteiro.
+ */
+export function reportParts(
+  opts: ReportOptions = {},
+  B: Balance = gameBalance,
+): ReportPart[] {
+  const ctx = reportContext(B);
+  const n = opts.mcRuns ?? 200;
+  return [
+    { id: "composicoes", lines: () => compositionLines(ctx) },
+    ...monteCarloScenarios(ctx).map((s) => ({
+      id: `monte-carlo:${s[0]}:${short(s[1])}`,
+      lines: () => monteCarloLines(ctx, [s], n),
+    })),
+    { id: "mecanicas", lines: () => mechanicsLines(ctx) },
+    { id: "ritmo", lines: () => paceLines(ctx) },
+    { id: "economia", lines: () => economyLines(ctx) },
+  ];
+}
+
+export function balanceReport(
+  opts: ReportOptions = {},
+  B: Balance = gameBalance,
+): ReportLine[] {
+  return reportParts(opts, B).flatMap((p) => p.lines());
 }
 
 /** O relatório em texto, por seção, com o resumo no fim. */
