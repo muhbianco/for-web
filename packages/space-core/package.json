@@ -13,6 +13,8 @@
   "scripts": {
     "test": "node --test \"src/**/*.test.ts\"",
     "typecheck": "tsc -p tsconfig.json",
+    "test:quick": "node scripts/quick-tests.ts",
+    "balance:gate": "node scripts/balance-gate.ts",
     "balance:report": "node scripts/balance-report.ts"
   },
   "dependencies": {

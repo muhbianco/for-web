@@ -68,9 +68,28 @@ o `livekit-gate` lê (ADR 0001 e 0003).
 ## Testes
 
 ```bash
-pnpm --filter @muchat/space-core test        # node --test, sem dependência nova
+pnpm --filter @muchat/space-core test          # tudo, com as provas pesadas do Idle Hunt (minutos)
+pnpm --filter @muchat/space-core test:quick    # tudo, menos elas
+pnpm --filter @muchat/space-core balance:gate  # só elas e o relatório da §14
 pnpm --filter @muchat/space-core typecheck
 ```
+
+### O portão do balanceamento
+
+Três testes (`HEAVY_TESTS` em `src/testing/balanceGate.ts`) e o relatório da §14 simulam milhares de
+corridas. No CI eles têm um passo só deles (`balance`), ao lado dos outros testes, e barram o deploy.
+
+- **Carimbo:** a prova que passou deixa um arquivo em `/var/lib/hel1-ci/balance`, na hel1. O nome dele é o
+  hash de tudo que ela importa, dos argumentos, do lockfile, do próprio portão e do Node. Com o mesmo hash
+  ela não roda de novo; mudou um byte de um desses arquivos, roda. O carimbo vale 14 dias. Apagar a pasta é
+  seguro: só faz tudo rodar uma vez.
+- **Sem chave, roda sempre:** se um arquivo da prova ler algo que o hash não cobre (disco, variável de
+  ambiente, relógio, sorteio sem semente, import dinâmico), ela perde o carimbo e o teste do portão avisa.
+- **Limite de CPU:** `scripts/balance-budget.json`, em segundos de CPU por grupo, medidos na hel1. Passou, o
+  deploy para. Pico da máquina: reinicie a pipeline, que o grupo é medido de novo. A simulação cresceu: corte
+  corridas ou suba o número.
+- **Teste novo** entra sozinho no `test:quick`. Só vai para `HEAVY_TESTS` o que simula muitas corridas.
+- `balance:gate --only jornada` roda uma prova; `--mc 20` encurta o relatório; `--workers 8` usa mais núcleos.
 
 O teste de propriedade (`map/layout.test.ts`) gera 12 sequências com semente fixa de alas e salas
 acrescentadas e arquivadas. A cada passo ele exige que nenhuma sala existente se mova, que nada se
