@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import http from "node:http";
+import type { Duplex } from "node:stream";
 
 import {
   Close,
@@ -120,6 +121,24 @@ class Session implements SessionPort {
   }
 }
 
+/** O endereço do pedido; null quando nem URL é (`//`): `new URL` lança, e aqui ninguém pegaria. */
+function requestUrl(req: http.IncomingMessage): URL | null {
+  try {
+    return new URL(req.url ?? "/", "http://space");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Recusa um upgrade e fecha de vez. Só o `end` deixaria a conexão aberta com quem manda bytes a mais:
+ * depois do `upgrade` ninguém mais lê o socket.
+ */
+function refuse(socket: Duplex, status: string): void {
+  socket.once("finish", () => socket.destroy());
+  socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
+}
+
 /**
  * HTTP + WebSocket front of the space server (`/_muchat/space` in Caddy, which
  * strips the prefix). Authentication is the first message (`hello` with the
@@ -142,16 +161,13 @@ export class Gateway {
     this.server.requestTimeout = 15_000;
     this.wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES, perMessageDeflate: false });
     this.server.on("upgrade", (req, socket, head) => {
-      const url = new URL(req.url ?? "/", "http://space");
-      if (url.pathname !== "/v1/ws") {
-        socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
-        return;
-      }
+      // O Node tira o tratador de erro dele antes deste evento: sem este, um reset derruba o processo.
+      socket.on("error", () => socket.destroy());
+      const url = requestUrl(req);
+      if (!url) return refuse(socket, "400 Bad Request");
+      if (url.pathname !== "/v1/ws") return refuse(socket, "404 Not Found");
       const origin = req.headers.origin;
-      if (origin && !this.deps.allowedOrigins.includes(origin)) {
-        socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
-        return;
-      }
+      if (origin && !this.deps.allowedOrigins.includes(origin)) return refuse(socket, "403 Forbidden");
       this.wss.handleUpgrade(req, socket, head, (ws) => this.connection(ws));
     });
   }
@@ -423,11 +439,12 @@ export class Gateway {
   }
 
   private async http(req: http.IncomingMessage, res: http.ServerResponse) {
-    const url = new URL(req.url ?? "/", "http://space");
+    const url = requestUrl(req);
     const json = (status: number, body: unknown, headers: Record<string, string> = {}) => {
       res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...headers });
       res.end(typeof body === "string" ? body : JSON.stringify(body));
     };
+    if (!url) return json(400, { error: "bad_request" });
     try {
       if (req.method === "GET" && url.pathname === "/health/live") return json(200, { ok: true });
       if (req.method === "GET" && url.pathname === "/health/ready") {

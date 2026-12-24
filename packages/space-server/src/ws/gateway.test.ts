@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { connect as dial, type Socket } from "node:net";
 import { after, before, test } from "node:test";
 
 import { findPath, MOVE_SEND_HZ, MAX_SPEED, Perm, tileCenter } from "@muchat/space-core";
@@ -400,4 +401,81 @@ test("profile: default look, validated patch, onboarding only moves forward; the
   ana.ws.close();
   bia.ws.close();
   await Promise.all([ana.closed, bia.closed]);
+});
+
+// ---- pedidos hostis antes do login (24/12/2026) ----------------------------
+// Nenhum pede sessão, e cada um derrubava o processo ou deixava a conexão aberta.
+
+const UPGRADE =
+  "Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n";
+
+/** Manda bytes crus e devolve o que voltou quando a conexão fecha (ou "ABERTA" depois do prazo). */
+function raw(first: string, then?: (socket: Socket) => void, ms = 2_000): Promise<string> {
+  return new Promise((resolve) => {
+    const socket = dial(gateway.address.port, "127.0.0.1", () => socket.write(first));
+    let got = "";
+    const timer = setTimeout(() => {
+      socket.destroy();
+      resolve(`ABERTA ${got}`);
+    }, ms);
+    socket.once("data", () => then?.(socket));
+    socket.on("data", (chunk) => (got += String(chunk)));
+    socket.on("error", () => undefined);
+    socket.on("close", () => {
+      clearTimeout(timer);
+      resolve(got);
+    });
+  });
+}
+
+test("endereço que nem URL é responde 400 e não derruba o servidor", async () => {
+  for (const path of ["//", "//[", "/\\\\"]) {
+    assert.match(await raw(`GET ${path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`), /^HTTP\/1\.1 400 /, `GET ${path}`);
+    assert.match(await raw(`GET ${path} HTTP/1.1\r\nHost: x\r\n${UPGRADE}\r\n`), /^HTTP\/1\.1 400 /, `upgrade ${path}`);
+  }
+  const alive = await fetch(`http://127.0.0.1:${gateway.address.port}/health/live`);
+  assert.equal(alive.status, 200);
+});
+
+test("upgrade recusado aguenta a conexão ser resetada na cara", async () => {
+  // O executor de testes engole o erro solto; em produção ele é o fim do processo.
+  const escaped: Error[] = [];
+  const onEscape = (error: Error) => void escaped.push(error);
+  process.on("uncaughtException", onEscape);
+  const refused = [
+    `GET /nada HTTP/1.1\r\nHost: x\r\n${UPGRADE}\r\n`,
+    `GET /v1/ws HTTP/1.1\r\nHost: x\r\nOrigin: http://mau.test\r\n${UPGRADE}\r\n`,
+  ];
+  await Promise.all(
+    refused.flatMap((head) =>
+      Array.from({ length: 20 }, () =>
+        raw(head, (socket) => {
+          socket.write("sobra");
+          socket.resetAndDestroy();
+        }),
+      ),
+    ),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  process.off("uncaughtException", onEscape);
+  assert.deepEqual(escaped, []);
+  const alive = await fetch(`http://127.0.0.1:${gateway.address.port}/health/live`);
+  assert.equal(alive.status, 200);
+});
+
+test("upgrade recusado fecha a conexão mesmo com bytes sobrando", async () => {
+  const late = (head: string) =>
+    new Promise<string>((resolve) => {
+      void raw(head, undefined, 3_000).then(resolve);
+    });
+  const body = "x".repeat(200_000);
+  const answers = await Promise.all([
+    late(`GET /nada HTTP/1.1\r\nHost: x\r\nContent-Length: ${body.length}\r\n${UPGRADE}\r\n${body}`),
+    late(`GET /v1/ws HTTP/1.1\r\nHost: x\r\nOrigin: http://mau.test\r\nContent-Length: ${body.length}\r\n${UPGRADE}\r\n${body}`),
+  ]);
+  for (const answer of answers) assert.doesNotMatch(answer, /^ABERTA/);
+  const open = await new Promise<number>((resolve, reject) =>
+    gateway.server.getConnections((error, count) => (error ? reject(error) : resolve(count))),
+  );
+  assert.ok(open <= 4, `${open} conexões abertas depois das recusas`);
 });
